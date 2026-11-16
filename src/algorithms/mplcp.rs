@@ -1693,6 +1693,8 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     let (n, nt) = (p.n, p.nt);
     let d1 = nt - 1;
     crate::census_t0!(cm);
+    #[cfg(feature = "radius_split")]
+    let mut _r1t = std::time::Instant::now();
     if d1 == 0 || zrows.len() != 1 || pv.len() != 1 || pv[0] != zrows[0] {
         { crate::census_reason!(1); return None; }
     }
@@ -1892,6 +1894,8 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     let R1Bufs { bits, nbf, lam } = &mut bufs.0;
     if pm.is_empty() {
         crate::census_bump!(R1Handled, 1);
+        #[cfg(feature = "radius_split")]
+        crate::bprof::set_exit(4);
         return Some(vec![]);
     }
     // the members A + {c} - {j}, minus the known ones. A member's Seen key is built in a pooled buffer from the
@@ -1932,6 +1936,8 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         crate::census_lap!(cm, Seen);
         if known {
             crate::census_bump!(R1SkipSeen, 1);
+            #[cfg(feature = "radius_split")]
+            crate::bprof::r1add(12, 1);
             continue;
         }
         let zc = zc.get_or_insert_with(|| z_rows(tab, n));
@@ -1971,7 +1977,14 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     }
     crate::census_bump!(R1Handled, 1);
     crate::census_lap!(cm, R1Entry);
+    #[cfg(feature = "radius_split")]
+    {
+        crate::bprof::r1add(0, _r1t.elapsed().as_nanos() as u64);
+        _r1t = std::time::Instant::now();
+    }
     if members.is_empty() {
+        #[cfg(feature = "radius_split")]
+        crate::bprof::set_exit(5);
         return Some(vec![]);
     }
     let nb = null_basis(g);
@@ -2001,8 +2014,15 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     let mut witnesses: Vec<Vec<f64>> = hint_f.into_iter().collect();
     let mut out = vec![];
     crate::census_lap!(cm, R1Poly);
+    #[cfg(feature = "radius_split")]
+    {
+        crate::bprof::r1add(1, _r1t.elapsed().as_nanos() as u64);
+        _r1t = std::time::Instant::now();
+    }
     for (a, z) in members {
         crate::census_skip!(cm);
+        #[cfg(feature = "radius_split")]
+        crate::bprof::r1add(6, 1);
         let mut e2 = ef.clone();
         let mut f2 = ff.clone();
         let mut empty = false;
@@ -2027,7 +2047,14 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             f2.push(-d[0] / nrm);
         }
         crate::census_lap!(cm, R1Cuts);
+        #[cfg(feature = "radius_split")]
+        {
+            crate::bprof::r1add(2, _r1t.elapsed().as_nanos() as u64);
+            _r1t = std::time::Instant::now();
+        }
         if empty {
+            #[cfg(feature = "radius_split")]
+            crate::bprof::r1add(7, 1);
             crate::census_bump!(R1EmptyMember, 1);
             #[cfg(feature = "lp_census")]
             crate::census::tested(&z, true);
@@ -2037,7 +2064,14 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         let clears = |pt: &[f64]| (0..e2.rows).all(|i| f2[i] - e2.row(i).iter().zip(pt).map(|(x, y)| x * y).sum::<f64>() >= WITNESS_MARGIN);
         let wfound = witnesses.iter().find(|pt| clears(pt)).cloned();
         crate::census_lap!(cm, Wit);
+        #[cfg(feature = "radius_split")]
+        {
+            crate::bprof::r1add(3, _r1t.elapsed().as_nanos() as u64);
+            _r1t = std::time::Instant::now();
+        }
         if let Some(pt) = wfound {
+            #[cfg(feature = "radius_split")]
+            crate::bprof::r1add(10, 1);
             crate::census_bump!(R1WitnessAcc, 1);
             crate::census_bump!(R1Emitted, 1);
             #[cfg(feature = "lp_census")]
@@ -2049,7 +2083,14 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         }
         let dq = daqp_certainly_empty(&e2, &f2, d1, p.coord_bound);
         crate::census_lap!(cm, Daqp);
+        #[cfg(feature = "radius_split")]
+        {
+            crate::bprof::r1add(4, _r1t.elapsed().as_nanos() as u64);
+            _r1t = std::time::Instant::now();
+        }
         if dq {
+            #[cfg(feature = "radius_split")]
+            crate::bprof::r1add(8, 1);
             crate::census_bump!(R1EmptyMember, 1);
             crate::census_bump!(PfChebEmpty, 1);
             #[cfg(feature = "lp_census")]
@@ -2064,6 +2105,11 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             crate::utils::chebyshev_ball_status(&e2, &f2, &[])
         };
         crate::census_lap!(cm, Lp);
+        #[cfg(feature = "radius_split")]
+        {
+            crate::bprof::r1add(5, _r1t.elapsed().as_nanos() as u64);
+            _r1t = std::time::Instant::now();
+        }
         // an LP without a verified answer is not a proof that the piece is empty: the walk decides the facet
         if ball.is_none() && lp_status != crate::solver::lp::LpStatus::Infeasible {
             crate::census_bump!(R1LpUndecided, 1);
@@ -2071,6 +2117,8 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         }
         match ball {
             Some(s) if s.x[d1] > 1e-9 => {
+                #[cfg(feature = "radius_split")]
+                crate::bprof::r1add(11, 1);
                 let cf = s.x[..d1].to_vec();
                 crate::census_bump!(R1Emitted, 1);
                 #[cfg(feature = "lp_census")]
@@ -2081,6 +2129,8 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
                 crate::census_lap!(cm, R1Out);
             }
             _ => {
+                #[cfg(feature = "radius_split")]
+                crate::bprof::r1add(9, 1);
                 crate::census_bump!(R1EmptyMember, 1);
                 crate::census_bump!(PfChebEmpty, 1);
                 #[cfg(feature = "lp_census")]
@@ -2089,6 +2139,8 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             }
         }
     }
+    #[cfg(feature = "radius_split")]
+    crate::bprof::set_exit(if out.is_empty() { 6 } else { 7 });
     Some(out)
 }
 
@@ -2620,8 +2672,12 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         walk_stat_bump(WALK_VANISH_GAP);
     }
     IDX_PATH.with(|c| c.set(0));
+    #[cfg(feature = "radius_split")]
+    crate::bprof::set_exit(0);
     if zrows.is_empty() {
         IDX_PATH.with(|c| c.set(1));
+        #[cfg(feature = "radius_split")]
+        crate::bprof::set_exit(1);
         crate::census_bump!(AdjNone, 1);
         crate::census_bump!(AdjNoneNanos, _cen_t.elapsed().as_nanos());
         #[cfg(feature = "mplcp_trace")]
@@ -2727,6 +2783,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
                 if let Some(sn) = seen {
                     if let Some(k) = toggle_known(p, tab, v, sn) {
                         IDX_PATH.with(|c| c.set(2));
+                        #[cfg(feature = "radius_split")]
+                        crate::bprof::set_exit(2);
                         IDX_TOGGLE_KEY.with(|c| c.set(k));
                         return (vec![], None);
                     }
@@ -2748,6 +2806,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     }
     let certified = cert.and_then(|f| f());
     if certified.is_some() && !audit {
+        #[cfg(feature = "radius_split")]
+        crate::bprof::set_exit(3);
         crate::census_bump!(AdjCertSkip, 1);
         crate::census_bump!(AdjCertSkipNanos, _cen_t.elapsed().as_nanos());
         #[cfg(feature = "mplcp_trace")]
@@ -2784,6 +2844,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
             return (nbrs, certified);
         }
         crate::census_bump!(R1Fallback, 1);
+        #[cfg(feature = "radius_split")]
+        crate::bprof::set_exit(8);
         #[cfg(feature = "lp_census")]
         crate::census::bump_slot(crate::census::PG_BASE + 48 + (crate::census::reason_peek() as usize).min(15), 1);
         // audit: a call refused for a gap-band multiplier is also answered by the refined enumeration, and compared with the walk below
@@ -4646,6 +4708,8 @@ fn trace_probe(plcp: &Plcp, program: &MpProgram, ti: usize, center: Option<&Vec<
 }
 
 fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>>, tab: &Tab, depth: usize, entry: Option<&(Vec<f64>, f64)>, cert: Option<&CertCtx>, seen: Option<&Seen>, program: &MpProgram, ws: &mut Option<Tab>) -> Vec<Cand> {
+    #[cfg(feature = "radius_split")]
+    let _ov_setup = std::time::Instant::now();
     let mut cands = vec![];
     // Entry facet skip. A child reached by a Case-1 Toggle pivot (principal pivot of one z row v with
     // its complement) shares with its parent the facet {parent e_k θ = f_k}. In Case 1 the neighbour
@@ -4666,6 +4730,10 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
         crate::bprof::xadd(crate::bprof::X_REGIONS, 1);
         crate::bprof::xadd(crate::bprof::X_FACETS, cur.e.rows as u64);
     }
+    #[cfg(feature = "radius_split")]
+    crate::bprof::ovadd(1, _ov_setup.elapsed().as_nanos() as u64);
+    #[cfg(feature = "radius_split")]
+    let _ov_loop = std::time::Instant::now();
     for k in 0..cur.e.rows {
         #[cfg(feature = "mplcp_trace")]
         let hits = trace::facet_hits(cur, k);
@@ -4682,7 +4750,12 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
         }
         let mut idx_audit: Option<(bool, u128)> = None;
         if let (Some(c), Some(sn)) = (&idx_ctx_v, seen) {
-            if let Some(r) = idx_settled(c, cur, sn, k) {
+            #[cfg(feature = "radius_split")]
+            let _ov_idx = std::time::Instant::now();
+            let _ir = idx_settled(c, cur, sn, k);
+            #[cfg(feature = "radius_split")]
+            crate::bprof::ovadd(5, _ov_idx.elapsed().as_nanos() as u64);
+            if let Some(r) = _ir {
                 if idx_mode == 1 {
                     #[cfg(feature = "radius_split")]
                     crate::bprof::xadd(crate::bprof::X_IDX_SKIP, 1);
@@ -4720,7 +4793,43 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
         };
         #[cfg(feature = "lp_census")]
         let _fs0 = crate::census_diag::facet_snap();
+        #[cfg(feature = "radius_split")]
+        crate::bprof::r1clear();
+        #[cfg(feature = "radius_split")]
+        let _sc_t = std::time::Instant::now();
         let (nbrs, certified) = adjacent(plcp, tab, cur.e.row(k), cur.f[k], &cur.e, &cur.f, ws, if cert.is_some() { Some(&cfun as &dyn Fn() -> Option<usize>) } else { None }, cert.map_or(false, |c| c.audit), seen, center.map(|c| c.as_slice()));
+        #[cfg(feature = "radius_split")]
+        {
+            let ns = _sc_t.elapsed().as_nanos() as u64;
+            let (nl, nr) = (cur.lambda_set.len(), cur.regular_set.1.len());
+            let single = cur.facet_single.get(k).copied().unwrap_or(false);
+            let kind = if k < nl { 1 } else if k < nl + nr { 2 } else { 0 };
+            let cls = if !nbrs.is_empty() {
+                0
+            } else {
+                match crate::bprof::get_exit() {
+                    1 => 1 + 2 * kind + usize::from(!single),
+                    2 => match (&idx_ctx_v, seen) {
+                        (Some(c), Some(sn)) => {
+                            if !single {
+                                8
+                            } else {
+                                idx_why(c, cur, sn, k)
+                            }
+                        }
+                        _ => 7,
+                    },
+                    3 => 14,
+                    4 => 11,
+                    5 => 12,
+                    6 => 13,
+                    8 => 15,
+                    _ => 16,
+                }
+            };
+            crate::bprof::sadd(cls, ns);
+            crate::bprof::r1commit(cls);
+        }
         #[cfg(feature = "lp_census")]
         let _fclass = {
             let c = crate::census_diag::facet_class(&_fs0, &crate::census_diag::facet_snap());
@@ -4877,7 +4986,36 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
     }
     #[cfg(feature = "lp_census")]
     crate::census::batch(&cens);
+    #[cfg(feature = "radius_split")]
+    crate::bprof::ovadd(2, _ov_loop.elapsed().as_nanos() as u64);
     cands
+}
+
+/// Profile only: why index-first did not settle a facet that is `facet_single` and whose Case-1 toggle is known (9 key not found in Seen, 10 found but the slot is not Built, 16 settled).
+#[cfg(feature = "radius_split")]
+fn idx_why(c: &IdxCtx, cur: &CriticalRegion, sn: &Seen, k: usize) -> usize {
+    let bit = |x: usize| (c.bits[x >> 6] >> (x & 63)) & 1 == 1;
+    if k < c.nl {
+        let j = cur.lambda_set[k];
+        if !bit(j) {
+            return 9;
+        }
+        match sn.find(c.key_a ^ sn.z(j), c.alen - 1, |s: &[u32]| s.iter().all(|&x| x as usize != j && bit(x as usize))) {
+            None => 9,
+            Some(i) => if sn.slot_of(i) != u32::MAX { 16 } else { 10 },
+        }
+    } else if k < c.nl + c.nr {
+        let g = cur.regular_set.1[k - c.nl];
+        if bit(g) {
+            return 9;
+        }
+        match sn.find(c.key_a ^ sn.z(g), c.alen + 1, |s: &[u32]| s.iter().all(|&x| x as usize == g || bit(x as usize))) {
+            None => 9,
+            Some(i) => if sn.slot_of(i) != u32::MAX { 16 } else { 10 },
+        }
+    } else {
+        16
+    }
 }
 
 /// (regions built by the chain, objectives that fell back to the engine, engine LPs, chain switched off by the guard) of the last solve.
@@ -5490,7 +5628,14 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
         let cur = &regions[idx];
         {
             let mode = INDEX_FIRST.load(std::sync::atomic::Ordering::Relaxed);
-            if mode != 0 && idx_region_settled(plcp, cur, entry.as_ref(), &seen) {
+            #[cfg(feature = "radius_split")]
+            let _ov_pop = std::time::Instant::now();
+            let _settled = mode != 0 && idx_region_settled(plcp, cur, entry.as_ref(), &seen);
+            #[cfg(feature = "radius_split")]
+            crate::bprof::ovadd(0, _ov_pop.elapsed().as_nanos() as u64);
+            if _settled {
+                #[cfg(feature = "radius_split")]
+                crate::bprof::ovadd(6, 1);
                 if mode == 1 {
                     // every facet is settled: the region has no new neighbour, its tableau is never needed
                     INDEX_STATS[3].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -5550,7 +5695,11 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
         #[cfg(feature = "mplcp_trace")]
         trace::set_parent(&cur.active_set);
         for c in cands {
+            #[cfg(feature = "radius_split")]
+            let _ov_cl = std::time::Instant::now();
             let fresh = seen_claim(&mut seen, &mut undecided, &c.aset);
+            #[cfg(feature = "radius_split")]
+            crate::bprof::ovadd(3, _ov_cl.elapsed().as_nanos() as u64);
             #[cfg(feature = "radius_split")]
             crate::bprof::xadd(if fresh { crate::bprof::X_FRESH } else { crate::bprof::X_DUP }, 1);
             #[cfg(feature = "lp_census")]
@@ -5638,6 +5787,8 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
         }
         // the neighbours' tableaux are one pivot away (rebuilt from scratch every REFACTOR levels);
         // each pivot is done when its region is popped, and the last one popped takes over this tableau
+        #[cfg(feature = "radius_split")]
+        let _ov_enq = std::time::Instant::now();
         let tbytes = tab_len_bytes(&tab);
         TAB_BYTES.store(tbytes, std::sync::atomic::Ordering::Relaxed);
         // beyond the budget for live parent tableaux the children are queued without one and rebuild it when popped
@@ -5684,6 +5835,8 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
             let live = live_parents.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
             PEAK_PARENTS.fetch_max(live, std::sync::atomic::Ordering::Relaxed);
         }
+        #[cfg(feature = "radius_split")]
+        crate::bprof::ovadd(4, _ov_enq.elapsed().as_nanos() as u64);
     }
     #[cfg(feature = "lp_census")]
     crate::census_diag::lap(crate::census_diag::s::PF_LOOP_NS, _tloop);
