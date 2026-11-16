@@ -69,6 +69,53 @@ pub(crate) fn bland_after(n: usize, m: usize) -> usize {
     if n <= 16 { MAX_DEGENERATE_BEFORE_BLAND } else { MAX_DEGENERATE_BEFORE_BLAND.max(10 * (n + m)) }
 }
 const REFACTOR_ROUNDS: usize = 4;
+
+/// Optimality exit check of the dense path (task #118). `primal_ok` checks the primal point, and a tableau rebuilt from a drifted basis (`refactor`)
+/// can pass it while a multiplier (right-hand side of a structural row of the dual tableau) is negative: a feasible point that is not proved
+/// optimal. Measured on `masses15_N2`: 621 of 29,498 such acceptances had a negative multiplier, down to -7e6. Modes: 0 (default) the old exit, a
+/// rebuilt tableau accepted on `primal_ok` alone; 1 a rebuilt tableau must also have multipliers >= -tol and basic artificials within tol of 0,
+/// and goes back to `iterate` when it fails, which cannot repair it (the primal simplex on the dual tableau reads a negative multiplier as 0 in
+/// its ratio test), so after `REFACTOR_ROUNDS` the solve ends unverified (None, Undecided) where mode 0 returned a feasible point; 2 the same
+/// check at every exit. A repair needs a dual simplex phase or a cold restart (follow-up task). **Modes 1 and 2 are off by default: they change the region sets**
+/// (`bench/results/mplcp_box_118.md`: `mplp_lex` on `masses7one_N1` loses a region that the old exit finds, mplcp loses 1 to 2 edge slivers on
+/// two problems), and the box bounds no longer depend on the engine's optimality (`boxlp::engine_bound`).
+static DUAL_CHECK: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+pub fn set_dual_check_mode(mode: u8) {
+    DUAL_CHECK.store(mode, Ordering::Relaxed);
+}
+
+pub fn dual_check_mode() -> u8 {
+    DUAL_CHECK.load(Ordering::Relaxed)
+}
+
+/// `true` = mode 1, `false` = mode 0.
+pub fn set_dual_check(on: bool) {
+    set_dual_check_mode(on as u8);
+}
+
+/// Measurements of the refactor path (feature `box118_diag`, check off): acceptances on `primal_ok` after a refactor, those with a negative
+/// multiplier or a nonzero artificial, the minimum multiplier and the maximum |basic artificial| over them (f64 bits).
+#[cfg(feature = "box118_diag")]
+pub mod diag {
+    use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+    pub static ACCEPT: AtomicU64 = AtomicU64::new(0);
+    pub static NEG: AtomicU64 = AtomicU64::new(0);
+    pub static MIN_RHS: AtomicU64 = AtomicU64::new(0);
+    pub static MAX_ART: AtomicU64 = AtomicU64::new(0);
+    pub fn note(min_rhs: f64, max_art: f64, tol: f64) {
+        ACCEPT.fetch_add(1, Relaxed);
+        if min_rhs < -tol || max_art > tol {
+            NEG.fetch_add(1, Relaxed);
+        }
+        let _ = MIN_RHS.fetch_update(Relaxed, Relaxed, |b| (min_rhs < f64::from_bits(b)).then(|| min_rhs.to_bits()));
+        let _ = MAX_ART.fetch_update(Relaxed, Relaxed, |b| (max_art > f64::from_bits(b)).then(|| max_art.to_bits()));
+    }
+    /// (accepted after refactor, of them with a negative multiplier or a nonzero artificial, min multiplier, max |artificial|)
+    pub fn get() -> (u64, u64, f64, f64) {
+        (ACCEPT.load(Relaxed), NEG.load(Relaxed), f64::from_bits(MIN_RHS.load(Relaxed)), f64::from_bits(MAX_ART.load(Relaxed)))
+    }
+}
 const DRIVE_OUT: bool = false;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -164,6 +211,21 @@ impl Tab<'_> {
             row[pc] = 0.0;
         }
         self.basis[pr] = pc;
+    }
+
+    /// (smallest multiplier of a structural basic column, largest |value| of a basic artificial) of the phase-2 tableau.
+    fn basis_extremes(&self) -> (f64, f64) {
+        let rhs = self.ncols;
+        let (mut mn, mut art) = (f64::INFINITY, 0.0f64);
+        for r in 0..self.nrows {
+            let v = self.at(r, rhs);
+            if self.basis[r] >= self.nstruct {
+                art = art.max(v.abs());
+            } else {
+                mn = mn.min(v);
+            }
+        }
+        (mn, art)
     }
 
     /// Simplex iterations on the given cost row. A reduced cost counts as negative when
@@ -663,6 +725,7 @@ fn solve_in(s: &mut Scratch, c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize]
     }
 
     let mut verified = false;
+    let mut refactored = false;
     for round in 0..REFACTOR_ROUNDS {
         match tab.iterate(n, inv2, max_iter, true) {
             Outcome::IterLimit => {
@@ -680,17 +743,28 @@ fn solve_in(s: &mut Scratch, c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize]
                 }
             }
             Outcome::Optimal => {
-                if data.primal_ok(&tab, x) {
+                let mode = DUAL_CHECK.load(Ordering::Relaxed);
+                let (mn, art) = tab.basis_extremes();
+                let tol = 1e-8 * (c_scale + (0..n).map(|r| tab.at(r, rhs).abs()).fold(0.0, f64::max));
+                let check = mode == 2 || (mode == 1 && refactored);
+                if data.primal_ok(&tab, x) && (!check || (!(mn < -tol) && art <= tol)) {
                     verified = true;
                     break;
                 }
                 if !data.refactor(&mut tab) {
                     break;
                 }
-                if data.primal_ok(&tab, x) {
+                refactored = true;
+                if mode == 0 && data.primal_ok(&tab, x) {
+                    #[cfg(feature = "box118_diag")]
+                    {
+                        let (mn, art) = tab.basis_extremes();
+                        diag::note(mn, art, tol);
+                    }
                     verified = true;
                     break;
                 }
+                // modes 1 and 2: the rebuilt tableau goes back to `iterate` and is looked at again in the next round
             }
         }
     }

@@ -29,8 +29,13 @@
 //! a face and not at a vertex), which is counted in `Stats::init_failures`. Degeneracy:
 //! pivots with a zero step count towards a switch to Bland's rule (smallest row index leaves,
 //! smallest index among tied ratios enters), which cannot cycle. The box only screens rows in the
-//! caller, whose later stages are exact, so a fallback or a looser value costs LPs, not
-//! correctness.
+//! caller, whose later stages are exact, so a looser value costs LPs, not correctness; a tighter
+//! one than the truth would, so a bound must be certified wherever it comes from. The engine's
+//! point is not such a bound: the engine verifies that its point is feasible and not that it is
+//! optimal (task #118: on masses15_N2 a non-optimal engine point, taken as exact, dropped four
+//! genuine rows). `engine_bound` therefore certifies it from the engine's multipliers, with the
+//! same outer-box argument as above, and caps the gap by the outer bound (`set_engine_cert`:
+//! 0 = the old behaviour, 1 = certified, 2 = outer bound).
 
 use crate::linalg::{dot, Lu, Mat};
 use std::cell::RefCell;
@@ -75,6 +80,115 @@ pub fn gap_summary() -> (u64, f64, f64, f64) {
     (tot, med, above(8), above(10))
 }
 
+/// Parameter count from which the box cut (mode 3) is on unless `set_box_cut` says otherwise: the ten problems measured at 10 to 30
+/// parameters take 0.76 to 0.99 of the uncut time (median 0.91); at 6 to 8 the effect is 0.97 to 1.03 and `pop_005` loses
+/// (`bench/results/mplcp_box_cut.md`).
+pub const BOX_CUT_MIN_NT: usize = 10;
+const CUT_DEFAULT: u32 = u32::MAX;
+static CUT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(CUT_DEFAULT);
+/// Box cut (default: mode 3 from `BOX_CUT_MIN_NT` parameters, off below; `set_box_cut` overrides, 0 = off): leave out the chain objectives whose bound the planned row rejections do not need (see `plan`).
+/// Mode 1: plan from the certified potentials only; 2: from the parent's box where the child has an entry facet; 3: from the parent's box
+/// for any child with a parent box (children without one solve every objective).
+pub fn set_box_cut(mode: u32) {
+    CUT.store(mode, std::sync::atomic::Ordering::Relaxed);
+}
+pub fn box_cut() -> u32 {
+    CUT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Which of the 2n objectives to solve. A live row p is rejected by the box when box_max(a_p; lo, hi) < f_p - tol, which needs a total
+/// tightening of d_p = box_max(a_p; outer box) - (f_p - tol) from the objectives that appear in the row (the max of x_q when a_pq > 0, the
+/// min when a_pq < 0), each worth |a_pq| times its tightening of the outer bound. The tightening of an objective is not known before
+/// it is solved; it is bounded by the certified potential (outer bound less the best value seen at a known feasible point) and, when the
+/// parent's box is given, estimated by the parent's bound. A row whose total estimated tightening reaches d_p is a target; the objectives
+/// are chosen by a greedy cover of the targets (an objective that a target cannot do without first). The plan only decides what is
+/// solved: a bound that is left out is the outer bound, which is valid, so the screening stays sound whatever the estimate was, and a row
+/// the plan did not expect to reject goes to the later exact stages.
+fn plan(e: &Mat, f: &[f64], lo: &[f64], hi: &[f64], known: &[&[f64]], est: Option<&[f64]>) -> Vec<bool> {
+    let (m, n) = (e.rows, e.cols);
+    let no = 2 * n;
+    let mut kl = vec![f64::INFINITY; n];
+    let mut kh = vec![f64::NEG_INFINITY; n];
+    for p in known {
+        for q in 0..n {
+            kl[q] = kl[q].min(p[q]);
+            kh[q] = kh[q].max(p[q]);
+        }
+    }
+    let mut gap = vec![0.0; no];
+    for j in 0..no {
+        let k = j / 2;
+        let pot = if j % 2 == 1 { (hi[k] - kh[k]).max(0.0) } else { (kl[k] - lo[k]).max(0.0) };
+        gap[j] = match est {
+            Some(pb) if pb.len() == no * n && pb[j * n + k].is_finite() => {
+                let b = pb[j * n + k];
+                let g = if j % 2 == 1 { hi[k] - b.max(kh[k]).min(hi[k]) } else { b.min(kl[k]).max(lo[k]) - lo[k] };
+                g.min(pot)
+            }
+            _ => pot,
+        };
+    }
+    // targets: (deficit, [(objective, worth)], total worth)
+    let mut tg: Vec<(f64, Vec<(usize, f64)>, f64)> = vec![];
+    for p in 0..m {
+        let a = e.row(p);
+        let d = crate::mpqp_utils::box_max_pub(a, lo, hi) - (f[p] - 1e-7 * (1.0 + f[p].abs()));
+        if !(d > 0.0) {
+            continue;
+        }
+        let mut v = vec![];
+        let mut tot = 0.0;
+        for q in 0..n {
+            if a[q] != 0.0 {
+                let j = if a[q] > 0.0 { 2 * q + 1 } else { 2 * q };
+                let r = a[q].abs() * gap[j];
+                if r > 0.0 {
+                    v.push((j, r));
+                    tot += r;
+                }
+            }
+        }
+        if tot >= d {
+            tg.push((d, v, tot));
+        }
+    }
+    let mut need = vec![false; no];
+    for (d, v, tot) in &tg {
+        for &(j, r) in v {
+            if tot - r < *d {
+                need[j] = true;
+            }
+        }
+    }
+    for _ in 0..no {
+        let cur: Vec<f64> = tg.iter().map(|(_, v, _)| v.iter().filter(|&&(j, _)| need[j]).map(|&(_, r)| r).sum()).collect();
+        if tg.iter().zip(&cur).all(|((d, _, _), c)| c >= d) {
+            break;
+        }
+        let mut best = (usize::MAX, 0i64, 0.0f64);
+        for j in (0..no).filter(|&j| !need[j]) {
+            let (mut cov, mut sum) = (0i64, 0.0);
+            for ((d, v, _), c) in tg.iter().zip(&cur) {
+                if c >= d {
+                    continue;
+                }
+                if let Some(&(_, r)) = v.iter().find(|&&(jj, _)| jj == j) {
+                    sum += r.min(d - c);
+                    cov += (c + r >= *d) as i64;
+                }
+            }
+            if best.0 == usize::MAX || (cov, sum) > (best.1, best.2) {
+                best = (j, cov, sum);
+            }
+        }
+        if best.0 == usize::MAX {
+            break;
+        }
+        need[best.0] = true;
+    }
+    need
+}
+
 /// Per-call statistics (for the census and the fallback guard).
 #[derive(Default, Clone, Copy, Debug)]
 pub struct Stats {
@@ -88,6 +202,8 @@ pub struct Stats {
     pub no_outer: u64,
     /// failed verifications that the rebuild of the state resolved (verified, or the simplex went on)
     pub rebuilt: u64,
+    /// objectives left out by the box cut (`set_box_cut`)
+    pub skipped: u64,
 }
 
 #[derive(Default)]
@@ -108,11 +224,173 @@ thread_local! {
     static SCR: RefCell<Scr> = RefCell::new(Scr::default());
 }
 
-fn engine_lp(e: &Mat, f: &[f64], x0: &[f64], j: usize) -> Option<Vec<f64>> {
+/// How the bound of an objective solved by the engine is formed (task #118). The engine verifies its point (primal feasibility) and not its
+/// optimality: a rebuilt tableau can hand back a feasible point that is far from the optimum, and a box built from it would be too tight.
+/// 0: the point is the bound (the old behaviour, wrong when the engine's point is not optimal); 1 (default): the bound is certified from the
+/// engine's multipliers, exactly as the chain certifies its own (`engine_bound`); 2: the outer bound (the point is kept for the tests that
+/// need a point of the polytope).
+static ENG_CERT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+
+pub fn set_engine_cert(mode: u32) {
+    ENG_CERT.store(mode, std::sync::atomic::Ordering::Relaxed);
+}
+pub fn engine_cert() -> u32 {
+    ENG_CERT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The engine's optimum of min (j even) / max (j odd) x_{j/2} over {E x <= f} from `x0`, with its certified gap g >= 0: every point x' of the
+/// polytope has sg x'_k <= sg x_k + g (sg = +1 for a maximum, -1 for a minimum). `outer` is a box that contains the polytope. With the
+/// multipliers y >= 0 of the engine and r = c + E'y (c the minimised objective), c.x' = -y.E x' + r.x' >= -y.f + r.x - sum_q |r_q| D_q for
+/// every x' of the polytope, D_q = max(x_q - lo_q, hi_q - x_q); this holds for any y >= 0, so it does not rely on the engine's optimality. g is
+/// then capped by the outer bound. Without a finite outer box the point is the bound (g = 0), as before, which no certificate can support.
+pub fn engine_bound(e: &Mat, f: &[f64], x0: &[f64], j: usize, outer: Option<(&[f64], &[f64])>) -> Option<(Vec<f64>, f64)> {
+    engine_bound_mode(engine_cert(), e, f, x0, j, outer)
+}
+
+fn engine_bound_mode(mode: u32, e: &Mat, f: &[f64], x0: &[f64], j: usize, outer: Option<(&[f64], &[f64])>) -> Option<(Vec<f64>, f64)> {
     let n = e.cols;
+    let (k, sg) = (j / 2, if j % 2 == 1 { 1.0 } else { -1.0 });
     let mut obj = vec![0.0; n];
-    obj[j / 2] = if j % 2 == 0 { 1.0 } else { -1.0 };
-    crate::solver::lp::lp_point_from(Some(&obj), e, f, &[], x0)
+    obj[k] = -sg;
+    if mode == 0 {
+        return crate::solver::lp::lp_point_from(Some(&obj), e, f, &[], x0).map(|x| (x, 0.0));
+    }
+    let (x, y) = crate::solver::lp::lp_point_dual_from(Some(&obj), e, f, x0)?;
+    let Some((lo, hi)) = outer.filter(|(lo, hi)| lo.iter().chain(hi.iter()).all(|v| v.is_finite())) else { return Some((x, 0.0)) };
+    let outer_g = if sg > 0.0 { hi[k] - x[k] } else { x[k] - lo[k] }.max(0.0);
+    if mode == 2 {
+        return Some((x, outer_g));
+    }
+    // L = -y.f + r.x - sum |r_q| D_q, r = c + E'y, y clamped at 0
+    let mut r = obj.clone();
+    let mut yf = 0.0;
+    for (i, &yi) in y.iter().enumerate() {
+        let yi = yi.max(0.0);
+        if yi == 0.0 {
+            continue;
+        }
+        yf += yi * f[i];
+        for (rq, a) in r.iter_mut().zip(e.row(i)) {
+            *rq += yi * a;
+        }
+    }
+    let mut l = -yf;
+    for q in 0..n {
+        l += r[q] * x[q] - r[q].abs() * (x[q] - lo[q]).max(hi[q] - x[q]).max(0.0);
+    }
+    // sg x'_k <= -L; the gap over the point's own value. A non-finite L (an infinite multiplier times a zero entry gives NaN)
+    // must not reach `max`, which drops a NaN and would return 0: it falls back to the outer bound. The cancellation error of L
+    // is about 1e-16 times sum |y_i f_i| (about 1e-10 absolute at |y| ~ 1e6); the row screen's 1e-7 (1 + |f|) margin absorbs it.
+    let g = if l.is_finite() && x[k].is_finite() { (-l - sg * x[k]).max(0.0).min(outer_g) } else { outer_g };
+    Some((x, g))
+}
+
+/// Measurements for task #118 (feature `box118_diag`): per call of the chain, whether the bound of an objective is beaten by a known
+/// point of the polytope (the other chain points and the centre), by the source of the bound; detail of the calls whose rows contain the targets.
+#[cfg(feature = "box118_diag")]
+pub mod diag {
+    use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+    use std::sync::Mutex;
+    /// rows (unit normal, offset) of the region under study
+    pub static TARGETS: Mutex<Vec<(Vec<f64>, f64)>> = Mutex::new(Vec::new());
+    pub static LOG: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    /// calls, objectives solved by the chain / by the engine, of them refuted (a known point beats the bound by more than 1e-7)
+    pub static CALLS: AtomicU64 = AtomicU64::new(0);
+    pub static CH_N: AtomicU64 = AtomicU64::new(0);
+    pub static CH_REF: AtomicU64 = AtomicU64::new(0);
+    pub static ENG_N: AtomicU64 = AtomicU64::new(0);
+    pub static ENG_REF: AtomicU64 = AtomicU64::new(0);
+    /// calls of `region_bbox_pts` (shared builder): total, returning None, with a refuted engine bound
+    pub static SH_CALLS: AtomicU64 = AtomicU64::new(0);
+    pub static SH_NONE: AtomicU64 = AtomicU64::new(0);
+    pub static SH_REF: AtomicU64 = AtomicU64::new(0);
+
+    /// Audit of the row flags against an exact LP per row (switch `AUDIT`): row p binds when max e_p.x over the other rows exceeds f_p
+    /// (strictly: by more than 1e-7 (1 + |f_p|)). Counters by builder (index 0 chain, 1 shared builder): rows checked, flagged out
+    /// although binding strictly (a genuine row dropped), flagged out within 1e-9 to 1e-7 of binding, kept although it does not bind (within 1e-9).
+    pub static AUDIT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    pub static AUD: [[AtomicU64; 4]; 2] = [[AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)], [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)]];
+    pub fn audit(e: &crate::linalg::Mat, f: &[f64], flags: &[bool], shared: bool) {
+        if !AUDIT.load(Relaxed) {
+            return;
+        }
+        let m = e.rows;
+        let s = shared as usize;
+        for p in 0..m {
+            let others: Vec<usize> = (0..m).filter(|&i| i != p).collect();
+            let eo = e.select_rows(&others);
+            let fo: Vec<f64> = others.iter().map(|&i| f[i]).collect();
+            let neg: Vec<f64> = e.row(p).iter().map(|v| -v).collect();
+            let Some(sol) = crate::solver::lp::solve_lp(Some(&neg), &eo, &fo, &[]) else { continue };
+            let over = -sol.obj - f[p];
+            let scale = 1.0 + f[p].abs();
+            AUD[s][0].fetch_add(1, Relaxed);
+            if !flags[p] && over > 1e-7 * scale {
+                AUD[s][1].fetch_add(1, Relaxed);
+            } else if !flags[p] && over > 1e-9 * scale {
+                AUD[s][2].fetch_add(1, Relaxed);
+            } else if flags[p] && over <= -1e-9 * scale {
+                AUD[s][3].fetch_add(1, Relaxed);
+            }
+        }
+    }
+
+    pub fn contains_targets(e: &crate::linalg::Mat, f: &[f64]) -> usize {
+        let t = TARGETS.lock().unwrap();
+        t.iter()
+            .filter(|(a, fa)| (0..e.rows).any(|i| (f[i] - fa).abs() <= 1e-7 * (1.0 + fa.abs()) && e.row(i).iter().zip(a).all(|(u, v)| (u - v).abs() <= 1e-7)))
+            .count()
+    }
+    pub fn log(s: String) {
+        LOG.lock().unwrap().push(s);
+    }
+    pub fn bump(a: &AtomicU64, by: u64) {
+        a.fetch_add(by, Relaxed);
+    }
+}
+
+#[cfg(feature = "box118_diag")]
+fn diag_call(e: &Mat, f: &[f64], center: &[f64], pts: &[Vec<f64>], gaps: &[f64], src: &[u8], outer: (&[f64], &[f64])) {
+    use diag::*;
+    let n = e.cols;
+    bump(&CALLS, 1);
+    let ntar = contains_targets(e, f);
+    let mut lines = vec![];
+    for j in 0..2 * n {
+        if src[j] == 0 {
+            continue;
+        }
+        let (k, sg) = (j / 2, if j % 2 == 1 { 1.0 } else { -1.0 });
+        let claimed = sg * pts[j][k] + gaps[j];
+        // best sg x_k over the centre and the other points
+        let mut best = sg * center[k];
+        for (i, p) in pts.iter().enumerate() {
+            if i != j && !p.is_empty() {
+                best = best.max(sg * p[k]);
+            }
+        }
+        let refuted = best > claimed + 1e-7;
+        let (cnt, refc) = if src[j] == 1 { (&CH_N, &CH_REF) } else { (&ENG_N, &ENG_REF) };
+        bump(cnt, 1);
+        bump(refc, refuted as u64);
+        if ntar > 0 {
+            let ob = if sg > 0.0 { outer.1[k] } else { -outer.0[k] };
+            lines.push(format!(
+                "  obj {j} ({} x{k}) source {} point {:.9} gap {:.3e} claimed {:.9} outer {:.9} best_other {:.9} refuted_by {:.3e}",
+                if sg > 0.0 { "max" } else { "min" },
+                if src[j] == 1 { "chain" } else { "engine" },
+                sg * pts[j][k],
+                gaps[j],
+                claimed,
+                ob,
+                best,
+                (best - claimed).max(0.0)
+            ));
+        }
+    }
+    if ntar > 0 {
+        log(format!("call rows {} contains {ntar} of the target rows (cut mode {}, engine_cert {}):\n{}", e.rows, box_cut(), engine_cert(), lines.join("\n")));
+    }
 }
 
 /// R = A W (row-major m x n).
@@ -415,6 +693,9 @@ pub fn shared_start(e: &Mat, f: &[f64], pts: &[f64], ea: &[f64], ef: f64) -> Opt
     let n = e.cols;
     let mut best: Option<&[f64]> = None;
     for p in pts.chunks_exact(n) {
+        if p[0].is_nan() {
+            continue; // an objective the box cut left out
+        }
         if (dot(ea, p) - ef).abs() > 1e-9 * (1.0 + ef.abs()) {
             continue;
         }
@@ -434,6 +715,12 @@ pub fn shared_start(e: &Mat, f: &[f64], pts: &[f64], ea: &[f64], ef: f64) -> Opt
 /// gap, and without a finite one the chain is not used and every objective goes to the engine. The returned box is the box of the
 /// 2n points, widened by the certified gap of every objective that the chain solved.
 pub fn box_chain_in(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, outer: Option<(&[f64], &[f64])>, stats: &mut Stats) -> Option<BoxPts> {
+    box_chain_cut(e, f, center, start, outer, None, stats)
+}
+
+/// `box_chain_in` with the box cut: `parent` is the flattened 2n points of the parent's box (NaN for an objective it left out) and
+/// `entry` whether the child was reached across a shared facet. An objective left out has an empty point and the outer bound.
+pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, outer: Option<(&[f64], &[f64])>, parent: Option<(&[f64], bool)>, stats: &mut Stats) -> Option<BoxPts> {
     let n = e.cols;
     let chain = outer.map_or(false, |(lo, hi)| lo.iter().chain(hi).all(|v| v.is_finite()));
     stats.no_outer += (!chain) as u64;
@@ -443,6 +730,26 @@ pub fn box_chain_in(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, o
     order.extend((0..n).rev().map(|k| 2 * k));
     let mut pts: Vec<Vec<f64>> = vec![vec![]; 2 * n];
     let mut gaps = vec![0.0f64; 2 * n];
+    #[cfg(feature = "box118_diag")]
+    let mut src = vec![0u8; 2 * n];
+    let mode = match box_cut() {
+        CUT_DEFAULT => if n >= BOX_CUT_MIN_NT { 3 } else { 0 },
+        m => m,
+    };
+    let need: Option<Vec<bool>> = if chain && mode > 0 {
+        let sel: Option<Option<&[f64]>> = match (mode % 10, parent) {
+            (2, Some((pb, true))) | (3, Some((pb, _))) => Some(Some(pb)),
+            (1, _) => Some(None),
+            _ => None,
+        };
+        sel.map(|est| {
+            let mut known: Vec<&[f64]> = vec![center];
+            known.extend(start);
+            plan(e, f, ob.0, ob.1, &known, est)
+        })
+    } else {
+        None
+    };
     SCR.with(|cell| {
         let sc = &mut *cell.borrow_mut();
         sc.valid = false;
@@ -452,12 +759,20 @@ pub fn box_chain_in(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, o
             }
         }
         for &j in &order {
+            if need.as_ref().map_or(false, |nd| !nd[j]) {
+                stats.skipped += 1;
+                continue;
+            }
             let (k, sg) = (j / 2, if j % 2 == 1 { 1.0 } else { -1.0 });
             let mut done = false;
             if sc.valid {
                 match optimise(e, f, sc, k, sg, ob, &mut stats.steps) {
                     (Some(g), resolved) => {
                         pts[j] = sc.x.clone();
+                        #[cfg(feature = "box118_diag")]
+                        {
+                            src[j] = 1;
+                        }
                         gaps[j] = g;
                         note_gap(g);
                         stats.rebuilt += resolved as u64;
@@ -473,20 +788,29 @@ pub fn box_chain_in(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, o
                 stats.engine_lps += 1;
                 #[cfg(feature = "radius_split")]
                 let _bp_eng = crate::bprof::now();
-                let x = engine_lp(e, f, center, j)?;
+                let (x, g) = engine_bound(e, f, center, j, outer)?;
                 #[cfg(feature = "radius_split")]
                 crate::bprof::add(crate::bprof::BOX_FB, _bp_eng);
                 if chain && !init_state(e, f, &x, sc) {
                     stats.init_failures += 1;
                 }
                 pts[j] = x;
+                gaps[j] = g;
+                #[cfg(feature = "box118_diag")]
+                {
+                    src[j] = 2;
+                }
             }
+        }
+        #[cfg(feature = "box118_diag")]
+        if chain {
+            diag_call(e, f, center, &pts, &gaps, &src, ob);
         }
         let mut lo = vec![0.0; n];
         let mut hi = vec![0.0; n];
         for k in 0..n {
-            lo[k] = pts[2 * k][k] - gaps[2 * k];
-            hi[k] = pts[2 * k + 1][k] + gaps[2 * k + 1];
+            lo[k] = if pts[2 * k].is_empty() { ob.0[k] } else { pts[2 * k][k] - gaps[2 * k] };
+            hi[k] = if pts[2 * k + 1].is_empty() { ob.1[k] } else { pts[2 * k + 1][k] + gaps[2 * k + 1] };
         }
         Some((lo, hi, std::mem::take(&mut pts)))
     })
@@ -499,4 +823,36 @@ pub fn box_chain(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, stat
     let mut hi = vec![f64::INFINITY; n];
     crate::mpqp_utils::propagate_box_pub(e, f, &mut lo, &mut hi, 6);
     box_chain_in(e, f, center, start, Some((&lo, &hi)), stats)
+}
+
+#[cfg(test)]
+mod engine_bound_tests {
+    use super::*;
+
+    /// triangle x, y >= 0, x + y <= 1: in every mode the bound holds, and the multipliers of an exact optimum give a tight one
+    #[test]
+    fn engine_bounds_hold() {
+        let rows = [[-1.0, 0.0], [0.0, -1.0], [1.0, 1.0]];
+        let mut e = Mat::zeros(3, 2);
+        for (i, r) in rows.iter().enumerate() {
+            e.row_mut(i).copy_from_slice(r);
+        }
+        let f = [0.0, 0.0, 1.0];
+        let (lo, hi) = ([0.0, 0.0], [1.0, 1.0]);
+        let c = [0.2, 0.2];
+        for mode in [0, 1, 2] {
+
+            for j in 0..4 {
+                let (k, sg) = (j / 2, if j % 2 == 1 { 1.0 } else { -1.0 });
+                let (x, g) = engine_bound_mode(mode, &e, &f, &c, j, Some((&lo, &hi))).unwrap();
+                let truth = if sg > 0.0 { 1.0 } else { 0.0 };
+                assert!(g >= 0.0, "mode {mode} objective {j}");
+                assert!(sg * x[k] + g >= sg * truth - 1e-12, "mode {mode} objective {j}: bound {} below the optimum {truth}", sg * x[k] + g);
+                if mode == 1 {
+                    assert!(g <= 1e-9, "mode 1, objective {j}: g = {g}");
+                }
+            }
+        }
+
+    }
 }

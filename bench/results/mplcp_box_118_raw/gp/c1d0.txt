@@ -1,0 +1,2 @@
+sample 13660: held by region [16, 19, 21, 22, 24, 26, 29, 31, 32, 34, 37, 38, 41, 43, 44, 45] (45 rows)
+131012 regions, 0 gaps in 20000 samples

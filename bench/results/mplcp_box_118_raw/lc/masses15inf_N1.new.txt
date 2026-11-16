@@ -1,0 +1,2 @@
+masses15inf_N1 regions 81 lex_infeasible 0 feasible_samples 416 overlaps 0 gaps 16 hash 62d1d793046ea517 sets f733d442f83eb9bb facet_rows 14148 solve_s 10.259
+/home/hsuhsing/rpopt/box118/src-new/ppopt_rs/bench/problems_lp_highdim/masses15inf_N1.json regions 0 with overlapping center, 8 with radius < 1e-7

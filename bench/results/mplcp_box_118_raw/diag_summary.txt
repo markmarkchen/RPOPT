@@ -1,0 +1,70 @@
+node a007 load 28.92
+  dropped by the shared builder: region 10 [1, 10] chain row 59 reaches 6.623e0 beyond the row inside the shared region
+  dropped by the shared builder: region 10 [1, 10] chain row 99 reaches 4.214e0 beyond the row inside the shared region
+  dropped by the shared builder: region 10 [1, 10] chain row 143 reaches 4.312e0 beyond the row inside the shared region
+  dropped by the shared builder: region 16 [1, 16] chain row 55 reaches 7.115e0 beyond the row inside the shared region
+  dropped by the shared builder: region 16 [1, 16] chain row 96 reaches 4.321e0 beyond the row inside the shared region
+  dropped by the shared builder: region 16 [1, 16] chain row 141 reaches 4.345e0 beyond the row inside the shared region
+  dropped by the chain: off region 52 [17] row 90 reaches 2.977e1 beyond the row inside the chain's region
+  dropped by the chain: off region 52 [17] row 123 reaches 1.522e1 beyond the row inside the chain's region
+  dropped by the chain: off region 52 [17] row 134 reaches 1.695e1 beyond the row inside the chain's region
+  dropped by the chain: off region 52 [17] row 166 reaches 2.540e1 beyond the row inside the chain's region
+  dropped by the shared builder: region 88 [4, 20] chain row 46 reaches 7.115e0 beyond the row inside the shared region
+  dropped by the shared builder: region 88 [4, 20] chain row 82 reaches 4.321e0 beyond the row inside the shared region
+  dropped by the shared builder: region 88 [4, 20] chain row 126 reaches 4.345e0 beyond the row inside the shared region
+  dropped by the shared builder: region 101 [6, 22] chain row 58 reaches 3.999e0 beyond the row inside the shared region
+  dropped by the shared builder: region 101 [6, 22] chain row 107 reaches 4.322e0 beyond the row inside the shared region
+  dropped by the shared builder: region 101 [6, 22] chain row 139 reaches 4.954e0 beyond the row inside the shared region
+  dropped by the shared builder: region 110 [7, 25] chain row 138 reaches 4.312e0 beyond the row inside the shared region
+  dropped by the shared builder: region 116 [8, 24] chain row 59 reaches 2.131e0 beyond the row inside the shared region
+  dropped by the shared builder: region 116 [8, 24] chain row 60 reaches 3.999e0 beyond the row inside the shared region
+  dropped by the shared builder: region 116 [8, 24] chain row 109 reaches 4.321e0 beyond the row inside the shared region
+  dropped by the shared builder: region 116 [8, 24] chain row 141 reaches 4.954e0 beyond the row inside the shared region
+  dropped by the shared builder: region 122 [9, 23] chain row 64 reaches 3.999e0 beyond the row inside the shared region
+  dropped by the shared builder: region 122 [9, 23] chain row 113 reaches 4.322e0 beyond the row inside the shared region
+  dropped by the shared builder: region 122 [9, 23] chain row 145 reaches 4.954e0 beyond the row inside the shared region
+  dropped by the shared builder: region 145 [14, 20] chain row 47 reaches 6.092e0 beyond the row inside the shared region
+  dropped by the shared builder: region 188 [19, 21] chain row 49 reaches 2.977e1 beyond the row inside the shared region
+  dropped by the shared builder: region 188 [19, 21] chain row 84 reaches 1.522e1 beyond the row inside the shared region
+  dropped by the shared builder: region 188 [19, 21] chain row 95 reaches 1.695e1 beyond the row inside the shared region
+  dropped by the shared builder: region 188 [19, 21] chain row 127 reaches 2.540e1 beyond the row inside the shared region
+  dropped by the shared builder: region 219 [24, 25] chain row 53 reaches 6.623e0 beyond the row inside the shared region
+  dropped by the shared builder: region 219 [24, 25] chain row 94 reaches 4.214e0 beyond the row inside the shared region
+  dropped by the shared builder: region 219 [24, 25] chain row 139 reaches 4.312e0 beyond the row inside the shared region
+  dropped by the shared builder: region 234 [27, 30] chain row 41 reaches 7.115e0 beyond the row inside the shared region
+  dropped by the shared builder: region 234 [27, 30] chain row 78 reaches 4.321e0 beyond the row inside the shared region
+  dropped by the shared builder: region 234 [27, 30] chain row 122 reaches 4.345e0 beyond the row inside the shared region
+  dropped by the shared builder: region 323 [3, 13] chain row 83 reaches 2.977e1 beyond the row inside the shared region
+  dropped by the shared builder: region 323 [3, 13] chain row 118 reaches 1.522e1 beyond the row inside the shared region
+  dropped by the shared builder: region 323 [3, 13] chain row 129 reaches 1.694e1 beyond the row inside the shared region
+  dropped by the shared builder: region 323 [3, 13] chain row 161 reaches 2.540e1 beyond the row inside the shared region
+  dropped by the shared builder: region 358 [6, 32] chain row 42 reaches 7.115e0 beyond the row inside the shared region
+  dropped by the shared builder: region 358 [6, 32] chain row 78 reaches 4.321e0 beyond the row inside the shared region
+  dropped by the shared builder: region 358 [6, 32] chain row 123 reaches 4.345e0 beyond the row inside the shared region
+masses15_N2 cut 0 engine_cert 0 dual_check 0 regions on 411 off 411 compared 411 only_off 0 rows_dropped_by_chain 5 (genuine 4) rows_only_in_chain 41 (genuine rows the shared builder dropped 38)
+chain run: calls 344 chain objectives 18178 refuted 0 engine objectives 2462 refuted 13
+chain run, shared-builder box (region_bbox_pts) calls 1 None 0 refuted bounds 0
+--- shared builder run
+off run: region_bbox_pts calls 412 None 181 refuted bounds 22
+lp_core refactor path (all solves of this process, dual check off): accepted on primal_ok after refactor 29498, of them with a negative multiplier or a nonzero artificial 621, min multiplier -7.292e6, max |artificial| 1.603e-17
+call rows 182 contains 4 of the target rows (cut mode 0, engine_cert 0): ||   obj 58 (min x29) source engine point -4.000000000 gap 0.000e0 claimed -4.000000000 outer 4.000000000 best_other 4.000000000 refuted_by 8.000e0
+call rows 181 contains 4 of the target rows (cut mode 0, engine_cert 0): ||   obj 0 (min x0) source engine point -2.381852298 gap 0.000e0 claimed -2.381852298 outer 4.000000000 best_other -0.144109034 refuted_by 2.238e0
+call rows 180 contains 4 of the target rows (cut mode 0, engine_cert 0): ||   obj 2 (min x1) source engine point 0.642627193 gap 0.000e0 claimed 0.642627193 outer 3.629478500 best_other 0.642630519 refuted_by 3.325e-6
+call rows 181 contains 4 of the target rows (cut mode 0, engine_cert 0): ||   obj 1 (max x0) source engine point 3.160615930 gap 0.000e0 claimed 3.160615930 outer 4.000000000 best_other 3.160707096 refuted_by 9.117e-5
+call rows 181 contains 4 of the target rows (cut mode 0, engine_cert 0): ||   obj 1 (max x0) source engine point 3.160708197 gap 0.000e0 claimed 3.160708197 outer 4.000000000 best_other 3.160708307 refuted_by 1.096e-7
+call rows 180 contains 4 of the target rows (cut mode 0, engine_cert 0): ||   obj 3 (max x1) source engine point 3.982367842 gap 0.000e0 claimed 3.982367842 outer 4.000000000 best_other 3.982369068 refuted_by 1.226e-6
+call rows 181 contains 4 of the target rows (cut mode 0, engine_cert 0): ||   obj 57 (max x28) source engine point -4.000000000 gap 0.000e0 claimed -4.000000000 outer 4.000000000 best_other 4.000000000 refuted_by 8.000e0
+call rows 181 contains 4 of the target rows (cut mode 0, engine_cert 0): ||   obj 1 (max x0) source engine point 3.160664522 gap 0.000e0 claimed 3.160664522 outer 4.000000000 best_other 3.160692054 refuted_by 2.753e-5
+call rows 181 contains 4 of the target rows (cut mode 0, engine_cert 0): ||   obj 49 (max x24) source engine point 3.519938036 gap 0.000e0 claimed 3.519938036 outer 4.000000000 best_other 4.000000000 refuted_by 4.801e-1
+call rows 180 contains 4 of the target rows (cut mode 0, engine_cert 0): ||   obj 1 (max x0) source engine point 1.757444790 gap 0.000e0 claimed 1.757444790 outer 4.000000000 best_other 1.761167309 refuted_by 3.723e-3
+call rows 181 contains 4 of the target rows (cut mode 0, engine_cert 0): ||   obj 33 (max x16) source engine point 0.845058694 gap 0.000e0 claimed 0.845058694 outer 4.000000000 best_other 0.845076064 refuted_by 1.737e-5
+call rows 181 contains 4 of the target rows (cut mode 0, engine_cert 0): ||   obj 24 (min x12) source engine point -4.000000000 gap 0.000e0 claimed -4.000000000 outer 4.000000000 best_other 4.000000000 refuted_by 8.000e0
+call rows 181 contains 4 of the target rows (cut mode 0, engine_cert 0): ||   obj 33 (max x16) source engine point 0.489649237 gap 0.000e0 claimed 0.489649237 outer 4.000000000 best_other 0.489649482 refuted_by 2.443e-7
+node a007 load 28.92
+masses15_N2 cut 0 engine_cert 2 dual_check 0 regions on 411 off 411 compared 411 only_off 0 rows_dropped_by_chain 1 (genuine 0) rows_only_in_chain 0 (genuine rows the shared builder dropped 0)
+node a007 load 28.92
+masses15_N2 cut 0 engine_cert 1 dual_check 0 regions on 411 off 411 compared 411 only_off 0 rows_dropped_by_chain 1 (genuine 0) rows_only_in_chain 0 (genuine rows the shared builder dropped 0)
+node a007 load 28.92
+masses15_N2 cut 0 engine_cert 0 dual_check 1 regions on 411 off 411 compared 411 only_off 0 rows_dropped_by_chain 1 (genuine 0) rows_only_in_chain 0 (genuine rows the shared builder dropped 0)
+node a007 load 28.92
+masses15_N2 cut 0 engine_cert 1 dual_check 1 regions on 411 off 411 compared 411 only_off 0 rows_dropped_by_chain 1 (genuine 0) rows_only_in_chain 0 (genuine rows the shared builder dropped 0)

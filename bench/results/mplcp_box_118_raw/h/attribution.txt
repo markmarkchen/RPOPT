@@ -1,0 +1,12 @@
+masses3_N7.c0d0: masses3_N7 mplcp regions 38352 facet_rows 537678 hash bf0b3bf3516d5f88 sets 3d60faa40ffc171e
+masses3_N7.c0d1: masses3_N7 mplcp regions 38351 facet_rows 537661 hash 61f2ab79f69a3e34 sets 3f64f7bb457ecd98
+masses3_N7.c1d0: masses3_N7 mplcp regions 38352 facet_rows 537678 hash bf0b3bf3516d5f88 sets 3d60faa40ffc171e
+masses4_N4.c0d0: masses4_N4 mplcp regions 16342 facet_rows 379367 hash b2c34166e7276137 sets b8aa349216d6fc7b
+masses4_N4.c0d1: masses4_N4 mplcp regions 16340 facet_rows 379330 hash 073cdb07cc987342 sets b73a4f7c32554fe0
+masses4_N4.c1d0: masses4_N4 mplcp regions 16342 facet_rows 379368 hash 95792822d8240121 sets b8aa349216d6fc7b
+masses5_N3.c0d0: masses5_N3 mplcp regions 5273 facet_rows 203284 hash 2b47d5252e496bdf sets 9f45e6416f7f2080
+masses5_N3.c0d1: masses5_N3 mplcp regions 5273 facet_rows 203284 hash 2b47d5252e496bdf sets 9f45e6416f7f2080
+masses5_N3.c1d0: masses5_N3 mplcp regions 5273 facet_rows 203284 hash 2b47d5252e496bdf sets 9f45e6416f7f2080
+masses5_N4.c0d0: masses5_N4 mplcp regions 44263 facet_rows 1514537 hash 58740b525087c5fa sets f6d606566a12bd94
+masses5_N4.c0d1: masses5_N4 mplcp regions 44263 facet_rows 1514537 hash 58740b525087c5fa sets f6d606566a12bd94
+masses5_N4.c1d0: masses5_N4 mplcp regions 44263 facet_rows 1514538 hash 466817bb3430170c sets f6d606566a12bd94

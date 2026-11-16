@@ -1,0 +1,5 @@
+masses15inf_N1 mplp_lex 4 newd0 81 8132.430 3 a011 45.41 311de9dc
+masses15inf_N1 mplp_lex 4 newc0 81 7967.057 3 a011 45.41 311de9dc
+masses15inf_N1 mplp_lex 4 base 81 8320.682 3 a011 45.41 e7a36940
+masses15inf_N1 mplp_lex 4 new 81 7924.028 3 a011 45.41 311de9dc
+masses15inf_N1 mplp_lex 4 baseb 81 8204.563 3 a011 45.41 e7a36940

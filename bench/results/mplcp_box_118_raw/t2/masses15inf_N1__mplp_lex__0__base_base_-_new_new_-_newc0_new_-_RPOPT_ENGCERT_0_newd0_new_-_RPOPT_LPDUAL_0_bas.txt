@@ -1,0 +1,5 @@
+masses15inf_N1 mplp_lex 0 newc0 81 7974.487 3 a002 58.97 311de9dc
+masses15inf_N1 mplp_lex 0 newd0 81 8171.589 3 a002 58.97 311de9dc
+masses15inf_N1 mplp_lex 0 baseb 81 8273.183 3 a002 58.97 e7a36940
+masses15inf_N1 mplp_lex 0 new 81 7916.566 3 a002 58.97 311de9dc
+masses15inf_N1 mplp_lex 0 base 81 8231.124 3 a002 58.97 e7a36940

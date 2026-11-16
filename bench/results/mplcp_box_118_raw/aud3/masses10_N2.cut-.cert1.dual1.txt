@@ -1,0 +1,2 @@
+exact LP-per-row audit [rows checked, flagged out although binding by over 1e-7, flagged out within 1e-9..1e-7 of binding, kept although not binding]: chain builder [47325, 0, 0, 4] (chain run only [47325, 0, 0, 4]), shared builder [47563, 0, 0, 4]
+masses10_N2 cut 4294967295 engine_cert 1 dual_check 1 regions on 405 off 405 compared 405 only_off 0 rows_dropped_by_chain 0 (genuine 0) rows_only_in_chain 0 (genuine rows the shared builder dropped 0)

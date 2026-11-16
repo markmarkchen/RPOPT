@@ -1,0 +1,3 @@
+masses15inf_N1 mplp_lex 0 fin 81 8221.877 3 a043 51.37 49372f31
+masses15inf_N1 mplp_lex 0 baseb 81 8173.697 3 a043 51.37 e7a36940
+masses15inf_N1 mplp_lex 0 base 81 8288.157 3 a043 51.37 e7a36940

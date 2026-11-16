@@ -1,0 +1,3 @@
+randlp_t16_x4_m30_s0 mplp_lex 4 fin 365 274.024 3 a042 95.91 49372f31
+randlp_t16_x4_m30_s0 mplp_lex 4 base 365 269.468 3 a042 95.91 e7a36940
+randlp_t16_x4_m30_s0 mplp_lex 4 baseb 365 274.843 3 a042 95.91 e7a36940

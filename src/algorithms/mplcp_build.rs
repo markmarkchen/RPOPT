@@ -553,13 +553,13 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             let _tbox = crate::census_diag::t0();
             #[cfg(feature = "radius_split")]
             let (_bp_bx, _bp_bxlp) = (crate::bprof::now(), crate::bprof::lp_mark());
-            let r = crate::boxlp::box_chain_in(&el, &fl, &center, start.as_deref(), Some((&blo, &bhi)), &mut st);
+            let r = crate::boxlp::box_chain_cut(&el, &fl, &center, start.as_deref(), Some((&blo, &bhi)), parent_box.map(|pb| (pb, entry.is_some())), &mut st);
             #[cfg(feature = "radius_split")]
             {
                 _bp_box_ns = crate::bprof::add(crate::bprof::BOX, _bp_bx);
                 _bp_box_lp = crate::bprof::lp_delta(_bp_bxlp);
                 crate::bprof::add_lp_n(crate::bprof::BOX, _bp_box_lp);
-                crate::bprof::cnt(crate::bprof::C_BOX_OBJ, 2 * nt as u64);
+                crate::bprof::cnt(crate::bprof::C_BOX_OBJ, 2 * nt as u64 - st.skipped);
                 crate::bprof::cnt(crate::bprof::C_BOX_ENG, st.engine_lps);
                 crate::bprof::cnt(crate::bprof::C_BOX_FB, st.fallbacks);
                 crate::bprof::cnt(crate::bprof::C_BOX_INIT, st.init_failures);
@@ -567,8 +567,13 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             #[cfg(feature = "lp_census")]
             crate::census_diag::lap(crate::census_diag::s::PF_BOX_NS, _tbox);
             guard.note(&st, nt);
+            #[cfg(feature = "radius_split")]
+            if let Some(bb) = &r {
+                crate::boxdiag::analyze(&el, &fl, &blo, &bhi, bb, parent_box, entry.is_some(), start.is_some(), &st, e.rows);
+            }
             if let Some((_, _, pts)) = &r {
-                boxflat = Some(pts.iter().flat_map(|p| p.iter().copied()).collect());
+                // an objective the box cut left out has no point: NaN keeps the place of the others
+                boxflat = Some(pts.iter().flat_map(|p| if p.is_empty() { vec![f64::NAN; nt] } else { p.clone() }).collect());
             }
             r
         };
@@ -584,7 +589,7 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
                 if reject_by(a, fp, lo, hi) {
                     return false;
                 }
-                if pts.iter().any(|v| (crate::linalg::dot(a, v) - fp).abs() <= tol) {
+                if pts.iter().any(|v| !v.is_empty() && (crate::linalg::dot(a, v) - fp).abs() <= tol) {
                     return true;
                 }
             }
@@ -592,8 +597,12 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             let q: Vec<f64> = center.iter().zip(a).map(|(ci, ai)| ci + sft * ai).collect();
             let inside = (0..el.rows).all(|i| i == lp_ || crate::linalg::dot(el.row(i), &q) <= fl[i] + 1e-9 * (1.0 + fl[i].abs()));
             if inside && (crate::linalg::dot(a, &q) - fp).abs() <= tol {
+                #[cfg(feature = "radius_split")]
+                crate::boxdiag::bump(crate::boxdiag::PROJ_ROWS, 1);
                 return true;
             }
+            #[cfg(feature = "radius_split")]
+            crate::boxdiag::bump(crate::boxdiag::LP_ROWS, 1);
             crate::solver::lp::lp_row_binds(&el, &fl, lp_, &center)
         };
         #[cfg(feature = "lp_census")]
@@ -603,6 +612,8 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
         crate::census_diag::lap(crate::census_diag::s::PF_PERROW_NS, _trow);
         fl_out
     };
+    #[cfg(feature = "box118_diag")]
+    crate::boxlp::diag::audit(&e, &f, &flags, false);
     #[cfg(feature = "radius_split")]
     {
         // rows phase = the whole redundancy step less the box chain

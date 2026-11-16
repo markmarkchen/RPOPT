@@ -25,7 +25,9 @@
 
 use crate::linalg::{dot, Mat};
 use super::lp_core::{set_status, solve, Want};
-pub use super::lp_core::{last_status, LpStatus};
+pub use super::lp_core::{last_status, dual_check_mode, set_dual_check, set_dual_check_mode, LpStatus};
+#[cfg(feature = "box118_diag")]
+pub use super::lp_core::diag as core_diag;
 use super::lp_small::Verdict;
 
 #[derive(Clone, Debug)]
@@ -216,6 +218,14 @@ pub fn lp_point_from(c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize], x0: &[
     LP_CALLS.add(1);
     capture::hook(capture::Call::PointFrom, c, a, b, eq, Some(x0));
     crate::census_call!(Lp, { super::lp_core::solve_from(c, a, b, eq, Some(x0), Want::Point).map(|c| c.x) })
+}
+
+/// `lp_point_from` that also returns the multiplier of every row (>= 0 for the inequalities; c + A'y = 0 at the optimum up to the solver's
+/// tolerance), for a certified bound on the optimum (`boxlp::engine_bound`).
+pub fn lp_point_dual_from(c: Option<&[f64]>, a: &Mat, b: &[f64], x0: &[f64]) -> Option<(Vec<f64>, Vec<f64>)> {
+    LP_CALLS.add(1);
+    capture::hook(capture::Call::PointFrom, c, a, b, &[], Some(x0));
+    crate::census_call!(Lp, { super::lp_core::solve_from(c, a, b, &[], Some(x0), Want::Full).map(|c| (c.x, c.dual)) })
 }
 
 /// Optimal point only (no duals, slacks or active set).

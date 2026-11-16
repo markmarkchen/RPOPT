@@ -1,0 +1,3 @@
+randlp_t14_x5_m50_s0 mplp_lex 0 fin 745 686.848 3 a044 112.86 49372f31
+randlp_t14_x5_m50_s0 mplp_lex 0 base 745 705.657 3 a044 112.86 e7a36940
+randlp_t14_x5_m50_s0 mplp_lex 0 baseb 745 690.169 3 a044 112.86 e7a36940

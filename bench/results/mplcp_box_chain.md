@@ -12,6 +12,11 @@ Above 5 parameters `mplcp_build::build_region` no longer calls the shared `gen_c
 * a fallback guard switches the chain off for the rest of the solve when, after 100 regions, more than 20% of the objectives fell back (it switches off on masses5_N3 after about 2,500 of 3,500 regions; no other problem below);
 * `mplcp::set_box_chain(false)` or `RPOPT_BOXCHAIN=0` (in `region_hash`, `lexcheck`) restores the shared builder; the shared builder is unchanged.
 
+> Note (box-118, 2026-11-16): the shared builder used as the reference here was not exact. Its bounding-box LPs took the engine's point as the
+> bound without a certificate (the engine verifies feasibility, not optimality), and its per-row Farkas test accepts rays with a 1e-9 slack;
+> an exact LP-per-row audit found 41 genuine rows dropped by it on masses15_N2. Since box-118 the box bounds are certified
+> (`boxlp::engine_bound`); see `bench/results/mplcp_box_118.md`.
+
 The box only screens rows (reject by the exact box, keep by an optimal vertex); the projection test and the per-row LPs are exact, so a different optimal vertex at a tie changes which stage decides a row, not the verdict, except for rows that touch the region only through a degenerate vertex.
 
 ## Gate (lexcheck: one solve gives regions, lexico-infeasible count, 1000 coverage samples, row hash, active-set hash, facet rows)

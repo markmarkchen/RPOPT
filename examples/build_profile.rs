@@ -18,6 +18,10 @@ fn arr(v: &[u64]) -> String {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    // RPOPT_BOXCUT=<mode>: box cut of the mplcp LP-path builder (default 0 = off; see boxlp::set_box_cut)
+    if let Some(m) = std::env::var("RPOPT_BOXCUT").ok().and_then(|v| v.parse().ok()) {
+        rpopt::boxlp::set_box_cut(m);
+    }
     let alg = MpqpAlgorithm::from_name(&args[1]).expect("algorithm");
     let reps: usize = args[2].parse().unwrap();
     let f = &args[3];
@@ -25,6 +29,7 @@ fn main() {
     let mut runs: Vec<(f64, String)> = vec![];
     for _ in 0..reps {
         bprof::reset();
+        rpopt::boxdiag::reset();
         let lp0 = rpopt::solver::lp::LP_CALLS.load();
         let t = Instant::now();
         let s = solve_mpqp(&p, alg);
@@ -36,6 +41,7 @@ fn main() {
             out += &format!(",\"o{o}\":{{\"n\":{n},\"total_ns\":{tot},\"ns\":[{}],\"lp\":[{}],\"ct\":[{}]}}", arr(&ns), arr(&lp), arr(&ct));
         }
         out += &format!(",\"x\":[{}]", arr(&bprof::xget()));
+        out += &format!(",\"bd\":[{}]", arr(&rpopt::boxdiag::get()));
         let (sn, sns) = bprof::sget();
         out += &format!(",\"sc_n\":[{}],\"sc_ns\":[{}],\"ov_ns\":[{}]", arr(&sn), arr(&sns), arr(&bprof::ovget()));
         let r1: Vec<String> = bprof::r1get().iter().map(|r| format!("[{}]", arr(r))).collect();
