@@ -22,12 +22,12 @@ fn main() {
     if let Some(m) = std::env::var("RPOPT_BOXCUT").ok().and_then(|v| v.parse().ok()) {
         rpopt::boxlp::set_box_cut(m);
     }
-    // RPOPT_ENGCERT=<0|1|2>: bound of an engine-solved objective (boxlp::set_engine_cert); RPOPT_LPDUAL=0: lp_core exit without the dual-basis check
+    // RPOPT_ENGCERT=<0|1|2>: bound of an engine-solved objective (boxlp::set_engine_cert); RPOPT_LPDUAL=<0|1|2>: lp_core exit check (solver::lp::set_dual_check_mode)
     if let Some(m) = std::env::var("RPOPT_ENGCERT").ok().and_then(|v| v.parse().ok()) {
         rpopt::boxlp::set_engine_cert(m);
     }
-    if std::env::var("RPOPT_LPDUAL").map_or(false, |v| v == "0") {
-        rpopt::solver::lp::set_dual_check(false);
+    if let Some(m) = std::env::var("RPOPT_LPDUAL").ok().and_then(|v| v.parse().ok()) {
+        rpopt::solver::lp::set_dual_check_mode(m);
     }
     for f in &args[1..] {
         let p = Arc::new(MpProgram::from_json_file(std::path::Path::new(f)).unwrap());

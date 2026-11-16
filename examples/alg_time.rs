@@ -17,8 +17,8 @@ fn main() {
     if let Some(m) = std::env::var("RPOPT_ENGCERT").ok().and_then(|v| v.parse().ok()) {
         rpopt::boxlp::set_engine_cert(m);
     }
-    if std::env::var("RPOPT_LPDUAL").map_or(false, |v| v == "0") {
-        rpopt::solver::lp::set_dual_check(false);
+    if let Some(m) = std::env::var("RPOPT_LPDUAL").ok().and_then(|v| v.parse().ok()) {
+        rpopt::solver::lp::set_dual_check_mode(m);
     }
     let alg = MpqpAlgorithm::from_name(&args[1]).expect("algorithm");
     let reps: usize = args[2].parse().unwrap();

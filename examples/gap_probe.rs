@@ -16,8 +16,8 @@ fn main() {
     if let Some(m) = std::env::var("RPOPT_ENGCERT").ok().and_then(|v| v.parse().ok()) {
         rpopt::boxlp::set_engine_cert(m);
     }
-    if std::env::var("RPOPT_LPDUAL").map_or(false, |v| v == "0") {
-        rpopt::solver::lp::set_dual_check(false);
+    if let Some(m) = std::env::var("RPOPT_LPDUAL").ok().and_then(|v| v.parse().ok()) {
+        rpopt::solver::lp::set_dual_check_mode(m);
     }
     let prog = Arc::new(MpProgram::from_json_file(std::path::Path::new(&a[2])).unwrap());
     let sol = solve_mpqp(&prog, alg);

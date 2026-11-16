@@ -1,6 +1,6 @@
 //! Task #118: why does the box chain (cut off) drop genuine rows of masses15_N2? One configuration per process:
 //!
-//!   RPOPT_BOXCUT=0 RPOPT_ENGCERT=<0|1|2> RPOPT_LPDUAL=<0|1> [DETAIL=1] box118_diag <problem.json>
+//!   RPOPT_BOXCUT=0 RPOPT_ENGCERT=<0|1|2> RPOPT_LPDUAL=<0|1|2> [DETAIL=1] box118_diag <problem.json>
 //!
 //! Solves with the chain and with the shared builder, lists the rows only the shared builder kept and whether they cut the chain's region
 //! (dropped genuine rows), and the rows only the chain kept and whether they cut the shared builder's region (the shared builder dropped
@@ -50,7 +50,7 @@ fn main() {
         rpopt::boxlp::set_box_cut(m);
     }
     rpopt::boxlp::set_engine_cert(env("RPOPT_ENGCERT").unwrap_or(1));
-    rpopt::solver::lp::set_dual_check(env("RPOPT_LPDUAL").unwrap_or(1) != 0);
+    rpopt::solver::lp::set_dual_check_mode(env("RPOPT_LPDUAL").unwrap_or(1) as u8);
     let detail = env("DETAIL").unwrap_or(0) == 1;
     let f = &args[1];
     let p = Arc::new(MpProgram::from_json_file(std::path::Path::new(f)).unwrap());

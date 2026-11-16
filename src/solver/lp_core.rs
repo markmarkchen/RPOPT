@@ -71,14 +71,21 @@ pub(crate) fn bland_after(n: usize, m: usize) -> usize {
 const REFACTOR_ROUNDS: usize = 4;
 
 /// Optimality exit check of the dense path (task #118): an optimum is accepted only when the basis of the dual tableau is feasible too, that is
-/// every multiplier (right-hand side of a structural row) is >= 0 and every basic artificial is 0. `primal_ok` alone checks the primal point,
-/// and a tableau rebuilt from a drifted basis can pass it while a multiplier is negative: a feasible point that is not optimal (a bound too
-/// tight). With the check on, a rebuilt tableau goes back to `iterate` before it can be accepted. `set_dual_check(false)` restores the old
-/// exit (a rebuilt tableau accepted on `primal_ok` alone).
-static DUAL_CHECK: AtomicBool = AtomicBool::new(true);
+/// every multiplier (right-hand side of a structural row) is >= -tol and every basic artificial is within tol of 0. `primal_ok` alone checks the
+/// primal point, and a tableau rebuilt from a drifted basis (`refactor`) can pass it while a multiplier is negative: a feasible point that is not
+/// optimal (a bound too tight). Modes: 0 the old exit (a rebuilt tableau accepted on `primal_ok` alone); 1 (default) a rebuilt tableau must pass
+/// the multiplier check, and goes back to `iterate` when it fails, while a tableau that passes `primal_ok` at the first exit is accepted as before;
+/// 2 the multiplier check at every exit. Mode 2 was measured to change the region sets (`bench/results/mplcp_box_118.md`: a region of
+/// `masses7one_N1` lost by `mplp_lex`), so it is a switch and not the default.
+static DUAL_CHECK: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(1);
 
+pub fn set_dual_check_mode(mode: u8) {
+    DUAL_CHECK.store(mode, Ordering::Relaxed);
+}
+
+/// `true` = mode 1, `false` = mode 0.
 pub fn set_dual_check(on: bool) {
-    DUAL_CHECK.store(on, Ordering::Relaxed);
+    set_dual_check_mode(on as u8);
 }
 
 /// Measurements of the refactor path (feature `box118_diag`, check off): acceptances on `primal_ok` after a refactor, those with a negative
@@ -712,6 +719,7 @@ fn solve_in(s: &mut Scratch, c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize]
     }
 
     let mut verified = false;
+    let mut refactored = false;
     for round in 0..REFACTOR_ROUNDS {
         match tab.iterate(n, inv2, max_iter, true) {
             Outcome::IterLimit => {
@@ -729,17 +737,19 @@ fn solve_in(s: &mut Scratch, c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize]
                 }
             }
             Outcome::Optimal => {
-                let dual_check = DUAL_CHECK.load(Ordering::Relaxed);
+                let mode = DUAL_CHECK.load(Ordering::Relaxed);
                 let (mn, art) = tab.basis_extremes();
                 let tol = 1e-8 * (c_scale + (0..n).map(|r| tab.at(r, rhs).abs()).fold(0.0, f64::max));
-                if data.primal_ok(&tab, x) && (!dual_check || (!(mn < -tol) && art <= tol)) {
+                let check = mode == 2 || (mode == 1 && refactored);
+                if data.primal_ok(&tab, x) && (!check || (!(mn < -tol) && art <= tol)) {
                     verified = true;
                     break;
                 }
                 if !data.refactor(&mut tab) {
                     break;
                 }
-                if !dual_check && data.primal_ok(&tab, x) {
+                refactored = true;
+                if mode == 0 && data.primal_ok(&tab, x) {
                     #[cfg(feature = "box118_diag")]
                     {
                         let (mn, art) = tab.basis_extremes();
@@ -748,7 +758,7 @@ fn solve_in(s: &mut Scratch, c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize]
                     verified = true;
                     break;
                 }
-                // with the check on, the rebuilt tableau goes back to `iterate` and is looked at again in the next round
+                // modes 1 and 2: the rebuilt tableau goes back to `iterate` and is looked at again in the next round
             }
         }
     }
