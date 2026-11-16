@@ -33,6 +33,10 @@ pub use probe::margin_probe;
 #[path = "mplcp_build.rs"]
 mod build;
 
+#[path = "mplcp_decide.rs"]
+mod decide;
+pub use decide::{audit_counts as layer1_audit_counts, decision_counts as layer1_decision_counts, error_stats as layer1_error_stats, layer1, reset_counts as layer1_reset_counts, set_layer1, set_layer1_audit, set_layer1_params};
+
 #[cfg(feature = "mplcp_trace")]
 #[path = "mplcp_trace.rs"]
 pub mod trace;
