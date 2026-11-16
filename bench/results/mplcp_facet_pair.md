@@ -79,3 +79,7 @@ The ceiling from the diagnosis (22% and 37% of the solve at fraction 1) is met o
 ## Runs
 
 Sources `git archive` of 67ee914 and of the branch, extracted with `tar -x -m`; build jobs `fp_build` (singleton), `CARGO_TARGET_DIR=/scratch/negishi/hsuhsing/facetpair/target` (deleted at the end); outputs in `/scratch/negishi/hsuhsing/facetpair/`. Scripts: `bench/facetpair/`. The 157-problem manifest is the one of `rejectfix/man157.txt`, the 20 and 30 parameter set is `boxcut/hd.txt` (last four lines). Binaries for the sets and counters were built before the fraction default moved to 0.1 and ran it explicitly through `FACET_PAIR_FRAC=0.1`; the final commit's own binaries ran the timings and the tests.
+
+## Rerun on the merged tree (facet-pair-fix, main ed5a1e9 merged, default on at 0.1)
+
+Gate profile, serial 1-CPU tasks, baseline = the same binary with `FACET_PAIR=0`. Sets: 161 of 161 identical (157 problems plus the 20 and 30 parameter set). Row- and theta-scaled walk variants: 49 of 50 identical; `masses5_N3` `theta:1e3` loses [18,37,51] (bound 0, cold LP radius 2.987e-8, row violation 9.572e-7). Check mode (`FACET_PAIR=2`) gives sets identical to mode 0 on all 50. Counter 5 over the 50 variants: 49, all in `masses5_N3` `theta:1e3` (`fix_variants_counters.txt`). Tests `mplcp_facet_pair`, `mplcp_undecided`, `mplcp_certificate`, `mplcp_rows`, `mplcp_tableau_law`, `lp_status`: all pass. No re-timing.
