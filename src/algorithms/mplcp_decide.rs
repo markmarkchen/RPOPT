@@ -199,8 +199,19 @@ static NANOS: [AtomicU64; 9] = [ZERO; 9];
 static AUDIT_N: [AtomicU64; 4] = [ZERO; 4];
 const ERR_BUCKETS: usize = 18;
 static ERR_HIST: [AtomicU64; ERR_BUCKETS] = [ZERO; ERR_BUCKETS];
+static NONFINITE: AtomicU64 = AtomicU64::new(0);
 static ERR_N: AtomicU64 = AtomicU64::new(0);
 static ERR_NS: AtomicU64 = AtomicU64::new(0);
+
+/// A usable input: finite and either zero or normal (a subnormal is rounding debris, not a value).
+fn usable(x: f64) -> bool {
+    x.is_finite() && (x == 0.0 || x.is_normal())
+}
+
+/// Decisions refused because an input was NaN, infinite or subnormal (each went to the rows or to the caller as undecided).
+pub fn nonfinite_count() -> u64 {
+    NONFINITE.load(Relaxed)
+}
 
 fn note(kind: Kind, path: Path, ns: u64) {
     let i = kind as usize * 3 + path as usize;
@@ -236,6 +247,7 @@ pub fn reset_counts() {
         a.store(0, Relaxed);
     }
     ERR_N.store(0, Relaxed);
+    NONFINITE.store(0, Relaxed);
     ERR_NS.store(0, Relaxed);
 }
 
@@ -285,6 +297,8 @@ pub(crate) fn dependency(p: &Plcp, tab: &Tab, c: usize, kk: usize, err: f64) -> 
 pub(crate) fn dependency_m(p: &Plcp, tab: &Tab, c: usize, kk: usize, m: f64, err: f64) -> Dep {
     let n = p.n;
     let var = tab.row_var[c];
+    // a non-finite or subnormal measure decides nothing: it goes to the rows like a value inside the band
+    let m = if usable(m) { m } else { NONFINITE.fetch_add(1, Relaxed); 0.0 };
     let none = |class, path, rho| Dep { class, path, rho, rows: vec![], mult: vec![] };
     if clears(m, err) {
         note(Kind::PivotZero, Path::Tableau, 0);
@@ -344,6 +358,11 @@ pub(crate) fn dependency_m(p: &Plcp, tab: &Tab, c: usize, kk: usize, m: f64, err
 /// Case 1, a walk entry): `Some(sign)` when `measure` clears the error, `None` when the entry is within the error of zero and the caller must not
 /// act on it (the facet goes to the rank-1 gate or the walk). Counted as `entry_trust`.
 pub(crate) fn entry_sign(value: f64, measure: f64, err: f64) -> Option<Sign> {
+    if !usable(value) || !usable(measure) {
+        NONFINITE.fetch_add(1, Relaxed);
+        note(Kind::EntryTrust, Path::Undecided, 0);
+        return None;
+    }
     if clears(measure, err) {
         note(Kind::EntryTrust, Path::Tableau, 0);
         Some(if value > 0.0 { Sign::Pos } else { Sign::Neg })
@@ -506,6 +525,11 @@ mod tests {
         assert_eq!(entry_sign(0.5, 0.5, 1e-9), Some(Sign::Pos));
         assert_eq!(entry_sign(-0.5, 0.5, 1e-9), Some(Sign::Neg));
         assert_eq!(entry_sign(1e-9, 1e-9, 1e-9), None);
+        let before = nonfinite_count();
+        assert_eq!(entry_sign(f64::NAN, 0.5, 0.0), None);
+        assert_eq!(entry_sign(0.5, f64::INFINITY, 0.0), None);
+        assert_eq!(entry_sign(1e-310, 0.5, 0.0), None);
+        assert_eq!(nonfinite_count(), before + 3);
     }
 
     /// Cost of the error estimate against one pivot (run with `--ignored --nocapture` in a release build on a compute node).
