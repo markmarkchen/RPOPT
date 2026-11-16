@@ -1774,7 +1774,7 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     // Row c: zero on every nonbasic z column, and mu_j on the nonbasic w_j column of every active row j.
     // (layer 1: a pivot decided zero from the rows does not need the check, review S2 of mplcp-r3-v3)
     for (col, &cv) in tab.col_var.iter().enumerate().take(n) {
-        if l1_dep.is_none() && cv >= n && cv < 2 * n {
+        if (l1_dep.is_none() || decide::part(3)) && cv >= n && cv < 2 * n {
             // after a structural zero was decided from the original rows the entries of row c on the z columns are rounding of the tableau (up to
             // 1e-6 on masses4_N5), not a different structure
             #[cfg(feature = "lp_census")]
