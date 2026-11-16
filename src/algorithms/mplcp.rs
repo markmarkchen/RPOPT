@@ -5435,12 +5435,21 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
                 INDEX_STATS[4].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             }
         }
-        let (tab, cands) = match crate::census_timed!(MplcpTabNanos, tab.resolve(plcp, cur, &live_parents)) {
+        #[cfg(feature = "radius_split")]
+        let _rs_tab = std::time::Instant::now();
+        let _rs_res = crate::census_timed!(MplcpTabNanos, tab.resolve(plcp, cur, &live_parents));
+        #[cfg(feature = "radius_split")]
+        radius_split::add_tab(_rs_tab.elapsed().as_nanos() as u64);
+        let (tab, cands) = match _rs_res {
             Some(tab) => {
                 let cx = CertCtx::new(cmode, verts.as_deref(), &known, &regions, plcp.nt, wave_limit);
                 #[cfg(feature = "lp_census")]
                 let (_snap0, _tnb) = (crate::census_diag::reg_snap(), std::time::Instant::now());
+                #[cfg(feature = "radius_split")]
+                let _rs_t = std::time::Instant::now();
                 let cands = crate::census_timed!(MplcpNbrNanos, expand_candidates(plcp, cur, center.as_ref(), &tab, depth, entry.as_ref(), cx.as_ref(), seen_arg(&seen), program, &mut ws));
+                #[cfg(feature = "radius_split")]
+                radius_split::add(0, cur.cheb_radius, _rs_t.elapsed().as_nanos() as u64);
                 #[cfg(feature = "lp_census")]
                 {
                     let nb_ns = _tnb.elapsed().as_nanos() as f64;
@@ -5499,6 +5508,8 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
             let was_undecided = undecided.contains_key(&c.aset);
             let t_bc = std::time::Instant::now();
             let mut built = crate::census_timed!(MplcpBuildNanos, build_cand(program, plcp, &tab, &c, cert_active(cmode, plcp.nt), parent_box.as_deref(), &guard));
+            #[cfg(feature = "radius_split")]
+            radius_split::add(1, built.as_ref().ok().and_then(|x| x.0.cheb_radius), t_bc.elapsed().as_nanos() as u64);
             {
                 let ns = t_bc.elapsed().as_nanos() as u64;
                 ALL_N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -6399,5 +6410,43 @@ mod tests {
         assert!(lex_nonneg_rel(&[-1e-12, 1.0]));
         assert!(!lex_nonneg_rel(&[0.0, -1.0, 5.0]));
         assert!(lex_nonneg_rel(&[0.0, 0.0]));
+    }
+}
+
+/// Low-overhead phase split by region radius (feature `radius_split`, off in the release timing build): two clock reads per
+/// neighbour search and per build attempt. Kinds: 0 search (radius of the searched region), 1 build (radius of the built region;
+/// a refused build, or a region without a radius, goes to the last bucket).
+#[cfg(feature = "radius_split")]
+pub mod radius_split {
+    use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+    #[allow(clippy::declare_interior_mutable_const)]
+    const Z: AtomicU64 = AtomicU64::new(0);
+    // [kind][bucket: 0 below 1e-6, 1 at 1e-6 and above, 2 none or refused] -> (count, nanos)
+    static N: [[AtomicU64; 3]; 2] = [[Z; 3], [Z; 3]];
+    static NS: [[AtomicU64; 3]; 2] = [[Z; 3], [Z; 3]];
+    static TAB_NS: AtomicU64 = Z;
+    pub fn add(kind: usize, r: Option<f64>, ns: u64) {
+        let b = match r {
+            Some(r) if r < 1e-6 => 0,
+            Some(_) => 1,
+            None => 2,
+        };
+        N[kind][b].fetch_add(1, Relaxed);
+        NS[kind][b].fetch_add(ns, Relaxed);
+    }
+    pub fn add_tab(ns: u64) {
+        TAB_NS.fetch_add(ns, Relaxed);
+    }
+    /// (counts, nanos) per kind and bucket, and the tableau-resolve nanos
+    pub fn get() -> ([[u64; 3]; 2], [[u64; 3]; 2], u64) {
+        let mut n = [[0; 3]; 2];
+        let mut t = [[0; 3]; 2];
+        for k in 0..2 {
+            for b in 0..3 {
+                n[k][b] = N[k][b].load(Relaxed);
+                t[k][b] = NS[k][b].load(Relaxed);
+            }
+        }
+        (n, t, TAB_NS.load(Relaxed))
     }
 }

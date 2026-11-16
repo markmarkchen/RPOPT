@@ -22,6 +22,8 @@ lp_census = []
 # by the merge gate and run before every push (`ci_build.sh <tag> full` on Negishi, or `--features slow_tests`).
 slow_tests = []
 mplcp_trace = []
+# Low-overhead phase split of mplcp by region radius (examples/profile_split.rs); off in the release timing build.
+radius_split = []
 
 [[example]]
 name = "mplcp_trace"
