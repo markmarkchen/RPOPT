@@ -25,7 +25,7 @@
 
 use crate::linalg::{dot, Mat};
 use super::lp_core::{set_status, solve, Want};
-pub use super::lp_core::{last_status, dual_check_mode, set_dual_check, set_dual_check_mode, farkas_mode, set_farkas_mode, rev_dual_counts, set_rev_dual_check, undecided_count, farkas_box, FarkasBox, LpStatus, FARKAS_REFUSED};
+pub use super::lp_core::{last_status, dual_check_mode, set_dual_check, set_dual_check_mode, farkas_mode, set_farkas_mode, rev_dual_counts, set_rev_dual_check, undecided_count, farkas_box, FarkasBox, LpStatus, FARKAS_REFUSED, FARKAS_ACCEPTED, FARKAS_ASSUMED, FARKAS_TIGHT};
 #[cfg(feature = "box118_diag")]
 pub use super::lp_core::fdiag as farkas_diag;
 #[cfg(feature = "box118_diag")]

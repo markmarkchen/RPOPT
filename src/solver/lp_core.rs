@@ -164,6 +164,11 @@ pub(crate) fn take_marginal() -> bool {
     MARGINAL.with(|c| c.replace(false))
 }
 
+/// Accepted rays (audit-lp): all, those that used an assumed box for some variable, and of those the ones with less than a factor 100 of headroom.
+pub static FARKAS_ACCEPTED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+pub static FARKAS_ASSUMED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+pub static FARKAS_TIGHT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 /// Farkas rays that the old acceptance would have taken and the rigorous bound refused (process-wide).
 pub static FARKAS_REFUSED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
@@ -192,6 +197,7 @@ pub mod fdiag {
 /// The Farkas acceptance on the nonzero multipliers `val` of the rows `idx` (the rows and `b` are those of the LP as solved, that is shifted).
 pub(crate) fn farkas_accept<'a>(
     n: usize,
+    m: usize,
     idx: &[usize],
     val: &[f64],
     is_eq: &dyn Fn(usize) -> bool,
@@ -247,12 +253,54 @@ pub(crate) fn farkas_accept<'a>(
     }
     let mut lhs = byc;
     let mut abs_terms = absb;
+    // Box of the feasible set. (1) The caller's (`farkas_box`, about the shift point). (2) The LP's own rows with one nonzero (the parameter box that
+    // every region LP carries; widened by the primal tolerance band), which hold for every point the engine could call feasible. Both are valid, so the
+    // smaller wins. (3) Else an assumption, `r_default`: FARKAS_R_DEFAULT, raised to 100 times the largest offset |b_i| / max_k |a_ik| of the rows
+    // (audit-lp A1: a system feasible only at |z| = 5.5e4 was refused by no rule).
+    let (mut lo, mut hi) = (vec![f64::NEG_INFINITY; n], vec![f64::INFINITY; n]);
+    let mut offset: f64 = 0.0;
+    for i in 0..m {
+        let r = row(i);
+        let (mut nz, mut k1, mut amx) = (0usize, 0usize, 0.0f64);
+        for (k, &v) in r.iter().enumerate() {
+            if v != 0.0 {
+                nz += 1;
+                k1 = k;
+                amx = amx.max(v.abs());
+            }
+        }
+        if amx > 0.0 {
+            offset = offset.max(b(i).abs() / amx);
+        }
+        if nz != 1 || is_eq(i) {
+            continue;
+        }
+        let bound = (b(i) + FARKAS_MARGIN * (1.0 + b(i).abs())) / r[k1];
+        if r[k1] > 0.0 {
+            hi[k1] = hi[k1].min(bound);
+        } else {
+            lo[k1] = lo[k1].max(bound);
+        }
+    }
+    let r_default = FARKAS_R_DEFAULT.max(100.0 * offset);
+    let mut rs_sum = 0.0;
+    let mut undeclared = false;
     FARKAS_R.with(|c| {
         let c = c.borrow();
         for k in 0..n {
-            let rk = match c.get(k) {
-                Some(&r) if c.len() == n && r.is_finite() => r,
-                _ => FARKAS_R_DEFAULT,
+            let declared = match c.get(k) {
+                Some(&r) if c.len() == n && r.is_finite() => Some(r),
+                _ => None,
+            };
+            let own = if lo[k].is_finite() && hi[k].is_finite() { Some(lo[k].abs().max(hi[k].abs()) * (1.0 + 1e-12)) } else { None };
+            let rk = match (declared, own) {
+                (Some(a), Some(b)) => a.min(b),
+                (Some(a), None) => a,
+                (None, Some(b)) => b,
+                (None, None) => {
+                    undeclared = true;
+                    r_default
+                }
             };
             let mut s = 0.0;
             let mut sa = 0.0;
@@ -264,10 +312,21 @@ pub(crate) fn farkas_accept<'a>(
                 sa += t.abs();
             }
             lhs += s.abs() * rk;
+            rs_sum += s.abs() * rk;
             abs_terms += sa * rk;
         }
     });
     let new_ok = ycs > 0.0 && lhs + gamma * abs_terms + allow < 0.0;
+    if new_ok && old_ok {
+        FARKAS_ACCEPTED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if undeclared {
+            // accepted on an assumed box; "tight" = it would not survive a feasible set 100 times larger than assumed
+            FARKAS_ASSUMED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if !(byc + 100.0 * rs_sum + allow < 0.0) {
+                FARKAS_TIGHT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+        }
+    }
     #[cfg(feature = "box118_diag")]
     fdiag::LAST.with(|c| {
         *c.borrow_mut() = Some(fdiag::Last { by_rel: by / ysum, s_rel: s_max / (ysum * amax), min_mult_rel: min_mult / ysum, path, old_ok, new_ok, lhs_rel: lhs / ysum });
@@ -643,7 +702,7 @@ impl Data<'_> {
             }
         }
         let ix: Vec<usize> = idx[..cnt].iter().map(|&i| i as usize).collect();
-        farkas_accept(n, &ix, &val[..cnt], &|i| self.is_eq[i], &|i| self.a.row(i), &|i| self.b[i], "tableau")
+        farkas_accept(n, self.a.rows, &ix, &val[..cnt], &|i| self.is_eq[i], &|i| self.a.row(i), &|i| self.b[i], "tableau")
     }
 
     /// Dense fallback of `certificate_holds` (n > 64).
@@ -669,7 +728,7 @@ impl Data<'_> {
         }
         let ix: Vec<usize> = (0..m).filter(|&i| y[i] != 0.0).collect();
         let vv: Vec<f64> = ix.iter().map(|&i| y[i]).collect();
-        farkas_accept(n, &ix, &vv, &|i| self.is_eq[i], &|i| self.a.row(i), &|i| self.b[i], "tableau_dense")
+        farkas_accept(n, self.a.rows, &ix, &vv, &|i| self.is_eq[i], &|i| self.a.row(i), &|i| self.b[i], "tableau_dense")
     }
 
     /// x = pi read from the tableau satisfies every original row (= dual reduced costs >= 0).
@@ -968,7 +1027,7 @@ mod farkas_tests {
         let rows = [[1.0], [-1.0]];
         let b = [0.0, -g];
         let _bx = r.map(|r| farkas_box(vec![r]));
-        farkas_accept(1, &[0, 1], &[1.0, 1.0], &|_| false, &|i| &rows[i][..], &|i| b[i], "test")
+        farkas_accept(1, 2, &[0, 1], &[1.0, 1.0], &|_| false, &|i| &rows[i][..], &|i| b[i], "test")
     }
 
     #[test]
@@ -990,6 +1049,59 @@ mod farkas_tests {
         let rows = [[1.0], [-1.0]];
         let b = [0.0, -0.05];
         let _bx = farkas_box(vec![10.0]);
-        assert!(!farkas_accept(1, &[0, 1], &[1.0, 0.9], &|_| false, &|i| &rows[i][..], &|i| b[i], "test"));
+        assert!(!farkas_accept(1, 2, &[0, 1], &[1.0, 0.9], &|_| false, &|i| &rows[i][..], &|i| b[i], "test"));
+    }
+
+    // audit-lp A1. The audit's feasible system with a row of norm 1e8. The old acceptance took the ray y = (0, 1, 1): residual (0.05, 0) is inside
+    // 1e-9 ysum amax = 0.2, and b.y = -0.03.
+    fn audit_system() -> (Mat, Vec<f64>) {
+        (Mat::from_rows(&[vec![1e8, 0.0], vec![0.05, 1.0], vec![0.0, -1.0]]), vec![-0.5e8, -0.03, 0.0])
+    }
+
+    #[test]
+    fn audit_row_norm_1e8_ray_is_refused() {
+        let (a, b) = audit_system();
+        let y = [0.0, 1.0, 1.0];
+        let ix = [0usize, 1, 2];
+        for bx in [None, Some(vec![1.0, 1.0]), Some(vec![0.6, 1.0])] {
+            let _g = bx.map(farkas_box);
+            assert!(!farkas_accept(2, 3, &ix, &y, &|_| false, &|i| a.row(i), &|i| b[i], "test"), "a feasible system must not be refuted");
+        }
+    }
+
+    #[test]
+    fn audit_row_norm_1e8_is_feasible_in_every_path() {
+        let (a, b) = audit_system();
+        assert!(crate::solver::lp::lp_feasible(&a, &b, &[]), "small path");
+        assert!(solve(None, &a, &b, &[], Want::Feasible).is_some(), "tableau path");
+        assert!(crate::solver::lp::lp_feasible_point(&a, &b, &[], None).is_some());
+    }
+
+    #[test]
+    fn small_path_is_feasible_far_out() {
+        // feasible on [55000, 55000.005]; the ray (1, 1) has residual -1e-6 and b.y = -0.05 (the small path used to accept such rays unbounded)
+        let a = Mat::from_rows(&[vec![-1.0], vec![0.999999]]);
+        let b = vec![-5.5e4, 55000.005 * 0.999999];
+        assert!(crate::solver::lp::lp_feasible(&a, &b, &[]));
+    }
+
+    #[test]
+    fn assumed_box_scales_with_the_data() {
+        // feasible only at |z| >= 5.5e4, beyond FARKAS_R_DEFAULT: the data offset (5.5e4) raises the assumed box, so the ray is refused
+        let a = [[-1.0], [0.999999]];
+        let b = [-5.5e4, 55000.005 * 0.999999];
+        assert!(!farkas_accept(1, 2, &[0, 1], &[1.0, 1.0], &|_| false, &|i| &a[i][..], &|i| b[i], "test"));
+    }
+
+    #[test]
+    fn rows_with_one_nonzero_give_the_box() {
+        // the same pair plus x <= 1e5 and -x <= 1e5: the LP's own box (R = 1e5) is used, and the ray is refused
+        let a = [[-1.0], [0.999999], [1.0], [-1.0]];
+        let b = [-5.5e4, 55000.005 * 0.999999, 1e5, 1e5];
+        assert!(!farkas_accept(1, 4, &[0, 1], &[1.0, 1.0], &|_| false, &|i| &a[i][..], &|i| b[i], "test"));
+        // a genuinely infeasible pair inside a small box stays accepted
+        let a = [[1.0], [-1.0], [1.0], [-1.0]];
+        let b = [0.0, -1e-3, 10.0, 10.0];
+        assert!(farkas_accept(1, 4, &[0, 1], &[1.0, 1.0], &|_| false, &|i| &a[i][..], &|i| b[i], "test"));
     }
 }

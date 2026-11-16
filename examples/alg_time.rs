@@ -28,6 +28,10 @@ fn main() {
     if let Some(m) = std::env::var("RPOPT_LEXRETRY").ok().and_then(|v| v.parse::<u8>().ok()) {
         rpopt::algorithms::mplp_lex::set_ball_retry(m);
     }
+    // task audit-lp: RPOPT_LEXA3=<mask> A3 switches of mplp_lex (default 15, 0 = ed5a1e9 behaviour)
+    if let Some(m) = std::env::var("RPOPT_LEXA3").ok().and_then(|v| v.parse::<u8>().ok()) {
+        rpopt::algorithms::mplp_lex::set_a3(m);
+    }
     if std::env::var("RPOPT_REVDUAL").map_or(false, |v| v == "0") {
         rpopt::solver::lp::set_rev_dual_check(false);
     }

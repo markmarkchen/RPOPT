@@ -20,6 +20,10 @@ fn main() {
     if let Some(m) = std::env::var("RPOPT_LEXRETRY").ok().and_then(|v| v.parse::<u8>().ok()) {
         rpopt::algorithms::mplp_lex::set_ball_retry(m);
     }
+    // task audit-lp: RPOPT_LEXA3=<mask> A3 switches of mplp_lex (default 15, 0 = ed5a1e9 behaviour)
+    if let Some(m) = std::env::var("RPOPT_LEXA3").ok().and_then(|v| v.parse::<u8>().ok()) {
+        rpopt::algorithms::mplp_lex::set_a3(m);
+    }
     let a: Vec<String> = std::env::args().collect();
     let alg = MpqpAlgorithm::from_name(&a[1]).expect("algorithm");
     let ns: usize = a[2].parse().unwrap();

@@ -58,6 +58,32 @@ pub fn walk_undecided() -> [usize; 9] {
     o
 }
 
+/// Switches of the audit-lp A3 handling of facets that the walk used to drop silently (bit set = on; `RPOPT_LEXA3`; 0 reproduces ed5a1e9):
+///   * 1: a facet crossing that fails with `Singular` or `Stalled` is retried (up to 2 times) from a fresh factorisation with another artificial cost;
+///   * 2: a facet whose Chebyshev radius is <= 1e-9 is not skipped: the lex solve runs at its centre anyway, and the builder (which tests full dimension
+///     itself) decides whether the basis found is a region;
+///   * 4: a basis whose build returned None while an LP of the build was undecided is removed from `seen`, so a later facet can try it again;
+///   * 8: the direct crossing no longer reads "no row can leave" as a boundary when some pivot candidate lies in (1e-11, 1e-9]: the LP path decides (audit C4).
+pub static A3: AtomicU8 = AtomicU8::new(15);
+
+pub fn set_a3(mask: u8) {
+    A3.store(mask, AOrd::Relaxed);
+}
+
+/// Counters of the A3 paths (process-wide): [0 lex solves that ended Infeasible (the facet is a boundary of the feasible parameter set), 1 Unbounded,
+/// 2 Singular (final), 3 Stalled (final), 4 retries, 5 recovered by a retry, 6 region bases whose factorisation failed (all their facets skipped),
+/// 7 thin facets released, 8 of them that gave a region, 9 failed builds released from `seen`, 10 direct crossings sent to the LP path by the
+/// ambiguous-pivot rule, 11 facet balls certified empty (LP Infeasible), 12 facet balls with some other status].
+pub static LEXF: [AtomicUsize; 13] = [const { AtomicUsize::new(0) }; 13];
+
+pub fn lex_fail_counts() -> [usize; 13] {
+    let mut o = [0; 13];
+    for (i, a) in LEXF.iter().enumerate() {
+        o[i] = a.load(AOrd::Relaxed);
+    }
+    o
+}
+
 /// Retry level of `ball_retry` (task lp-cert2-fix, review item A). Default 0: an undecided ball is counted and then read as before (no ball).
 ///   * 0: count only;
 ///   * 1: retry once with the rows in reverse order (another pivoting path; exact, the system is the same);
@@ -77,6 +103,9 @@ pub fn set_ball_retry(level: u8) {
 fn ball_retry(a: &LMat, b: &[f64], eq: &[usize], slot: usize) -> Option<crate::solver::lp::LpSolution> {
     let (r, st) = crate::utils::chebyshev_ball_status(a, b, eq);
     if r.is_some() || st != LpStatus::Undecided {
+        if r.is_none() && slot == 0 {
+            LEXF[if st == LpStatus::Infeasible { 11 } else { 12 }].fetch_add(1, AOrd::Relaxed);
+        }
         return r;
     }
     WALK_UND[slot].fetch_add(1, AOrd::Relaxed);
@@ -108,14 +137,16 @@ fn ball_retry(a: &LMat, b: &[f64], eq: &[usize], slot: usize) -> Option<crate::s
     r2
 }
 
-/// `gen_cr_from_active_set_lambda_first` that counts a `None` returned while an LP of the build ended undecided (such a set may be a region).
-fn build_counted(program: &MpProgram, set: &[usize]) -> Option<CriticalRegion> {
+/// `gen_cr_from_active_set_lambda_first` that counts a `None` returned while an LP of the build ended undecided (such a set may be a region); the flag
+/// says whether that happened.
+fn build_counted(program: &MpProgram, set: &[usize]) -> (Option<CriticalRegion>, bool) {
     let u0 = crate::solver::lp::undecided_count();
     let r = gen_cr_from_active_set_lambda_first(program, set, true);
-    if r.is_none() && crate::solver::lp::undecided_count() != u0 {
+    let und = r.is_none() && crate::solver::lp::undecided_count() != u0;
+    if und {
         WALK_UND[3].fetch_add(1, AOrd::Relaxed);
     }
-    r
+    (r, und)
 }
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
@@ -604,8 +635,10 @@ pub fn solve(program: &MpProgram, seed: u64) -> Result<Vec<CriticalRegion>, Stri
         let known = crossed.remove(&basis).unwrap_or_default();
         // the basis is sorted: equality rows first
         if lex.fresh(&basis, &mut parent).is_err() {
+            LEXF[6].fetch_add(1, AOrd::Relaxed);
             continue;
         }
+        let a3 = A3.load(AOrd::Relaxed);
         let facets: Vec<(Vec<f64>, f64)> = {
             let cr = &regions[ri];
             (0..cr.e.rows).filter_map(|k| unit(cr.e.row(k), cr.f[k])).collect()
@@ -646,7 +679,7 @@ pub fn solve(program: &MpProgram, seed: u64) -> Result<Vec<CriticalRegion>, Stri
             let mut direct = match (&dctx, direct_row(&dctx_rows, nk, fk)) {
                 (true, Some(j)) => {
                     attempted = true;
-                    direct_cross(&lex, &parent, &mut wk, &mut sc, program, &zset, &basis, j, nk, &mut boundary)
+                    direct_cross(&lex, &parent, &mut wk, &mut sc, program, &zset, &basis, j, nk, &mut boundary, a3 & 8 != 0)
                 }
                 _ => None,
             };
@@ -658,7 +691,8 @@ pub fn solve(program: &MpProgram, seed: u64) -> Result<Vec<CriticalRegion>, Stri
             // the neighbour must have the reversed facet as one of its facets; otherwise (a numerically
             // marginal region) the LP path decides
             let mut prebuilt: Option<CriticalRegion> = None;
-            let mut cached: Option<(Vec<usize>, Option<CriticalRegion>)> = None;
+            let mut cached: Option<(Vec<usize>, Option<CriticalRegion>, bool)> = None;
+            let mut thin = false;
             if let Some(nb) = &direct {
                 let has_reverse = |cr: &CriticalRegion| {
                     cr.cheb_radius.is_some_and(|r| r > FAT)
@@ -674,12 +708,12 @@ pub fn solve(program: &MpProgram, seed: u64) -> Result<Vec<CriticalRegion>, Stri
                 } else if seen.contains(nb) {
                     false
                 } else {
-                    let built = build_counted(program, nb);
+                    let (built, und) = build_counted(program, nb);
                     if built.as_ref().is_some_and(|cr| has_reverse(cr)) {
                         prebuilt = built;
                         true
                     } else {
-                        cached = Some((nb.clone(), built));
+                        cached = Some((nb.clone(), built, und));
                         expensive_fail = true;
                         false
                     }
@@ -748,7 +782,12 @@ pub fn solve(program: &MpProgram, seed: u64) -> Result<Vec<CriticalRegion>, Stri
                     let Some(ball) = ball else { continue };
                     if ball.x[nt] <= 1e-9 {
                         WALK_UND[8].fetch_add(1, AOrd::Relaxed);
-                        continue;
+                        if a3 & 2 == 0 {
+                            continue;
+                        }
+                        // thin facet (audit-lp A3): do not drop it; the builder decides whether the basis across it is a region
+                        LEXF[7].fetch_add(1, AOrd::Relaxed);
+                        thin = true;
                     }
                     ball_x = ball.x;
                 }
@@ -760,8 +799,30 @@ pub fn solve(program: &MpProgram, seed: u64) -> Result<Vec<CriticalRegion>, Stri
                 let d1 = program.h.matvec(nk);
                 let cp = artificial(&mut rng, &basis);
                 wk.clone_from(&parent);
-                let r = lex.solve(&mut wk, &mut sc, &q0, &q1, &d0, &d1, &cp);
-                if r.is_err() {
+                let mut r = lex.solve(&mut wk, &mut sc, &q0, &q1, &d0, &d1, &cp);
+                if a3 & 1 != 0 {
+                    // Singular and Stalled mean "no answer", not "no neighbour": retry from a fresh factorisation with another artificial cost
+                    for _ in 0..2 {
+                        if !matches!(r, Err(Fail::Singular | Fail::Stalled)) || lex.fresh(&basis, &mut parent).is_err() {
+                            break;
+                        }
+                        LEXF[4].fetch_add(1, AOrd::Relaxed);
+                        wk.clone_from(&parent);
+                        let cp2 = artificial(&mut rng, &basis);
+                        r = lex.solve(&mut wk, &mut sc, &q0, &q1, &d0, &d1, &cp2);
+                        if r.is_ok() {
+                            LEXF[5].fetch_add(1, AOrd::Relaxed);
+                        }
+                    }
+                }
+                if let Err(f) = r {
+                    LEXF[match f {
+                        Fail::Infeasible => 0,
+                        Fail::Unbounded => 1,
+                        Fail::Singular => 2,
+                        Fail::Stalled => 3,
+                    }]
+                    .fetch_add(1, AOrd::Relaxed);
                     WALK_UND[7].fetch_add(1, AOrd::Relaxed);
                     continue;
                 }
@@ -780,14 +841,21 @@ pub fn solve(program: &MpProgram, seed: u64) -> Result<Vec<CriticalRegion>, Stri
             if !seen.insert(nb.clone()) {
                 continue;
             }
-            let built = match cached {
-                Some((cb, cr)) if cb == nb => cr,
+            let (built, und) = match cached {
+                Some((cb, cr, u)) if cb == nb => (cr, u),
                 _ => build_counted(program, &nb),
             };
             if let Some(ncr) = built {
+                if thin {
+                    LEXF[8].fetch_add(1, AOrd::Relaxed);
+                }
                 index.insert(nb.clone(), regions.len());
                 regions.push(ncr);
                 queue.push_back((regions.len() - 1, nb));
+            } else if und && a3 & 4 != 0 {
+                // the build was undecided, not refused: let a later facet try this basis again
+                seen.remove(&nb);
+                LEXF[9].fetch_add(1, AOrd::Relaxed);
             }
         }
     }
@@ -1145,7 +1213,7 @@ fn direct_row(rows: &[(usize, Vec<f64>, f64)], nk: &[f64], fk: f64) -> Option<us
 /// synthetic slack values (1 for ordinary nonbasic rows, 0 for basic rows, j and the zero rows) and
 /// accepts only if it does not pivot. A tie in the ratio test returns None (LP path).
 #[allow(clippy::too_many_arguments)]
-fn direct_cross(lex: &Lex, parent: &Work, wk: &mut Work, sc: &mut Scratch, program: &MpProgram, zset: &[bool], basis: &[usize], j: usize, nk: &[f64], infeasible_beyond: &mut bool) -> Option<Vec<usize>> {
+fn direct_cross(lex: &Lex, parent: &Work, wk: &mut Work, sc: &mut Scratch, program: &MpProgram, zset: &[bool], basis: &[usize], j: usize, nk: &[f64], infeasible_beyond: &mut bool, ambiguous_to_lp: bool) -> Option<Vec<usize>> {
     let nx = lex.nx;
     let d0 = &program.c;
     let d1 = vec![0.0; nx];
@@ -1171,6 +1239,12 @@ fn direct_cross(lex: &Lex, parent: &Work, wk: &mut Work, sc: &mut Scratch, progr
         // A_j x >= A_j x_B > b_j + F_j theta beyond the facet for every x allowed by the basic rows: the program is
         // infeasible there and the facet lies on the boundary of the feasible parameter set (the LP path finds the
         // same through `Fail::Infeasible` and skips the facet).
+        // Audit C4: the absolute 1e-9 threshold can turn a true but small pivot into a "boundary". When some entry lies in (1e-11, 1e-9] the claim is not
+        // safe, and the LP path decides (counted in LEXF[10]).
+        if ambiguous_to_lp && (lex.neq..nx).any(|p| parent.t[j * nx + p] > 1e-11) {
+            LEXF[10].fetch_add(1, AOrd::Relaxed);
+            return None;
+        }
         *infeasible_beyond = true;
         return None;
     };
