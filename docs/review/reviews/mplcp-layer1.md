@@ -65,3 +65,32 @@ solve, so not urgent, but cheap to cut:
 R1: `NONZERO_FLOOR` 1e-3 on tableau "nonzero" pivot verdicts (`set_layer1_floor`); audit still to run in phase B. R2: cache removed; the estimate is local and
 recomputed with each decision. R3: the decision estimate is now the local one (row c against column c), not the sampled global one. R5: local check fused with
 the pivot measure, 0.06 to 0.09 us per decision (table in the change note section 4). R4, S1, S2: phase B.
+
+## Phase B review (head 8548b76, base main 05e7aee), by the coordinator, 2026-11-16
+
+Verdict: correct, not yet mergeable on by default. Fix P1, then merge.
+
+Confirmed from `bench/results/mplcp_layer1.md` and the diff: sets identical to main on all 157 problems, the three required sets present; suite 169/0/4;
+reason-5 walks 6,381 and 3,682 to 0; masses4_N5 0.729, masses5_N4 0.828, masses3_N7 0.834 (A/A about 1.00); the cheap decision path and the whole-row
+path agree on 3,211,872 decisions; 0 tableau-versus-rows disagreements above the 1e-3 floor.
+
+P1 (high, regressions on clean problems). rand_t4 1.185, masses2_N8 1.124, rand_t5 1.123, rand_t12 1.074, pop_005 1.059, sys3x2_N5 1.045,
+masses4_N3 1.040 (A/A about 1.000); median 1.028. Cause: every pivot decision at or below the floor and every multiplier sign goes to the rows (one LU per
+call: 1.16 M row decisions on masses4_N5), including the calls main already decides correctly from a clean tableau. These sizes are where mplcp wins
+(2 to 5 parameters) or is close; the regression is not acceptable for the goal. Required: make the layer a fallback for main's refusals instead of a
+replacement of main's decisions. Keep main's path (its bands, the scale-free multiplier rule, the gap-band refinement, RHO_WIDE) wherever it decides;
+where main would refuse (reason 3, 5, 6, or an undecided band) decide from the rows as the layer does now; keep the S1 replacement of the absolute
+`tve <= PTOL` test in `adjacent` only if its cost is small (it never fired on 40 variants). Gate: sets on 157, the timing table of section 6 plus
+pop_081, pop_021 and two more 2 to 5 parameter problems, CI full, counters (row decisions should fall to roughly main's gap-band and refusal count).
+
+P2 (medium, builder, not this branch). Dropping the z-column check lost [1,4,8,33,50] and [1,3,4,33,38,83] on row-scaled masses3_N6 because rank-1
+emitted the set with its own centre, the builder failed there, and the set stayed claimed while the walk's centre would have succeeded. That is a
+builder or release-rule issue (v3), passed to the original session; the check stays here.
+
+P3 (low, documentation). The audit shows the tableau noise reaches 1e6 to 1e7 times the asymmetry for pivots, and the multiplier ratio spans 1e-3 to
+1e10: the layer-2 estimate does not bound pivot or multiplier errors. Its real roles are the law-trust test and the blocked test; the floor is what
+protects pivot verdicts. Say so in the change note and in `docs/tableau-numerics.md` (layer 2 claims).
+
+P4 (low). Rows differ at the 1e-6 rounding on 16 problems with equal sets (the KKT law); report the largest relative row difference.
+
+P5 (low). Parallel parity not checked: record as "not checked, deferred (serial focus)" in the change note.
