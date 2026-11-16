@@ -2665,15 +2665,26 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         // a measure in the undecided band is decided by the dependency residual of the original rows (`refined_dependency`), on both branches:
         // a structural zero (rho <= RHO_ZERO) is a rank-1 Case 2 even when the tableau pivot is above PTOL, a clearly nonzero one (rho >= RHO_NONZERO)
         // is a toggle even when the tableau pivot is at or below PTOL (the walk's leaf test is the same absolute PTOL and would never emit A + {c})
+        // review F3 (mplcp-r3-v3): on the branch tve <= PTOL the rows are asked for any measure up to MEASURE_RHO_MAX, as in `rank1_case2` (switch `RHO_WIDE`):
+        // a structural zero whose tableau pivot is positive noise (measure 1e-6 to 1e-4) was a toggle to a dependent A + {c}, refused by the builder and claimed,
+        // and the facet returned nothing (masses3_N6: 48 of 2272 facets in the window have rho <= 1e-19)
+        let hi = if tve <= PTOL && RHO_WIDE.load(std::sync::atomic::Ordering::Relaxed) { MEASURE_RHO_MAX } else { MEASURE_NONZERO };
         let mut gap_zero = false;
         let mut gap_nonzero = false;
-        if single && m > MEASURE_ZERO && m <= MEASURE_NONZERO && p.arows.rows > 0 {
+        if single && m > MEASURE_ZERO && m <= hi && p.arows.rows > 0 {
             let zj: Vec<usize> = (0..n).filter(|&i| tab.row_var[i] >= n && tab.row_var[i] < 2 * n).map(|i| tab.row_var[i] - n).collect();
             if let Some((_, rho)) = refined_dependency(p, &zj, var) {
                 gap_zero = rho <= RHO_ZERO;
                 gap_nonzero = rho >= RHO_NONZERO && GAP_NONZERO.load(std::sync::atomic::Ordering::Relaxed);
                 #[cfg(feature = "lp_census")]
-                {
+                if m > MEASURE_NONZERO {
+                    // the window above the band (census 3z): facets asked, by the rows' answer
+                    use crate::census::{bump_slot, PG_BASE};
+                    bump_slot(PG_BASE + 82, 1);
+                    bump_slot(PG_BASE + if rho <= RHO_ZERO { 83 } else if rho >= RHO_NONZERO { 84 } else { 85 }, 1);
+                }
+                #[cfg(feature = "lp_census")]
+                if m <= MEASURE_NONZERO {
                     use crate::census::{bump_slot, PG_BASE};
                     if tve > PTOL {
                         bump_slot(PG_BASE + 44, 1);
@@ -2692,26 +2703,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
             gap_zero = false;
             gap_nonzero = false;
         }
-        let nonzero_rel = single && tve <= PTOL && (m > MEASURE_NONZERO || gap_nonzero);
-        // review F3 census (E2): facets taken as a nonzero toggle on the measure alone, with a measure in (MEASURE_NONZERO, MEASURE_RHO_MAX], by rho
-        #[cfg(feature = "lp_census")]
-        let mut f3_zero_group = false;
-        #[cfg(feature = "lp_census")]
-        if single && tve <= PTOL && m > MEASURE_NONZERO && m <= MEASURE_RHO_MAX && p.arows.rows > 0 {
-            use crate::census::{bump_slot, PG_BASE};
-            let zj: Vec<usize> = (0..n).filter(|&i| tab.row_var[i] >= n && tab.row_var[i] < 2 * n).map(|i| tab.row_var[i] - n).collect();
-            if let Some((_, rho)) = refined_dependency(p, &zj, var) {
-                bump_slot(PG_BASE + 82, 1);
-                if rho <= 1e-19 {
-                    bump_slot(PG_BASE + 83, 1);
-                    f3_zero_group = true;
-                } else if rho >= 1e-18 {
-                    bump_slot(PG_BASE + 84, 1);
-                } else {
-                    bump_slot(PG_BASE + 85, 1);
-                }
-            }
-        }
+        let nonzero_rel = single && tve <= PTOL && !gap_zero && (m > MEASURE_NONZERO || gap_nonzero);
         let demoted = single && tve > PTOL && (m <= MEASURE_ZERO || gap_zero);
         if nonzero_rel {
             crate::census_bump!(FastRel, 1);
@@ -2731,10 +2723,6 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
                 // a neighbour that is already known would be dropped by the caller: skip building it
                 if let Some(sn) = seen {
                     if let Some(k) = toggle_known(p, tab, v, sn) {
-                        #[cfg(feature = "lp_census")]
-                        if f3_zero_group {
-                            crate::census::bump_slot(crate::census::PG_BASE + 87, 1);
-                        }
                         IDX_PATH.with(|c| c.set(2));
                         IDX_TOGGLE_KEY.with(|c| c.set(k));
                         return (vec![], None);
@@ -2747,10 +2735,6 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
                     // cost 1.5x main, this costs 0.86x)
                     #[cfg(feature = "mplcp_trace")]
                     trace::path("case 1, nonzero_rel (basis only)");
-                    #[cfg(feature = "lp_census")]
-                    if f3_zero_group {
-                        crate::census::bump_slot(crate::census::PG_BASE + 86, 1);
-                    }
                     return (vec![Nbr::Z(z_toggle(tab, n, v), None)], None);
                 }
                 #[cfg(feature = "mplcp_trace")]
