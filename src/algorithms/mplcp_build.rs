@@ -445,7 +445,7 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let mut order: Vec<usize> = (0..e.rows).collect();
     let slack: Vec<f64> = (0..e.rows).map(|i| f[i] - crate::linalg::dot(e.row(i), &center)).collect();
     // ties broken by the row index: the order of the stable sort
-    order.sort_unstable_by(|&x, &y| slack[x].partial_cmp(&slack[y]).unwrap_or(Ordering::Equal).then(x.cmp(&y)));
+    order.sort_unstable_by(|&x, &y| slack[x].partial_cmp(&slack[y]).unwrap_or_else(|| slack[x].total_cmp(&slack[y])).then(x.cmp(&y)));
     let verts: Option<Vec<f64>>;
     #[cfg(feature = "lp_census")]
     let _tclip = crate::census_diag::t0();

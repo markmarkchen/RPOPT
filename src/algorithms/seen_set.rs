@@ -179,7 +179,10 @@ impl SeenSet {
     /// Adds `set` (or replaces the slot of the same set).
     pub(crate) fn insert(&mut self, set: &[usize], slot: Slot) {
         let slot = match slot {
-            Slot::Built(i) => i as u32,
+            Slot::Built(i) => {
+                assert!(i < u32::MAX as usize, "SeenSet: more than 2^32 - 1 built regions, the slot index no longer fits in 32 bits");
+                i as u32
+            }
             Slot::Rejected => u32::MAX,
         };
         let key = self.key_of(set);
@@ -190,6 +193,14 @@ impl SeenSet {
         if (self.len + 1) * 10 > self.entries.len() * 6 {
             self.grow();
         }
+        // the arena offset is a u32 and EMPTY marks a free entry: past 2^32 - 1 stored indices it would wrap (about 5e7 claimed sets of 90 rows;
+        // pop_036 stores about 6e8 indices today) and silently alias an earlier set, so stop with a clear message instead
+        assert!(
+            self.arena.len() + set.len() < EMPTY as usize,
+            "SeenSet: the arena holds {} indices and cannot take {} more: its 32-bit offsets would wrap (widen `Entry::off` to u64 to go further)",
+            self.arena.len(),
+            set.len()
+        );
         let off = self.arena.len() as u32;
         self.arena.extend(set.iter().map(|&x| x as u32));
         let mut i = (key as u64 as usize) & self.mask;
