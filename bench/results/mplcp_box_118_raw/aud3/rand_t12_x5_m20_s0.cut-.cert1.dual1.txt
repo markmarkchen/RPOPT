@@ -1,0 +1,2 @@
+exact LP-per-row audit [rows checked, flagged out although binding by over 1e-7, flagged out within 1e-9..1e-7 of binding, kept although not binding]: chain builder [294788, 0, 0, 0] (chain run only [294788, 0, 0, 0]), shared builder [294884, 0, 0, 0]
+rand_t12_x5_m20_s0 cut 4294967295 engine_cert 1 dual_check 1 regions on 6143 off 6143 compared 6143 only_off 0 rows_dropped_by_chain 0 (genuine 0) rows_only_in_chain 0 (genuine rows the shared builder dropped 0)

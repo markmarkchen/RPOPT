@@ -1,0 +1,5 @@
+randlp_t14_x5_m50_s0 mplp_lex 7 new 745 656.030 3 a032 73.85 311de9dc
+randlp_t14_x5_m50_s0 mplp_lex 7 baseb 745 649.893 3 a032 73.85 e7a36940
+randlp_t14_x5_m50_s0 mplp_lex 7 base 745 644.282 3 a032 73.85 e7a36940
+randlp_t14_x5_m50_s0 mplp_lex 7 newd0 745 655.709 3 a032 73.85 311de9dc
+randlp_t14_x5_m50_s0 mplp_lex 7 newc0 745 649.054 3 a032 73.85 311de9dc

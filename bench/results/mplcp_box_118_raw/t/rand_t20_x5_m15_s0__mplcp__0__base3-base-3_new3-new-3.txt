@@ -1,0 +1,2 @@
+rand_t20_x5_m15_s0 mplcp 0 new3 2552 1213.015 2 a081 21.37 311de9dc
+rand_t20_x5_m15_s0 mplcp 0 base3 2552 1320.621 2 a081 21.37 e7a36940

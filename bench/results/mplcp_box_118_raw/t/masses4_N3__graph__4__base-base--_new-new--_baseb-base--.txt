@@ -1,0 +1,3 @@
+masses4_N3 graph 4 baseb 2891 1668.632 3 a079 69.46 e7a36940
+masses4_N3 graph 4 base 2891 1673.706 3 a079 69.46 e7a36940
+masses4_N3 graph 4 new 2891 1704.820 3 a079 69.46 311de9dc
