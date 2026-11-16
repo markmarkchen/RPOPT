@@ -268,7 +268,7 @@ fn main() {
         let l: Vec<String> = rpopt::algorithms::mplcp::rescue_log().iter().map(|(c, s)| format!("{c} {s:?}")).collect();
         std::fs::write(p, l.join("\n") + "\n").unwrap();
     }
-    println!("lpcert2 farkas_refused {} rows_kept_undecided {} rev_dual (checked, refused) {:?} walk_undecided {:?}", rpopt::solver::lp::FARKAS_REFUSED.load(std::sync::atomic::Ordering::Relaxed), rpopt::solver::lp::kept_rows_undecided(), rpopt::solver::lp::rev_dual_counts(), rpopt::algorithms::mplp_lex::walk_undecided());
+    println!("lpcert2 farkas_refused {} rows_kept_undecided {} rev_dual (checked, refused) {:?} walk_undecided {:?} filter_undecided {}", rpopt::solver::lp::FARKAS_REFUSED.load(std::sync::atomic::Ordering::Relaxed), rpopt::solver::lp::kept_rows_undecided(), rpopt::solver::lp::rev_dual_counts(), rpopt::algorithms::mplp_lex::walk_undecided(), rpopt::mpqp_utils::FILTER_UNDECIDED.load(std::sync::atomic::Ordering::Relaxed));
     // the law retry and the undecided sets of mplcp (stacked builder fix)
     {
         let (fired, rescued) = rpopt::algorithms::mplcp::law_retries();

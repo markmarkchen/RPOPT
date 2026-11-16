@@ -72,7 +72,16 @@ fn ball_retry(a: &LMat, b: &[f64], eq: &[usize], slot: usize) -> Option<crate::s
     let ar = a.select_rows(&idx);
     let br: Vec<f64> = idx.iter().map(|&i| b[i]).collect();
     let eqr: Vec<usize> = eq.iter().map(|&i| m - 1 - i).collect();
-    let (r2, st2) = crate::utils::chebyshev_ball_status(&ar, &br, &eqr);
+    let (mut r2, mut st2) = crate::utils::chebyshev_ball_status(&ar, &br, &eqr);
+    if r2.is_none() && st2 == LpStatus::Undecided {
+        // third try, as `chebyshev_ball_from_or_cold` does: the inequality rows relaxed by 1e-9 (relative); the radius is off by at most that
+        let mut is_eq = vec![false; m];
+        for &i in eq {
+            is_eq[i] = true;
+        }
+        let relaxed: Vec<f64> = (0..m).map(|i| if is_eq[i] { b[i] } else { b[i] + 1e-9 * (1.0 + b[i].abs()) }).collect();
+        (r2, st2) = crate::utils::chebyshev_ball_status(a, &relaxed, eq);
+    }
     if r2.is_some() {
         WALK_UND[slot + 1].fetch_add(1, AOrd::Relaxed);
     } else if st2 == LpStatus::Undecided {

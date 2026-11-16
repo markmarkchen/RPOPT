@@ -129,9 +129,19 @@ fn lambda_omega_feasible(program: &MpProgram, law: &crate::program::ControlLaw) 
                 return None;
             }
         }
-        Some(crate::solver::lp::lp_feasible(e, f, &[]))
+        // Task lp-cert2: this is a pre-filter (the Chebyshev test of `gen_cr_from_kkt` decides next), so an LP without a verified answer passes it. Read as
+        // "infeasible" it dropped the set for good (the caller claims it): 148 sets on masses15inf_N1 (30 parameters, `mplp_lex`).
+        let ok = crate::solver::lp::lp_feasible(e, f, &[]);
+        if !ok && crate::solver::lp::last_status() == crate::solver::lp::LpStatus::Undecided {
+            FILTER_UNDECIDED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            return Some(true);
+        }
+        Some(ok)
     })
 }
+
+/// Candidate sets whose feasibility pre-filter LP was undecided and passed (process-wide).
+pub static FILTER_UNDECIDED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// Feasibility of the λ >= 0 rows and the parameter-space rows of the unreduced region, as the same
 /// raw rows (no filtering or scaling) that `MpProgram::region_rows` puts first and last. An
