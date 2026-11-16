@@ -507,6 +507,21 @@ time of `graph` (119 problems solved).
   pop_001 overlap to absolute tolerances in the Case-2 sign test of `pivot_facet`; that is fixed (see "Bugs found
   and fixed" below and `bench/results/mplcp_case2_tolerance.md`).
 
+### mplcp reject-early: cheap rejection of non-regions, and a refined release rule
+
+Refused builds are 25% of the serial `masses` solve (32.6% on `masses5_N3`) and nearly all of that is the warm and cold Chebyshev LPs. Candidate tests were
+measured on `masses5_N3`, `masses4_N4`, `masses4_N3` (`bench/results/mplcp_reject_early.md`). A DAQP infeasibility certificate on the builder rows certifies
+1% to 8% of the failures as is; with the rows tightened by 1e-9, 9% of Empty on `masses5_N3`; with them tightened by 1e-8 (the builder's own Empty rule), 19% of Empty
+on `masses5_N3` and 15% on `masses4_N4`. The modelled net is +3.8%, +1.2% and -0.2% of the solve, and the timing could not resolve it (`masses5_N3` 0.958, range
+0.81 to 1.00, A/A 0.986). A rank test of the active rows is not a certificate (it also flags about 10% of the built regions; skipping the warm LP for it changed 7
+sets on `masses4_N4`). The DAQP test is not in main; it is on the tag `reject-early-daqp`.
+
+What is in main (task #113): a `Singular` refusal after a tightness-guard refusal of a tableau-law region is released (built again on a later arrival, 3 builds in
+all) unless the active rows certify their own dependence (duplicate or parallel rows, or the refined residual at most `RHO_ZERO`), in which case it stays final;
+`RPOPT_GUARD_SINGULAR_RELEASE=0` makes every such refusal final; with equality rows the refinement is inactive and the release is unrefined. The rule is a soundness fix motivated by the layer-1 tree (it recovered `masses3_N6` row 0.1 x1e6 there); on main it has no measured gain and is switchable. Against `c71865f`: region sets identical on 157 of 157; `left` equal on 155 (pop_007, pop_047, pop_032
+stay 0; the unrefined rule gave 23, 14, 2), 213 to 228 on `masses4_N5` and 558 to 560 on `masses5_N4` with no region gained; the walk-scale gate lost none and gained
+3 sliver sets (radius 6e-8 to 1e-6, no QP solution at the centre) on two variants. Timing neutral (median 1.005, A/A 1.001). Change note: `docs/review/changes/reject-early.md`.
+
 ### mplcp builder v3: what it costs and what it buys
 
 A candidate region that the builder refused on a rounding-sized problem (a violated zero row, an LP without a verified
@@ -543,7 +558,7 @@ After the review (`docs/review/reviews/builder-v3.md`): the memo and rescue log 
 builder is cleared, a region rescued by the retry is queued without the tableau whose law was refused, and `left`
 (sets still undecided at the end) is now read correctly. Serial sets are unchanged on all 157 problems and the cost is
 the same (`masses5_N4` 1.105, `masses4_N5` 1.040, `masses5_N3` 1.078). `left` is nonzero on 8 of the 157 problems (558 on
-`masses5_N4`, 216 on `masses4_N5`, 21 on `masses3_N7`, a few on the others), so completeness is not proven by the algorithm there; the recovery counts are the
+`masses5_N4`, 213 on `masses4_N5`, 21 on `masses3_N7`, a few on the others; 560 and 228 with the reject-early release rule), so completeness is not proven by the algorithm there; the recovery counts are the
 evidence. Parallel parity of release (review F4) is not checked, because parallel work is deferred.
 
 ### mplcp reason-3 walks: the rows decide pivot measures up to 1e-3

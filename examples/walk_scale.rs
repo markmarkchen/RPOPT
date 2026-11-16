@@ -37,6 +37,10 @@ fn main() {
     if std::env::var("MPLCP_NO_RANK1").is_ok() {
         rpopt::algorithms::mplcp::set_rank1(false);
     }
+    // RPOPT_GUARD_SINGULAR_RELEASE=0: a Singular refusal after a tightness-guard refusal is final (task 113 off)
+    if std::env::var("RPOPT_GUARD_SINGULAR_RELEASE").map_or(false, |v| v == "0") {
+        rpopt::algorithms::mplcp::set_guard_singular_release(false);
+    }
     let p = MpProgram::from_json_file(std::path::Path::new(&args[1])).unwrap();
     let variant = args[2].as_str();
     let parts: Vec<&str> = variant.split(':').collect();
@@ -84,6 +88,11 @@ fn main() {
         .collect();
     sets.sort();
     std::fs::write(&args[3], sets.iter().map(|s| format!("{s:?}\n")).collect::<String>()).unwrap();
+    // RPOPT_SOL_OUT=<path>: save the solution (for examples/extra_regions_sol)
+    if let Ok(path) = std::env::var("RPOPT_SOL_OUT") {
+        sol.save_streaming(path).unwrap();
+    }
+    println!("REJECT guard_singular_released={} dep_tests_certified={:?}", rpopt::algorithms::mplcp::guard_singular_released(), rpopt::algorithms::mplcp::guard_dependence_counts());
     let ws = rpopt::algorithms::mplcp::walk_stats();
     let lex = rpopt::algorithms::mplcp::count_lex_infeasible(&q, &sol.critical_regions);
     let lexr = rpopt::algorithms::mplcp::count_lex_infeasible_rel(&q, &sol.critical_regions);
