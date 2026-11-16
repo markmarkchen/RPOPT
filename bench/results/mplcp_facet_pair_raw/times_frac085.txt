@@ -1,0 +1,184 @@
+== masses3_N7.1.AB.time
+node a425 load 54.89 54.46 49.70
+old 21.962
+new 21.733
+== masses3_N7.2.AB.time
+node a425 load 54.89 54.46 49.70
+old 22.025
+new 21.661
+== masses3_N7.3.AB.time
+node a425 load 54.89 54.46 49.70
+new 21.496
+old 21.869
+== masses3_N7.4.AB.time
+node a425 load 54.89 54.46 49.70
+new 21.436
+old 21.800
+== masses3_N7.5.AB.time
+node a425 load 54.89 54.46 49.70
+new 21.578
+old 21.762
+== masses4_N3.1.AB.time
+node a423 load 105.23 102.47 73.47
+old 1.844
+new 1.743
+== masses4_N3.2.AB.time
+node a423 load 105.23 102.47 73.47
+old 1.859
+new 1.744
+== masses4_N3.3.AB.time
+node a423 load 105.23 102.47 73.47
+old 1.844
+new 1.742
+== masses4_N3.4.AB.time
+node a423 load 105.23 102.47 73.47
+old 1.839
+new 1.742
+== masses4_N3.5.AB.time
+node a425 load 54.89 54.46 49.70
+new 1.560
+old 1.638
+== masses4_N4.1.AA.time
+node a425 load 54.89 54.46 49.70
+old2 16.756
+old 16.902
+== masses4_N4.1.AB.time
+node a423 load 105.23 102.47 73.47
+old 19.143
+new 17.903
+== masses4_N4.2.AA.time
+node a425 load 54.89 54.46 49.70
+old 16.776
+old2 16.737
+== masses4_N4.2.AB.time
+node a423 load 105.23 102.47 73.47
+new 17.098
+old 18.671
+== masses4_N4.3.AA.time
+node a443 load 0.37 2.47 11.78
+old 16.404
+old2 16.475
+== masses4_N4.3.AB.time
+node a423 load 105.23 102.47 73.47
+new 16.904
+old 18.488
+== masses4_N4.4.AA.time
+node a443 load 0.37 2.47 11.78
+old 16.423
+old2 16.418
+== masses4_N4.4.AB.time
+node a423 load 105.23 102.47 73.47
+new 17.028
+old 18.544
+== masses4_N4.5.AA.time
+node a443 load 0.37 2.47 11.78
+old2 16.542
+old 16.423
+== masses4_N4.5.AB.time
+node a423 load 105.23 102.47 73.47
+new 17.012
+old 18.572
+== masses4_N5.1.AB.time
+node a422 load 98.35 97.11 86.75
+new 161.687
+old 178.453
+== masses4_N5.2.AB.time
+node a422 load 98.35 97.11 86.75
+old 177.106
+new 163.327
+== masses4_N5.3.AB.time
+node a422 load 98.35 97.11 86.75
+new 161.362
+old 178.757
+== masses5_N3.1.AB.time
+node a422 load 98.35 97.11 86.75
+old 9.213
+new 7.916
+== masses5_N3.2.AB.time
+node a422 load 98.35 97.11 86.75
+old 9.119
+new 7.921
+== masses5_N3.3.AB.time
+node a423 load 105.23 102.47 73.47
+old 9.508
+new 8.271
+== masses5_N3.4.AB.time
+node a423 load 105.23 102.47 73.47
+old 9.530
+new 8.307
+== masses5_N3.5.AB.time
+node a423 load 105.23 102.47 73.47
+new 8.624
+old 9.536
+== masses5_N4.1.AB.time
+node a422 load 98.35 97.11 86.75
+new 167.100
+old 214.114
+== masses5_N4.2.AB.time
+node a422 load 98.35 97.11 86.75
+new 166.604
+old 216.000
+== masses5_N4.3.AB.time
+node a422 load 98.35 97.11 86.75
+old 194.256
+new 188.161
+== pop_021.1.AA.time
+node a443 load 0.58 2.48 11.73
+old 0.086
+old2 0.086
+== pop_021.1.AB.time
+node a425 load 54.89 54.46 49.70
+new 0.087
+old 0.086
+== pop_021.2.AA.time
+node a443 load 0.58 2.48 11.73
+old 0.087
+old2 0.087
+== pop_021.2.AB.time
+node a425 load 54.89 54.46 49.70
+old 0.090
+new 0.090
+== pop_021.3.AA.time
+node a443 load 0.58 2.48 11.73
+old 0.086
+old2 0.086
+== pop_021.3.AB.time
+node a425 load 54.89 54.46 49.70
+old 0.087
+new 0.086
+== pop_021.4.AA.time
+node a443 load 0.93 2.52 11.70
+old2 0.087
+old 0.086
+== pop_021.4.AB.time
+node a425 load 54.89 54.46 49.70
+new 0.087
+old 0.087
+== pop_021.5.AA.time
+node a443 load 0.58 2.48 11.73
+old 0.086
+old2 0.086
+== pop_021.5.AB.time
+node a425 load 54.89 54.46 49.70
+new 0.087
+old 0.087
+== rand_t8_x5_m20_s1.1.AB.time
+node a425 load 54.89 54.46 49.70
+new 1.364
+old 1.371
+== rand_t8_x5_m20_s1.2.AB.time
+node a425 load 54.89 54.46 49.70
+old 1.373
+new 1.379
+== rand_t8_x5_m20_s1.3.AB.time
+node a425 load 54.89 54.46 49.70
+new 1.323
+old 1.323
+== rand_t8_x5_m20_s1.4.AB.time
+node a425 load 54.89 54.46 49.70
+old 1.326
+new 1.325
+== rand_t8_x5_m20_s1.5.AB.time
+node a425 load 54.89 54.46 49.70
+new 1.323
+old 1.325

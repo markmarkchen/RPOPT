@@ -12,7 +12,7 @@ Branch `facet-pair` from main `67ee914`. Evidence: `bench/results/mplcp_failed_b
 | | `pair_bound`, `build_region` | after the start point and before the warm LP: for the parent facet normal a, the rows near +a and near -a are paired; bound `b` below; `b <= THIN_RADIUS * FP_FRAC` skips both LPs |
 | | outcome of a certified call | active-set law: `Empty` (as the LP rule). Tableau law: `Thin`, retry class 3 (`flat_or_infeasible`), so the v3 retry with the active-set law decides (finding 29 kept) |
 | | `FACET_PAIR` (u8) | 0 off, 1 on (default since facet-pair-fix), 2 check (certificate computed, LPs run, outcomes counted), 3 check with every near-opposite pair (O(rows^2), diagnostic) |
-| | `FP_FRAC` | fires at `b <= 0.1 * THIN_RADIUS` (default 0.1; see "Why 0.1") |
+| | `FP_FRAC` | fires at `b <= 0.85 * THIN_RADIUS` (default 0.85 since fp-frac, 0.1 before; see section 3) |
 | `mplcp.rs` | `Cand.facet`, `facet_row` | the parent's facet (unit normal, offset) for every candidate that crosses a facet; filled only while `FACET_PAIR != 0`. Setters `set_facet_pair`, `set_facet_pair_frac`, `facet_pair_stats` |
 | examples | `region_hash`, `walk_scale` | env `FACET_PAIR`, `FACET_PAIR_FRAC`; counter lines |
 | tests | `tests/mplcp_facet_pair.rs` | modes 1, 2, 3 give the sets of mode 0 on three small problems; no certified call builds a region |
@@ -40,7 +40,9 @@ A final refusal must reject only non-regions. Under the active-set law the LP ru
 (below 1e-12 retried; [1e-12, 1e-9) `Empty`; [1e-9, 1e-8] `Thin` class 5); the certificate gives no lower bound, so the certified call becomes class 3 and the v3 retry decides with the law from the active set. That retry is itself certified (or runs its LPs). More retries than before, never fewer
 (`calls` rise 5.4% on `masses4_N5`, 7.8% on `masses5_N4`); cost included in the timings.
 
-## 3. Why the default fraction is 0.1
+## 3. Why the default fraction is 0.85 (0.1 until fp-frac)
+
+**Update (fp-frac, main 827fbfd, Negishi, same gate binary with `FACET_PAIR_FRAC` 0.85 against 0.1):** 161 of 161 problems identical; of the 50 walk variants 49 identical, the one difference is `masses5_N3` `theta:1e3` losing [3,4,57] (exact radius 2.21e-9, certified; QP at the centre has another active set, so not confirmed; `bench/results/mplcp_thin_check.md` part b). The two QP-confirmed slivers of fraction 1 ([13,27,50], exact radius 9.09e-9, and [18,23,54], 8.71e-9; bounds equal to the exact radius) stay above 0.85 * 1e-8 = 8.5e-9 and are kept, so no QP-confirmed region is lost; the fraction must stay below 0.87. Paired serial time 0.85 / 0.1: `masses5_N4` 0.780, `masses4_N5` 0.906, `masses5_N3` 0.870, `masses4_N4` 0.916, `masses4_N3` 0.945; the rest 0.98 to 1.00. The text below is the earlier reasoning for 0.1.
 
 At `b <= THIN_RADIUS` the certificate agreed with the LP rule on 161 of 161 problems (sets and `region_hash` floats equal), but on the 50 walk-scale variants (5 problems x 10) 3 differed: `masses5_N3` `row:0.1:1e6` (2 regions fewer, [13,27,50] and [18,23,54]), `row:0.4:1e6` ([13,27,50]) and `theta:1e3` ([3,4,57]), none gained. The check mode shows why:
 the LP's ball is not inside its own rows there. `[13,27,50]`: bound 9.09e-9, warm LP radius 1.003e-8; `[18,23,54]`: bound 8.71e-9, LP radius 1.026e-8 with row violation 4.6e-9; `theta:1e3`: bound 6.1e-11 to 6e-9, LP radius 1.4e-7 to 1.6e-7 with row violation 2.7e-7 to 3.3e-7 (violation about twice the radius), the centre inside the box in every case.
