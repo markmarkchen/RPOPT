@@ -188,3 +188,42 @@ a vertex or lie within 1e-9 of it, as the cut predicts: the tight-at-point short
 * The 20 and 30 parameter set (`highdim_20_30.md`) and the other masses problems: no timing. `masses5_N3` 0.994 and `masses4_N3` 0.963 are in the table above.
 * Part 1 counted the regions of one solve per problem. The child-against-parent figures use the box points of the parent as built (the measurement run has the cut off).
 * Resources: the build tasks peaked at 1.0 GB (8 CPUs); every other task ran in 1900 MB; `region_hash` on the two largest problems peaked at 0.75 GB.
+
+## Default from 10 parameters (follow-up, tree 04c4539)
+
+`boxlp::BOX_CUT_MIN_NT` = 10: mode 3 when the problem has 10 or more parameters, off below; `set_box_cut` overrides. Paired serial timing, 5 tasks per problem (`timing_t3/`), variants
+`A` c71865f, `A2` the same binary (A/A), `D` the new tree with the default, `OFF` the new tree with `RPOPT_BOXCUT=0`; 1 CPU per task, shuffled order, ratio inside the task, median over tasks. The 20 and 30
+parameter problems are those of `highdim_20_30.md` (`bench/problems_highdim`).
+
+| problem | A/A | default / c71865f | cut off / c71865f | c71865f ms | tasks |
+|---|---|---|---|---|---|
+| masses10_N2 | 1.003 | 0.827 | 0.966 | 2307.0 | 5 |
+| masses15_N2 | 0.999 | 0.762 | 0.992 | 9919.7 | 5 |
+| masses5_N3 | 1.002 | 0.993 | 0.993 | 8560.9 | 5 |
+| rand_t10_x5_m15_s0 | 0.998 | 0.928 | 1.003 | 313.6 | 5 |
+| rand_t12_x5_m20_s0 | 0.998 | 0.899 | 0.996 | 1880.7 | 5 |
+| rand_t16_x5_m15_s0 | 1.000 | 0.887 | 0.995 | 671.7 | 5 |
+| rand_t20_x5_m15_s0 | 0.998 | 0.910 | 0.994 | 1321.9 | 5 |
+| rand_t20_x5_m20_s0 | 1.013 | 0.992 | 0.994 | 7205.8 | 5 |
+| rand_t30_x5_m15_s0 | 0.998 | 0.903 | 0.991 | 2754.4 | 5 |
+| rand_t30_x5_m20_s0 | 1.003 | 0.987 | 0.987 | 11719.2 | 5 |
+| **median over problems** | 0.999 | 0.907 | 0.994 | | |
+| **geometric mean** | 1.001 | 0.906 | 0.991 | | |
+
+Region sets under the default (`g3/`, one task per problem, `region_hash mplcp`): sorted active sets **identical to c71865f on 163 of 163** (the 157 problems and the six 20/30 mpQPs).
+Rows: 160 of 163 identical lines; `masses5_N3` 203,284 to 203,281 rows, `masses5_N4` 1,514,537 to 1,514,533, `masses15_N2` 69,283 to 69,292.
+
+Rows checked on the other differing problems (`box_cut_rows_diff`, mode 3 explicit, `rows/`): dropped by the cut / only in the cut run / dropped rows that cut the cut run's region by over 1e-9:
+`masses3_N6` 6 / 5 / 0, `masses3_N7` 10 / 2 / 0, `masses4_N5` 1 / 5 / 0, `masses5_N4` 2 / 1 / 0, `pop_028` 5 / 0 / 0, `pop_032` 1 / 1 / 0, `pop_047` 2 / 1 / 0; and the extra rows cutting the uncut region by over 1e-9: 0 on all.
+The two rows kept only by the cut run on `masses3_N5` (region [3,4,21,44,67], row 0) and `masses4_N4` ([7,10,53,58], row 5): the uncut region lies 1.5e-8 and 3.1e-7 inside the row; near-redundant rows that the
+exact stages keep (slack below the LP tolerance) once the box no longer rejects them.
+
+**`masses15_N2`: a defect of c71865f's chain.** `box_rows_diff` (chain against the shared exact builder; `rows/brd_masses15_N2_0.*` with the cut off, `_3` with mode 3):
+
+| run | regions compared | rows the chain dropped that the shared builder kept | of those, cutting the chain's region by over 1e-9 | rows only in the chain run |
+|---|---:|---:|---:|---:|
+| chain, cut off (c71865f behaviour) | 411 | 5 | 4 (region [17] rows 90, 123, 134, 166: the chain's region reaches 30, 15, 17, 25 beyond the row) | 41 |
+| chain, mode 3 | 411 | 0 | 0 | 45 |
+
+The uncut chain therefore returns regions that are too large on this problem (same active set, missing facets); with mode 3 the rows agree with the exact builder. The cut leaves out the
+objective that was wrong; it does not fix the chain, and the cause is not located (`mplcp_box_chain_certify.md` gave 0 such rows on the 19 problems then checked).

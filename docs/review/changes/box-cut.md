@@ -1,6 +1,6 @@
 # box-cut: leave out the chain objectives the row screening does not need
 
-Branch `box-cut` (base `c71865f`; code `854b7b7`). Results: `bench/results/mplcp_box_cut.md`. MAP rows touched: 7, 4 (switch `CUT`), 3c (`boxlp::plan`). Off by default.
+Branch `box-cut` (base `c71865f`; code `854b7b7`). Results: `bench/results/mplcp_box_cut.md`. MAP rows touched: 7, 4 (switch `CUT`), 3c (`boxlp::plan`). **On by default from `BOX_CUT_MIN_NT` = 10 parameters** (coordinator's decision, section 7); `set_box_cut` overrides.
 
 ## 1. Purpose and result
 
@@ -11,7 +11,7 @@ produces every row rejection, 66% to 82% once rows that are kept only because th
 46% of its sides on the six; the parent's vertex is feasible and optimal in the child on 9% to 23% of the sides.
 
 Cut implemented: `boxlp::plan` chooses the objectives from the parent's box points; the rest keep the outer bound. Measured (Negishi, serial, paired against `c71865f`, 10
-tasks per problem, A/A 1.001): median 0.975 over 14 problems; the six losers 0.97 to 1.01 (median 0.98: `pop_053` 1.013, `rand_t6` 0.992, `pop_021` 0.980,
+tasks per problem, A/A 1.001): median 0.975 over 14 problems (as a switch at 6 to 16 parameters; section 7 for the default); the six losers 0.97 to 1.01 (median 0.98: `pop_053` 1.013, `rand_t6` 0.992, `pop_021` 0.980,
 `rand_t8_x5_m20_s1` 0.978, `pop_017` 0.972, `rand_t10_x6` 0.968); `rand_t10_x5_m15_s0` 0.924, `rand_t12_x5_m20_s0` 0.900, `rand_t16_x5_m15_s0` 0.890; `pop_005` 1.034 (slower),
 `masses3_N4` 1.012. The 10% to 19% estimated in the brief is not reached: the oracle bound needs the points that the objectives compute.
 
@@ -70,6 +70,25 @@ box_max(e_p; lo', hi') < f_p - 1e-7 (1 + |f_p|) for the chain box (lo', hi').
 
 ## 6. Default and risks
 
-Off. At 6 to 8 parameters the gain is 0% to 3% and `pop_005` (7 parameters) and `masses3_N4` lose 1% to 3% (more LP rows per region, 20 and 27 already); at 10 to 16 parameters
-all five problems measured gain (0.6% on `masses5_N3`, 3% to 11% on the others). A rule such as "mode 3 from nt >= 10" fits the data but rests on five problems at nt >= 10 (the 157-problem gate holds the sets, not the timing). Not run: the
-parallel solver (it passes no parent box, so the cut would use only mode 1), the 20-30 parameter set. Peak memory: `boxflat` keeps its size.
+At 6 to 8 parameters the gain is 0% to 3% and `pop_005` (7 parameters) and `masses3_N4` lose 1% to 3% (more LP rows per region, 20 and 27 already), so the cut is off there.
+At 10 to 30 parameters all ten problems measured gain (section 7). The parallel solver passes no parent box, and mode 3 solves every objective without one, so the default changes nothing there. Peak memory: `boxflat` keeps its size.
+
+## 7. Default from 10 parameters (follow-up, tree 04c4539)
+
+* **Default:** `BOX_CUT_MIN_NT = 10` in `boxlp.rs`; `CUT` starts at a sentinel, `box_chain_cut` takes mode 3 when n >= 10 and mode 0 below; `set_box_cut(m)` (any m, also 0) overrides.
+* **Timing** (paired, 5 tasks per problem, A = c71865f, D = default, OFF = same tree with `RPOPT_BOXCUT=0`, A/A median 0.999): D/A `masses10_N2` 0.827, `masses15_N2` 0.762,
+  `rand_t20_x5_m15_s0` 0.910, `rand_t20_x5_m20_s0` 0.992, `rand_t30_x5_m15_s0` 0.903, `rand_t30_x5_m20_s0` 0.987, `rand_t12_x5_m20_s0` 0.899, `rand_t16_x5_m15_s0` 0.887,
+  `rand_t10_x5_m15_s0` 0.928, `masses5_N3` 0.993; median 0.907. OFF/A median 0.994 (0.966 to 1.003): the switch costs nothing when off.
+* **Sets:** under the default, sorted active sets equal c71865f on 163 of 163 (157 problems and the six 20/30 mpQPs). Rows: 160 identical; `masses5_N3` -3, `masses5_N4` -4,
+  `masses15_N2` +9.
+* **Suite:** `ci_build.sh boxcut2 full` (tree 04c4539): 159 passed, 0 failed, 3 ignored (162 tests).
+* **Rows checked on the other differing problems** (`box_cut_rows_diff`, mode 3 explicit, `bench/results/mplcp_box_cut.md`): 0 dropped rows cut the cut run's region by more than 1e-9 on
+  `masses3_N6/N7`, `masses4_N5`, `masses5_N4`, `pop_028`, `pop_032`, `pop_047` (dropped 1 to 10, only-in-cut 0 to 5).
+* **The rows kept only by the cut run, `masses3_N5` and `masses4_N4`:** one row each, in regions [3,4,21,44,67] and [7,10,53,58]. The uncut region lies 1.5e-8 and 3.1e-7 inside the row (the row is
+  not binding, and not tight to 1e-9). The uncut chain rejected it with its tighter box; the cut run has the outer bound for some objective, so the row reaches the exact stages, and `lp_row_binds`
+  keeps a row whose slack is below its tolerance. These are near-redundant rows (a slack of 1e-8 to 3e-7), not facets. The 15 other only-in-cut rows of the six large problems were not listed one by one; the check counts those that the uncut region reaches beyond by over 1e-9 (`extra_rows_missing_from_the_uncut_region_by_over_1e-9`) and finds 0 on all eight problems other than `masses15_N2`.
+* **`masses15_N2` is different and is a defect of c71865f.** `box_rows_diff` (chain against the shared exact builder, `RPOPT_BOXCUT=0`) reports 5 rows that the uncut chain dropped and the shared builder kept, 4 of them real
+  (region [17]: rows 90, 123, 134, 166 are reached by the chain's region 15 to 30 beyond the row; so the uncut chain returns regions that are too large there). With the cut (mode 3) the same comparison reports 0 dropped rows. The cut run keeps 9
+  rows the uncut run lacks, 7 of which cut the uncut region by 4 to 30 (they are genuine facets). So the cut run agrees with the exact builder where the uncut chain does not. The cause is not found: a
+  chain objective is accepted whose bound the certificate should have refused (the `certify` gap uses the outer box; look at its use when the outer box is a propagated one and at the rebuild path), and the cut leaves that objective out. The cut therefore hides this defect on `masses15_N2`
+  and does not fix it; it also did not change the sets (a larger region with the same active set). Open for the reviewer.
