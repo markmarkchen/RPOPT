@@ -61,3 +61,22 @@ The first v3 line (`f9b1e7e`, on 6136b44) was rebased by squashing onto `1e32363
 4. **Cost on `masses5_N3` (+7.8%)** was not in the ruling; it is a small problem, so retries and releases are a larger share (4.6% retries).
 5. **Completeness is not proven:** `undecided_sets().3` is the count of sets still undecided at the end; `left=0` in the `masses3_N7` runs I read; not tabulated for the others.
 6. **Thin-region cut.** 14 of the 57 stay lost at radius 1e-8 to 5e-8; any change of the 1e-8 or 1e-9 cuts moves strays and genuine regions together.
+
+## 7. Review round (branch `builder-v3-fix`)
+
+Review: `docs/review/reviews/builder-v3.md` (Fable, "merge after named fixes"). Scope note from the user: serial solver only. **Parallel parity of release (review F4) is not checked, because parallel work is deferred.** Results: `bench/results/mplcp_builder_v3.md`, section "Review round".
+
+| finding | resolution |
+|---|---|
+| Q1 release | no change; the gap (a parent that already expanded never regenerates the set) stays a known limit |
+| Q2 margin test centre, the stray at 3.2e-5 | E2 on this build: the margin at all three centres (builder `ce`, cold Chebyshev centre of the final rows, `gen_cr_from_active_set` centre) is positive for both strays (`[0,1,2,71,78]`: 2.5e-8, 1.7e-8, 1.7e-8; `[31,41,57,60,87]`: 1.5e-8, 1.2e-8, 1.2e-8). The last two centres coincide, so the centres were not the issue. The regions built in the solve give +1.7e-8 and +1.2e-8 in `extra_regions_sol`, and the QP agrees at `[0,1,2,71,78]`. The outside readings 3.2e-5 and 2.0e-8 are not reproduced; they belonged to an older build or tool. No point-test weakness is shown, so F6 is not implemented. What E2 does show: the law residual grows along a sliver (set 1: 8.1e-4 at `ce`, 1.4e-3 at the worst point of the region, against TIGHT_TOL 1e-3) while the QP agrees at the centre. Tool: `examples/margin_probe.rs` (`mplcp_probe.rs`) |
+| Q4 tolerances | MAP 3c rows say absolute, theta units / multiplier units / unit-normalised rows |
+| F1 `UNDECIDED_LEFT` in the parallel path | stored before `guard.publish()` in `pivot_solve_par` |
+| F2a `COLD_UND` stale | cleared at the top of `build_region` |
+| F2b global memo | memo, pending list and rescue log are fields of `SolveMemo`, held by the solve's `ChainGuard`; `rescue_log()` reports the last finished solve; memo counters reset per solve |
+| F2c memo premise | E3 (memo off, serial): sets identical on `masses5_N4` and `masses4_N5`. With the memo off the repeats were 918 and 234 (the memo skipped 918 and 235), so every skipped retry would have ended cold-undecided again. Single-run time with the memo 196.4 s and 177.1 s, without 202.0 s and 178.7 s |
+| F3 invariant I9 | MAP I9 reworded: `Rejected` is final only for Empty, Singular, Thin class 5 and margin refusals; Undecided is released; a nonzero `undecided_sets().3` voids the completeness argument. `left` read in serial runs: 2 (`masses3_N5`), 4 (`masses3_N6`), 21 (`masses3_N7`), 216 (`masses4_N5`), 558 (`masses5_N4`), 0 (`pop_091`). The earlier `left = 0` for `masses3_N7` came from a parallel run, where F1 meant it was never stored. Completeness is therefore not proven on these problems; the recovery counts (341 of 355, 43 of 57) are the evidence instead |
+| F4 release, serial against parallel | not checked: parallel work is deferred. `tests/mplcp_undecided.rs` still runs `Method::Pivot` only |
+| F5 off-by-one, docs, tables, tool | README and MAP say 3 builds in all (2 rebuilds); the `Refusal::Empty` and `Thin` docs cover the cold radius in [1e-12, 1e-9) and class 5; `margin_test` and `refused_with_qp_agreeing` are tabulated in the results file; the QP-classification tool is committed as `examples/extra_regions_sol.rs` |
+| F6 residual maximisation | not implemented (E2 did not show the weakness); `margin_probe` computes the quantity if it is needed later |
+| Second reviewer: a rescued region keeps the bad tableau | confirmed by reading: serial callers pushed `c.piv` and the parallel caller called `tab.pivoted(v, kk)` for a rescued child. `build_cand` now returns a `rescued` flag; a rescued child is queued without a pivot or owned tableau (`TabSrc::None`, rebuilt from the active set when popped), in both paths. Sets are unchanged on the 157 problems |

@@ -40,3 +40,13 @@ The previous implementer's last gate (arrays `ma_fin`, `ma_lpt`) used `v3c` and 
 ## Cleanup done
 
 Cargo target directory `/scratch/negishi/hsuhsing/mplcp-v3/` deleted. No jobs of mine are left in the queue. `~/rpopt/ci/src/builder-v3` and `~/rpopt/ci/run/builder-v3` are the CI copies and can be deleted after the merge.
+
+## Update after the review (branch `builder-v3-fix`)
+
+Not merged. Commits: review saved; F1; F2a; F2b; rescued-tableau fix; F3 and F5 docs; tools (`margin_probe`, `extra_regions_sol`); docs. Remote: `~/rpopt/mplcp-v3fix/` (bins `f1`, `out`, `time`, `jobs`); CI copy `~/rpopt/ci/src/v3fix`, `~/rpopt/ci/run/v3fix`.
+
+- Serial gate on the fixed build: sets identical to `v3c` on 157 problems, 0 lost against main, 72 added (62 QP agree, 4 QP none with the centre inside, 2 QP other, 4 above radius 1e-6); 341/355 and 43/57; suite 158 passed, 0 failed, 3 ignored; cost `masses5_N4` 1.105, `masses4_N5` 1.040, `masses5_N3` 1.078 (A/A 0.997 to 1.008).
+- E2: the stray margins (3.2e-5, 2.0e-8) do not reproduce; all margins positive; F6 not implemented. E3: memo off gives identical sets.
+- `left` is nonzero on 8 problems (216 `masses4_N5`, 558 `masses5_N4`): completeness is not proven there. The earlier `left = 0` was a parallel run where the value was never stored.
+- **Parallel parity of release (review F4) is not checked, because parallel work is deferred.** E1 was dropped by the user's scope change.
+- Remote cleanup: the cargo target `/scratch/negishi/hsuhsing/mplcp-v3fix/` is deleted.

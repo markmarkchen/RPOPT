@@ -526,6 +526,13 @@ builds of released sets (922 builds, 3.4% on `masses5_N4`). The signed-depth LP 
 and was removed without changing any set. Still open: a few thin regions of radius near 1e-8 stay missing, and a few
 accepted regions have no QP solution at their centre.
 
+After the review (`docs/review/reviews/builder-v3.md`): the memo and rescue log are per-solve, a stale flag in the
+builder is cleared, a region rescued by the retry is queued without the tableau whose law was refused, and `left`
+(sets still undecided at the end) is now read correctly. Serial sets are unchanged on all 157 problems and the cost is
+the same (`masses5_N4` 1.105, `masses4_N5` 1.040, `masses5_N3` 1.078). `left` is nonzero on 8 problems (216 on
+`masses4_N5`, 558 on `masses5_N4`), so completeness is not proven by the algorithm there; the recovery counts are the
+evidence. Parallel parity of release (review F4) is not checked, because parallel work is deferred.
+
 ## How it is fast
 
 <details>

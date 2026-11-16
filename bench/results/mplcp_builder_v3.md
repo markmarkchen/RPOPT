@@ -121,3 +121,38 @@ Release limit 2 against 3 (`gate_lp/fin/lim{2,3}.*`): masses5_N4 same sets, mass
 ## Test suite result
 
 `ci_build.sh builder-v3 full` on `git archive 9f25ffc` (161 tests, 12 test binaries, slow tier included): **158 passed, 0 failed, 3 ignored** (`~/rpopt/ci/run/builder-v3/summary.txt`). The slow test `pl_wnn::random_mpqp_theta8_b` took 2:53 on one run and 21 to 24 min on others (node dependent; it ran 21 min on another branch too); one task was cancelled by someone else's `scancel` and rerun alone.
+
+## Review round (branch `builder-v3-fix`, serial solver only)
+
+Scope: the user limited this round to the serial solver. **Parallel parity of release (review F4) is not checked, because parallel work is deferred.** E1 (parallel against serial) was not run; the parallel half of the fixes (F1, the rescued-tableau fix) is committed but unverified by a run.
+
+Build: `f1`, binary md5 `c5f225727445` (`~/rpopt/mplcp-v3fix/bins/f1/region_hash`), source = branch `builder-v3-fix` at the code commit (`ppopt_rs/src` tree `efb67eb6`). Baseline: `m1e3` (md5 `83f20fe1c5ed`); its `ppopt_rs/src` tree (`ab95ae40`) equals main `5937f09`, so its outputs stand for main. Fixes: F1, F2a, F2b, rescued tableau, docs (F3, F5). Remote: `~/rpopt/mplcp-v3fix/{out,time}`.
+
+| item | result |
+|---|---|
+| 157 problems, sets, f1 against main | 151 identical, 0 lost, 72 added on 6 problems (`masses3_N5` 1, `masses3_N6` 1, `masses3_N7` 8, `masses4_N5` 34, `masses5_N4` 27, `pop_091` 1) |
+| f1 against `v3c` (the reviewed build) | identical sets on all 157 problems |
+| QP check of the added regions with radius up to 1e-6 (`extra_regions_sol`, centre of each region) | 62 QP agree, 4 QP found no solution (centre inside the feasible set by 9.9e-9 to 1.3e-8, radius 1.2e-8 to 1.5e-8), 2 QP other (`masses3_N7` 1, `masses5_N4` 1; x difference 1e-1 to 1e0, tightness residual 1e-5 to 1e-4 and 1e-8 to 1e-7). No added region has a centre outside the feasible set. The other 4 added regions have radius above 1e-6 |
+| margin test counts (157 runs) | `margin_lp_undecided` 0, `margin_lp_infeasible` 0, `refused_with_qp_agreeing` 0 in every run; refused by the margin test: `masses3_N6` 5, `masses3_N7` 10, `masses4_N5` 47, `masses5_N4` 3, all class 2 (tightness guard); release margin refusals 11, none QP-agreeing |
+| 355 and 57 | 341 of 355 and 43 of 57 recovered (same as `v3c`); the 14 missing have radius 1.0e-8 to 5.1e-8 |
+| `left` (sets still undecided at the end, serial) | 2, 4, 21, 216, 558, 0 on the six changed problems in the order above; nonzero on 8 of the 157 problems. Completeness is not proven on those |
+| E2, the two strays of `masses4_N5` | margin at all three centres positive (see the change note, section 7); the 3.2e-5 and 2.0e-8 outside readings are not reproduced; F6 not implemented |
+| E3, memo off, serial | sets identical on `masses5_N4` and `masses4_N5`; memo skips 918 and 235 retries, memo-off repeats 918 and 234; solve time with the memo 196.4 s and 177.1 s, without 202.0 s and 178.7 s (single runs) |
+
+### Paired timing (serial, 1-CPU tasks, f1 against main; each task runs both binaries once in a shuffled order; ratio f1 / main, median over alternations)
+
+| problem | main (s) | alternations | f1 / main (min to max) | A/A median (min to max) |
+|---|---:|---:|:--|:--|
+| `masses5_N4` | 181 | 5 | 1.105 (1.095 to 1.114) | 1.008 (1.006 to 1.010) |
+| `masses4_N5` | 169 | 5 | 1.040 (1.039 to 1.070) | 0.997 (0.991 to 1.001) |
+| `masses5_N3` | 8.0 | 5 | 1.078 (1.075 to 1.081) | 0.998 (0.994 to 1.008) |
+| `masses4_N4` | 15.7 | 5 | 1.033 (1.032 to 1.050) | 0.998 (0.992 to 1.016) |
+| `masses3_N6` | 10.9 | 7 | 1.014 (0.996 to 1.017) | 1.001 (0.997 to 1.030) |
+| `masses3_N5` | 3.7 | 7 | 1.007 (1.002 to 1.027) | 0.999 (0.991 to 1.015) |
+| `masses4_N3` | 1.6 | 7 | 1.026 (1.011 to 1.030) | 1.000 (0.996 to 1.003) |
+
+The cost equals that of the reviewed build (+10.6%, +3.1%, +7.8% before). The memo and the rescued-tableau fix did not change it measurably.
+
+### Test suite
+
+`~/rpopt/ci/ci_build.sh v3fix full` on a `git archive` of the code commit: 158 passed, 0 failed, 3 ignored (161 tests, the same counts as the reviewed build).
