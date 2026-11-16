@@ -9,12 +9,13 @@ Lean 4 and Mathlib proofs of the mathematics behind two RPOPT solvers:
 
 The proofs are at the model level, in exact real arithmetic. They justify the steps the Rust code
 takes, not its floating point execution. Every result listed as proved has no `sorry`, and
-`Audit.lean` prints the axioms of all 186 main theorems: each uses at most `propext`,
+`Audit.lean` prints the axioms of all 201 main theorems: each uses at most `propext`,
 `Classical.choice` and `Quot.sound` (eight use none, five only `propext` and `Quot.sound`, one only
 `propext`). Modelling assumptions are explicit hypotheses, never axioms.
 
 Rust line numbers refer to main at commit `1e32363`, except in findings 29 to 31 and their rows,
-which use `2b2412f`, and in findings 32 to 35 and their rows, which use `05e7aee`.
+which use `2b2412f`, in findings 32 to 35 and their rows, which use `05e7aee`, and in findings 36 to 38
+and their rows, which use `6a44485`.
 
 ## Build
 
@@ -64,6 +65,7 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | `Optimizations/ReverseCrossing.lean` | reverse crossing of a Case-1 facet: the pivot keeps the zero rows, the second toggle returns the first region, and the skip keeps the explored set (planned in `mplcp-order`) |
 | `Optimizations/Release.lean` | release of undecided candidates (builder v3): the explored set relative to the undecided sets, the loop with claim, build and release as a transition system, and the release gap |
 | `Optimizations/RhoRouting.lean` | the reason-3 fix: `rho` is the pivot, the toggle at `rho = 0` is no region, and the routing of a single-row facet covers the walk |
+| `Optimizations/Layer1.lean` | layer 1, the reason-5 fallback: exact tableaux are sign-symmetric, the floor of a tableau verdict is vacuous, the KKT facet law is the region's law, and the fallback's members, pieces and ties are the rank-1 lemmas' |
 | `MplpLex/Certificate.lean` | LP weak duality and the basis certificate |
 | `MplpLex/Pivot.lean` | ratio tests, rank-1 basis update, dual and primal simplex steps |
 | `MplpLex/LexUnique.lean` | uniqueness of the lexico-optimal basis |
@@ -153,6 +155,10 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | Rho routing | `pivot_pos_iff_rho_pos`, `toggle_tableau_iff_rho_pos` | a facet with one vanishing slack row is Case 1 (positive pivot, a toggle with a tableau) exactly when `rho > 0` | proved |
 | Rho routing | `dependent_toggle_no_tableau`, `dependent_toggle_cols`, `dependent_toggle_flat` | at `rho = 0` the toggle `A + {c}` has no tableau and a singular KKT system, and its rows are all tight only on the facet hyperplane | proved |
 | Rho routing | `single_row_route`, `route_cover_ray` | near a relative-interior facet point every lexico-feasible basis across is the toggle (`rho > 0`) or the member of the strict argmin (`rho = 0`), also on a ray: the `hcover` of `reach_mixed_facets` | proved (ties excluded) |
+| Layer 1 | `tableau_sign_symm`, `reason5_exact` | an exact tableau of a symmetric `M` is sign-symmetric, `T a b = σ T b a` with `σ = -1` when exactly one of `a`, `b` is in `A`: layer 2's asymmetry is 0, and the reason-5 test `T c j = -T j c` never fails | proved |
+| Layer 1 | `measure_pos_iff`, `tableau_nonzero_sound`, `layer_verdict_exact` | the scale-free measure is positive exactly when the pivot is; for every threshold `τ ≥ 0`, "nonzero from the tableau above `τ`, else the rows" is the exact verdict, so the floor 1e-3 is vacuous | proved |
+| Layer 1 | `kkt_facet_law`, `kkt_facet_exists`, `kkt_facet_kernel`, `KKTFacet.affine` | the scaled KKT system of `kkt_lambda` has exactly one solution when the active set has a tableau; its unscaled multipliers are the tableau's law on `A` and its `x` the region's primal law; the solves per column combine to the law | proved |
+| Layer 1 | `layer_law_eq`, `layer_piece_iff`, `layer_tie_iff`, `routeCand_zero`, `layer1_route`, `layer1_cover_ray` | with `μ` from the Gram system and `λ` from the KKT law, the fallback's members, pieces, tie test and strict argmin are those of the rank-1 lemmas; every basis lexico-feasible across is a member `A + {c} - {j}`, `j ∈ P⁻`: the `hcover` of `reach_mixed_facets` | proved (ties excluded) |
 | B1 | `lp_certificate`, `basis_certificate`, `lp_weak_duality` | primal and dual feasibility (with complementarity) imply optimality | proved |
 | B2 | `rank1_inverse`, `rank1_tableau` | `Lex::pivot` keeps `β = A_B⁻¹` and `T = Aβ` | proved |
 | B2 | `dual_pivot` | phase 1: the ratio test keeps the multipliers dual feasible and drives the leaving one to 0 | proved |
@@ -253,6 +259,10 @@ rather than returns.
 | `rho_eq_pivot`, `gram_eq_column`, `pivot_eq_rho_tableau` | at `05e7aee`: `refined_dependency` (2238-2284: Gram system 2245-2254, refinement 2266-2273, `rho` 2282), asked by `rank1_case2` for a measure up to `MEASURE_RHO_MAX` (1716; constant 2407, switch `RHO_WIDE` 2372) and by `adjacent` on the branch `tve <= PTOL` (2674-2681) | `rho` and the pivot part of the measure are one number in exact arithmetic, so the cap changes no exact decision (finding 32) |
 | `dependent_toggle_no_tableau`, `dependent_toggle_cols`, `dependent_toggle_flat` | at `05e7aee`: `gap_zero` removes `nonzero_rel` (2709), so no toggle `Nbr::Z` (2741) is emitted at `rho ≤ RHO_ZERO` | the old toggle was no region and could only be refused; its facet returned nothing (finding 33) |
 | `single_row_route`, `route_cover_ray`, `reach_mixed_facets` | at `05e7aee`: Case 1 (2717-2745), then `rank1_case2` (call 2772; forced 1736, `first_dep` reuse 1710-1773, relaxed `z`-column test 1749, reason 4 at 1754), then the walk | on a single-row facet without a tie the routing returns every neighbour the walk would (finding 34) |
+| `tableau_sign_symm`, `reason5_exact` | at `6a44485`: main's symmetry test of row `c` (mplcp.rs 1905-1907, reason 5); the fallback in `rank1_case2` (1721-1732: main's pass `rank1_inner(.., false)`, then on `Err(5)`, or on `Err(3)` with the retry of 1788, the layer pass `rank1_inner(.., true)`); layer 2's `row_check_aligned` and `pair_error` (mplcp_decide.rs 122-148, 195-216; `σ` at 137 and 212) | the test never fails on an exact tableau, so the fallback runs only on rounding; the asymmetry estimate is 0 in exact arithmetic (finding 36) |
+| `pivotMeasure`, `measure_pos_iff`, `layer_verdict_exact` | at `6a44485`: `dependency` (mplcp_decide.rs 474-495): `cheap_path` (499-534; the pivot part against `probe_error` 508-513, the measure of `measure_argmax` against `pair_error` of its argmax entry 515-530), `clears` and `threshold` (319-330, `K max(err, E_MIN)`), `K`, `E_MIN`, `NONZERO_FLOOR` (29-36); otherwise `dependency_rows` (596-651, `RHO_ZERO` and `RHO_NONZERO` at 615-621) | a tableau "nonzero" above any threshold is the rows' verdict: the floor, `K`, `E_MIN` and the error change no exact decision (finding 37) |
+| `kkt_facet_law`, `kkt_facet_exists`, `kkt_facet_kernel`, `KKTFacet.affine` | at `6a44485`: `kkt_lambda` (mplcp.rs 2346-2403: rows scaled to unit norm 2352, the KKT matrix 2353-2365, one LU 2366, three refinement steps 2379-2385, residual ratio `worst` 2387-2394, law rows `z / sc` 2398-2400), asked in the layer pass above `LAW_TRUST` 1e-10 (1977), with `worst ≤ 1e-12` or reason 5 (1981-1986) | the facet law of the active rows is the tableau's law, and the KKT system is nonsingular when the tableau exists (finding 36) |
+| `layer_law_eq`, `layer_piece_iff`, `layer_tie_iff`, `routeCand_zero`, `layer1_cover_ray`, `gram_eq_column` | at `6a44485`: the layer pass of `rank1_inner`: forced on `Zero` (1758-1763), multipliers and signs from `Dep.mult` (1826-1843; `REFINED_ZERO` at mplcp_decide.rs 637), the law rows `law_row` and `law_gam` (1992-1998), the tie test (reason 7, 2060-2080), the `λ` rows and cuts (2097-2110), the pieces (2135-2153, reason 8 at 2148) | the fallback's members, pieces and ties are the lemmas'; a tie on the whole facet still goes to the walk (finding 36) |
 | `affine_vanish_prop`, `toggle_pivot_pos`, `Case1.of_single_row`, `index_first_unique_neighbour`, `reach_skip` | index-first skip: `idx_settled` (4137-4161) with the builder's `facet_single` flags (utils.rs `unique_hyperplane_flags`, 102-127), whole-region skip `idx_region_settled` (4164-4168, used at 4680) | the skipped facet is Case 1 with `Z = {v}` and its only neighbour is the known toggle; a Θ row has nothing across (finding 22) |
 | `zobrist_toggle`, `verified_lookup_iff` | seen_set.rs (`key_of` 89-91, `find` 104-129); keys of `A xor {i}` in `idx_settled` (4147, 4155) with set-verifying closures | the key only chooses where to look; the stored-set comparison makes the lookup exact (finding 22) |
 | `weakly_active_same_rows`, `weakly_active_same_region` | algorithms/mod.rs `drop_weakly_active_duplicates` (162-202): drop `A \ {i}` when `A` has `λ_i ≡ 0` and the same law | both labels have the same rows, region and law, so dropping one loses nothing (finding 23) |
@@ -1540,6 +1550,129 @@ All of these appear as explicit hypotheses of the theorems that need them.
     - *R2, no `rho` in the walk's `P` and leaf tests.* The walk lemmas take the exact `P = {i : T_ie < 0}` and
       exact zero tests, and by finding 33 no exact walk can return the dependent `A + {c}`, so a noise entry
       above 1e-6 that passes those tests is a false positive the model cannot express (finding 27 (2)).
+36. **Layer 1: the reason-5 fallback settles exactly the facet the rank-1 lemmas describe (merged at 6a44485;
+    lines at 6a44485; `Optimizations/Layer1.lean`).**
+    - *The path.* `rank1_case2` (mplcp.rs 1721-1732) runs main's pass first, `rank1_inner(.., false)`. On
+      `Err(5)`, and on `Err(3)` when main did not ask the rows and the measure is at most the floor (1788),
+      it runs the layer pass, `rank1_inner(.., true)`. Under the defaults the reason-3 retry is unreachable:
+      `RHO_WIDE` already asks the rows up to the same 1e-3. The layer pass:
+      - forms `(μ, rho)` from the Gram system of the original rows (`dependency`, mplcp_decide.rs 474, through
+        `refined_dependency`); a `Zero` verdict makes the call forced (1758-1763);
+      - takes every multiplier's sign from the same solve (`Dep.mult`, 1826-1843): `P⁻` is the `j` with `μ_j > 0`
+        and `ν_j > REFINED_ZERO`;
+      - reads the facet law of the active rows from `kkt_lambda` (1973-1991) when the local error exceeds
+        `LAW_TRUST`, else from the tableau;
+      - then runs main's code for the members, the tie test (reason 7), the cuts (reason 8) and the pieces, on
+        that law (`law_row`, `law_gam`, 1992-1998).
+    - *Where the hypothesis differs.* The multipliers `μ` and `P⁻` do not come from the KKT facet law. They come
+      from the Gram system, as on the forced call of finding 32: with independent active rows the Gram solution
+      is the tableau column, `μ_j = -T j c` (`gram_eq_column`), the `μ` of `depFacet_of_rho_zero`. The KKT facet
+      law supplies `λ`, the multipliers of the active rows as affine functions of `θ`. They enter the cuts
+      `μ_k λ_j - μ_j λ_k ≤ 0`, the tie test and the argmin. Both are now proved equal to the lemmas' objects.
+    - *The KKT facet law is the region's law* (new).
+      - `KKTFacet` is the system `kkt_lambda` solves: `H x + (Fθ + c) + (D_s A)ᵀ λ̃ = 0` and
+        `(D_s A x)_i = (D_s (b + Sθ))_i` on `A`, with the rows scaled by `s_i = 1 / ‖a_i‖` (2352) and `λ̃ = 0`
+        off `A`. In the code's names `H` is `kq`, `F` is `kh`, `S` is `kf`.
+      - `kkt_facet_law`: if `A` has a tableau at `θ`, every solution has `s_i λ̃_i = ρ_i` on `A` (the code
+        returns `z / sc`, 2398-2400) and `x = x(λ)`, the region's primal law (the code keeps only `λ`). Any
+        scaling with `s_i ≠ 0` gives the same law.
+      - `kkt_facet_exists`, `kkt_facet_kernel`: the system has a solution, and its homogeneous system only the
+        zero one. So in exact arithmetic the KKT matrix of an active set with a tableau is nonsingular, the LU
+        (2366) does not fail and `worst` is 0. The refinement steps (2379-2385) then change nothing (argued: the
+        exact solution has residual 0).
+      - `KKTFacet.affine`: the solves per column (the constant column, then one per parameter) combine to the
+        solution at `θ`. So the code's law row `(λ₀, λ₁, …)` is the affine law, in the layout of `Tab::rho`.
+    - *The fallback's decisions are the lemmas'.*
+      - `layer_law_eq`: with a tableau and a KKT solution at every `θ`, the KKT law equals `ρ` on `A` everywhere.
+      - `layer_piece_iff`: on the facet, the code's cuts in product form hold exactly on the piece `CRj` of
+        `on_facet`.
+      - `layer_tie_iff`: the tie test of reasons 7 and 8 reads the same functions, so a tie on the whole facet
+        still goes to the walk (findings 26 and 31). The code evaluates `λ_i` in facet coordinates,
+        `θ = N y - b g` with the normal rate `rr[1..] · g` (`law_gam`). That is a parametrization of the
+        hyperplane, and main's `gam[i]` (2836-2838) is the same formula on the tableau's row.
+      - `routeCand_zero`: at `rho = 0`, `routeCand` is the set `S = {A + {c} - {j} : j ∈ P⁻}` of
+        `returned_mem_S`.
+      - `layer1_route`, `layer1_cover_ray`: `single_row_route` and `route_cover_ray` with the strict argmin read
+        from the KKT law. Every basis lexico-feasible across a relative-interior point, or on a ray leaving it
+        (what the walk returns), is a member `A + {c} - {j}`, `j ∈ P⁻`. That is the `hcover` of
+        `reach_mixed_facets` on the facets the fallback settles, with the `choose` and `hCG` of finding 34. The
+        hypotheses are the old ones: `H` positive definite, independent active rows, `A` lexico-feasible
+        somewhere, a relative-interior point and the strict argmin, plus nonzero scales `s_i`.
+    - *In exact arithmetic the fallback is never entered.* `tableau_sign_symm`: every exact tableau of a
+      symmetric `M` has `T a b = σ T b a`, with `σ = -1` exactly when one of `a`, `b` is in `A`. `reason5_exact`
+      is its case `T c j = -T j c` for `c ∉ A`, `j ∈ A`, which is the test at 1905 (`T[c, col w_j]` against
+      `mi = -T[i, kk]`). It holds at any pivot, so main's pass never refuses with reason 5 in the model. Every
+      call the layer takes is one that main decides in the model, with the same answer by the equalities above.
+      So the layer is a numerical change only: it replaces a tableau law that fails its own symmetry test by a
+      law the model proves equal to it. The gate's counts (reason-5 walks 6,381 to 0 on masses4_N5) are all
+      rounding events in this sense.
+    - *Argued, not formalized* (as in finding 34): the walk's ray leaves from a strict-argmin point of a
+      full-dimensional piece (finding 31), whose member the piece test keeps; and the work-tableau link.
+37. **Q2: the floor `NONZERO_FLOOR` of a tableau verdict is vacuous in exact arithmetic**
+    (`Optimizations/Layer1.lean`).
+    - *The rule.* `dependency` calls a pivot nonzero from the tableau only when a lower bound of the scale-free
+      measure clears `max(K max(err, E_MIN), 1e-3)`. `cheap_path` (mplcp_decide.rs 499-534) compares first the
+      pivot part with `probe_error`, then the full measure with `pair_error` of its argmax entry; `clears`
+      (327-330) also refuses everything once `K max(err, E_MIN) ≥ 1/2`. Every other call is decided by the
+      rows (`dependency_rows`, 596-651).
+    - *Proved.*
+      - `pivotMeasure` is the code's measure (`measure_argmax`, 554-571, with column `c` holding `z_c`), and
+        `pivotPart_le_measure`, `column_le_measure` make the cheap path's readings lower bounds of it.
+      - `measure_pos_iff`: the measure is positive exactly when the pivot is nonzero. A zero pivot forces a zero
+        slack column (`slack_column_zero_of_pivot_zero`), and a nonzero pivot is positive and at most `M_cc`.
+      - `tableau_nonzero_sound`: for any threshold `τ ≥ 0` and any lower bound `ℓ` of the measure, `τ < ℓ`
+        gives `rho > 0` (`pivot_pos_iff_rho_pos`).
+      - `layer_verdict_exact`: "nonzero from the tableau when `τ < ℓ`, else the rows" says nonzero exactly when
+        `rho > 0` and zero exactly when `rho = 0`, for every `τ ≥ 0`.
+    - *How it is vacuous.* A structural zero has measure exactly 0, so no threshold lets the tableau call it
+      nonzero, and a nonzero pivot is nonzero on both sides. The floor only chooses which of two equal verdicts
+      is read, as the cap `MEASURE_RHO_MAX` of finding 32 only chooses when `rho` is asked. The error estimate
+      adds nothing either: by `tableau_sign_symm` the asymmetry that `local_error`, `probe_error` and
+      `pair_error` read is 0 on an exact tableau, so the band is `K E_MIN`, and with every tolerance 0 the rule
+      is "measure > 0".
+    - *What the model cannot see.* The audit's 8 calls (of 61,176 with measure in 1e-4 to 1e-3) where the
+      tableau cleared its error but the rows said structural zero are floating-point disagreements: in the model
+      the two readings are one number (`rho_eq_pivot`). The floor is the protection there (review R1), since
+      the estimate does not bound a pivot's error (review P3). Finding 35 says the same of the absolute gate.
+    - A zero verdict never comes from the tableau in `dependency`, so the asymmetry of `classify_pivot`
+      (finding 25: a measure at or below 1e-9 is zero without `rho`) is gone on the layer pass. In the model
+      both readings agree.
+38. **Q3: where layer 1 departs from the exact model** (lines at 6a44485, mplcp.rs unless marked).
+    - `RHO_ZERO` 1e-19 and `RHO_NONZERO` 1e-18 (2581, 2584) on `rho` stand for 0 and "positive". A `rho` between
+      them is undecided: the layer refuses with reason 3 and the walk runs.
+    - `REFINED_ZERO` 1e-12 (2616) on `ν_j` decides a multiplier's sign (mplcp_decide.rs 637); in the model it is
+      0. A true multiplier below 1e-12 of its scale is read as zero and its member leaves `P⁻`. The empty-`P⁻`
+      safeguard (reason 9) does not run on the layer pass; its own test is the same `REFINED_ZERO` on the same
+      recomputed values. `BAND_REAL` (on, 2596) takes the band `(1e-12, 1e-6)` as real.
+    - `NONZERO_FLOOR` 1e-3, `K` 64 and `E_MIN` 1e-10 (mplcp_decide.rs 29-36) are vacuous in the model
+      (finding 37): floating-point guards only.
+    - The error estimate (`local_error`, `probe_error`, `pair_error`) is 0 on an exact tableau
+      (`tableau_sign_symm`). In floating point it sees neither a diagonal entry (its own partner) nor mirrored
+      rounding, so it does not bound the pivot error, and the floor carries the pivot verdict.
+    - `LAW_TRUST` 1e-10 (1977): at or below it the tableau's law rows are used instead of the KKT law. In the
+      model both are the same law (`kkt_facet_law`), so the choice is vacuous.
+    - `kkt_lambda` returns `None` without QP data, on a singular LU or on a non-finite value (2348, 2366, 2395),
+      and its residual ratio may exceed 1e-12 (1982). Either way the layer refuses with reason 5 and the walk
+      runs. In the model the KKT matrix of an active set with a tableau is nonsingular and the residual is 0
+      (`kkt_facet_kernel`).
+    - `refined_dependency` returns `None` on a singular Gram matrix or a non-finite value (2485, 2516): the
+      verdict is `Undecided`, the layer refuses with reason 3, and the walk runs. In the model independent
+      active rows make the Gram matrix nonsingular.
+    - `usable` (mplcp_decide.rs 379-381): a NaN, infinite or subnormal measure counts as 0, so the rows decide.
+      This is conservative.
+    - With equality rows `arows` is empty and `can_layer` is false (1722): the layer never runs and main's
+      bands decide. The model has no equality rows.
+    - The `z`-column check of row `c` stays on the layer pass (bit 3 of `PARTS`), at 1e-8, or 1e-5 when the
+      measure exceeds `MEASURE_ZERO` (1799-1808). By `DepFacet.row_c` those entries are 0 at a zero pivot. A
+      failure is reason 4, which the layer does not retry, so the walk runs.
+    - The tie tests (reasons 7 and 8) read the KKT law through `ZTOL · sc` (2075, 2143-2148); in the model a tie
+      is equality on the whole facet hyperplane.
+    - The witness margin, the DAQP certificate, the Chebyshev radius 1e-9 and the LP oracle of the piece tests
+      are main's, unchanged (findings 14, 17 and 25).
+    - The Case-1 part (bit 0 of `PARTS`) is off by default, so `adjacent` is main's. With it on, `dependency`
+      decides the toggle and `entry_sign` the blocking test; findings 34, 35 and 37 then apply.
+    - The census reason counts include refusals that the fallback later settled (both passes count). This
+      affects the census only.
 
 The measurements in findings 3 to 5 come from an uncommitted debug build run on the laptop (runs of 4
 to 30 s). They are diagnostics, not timings.

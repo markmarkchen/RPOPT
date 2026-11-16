@@ -28,6 +28,7 @@ import RpoptProofs.Optimizations.MixedSearch
 import RpoptProofs.Optimizations.MultiRowFacet
 import RpoptProofs.Optimizations.Release
 import RpoptProofs.Optimizations.RhoRouting
+import RpoptProofs.Optimizations.Layer1
 import RpoptProofs.MplpLex.Certificate
 import RpoptProofs.MplpLex.Pivot
 import RpoptProofs.MplpLex.LexUnique
