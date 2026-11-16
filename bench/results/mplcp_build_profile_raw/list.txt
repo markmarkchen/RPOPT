@@ -1,0 +1,12 @@
+pop_053 mplcp
+pop_053 graph
+rand_t6_x5_m20_s0 mplcp
+rand_t6_x5_m20_s0 graph
+pop_021 mplcp
+pop_021 combinatorial_graph
+rand_t8_x5_m20_s1 mplcp
+rand_t8_x5_m20_s1 combinatorial_graph
+pop_017 mplcp
+pop_017 parametric_daqp
+rand_t10_x6_m18_s0 mplcp
+rand_t10_x6_m18_s0 parametric_daqp
