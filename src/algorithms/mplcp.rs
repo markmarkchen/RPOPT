@@ -5074,7 +5074,12 @@ fn diag_tab_rows(plcp: &Plcp, parent: &Tab, c: &Cand) {
     crate::census_diag::set_tab_rows(Some(m));
 }
 
-fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_verts: bool, parent_box: Option<&[f64]>, guard: &build::ChainGuard) -> Result<(CriticalRegion, Option<Vec<f64>>, Option<Tab>, Option<Vec<f64>>, Option<Vec<f64>>), bool> {
+/// What `build_cand` returns for a built candidate: region, centre, the candidate's own tableau, vertices, bounding-box points, and whether the retry
+/// (the law from the active set) rescued the build. A rescued region's tableau is not the one its first law came from (that tableau gave a law the
+/// builder refused), so the caller must not queue the child on the parent's pivot or the owned tableau: it is rebuilt from the active set when popped.
+type BuiltCand = (CriticalRegion, Option<Vec<f64>>, Option<Tab>, Option<Vec<f64>>, Option<Vec<f64>>, bool);
+
+fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_verts: bool, parent_box: Option<&[f64]>, guard: &build::ChainGuard) -> Result<BuiltCand, bool> {
     if program.num_t() > 1 {
         #[cfg(feature = "lp_census")]
         if crate::census_diag::on() {
@@ -5131,6 +5136,7 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
         #[cfg(feature = "mplcp_trace")]
         let mut rho_act: Option<Option<f64>> = None;
         let retry_on = LAW_RETRY_ON.load(std::sync::atomic::Ordering::Relaxed);
+        let mut rescued = false;
         let built: Result<CheckedBuild, build::Refusal> = match first {
             Ok(b) => Ok(b),
             // a retry the memo skips ends as the earlier retry of this set did (undecided at the cold LP), so the release logic sees the same outcome as with the retry
@@ -5171,6 +5177,7 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
                 LAW_RETRY_NS.fetch_add(t_retry.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
                 CLASS_NS[retry_class].fetch_add(t_retry.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
                 if second.is_ok() {
+                    rescued = true;
                     CLASS_RESCUES[retry_class].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     let mut s = c.aset.clone();
                     s.sort_unstable();
@@ -5206,7 +5213,7 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
             Ok((cr, ce, verts, boxpts)) => {
                 #[cfg(feature = "mplcp_trace")]
                 trace::set_chain(&c.aset, if c.piv.is_some() { trace::parent_chain().min(own_ratio.unwrap_or(f64::INFINITY)) } else { f64::INFINITY });
-                Ok((cr, Some(ce), own, verts, boxpts))
+                Ok((cr, Some(ce), if rescued { None } else { own }, verts, boxpts, rescued))
             }
             Err(r) => {
                 // undecided: an LP or the QP gave no verified answer, or the active rows are rank deficient although a tableau had a law for them
@@ -5222,7 +5229,7 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
             }
         }
     } else {
-        gen_cr_from_active_set_lambda_first(program, &c.aset, true).map(|cr| (cr, None, None, None, None)).ok_or(false)
+        gen_cr_from_active_set_lambda_first(program, &c.aset, true).map(|cr| (cr, None, None, None, None, false)).ok_or(false)
     }
 }
 
@@ -5471,7 +5478,7 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
             }
             // a region built on a later arrival of a set that was undecided before is as suspect as a retried one: the same margin test (counted separately)
             if was_undecided {
-                if let Ok((cr, Some(ce), _, _, _)) = &built {
+                if let Ok((cr, Some(ce), _, _, _, _)) = &built {
                     if release_margin_refuses(program, cr, ce) {
                         built = Err(false);
                     }
@@ -5486,7 +5493,7 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
                 }
                 trace::log(format!("CAND {} ({why}) from parent {}: fresh, {}; notes: {notes}", trace::fmt_set(&c.aset), trace::fmt_set(&cur.active_set), match &built { Ok(_) => "BUILT", Err(true) => "UNDECIDED (may be tried again)", Err(false) => "REJECTED" }));
             }
-            if let Ok((cr, ce, own, vt, bp)) = built {
+            if let Ok((cr, ce, own, vt, bp, rescued)) = built {
                 if c.cert.is_some() {
                     // audit: the search across a certified facet also reached a new region (it
                     // touches the facet only in a lower dimension; it is found through another
@@ -5494,7 +5501,8 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
                     AUDIT_EXTRA.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     crate::census_bump!(CertExtra, 1);
                 }
-                pending.push((cr, ce, c.piv, own, c.entry, vt, bp));
+                // a rescued region has no pivot to take over: its tableau is rebuilt from the active set when it is popped
+                pending.push((cr, ce, if rescued { None } else { c.piv }, own, c.entry, vt, bp));
             }
         }
         // the neighbours' tableaux are one pivot away (rebuilt from scratch every REFACTOR levels);
@@ -5641,8 +5649,8 @@ fn pivot_solve_par(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalR
         }
         type ParBuilt = (CriticalRegion, Option<Vec<f64>>, Option<Tab>, usize, Option<(Vec<f64>, f64)>, Option<Vec<f64>>);
         let build = |(tab, depth, c): &(Arc<Tab>, usize, Cand)| -> Result<ParBuilt, bool> {
-            let (cr, center, own, vt, _) = build_cand(program, plcp, tab, c, cert_active(cmode, plcp.nt), None, &guard)?;
-            let (ntab, nd) = match c.piv {
+            let (cr, center, own, vt, _, rescued) = build_cand(program, plcp, tab, c, cert_active(cmode, plcp.nt), None, &guard)?;
+            let (ntab, nd) = match if rescued { None } else { c.piv } {
                 Some((v, kk)) => {
                     (Some(tab.pivoted(v, kk)), depth + 1)
                 }
