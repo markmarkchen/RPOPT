@@ -4287,6 +4287,33 @@ fn margin_check(program: &MpProgram, second: Result<CheckedBuild, build::Refusal
     }
 }
 
+/// Whether a `Singular` refusal that follows a tightness-guard refusal is released instead of final (default on; see `build_cand`).
+static GUARD_SINGULAR_RELEASE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+pub fn set_guard_singular_release(on: bool) {
+    GUARD_SINGULAR_RELEASE.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Candidates released by that rule (process-wide, never reset: read it as a difference around one solve).
+static GUARD_SINGULAR_RELEASED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+pub fn guard_singular_released() -> usize {
+    GUARD_SINGULAR_RELEASED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Whether the rows of the active set certify their own dependence: some active row `a` lies in the span of the others, with the dependency residual
+/// of the original data (`refined_dependency`) at most `RHO_ZERO` (an exact dependence, which includes duplicate and parallel rows). `false` when it
+/// cannot be formed (equality rows, a singular Gram matrix of the others): then nothing is certified.
+fn active_rows_dependent(plcp: &Plcp, aset: &[usize]) -> bool {
+    if aset.len() < 2 {
+        return false;
+    }
+    aset.iter().enumerate().any(|(i, &a)| {
+        let others: Vec<usize> = aset.iter().enumerate().filter(|&(j, _)| j != i).map(|(_, &v)| v).collect();
+        matches!(refined_dependency(plcp, &others, a), Some((_, rho)) if rho <= RHO_ZERO)
+    })
+}
+
 pub fn set_retry_mask(mask: u32) {
     RETRY_MASK.store(mask, std::sync::atomic::Ordering::Relaxed);
 }
@@ -5315,9 +5342,25 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
                 // undecided: an LP or the QP gave no verified answer, or the active rows are rank deficient although a tableau had a law for them
                 let undecided = match r {
                     build::Refusal::Undecided => true,
-                    // rank-deficient active rows are a property of the rows, not of a law: the retry with the active-set law fails the same way (it
-                    // is counted by `undecided_sources`); treating them as undecided made thousands of sets per solve come back three times for nothing
-                    build::Refusal::Singular => false,
+                    // rank-deficient active rows are final: the retry with the active-set law fails the same way (it is counted by `undecided_sources`);
+                    // treating them as undecided made thousands of sets per solve come back three times for nothing.
+                    // Exception (task #113): a tableau law BUILT a region of this set (rows, Chebyshev ball) and only the tightness guard refused it
+                    // (retry class 2), and the law formed from the active set is then singular. Neither law decides: the tableau law is
+                    // route-dependent (a fresh factorization after a rank-1 emission, a pivot of a parent after the walk) and the active-set law
+                    // fails on an ill-conditioned Schur complement. The refusal stays final only when the rows themselves certify the dependence
+                    // (`active_rows_dependent`: duplicate or parallel active rows, or a refined residual rho <= RHO_ZERO for one active row against
+                    // the others); otherwise the set is released (built again on a later arrival, 3 builds in all). The unrefined rule raised the
+                    // undecided count on pop_007, pop_047 and pop_032 (exactly parallel active rows) with no region gained.
+                    build::Refusal::Singular => {
+                        let released = tableau_law
+                            && retry_class == 2
+                            && GUARD_SINGULAR_RELEASE.load(std::sync::atomic::Ordering::Relaxed)
+                            && !active_rows_dependent(plcp, &c.aset);
+                        if released {
+                            GUARD_SINGULAR_RELEASED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        }
+                        released
+                    }
                     build::Refusal::Thin => false,
                     build::Refusal::Empty => false,
                 };

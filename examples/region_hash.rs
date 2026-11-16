@@ -58,6 +58,10 @@ fn main() {
     if std::env::var("LAW_RETRY").map_or(false, |v| v == "0") {
         rpopt::algorithms::mplcp::set_law_retry(false);
     }
+    // RPOPT_GUARD_SINGULAR_RELEASE=0: a Singular refusal after a tightness-guard refusal is final (task 113 off)
+    if std::env::var("RPOPT_GUARD_SINGULAR_RELEASE").map_or(false, |v| v == "0") {
+        rpopt::algorithms::mplcp::set_guard_singular_release(false);
+    }
     let alg = MpqpAlgorithm::from_name(&args[1]).expect("algorithm");
     // RPOPT_INDEX_FIRST=0|1|2: index-first lookup off, on (default), audit
     if let Ok(m) = std::env::var("RPOPT_INDEX_FIRST") {
@@ -261,5 +265,6 @@ fn main() {
         let (labels, counts) = (rpopt::algorithms::mplcp::undecided_source_labels(), rpopt::algorithms::mplcp::undecided_sources());
         let src: Vec<String> = labels.iter().zip(counts).map(|(l, c)| format!("{}={c}", l.replace(' ', "_"))).collect();
         println!("mplcp_v3_sources {}", src.join(" "));
+        println!("mplcp_reject guard_singular_released={}", rpopt::algorithms::mplcp::guard_singular_released());
     }
 }
