@@ -15,6 +15,8 @@
 //! | YANN | Braniff & Tian (2026), Computers & Chemical Engineering |
 
 pub mod algorithms;
+#[cfg(feature = "radius_split")]
+pub mod bprof;
 pub mod census;
 #[allow(dead_code)]
 pub mod boxlp;

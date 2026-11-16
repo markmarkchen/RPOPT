@@ -783,7 +783,13 @@ pub fn pdaqp(program: &MpProgram) -> Vec<CriticalRegion> {
                     a_l: Mat::from_vec(a.len(), ldp.nt, (0..a.len()).flat_map(|i| x[i * nc..i * nc + ldp.nt].to_vec()).collect()),
                     b_l: (0..a.len()).map(|i| x[i * nc + ldp.nt]).collect(),
                 };
+                #[cfg(feature = "radius_split")]
+                crate::bprof::clear();
+                #[cfg(feature = "radius_split")]
+                let _bp_law = crate::bprof::now();
                 let kkt = kkt_region_from_law(program, &a, law);
+                #[cfg(feature = "radius_split")]
+                crate::bprof::add(crate::bprof::MISC, _bp_law);
                 if let Some(cr) = gen_cr_from_kkt(program, &a, kkt, true) {
                     regions.push(cr);
                 }

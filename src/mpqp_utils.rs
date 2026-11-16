@@ -176,6 +176,8 @@ pub fn gen_cr_from_kkt(program: &MpProgram, active_set: &[usize], kkt: KktRegion
     crate::census_purpose!(Chebyshev);
     crate::census_build!(cbuild);
     let neq = program.num_equality_constraints();
+    #[cfg(feature = "radius_split")]
+    let _bp_prep = crate::bprof::now();
     let KktRegion { mut law, e: e_all, f: f_all, n_lambda, inactive, point } = kkt;
     program.complete_primal_law(active_set, &mut law);
     let n_inactive = inactive.len();
@@ -197,6 +199,8 @@ pub fn gen_cr_from_kkt(program: &MpProgram, active_set: &[usize], kkt: KktRegion
         }
         f[i] /= nrm;
     }
+    #[cfg(feature = "radius_split")]
+    crate::bprof::add(crate::bprof::LAW_KKT, _bp_prep);
     // PPOPT's Chebyshev LP (counted before the zero-row shortcut, which PPOPT does not have)
     if check_full_dim {
         crate::stats::lp(1);
@@ -214,13 +218,28 @@ pub fn gen_cr_from_kkt(program: &MpProgram, active_set: &[usize], kkt: KktRegion
     let mut cheb_radius: Option<f64> = None;
     // an empty region is detected faster by a plain feasibility LP (no phase 1); a nonempty one
     // starts the Chebyshev LP at the feasible point found
+    #[cfg(feature = "radius_split")]
+    let (_bp_st, _bp_stlp) = (crate::bprof::now(), crate::bprof::lp_mark());
     let start = match point {
         Some(p) => p,
         None => crate::solver::lp::lp_feasible_point(&e, &f, &[], None)?,
     };
+    #[cfg(feature = "radius_split")]
+    {
+        crate::bprof::add(crate::bprof::START, _bp_st);
+        crate::bprof::add_lp(crate::bprof::START, _bp_stlp);
+    }
     let mut start_r = start;
     start_r.push(0.0);
-    match chebyshev_ball_from_or_cold(&e, &f, &start_r) {
+    #[cfg(feature = "radius_split")]
+    let (_bp_ch, _bp_chlp) = (crate::bprof::now(), crate::bprof::lp_mark());
+    let _bp_cheb = chebyshev_ball_from_or_cold(&e, &f, &start_r);
+    #[cfg(feature = "radius_split")]
+    {
+        crate::bprof::add(crate::bprof::CHEB, _bp_ch);
+        crate::bprof::add_lp(crate::bprof::CHEB, _bp_chlp);
+    }
+    match _bp_cheb {
         Some(s) => {
             if check_full_dim && s.x[nt] <= 1e-8 {
                 return None;
@@ -248,7 +267,14 @@ pub fn gen_cr_from_kkt(program: &MpProgram, active_set: &[usize], kkt: KktRegion
     let red_lp0 = crate::solver::lp::LP_CALLS.load();
     // Fast path (same answers, far fewer LPs): interval-propagated parameter box plus exact
     // vertex clipping of that box, see `row_flags`.
+    #[cfg(feature = "radius_split")]
+    let (_bp_rd, _bp_rdlp) = (crate::bprof::now(), crate::bprof::lp_mark());
     let flags: Option<Vec<bool>> = center.as_ref().map(|c| row_flags(program, &e, &f, c));
+    #[cfg(feature = "radius_split")]
+    {
+        crate::bprof::add(crate::bprof::SHARED, _bp_rd);
+        crate::bprof::add_lp(crate::bprof::SHARED, _bp_rdlp);
+    }
     let bbox = if flags.is_some() { None } else { center.as_ref().and_then(|c| region_bbox(&e, &f, c)) };
     let test = |p: usize| -> bool {
         crate::census_bump!(RedRowsIn, 1);
@@ -298,6 +324,8 @@ pub fn gen_cr_from_kkt(program: &MpProgram, active_set: &[usize], kkt: KktRegion
     }
     RED_LPS.add(crate::solver::lp::LP_CALLS.load() - red_lp0);
     RED_REGIONS.add(1);
+    #[cfg(feature = "radius_split")]
+    let _bp_fc = crate::bprof::now();
     let active: Vec<usize> = active_set[neq..].to_vec();
     let relevant_lambda: Vec<usize> = kept_lambda.iter().map(|&i| active[i]).collect();
     let real_regular: Vec<usize> = kept_ineq.iter().map(|&i| inactive[i]).collect();
@@ -308,6 +336,14 @@ pub fn gen_cr_from_kkt(program: &MpProgram, active_set: &[usize], kkt: KktRegion
     crate::census_bump!(RedRowsKept, non_redundant.len());
     crate::census_bump!(FacetRows, e_red.rows);
     crate::census_keep!(cbuild);
+    #[cfg(feature = "radius_split")]
+    {
+        crate::bprof::add(crate::bprof::FACET, _bp_fc);
+        crate::bprof::cnt(crate::bprof::C_ROWS_IN, e.rows as u64);
+        crate::bprof::cnt(crate::bprof::C_ROWS_KEPT, non_redundant.len() as u64);
+        crate::bprof::cnt(crate::bprof::C_FACETS, e_red.rows as u64);
+        crate::bprof::commit(0, 0);
+    }
     Some(CriticalRegion {
         a: law.a_x,
         b: law.b_x,

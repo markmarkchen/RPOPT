@@ -4661,10 +4661,17 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
     let mut cens: Vec<(u32, bool)> = vec![];
     let idx_mode = INDEX_FIRST.load(std::sync::atomic::Ordering::Relaxed);
     let idx_ctx_v = if idx_mode != 0 { seen.and_then(|sn| idx_ctx(plcp, cur, sn)) } else { None };
+    #[cfg(feature = "radius_split")]
+    {
+        crate::bprof::xadd(crate::bprof::X_REGIONS, 1);
+        crate::bprof::xadd(crate::bprof::X_FACETS, cur.e.rows as u64);
+    }
     for k in 0..cur.e.rows {
         #[cfg(feature = "mplcp_trace")]
         let hits = trace::facet_hits(cur, k);
         if skip == Some(k) {
+            #[cfg(feature = "radius_split")]
+            crate::bprof::xadd(crate::bprof::X_ENTRY_SKIP, 1);
             #[cfg(feature = "lp_census")]
             crate::census_diag::conn_facet(1);
             #[cfg(feature = "mplcp_trace")]
@@ -4677,6 +4684,8 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
         if let (Some(c), Some(sn)) = (&idx_ctx_v, seen) {
             if let Some(r) = idx_settled(c, cur, sn, k) {
                 if idx_mode == 1 {
+                    #[cfg(feature = "radius_split")]
+                    crate::bprof::xadd(crate::bprof::X_IDX_SKIP, 1);
                     INDEX_STATS[0].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     #[cfg(feature = "mplcp_trace")]
                     for &(ti, j) in &hits {
@@ -4753,6 +4762,11 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
         }
         #[cfg(feature = "mplcp_trace")]
         let trace_path = trace::last_path();
+        #[cfg(feature = "radius_split")]
+        {
+            crate::bprof::xadd(if nbrs.is_empty() { crate::bprof::X_NO_CAND } else { crate::bprof::X_WITH_CAND }, 1);
+            crate::bprof::xadd(crate::bprof::X_CANDS, nbrs.len() as u64);
+        }
         if nbrs.is_empty() {
             #[cfg(feature = "mplcp_trace")]
             for &(ti, j) in &hits {
@@ -5124,6 +5138,8 @@ fn diag_tab_rows(plcp: &Plcp, parent: &Tab, c: &Cand) {
 type BuiltCand = (CriticalRegion, Option<Vec<f64>>, Option<Tab>, Option<Vec<f64>>, Option<Vec<f64>>, bool);
 
 fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_verts: bool, parent_box: Option<&[f64]>, guard: &build::ChainGuard) -> Result<BuiltCand, bool> {
+    #[cfg(feature = "radius_split")]
+    crate::bprof::clear();
     if program.num_t() > 1 {
         #[cfg(feature = "lp_census")]
         if crate::census_diag::on() {
@@ -5134,6 +5150,8 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
         let _tlaw = crate::census_diag::t0();
         #[cfg(feature = "mplcp_trace")]
         trace::clear_pivot();
+        #[cfg(feature = "radius_split")]
+        let _bp_law = crate::bprof::now();
         let (law, own) = if TABLEAU_LAW.load(std::sync::atomic::Ordering::Relaxed) {
             match candidate_law(plcp, parent, c) {
                 Some((l, t)) => (Some(l), t),
@@ -5146,6 +5164,8 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
         } else {
             (None, None)
         };
+        #[cfg(feature = "radius_split")]
+        crate::bprof::add(crate::bprof::LAW_TAB, _bp_law);
         #[cfg(feature = "lp_census")]
         crate::census_diag::lap(crate::census_diag::s::LAW_NS, _tlaw);
         #[cfg(feature = "mplcp_trace")]
@@ -5363,9 +5383,13 @@ fn qp_verdict_inner(program: &MpProgram, cr: &CriticalRegion, centre: &[f64]) ->
 /// `build_region` with the tightness guard. `Err` carries the reason (see `build::Refusal`).
 fn build_checked(program: &MpProgram, c: &Cand, law: Option<crate::program::ControlLaw>, want_verts: bool, parent_box: Option<&[f64]>, guard: &build::ChainGuard) -> Result<CheckedBuild, build::Refusal> {
     let tableau_law = law.is_some();
+    #[cfg(feature = "radius_split")]
+    let mut _bp_gt = crate::bprof::GuardTimer::new();
     let Some((cr, ce, verts, boxpts)) = build::build_region(program, &c.aset, c.hint.as_deref(), law, want_verts, parent_box, c.entry.as_ref(), guard) else {
         return Err(build::take_refusal());
     };
+    #[cfg(feature = "radius_split")]
+    _bp_gt.built();
     #[cfg(feature = "mplcp_trace")]
     trace::note(&format!("built, radius {:.3e}, {} rows", cr.cheb_radius.unwrap_or(f64::NAN), cr.e.rows));
     // A basis that is singular in exact arithmetic (parallel rows both active) can pass every
@@ -5527,6 +5551,8 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
         trace::set_parent(&cur.active_set);
         for c in cands {
             let fresh = seen_claim(&mut seen, &mut undecided, &c.aset);
+            #[cfg(feature = "radius_split")]
+            crate::bprof::xadd(if fresh { crate::bprof::X_FRESH } else { crate::bprof::X_DUP }, 1);
             #[cfg(feature = "lp_census")]
             crate::census::seen(fresh);
             #[cfg(feature = "mplcp_trace")]
@@ -5583,6 +5609,8 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
             }
             #[cfg(feature = "radius_split")]
             radius_split::add_build(was_undecided, built.is_ok(), _rs_over, t_bc.elapsed().as_nanos() as u64);
+            #[cfg(feature = "radius_split")]
+            crate::bprof::commit(if built.is_ok() && _rs_over == 0 { 0 } else { 1 }, t_bc.elapsed().as_nanos() as u64);
             undecided_done(&mut seen, &mut undecided, &guard.memo, &c.aset, built.is_ok(), matches!(built, Err(true)));
             #[cfg(feature = "mplcp_trace")]
             if let Some(why) = &trace_why {
@@ -5591,6 +5619,10 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
                     trace::remember_rejection(&c.aset, &notes);
                 }
                 trace::log(format!("CAND {} ({why}) from parent {}: fresh, {}; notes: {notes}", trace::fmt_set(&c.aset), trace::fmt_set(&cur.active_set), match &built { Ok(_) => "BUILT", Err(true) => "UNDECIDED (may be tried again)", Err(false) => "REJECTED" }));
+            }
+            #[cfg(feature = "radius_split")]
+            if built.is_ok() {
+                crate::bprof::xadd(crate::bprof::X_BUILT, 1);
             }
             if let Ok((cr, ce, own, vt, bp, rescued)) = built {
                 if c.cert.is_some() {

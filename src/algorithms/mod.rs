@@ -744,6 +744,10 @@ fn combinatorial_graph_bits(program: &MpProgram, opts: &SolveOptions, parallel: 
     // returns (region, explore_subsets, explore_supersets, data for the supersets)
     let process = |k: u128, hint: Option<bool>, parent: Option<&incremental::ParentInfo>| -> (Option<CriticalRegion>, bool, bool, Option<std::sync::Arc<incremental::ParentInfo>>) {
         crate::census_bump!(CandGen, 1);
+        #[cfg(feature = "radius_split")]
+        crate::bprof::clear();
+        #[cfg(feature = "radius_split")]
+        let _bp_law = crate::bprof::now();
         crate::stats::rank(); // PPOPT is_full_rank, answered here from the hint when available
         let a = from_bits(k);
         if hint == Some(false) {
@@ -805,6 +809,8 @@ fn combinatorial_graph_bits(program: &MpProgram, opts: &SolveOptions, parallel: 
                 return (None, true, false, None);
             }
             let info = incremental::ParentInfo::new(program, &a, &kkt.law).map(std::sync::Arc::new);
+            #[cfg(feature = "radius_split")]
+            crate::bprof::add(crate::bprof::MISC, _bp_law);
             let mut region = crate::mpqp_utils::gen_cr_from_kkt(program, &a, kkt, true);
             // A sliver found from the bordered-update law is often rounding noise: the update
             // carries errors of about 1e-9 in the rows and 1e-5 in the law of ill-conditioned active
@@ -1064,6 +1070,10 @@ fn optimal_region(program: &MpProgram, cand: &[usize]) -> Option<Option<Critical
         return None;
     }
     crate::stats::lp(1); // PPOPT's check_optimality LP
+    #[cfg(feature = "radius_split")]
+    crate::bprof::clear();
+    #[cfg(feature = "radius_split")]
+    let _bp_law = crate::bprof::now();
     // λ and parameter rows first: most candidates fail there (same answer as the full test)
     let law = program.optimal_control_law_dual(cand)?;
     if !crate::mpqp_utils::lambda_rows_feasible_raw(program, &law.a_l, &law.b_l) {
@@ -1073,6 +1083,8 @@ fn optimal_region(program: &MpProgram, cand: &[usize]) -> Option<Option<Critical
     if !kkt.nonempty() {
         return None;
     }
+    #[cfg(feature = "radius_split")]
+    crate::bprof::add(crate::bprof::MISC, _bp_law);
     Some(gen_cr_from_active_set_kkt(program, cand, kkt))
 }
 

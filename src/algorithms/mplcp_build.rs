@@ -116,6 +116,8 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let _tb = crate::census_diag::t0();
     use crate::utils::{numerically_nonzero_rows, remove_duplicate_rows};
     let nt = program.num_t();
+    #[cfg(feature = "radius_split")]
+    let _bp_law = crate::bprof::now();
     let law = match law {
         Some(l) => l,
         None => match program.optimal_control_law_dual(active_set) {
@@ -158,6 +160,8 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     }
     #[cfg(feature = "lp_census")]
     crate::census_diag::lap(crate::census_diag::s::ROWS_NS, _tr);
+    #[cfg(feature = "radius_split")]
+    crate::bprof::add(crate::bprof::LAW_KKT, _bp_law);
     crate::stats::lp(1);
     for r in 0..e_all.rows {
         if pos[r] == usize::MAX && f_all[r] < -1e-8 {
@@ -175,9 +179,15 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
             return None;
         }
     }
+    #[cfg(feature = "radius_split")]
+    let (_bp_st, _bp_stlp) = (crate::bprof::now(), crate::bprof::lp_mark());
     let start = match hint {
         Some(h) => h.to_vec(),
-        None => match crate::solver::lp::lp_feasible_point(&e, &f, &[], None) {
+        None => match {
+            #[cfg(feature = "radius_split")]
+            crate::bprof::cnt(crate::bprof::C_NO_START, 1);
+            crate::solver::lp::lp_feasible_point(&e, &f, &[], None)
+        } {
             Some(p) => p,
             None => {
                 let st = crate::solver::lp::last_status();
@@ -191,6 +201,13 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
             }
         },
     };
+    #[cfg(feature = "radius_split")]
+    {
+        crate::bprof::add(crate::bprof::START, _bp_st);
+        crate::bprof::add_lp(crate::bprof::START, _bp_stlp);
+    }
+    #[cfg(feature = "radius_split")]
+    let (_bp_ch, _bp_chlp) = (crate::bprof::now(), crate::bprof::lp_mark());
     #[cfg(feature = "lp_census")]
     let _tc = crate::census_diag::t0();
     let mut start_r = start;
@@ -209,6 +226,8 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
         Some(s) => s,
         None => {
             crate::census_bump!(BuildColdRetry, 1);
+            #[cfg(feature = "radius_split")]
+            crate::bprof::cnt(crate::bprof::C_COLD, 1);
             let cold = crate::utils::chebyshev_ball(&e, &f, &[]);
             let cold_status = crate::solver::lp::last_status();
             #[cfg(feature = "mplcp_trace")]
@@ -254,6 +273,11 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     };
     #[cfg(feature = "lp_census")]
     crate::census_diag::lap(crate::census_diag::s::CHEB_NS, _tc);
+    #[cfg(feature = "radius_split")]
+    {
+        crate::bprof::add(crate::bprof::CHEB, _bp_ch);
+        crate::bprof::add_lp(crate::bprof::CHEB, _bp_chlp);
+    }
     let cheb_radius = Some(s.x[nt]);
     let center: Vec<f64> = s.x[..nt].to_vec();
     // after the radius test: only the output fields need the primal law
@@ -272,6 +296,8 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let verts: Option<Vec<f64>>;
     #[cfg(feature = "lp_census")]
     let _tclip = crate::census_diag::t0();
+    #[cfg(feature = "radius_split")]
+    let (_bp_cl, _bp_cllp) = (crate::bprof::now(), crate::bprof::lp_mark());
     let clip_res = clip_flags(&e, &f, &order, &blo, &bhi, want_verts);
     #[cfg(feature = "lp_census")]
     {
@@ -284,9 +310,20 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let flags: Vec<bool> = match clip_res {
         Some((fl, vt)) => {
             verts = if want_verts { Some(vt) } else { None };
-            fl.iter().enumerate().map(|(p, &v)| if v >= 0 { v == 1 } else { crate::solver::lp::lp_row_binds(&e, &f, p, &center) }).collect()
+            let _bp_flags: Vec<bool> = fl.iter().enumerate().map(|(p, &v)| if v >= 0 { v == 1 } else { crate::solver::lp::lp_row_binds(&e, &f, p, &center) }).collect();
+            #[cfg(feature = "radius_split")]
+            {
+                crate::bprof::add(crate::bprof::CLIP, _bp_cl);
+                crate::bprof::add_lp(crate::bprof::CLIP, _bp_cllp);
+            }
+            _bp_flags
         }
         None => {
+            #[cfg(feature = "radius_split")]
+            {
+                crate::bprof::add(crate::bprof::CLIP, _bp_cl);
+                crate::bprof::cnt(crate::bprof::C_CLIPFAIL, 1);
+            }
             #[cfg(feature = "lp_census")]
             let _mute = crate::census::MuteClip::new();
             // the same rows and centre go to the shared redundancy step; its own clipping of
@@ -294,7 +331,17 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
             #[cfg(feature = "lp_census")]
             let _tred = crate::census_diag::t0();
             let prep = crate::mpqp_utils::Prepared { law, n_lambda, inactive, pos, e, f, kept_rows_len: kept_rows.len(), center, cheb_radius, dropped_zero };
+            #[cfg(feature = "radius_split")]
+            let (_bp_sh, _bp_shlp, _bp_boxp) = (crate::bprof::now(), crate::bprof::lp_mark(), nt >= 6 && guard.chain_on());
             let r = if nt >= 6 && guard.chain_on() { lp_path(program, active_set, prep, parent_box, entry, guard) } else { crate::mpqp_utils::gen_cr_from_prepared(program, active_set, false, prep).map(|(cr, c)| (cr, c, None, None)) };
+            #[cfg(feature = "radius_split")]
+            if _bp_boxp {
+                crate::bprof::cnt(crate::bprof::C_BOXPATH, 1);
+            } else {
+                crate::bprof::add(crate::bprof::SHARED, _bp_sh);
+                crate::bprof::add_lp(crate::bprof::SHARED, _bp_shlp);
+                crate::bprof::cnt(crate::bprof::C_SHAREDPATH, 1);
+            }
             #[cfg(feature = "lp_census")]
             {
                 crate::census_diag::lap(crate::census_diag::s::RED_NS, _tred);
@@ -303,6 +350,8 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
             return r;
         }
     };
+    #[cfg(feature = "radius_split")]
+    let _bp_fc = crate::bprof::now();
     let mut kept_lambda = vec![];
     let mut kept_ineq = vec![];
     let mut kept_omega = vec![];
@@ -337,6 +386,13 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let (e_red, f_red) = remove_duplicate_rows(&e_red, &f_red);
     crate::stats::region_built(active_set);
     crate::census_bump!(FacetRows, e_red.rows);
+    #[cfg(feature = "radius_split")]
+    {
+        crate::bprof::add(crate::bprof::FACET, _bp_fc);
+        crate::bprof::cnt(crate::bprof::C_ROWS_IN, e.rows as u64);
+        crate::bprof::cnt(crate::bprof::C_ROWS_KEPT, non_redundant.len() as u64);
+        crate::bprof::cnt(crate::bprof::C_FACETS, e_red.rows as u64);
+    }
     Some((
         CriticalRegion {
             a: law.a_x,
@@ -464,6 +520,8 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
     let n_omega = program.a_t.rows;
     crate::census_build!(cbuild);
     crate::stats::lp(kept_rows_len as u64);
+    #[cfg(feature = "radius_split")]
+    let (_bp_all, _bp_alllp, mut _bp_box_ns, mut _bp_box_lp) = (crate::bprof::now(), crate::bprof::lp_mark(), 0u64, 0u64);
     let (mut blo, mut bhi) = match program.theta_bbox() {
         Some((l, h)) => (l.clone(), h.clone()),
         None => (vec![f64::NEG_INFINITY; nt], vec![f64::INFINITY; nt]),
@@ -493,7 +551,19 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             let mut st = crate::boxlp::Stats::default();
             #[cfg(feature = "lp_census")]
             let _tbox = crate::census_diag::t0();
+            #[cfg(feature = "radius_split")]
+            let (_bp_bx, _bp_bxlp) = (crate::bprof::now(), crate::bprof::lp_mark());
             let r = crate::boxlp::box_chain_in(&el, &fl, &center, start.as_deref(), Some((&blo, &bhi)), &mut st);
+            #[cfg(feature = "radius_split")]
+            {
+                _bp_box_ns = crate::bprof::add(crate::bprof::BOX, _bp_bx);
+                _bp_box_lp = crate::bprof::lp_delta(_bp_bxlp);
+                crate::bprof::add_lp_n(crate::bprof::BOX, _bp_box_lp);
+                crate::bprof::cnt(crate::bprof::C_BOX_OBJ, 2 * nt as u64);
+                crate::bprof::cnt(crate::bprof::C_BOX_ENG, st.engine_lps);
+                crate::bprof::cnt(crate::bprof::C_BOX_FB, st.fallbacks);
+                crate::bprof::cnt(crate::bprof::C_BOX_INIT, st.init_failures);
+            }
             #[cfg(feature = "lp_census")]
             crate::census_diag::lap(crate::census_diag::s::PF_BOX_NS, _tbox);
             guard.note(&st, nt);
@@ -533,6 +603,15 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
         crate::census_diag::lap(crate::census_diag::s::PF_PERROW_NS, _trow);
         fl_out
     };
+    #[cfg(feature = "radius_split")]
+    {
+        // rows phase = the whole redundancy step less the box chain
+        let tot = _bp_all.elapsed().as_nanos() as u64;
+        crate::bprof::add_ns(crate::bprof::ROWS, tot.saturating_sub(_bp_box_ns));
+        crate::bprof::add_lp_n(crate::bprof::ROWS, crate::bprof::lp_delta(_bp_alllp).saturating_sub(_bp_box_lp));
+    }
+    #[cfg(feature = "radius_split")]
+    let _bp_fc2 = crate::bprof::now();
     let mut kept_lambda = vec![];
     let mut kept_ineq = vec![];
     let mut kept_omega = vec![];
@@ -569,6 +648,13 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
     crate::census_bump!(RedRowsKept, non_redundant.len());
     crate::census_bump!(FacetRows, e_red.rows);
     crate::census_keep!(cbuild);
+    #[cfg(feature = "radius_split")]
+    {
+        crate::bprof::add(crate::bprof::FACET, _bp_fc2);
+        crate::bprof::cnt(crate::bprof::C_ROWS_IN, e.rows as u64);
+        crate::bprof::cnt(crate::bprof::C_ROWS_KEPT, non_redundant.len() as u64);
+        crate::bprof::cnt(crate::bprof::C_FACETS, e_red.rows as u64);
+    }
     Some((
         CriticalRegion {
             a: law.a_x,

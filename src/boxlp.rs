@@ -471,7 +471,11 @@ pub fn box_chain_in(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, o
             }
             if !done {
                 stats.engine_lps += 1;
+                #[cfg(feature = "radius_split")]
+                let _bp_eng = crate::bprof::now();
                 let x = engine_lp(e, f, center, j)?;
+                #[cfg(feature = "radius_split")]
+                crate::bprof::add(crate::bprof::BOX_FB, _bp_eng);
                 if chain && !init_state(e, f, &x, sc) {
                     stats.init_failures += 1;
                 }
