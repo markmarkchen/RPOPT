@@ -25,6 +25,7 @@ import RpoptProofs.Optimizations.SeenTable
 import RpoptProofs.Optimizations.WeaklyActive
 import RpoptProofs.Optimizations.PivotGap
 import RpoptProofs.Optimizations.MixedSearch
+import RpoptProofs.Optimizations.MultiRowFacet
 import RpoptProofs.MplpLex.Certificate
 import RpoptProofs.MplpLex.Pivot
 import RpoptProofs.MplpLex.LexUnique

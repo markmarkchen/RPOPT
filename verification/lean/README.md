@@ -9,12 +9,12 @@ Lean 4 and Mathlib proofs of the mathematics behind two RPOPT solvers:
 
 The proofs are at the model level, in exact real arithmetic. They justify the steps the Rust code
 takes, not its floating point execution. Every result listed as proved has no `sorry`, and
-`Audit.lean` prints the axioms of all 162 main theorems: each uses at most `propext`,
+`Audit.lean` prints the axioms of all 163 main theorems: each uses at most `propext`,
 `Classical.choice` and `Quot.sound` (five use none, two only `propext` and `Quot.sound`). Modelling
 assumptions are explicit hypotheses,
 never axioms.
 
-Rust line numbers refer to main at commit `308d384`.
+Rust line numbers refer to main at commit `1e32363`.
 
 ## Build
 
@@ -60,6 +60,7 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | `Optimizations/WeaklyActive.lean` | a weakly active constraint: both labels have the same rows, region and law |
 | `Optimizations/PivotGap.lean` | a pivot decided zero by the dependency residual `rho` from the rows: the exact dependency and the `DepFacet` structure |
 | `Optimizations/MixedSearch.lean` | a per-facet mix of the facet search and a certified combinatorial test of the facet's candidate bases (proposal) |
+| `Optimizations/MultiRowFacet.lean` | a basis valid at a relative-interior facet point differs from `A` inside the vanishing set on the slack side, and on the multiplier side when the multipliers agree (parked question) |
 | `Optimizations/ReverseCrossing.lean` | reverse crossing of a Case-1 facet: the pivot keeps the zero rows, the second toggle returns the first region, and the skip keeps the explored set (planned in `mplcp-order`) |
 | `MplpLex/Certificate.lean` | LP weak duality and the basis certificate |
 | `MplpLex/Pivot.lean` | ratio tests, rank-1 basis update, dual and primal simplex steps |
@@ -134,6 +135,7 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | Weakly active | `weakly_active_same_rows`, `weakly_active_same_region` | with `λ_i ≡ 0` the labels `A` and `A \ {i}` have the same rows, region and law | proved |
 | Pivot gap | `residual_zero_of_rho`, `dep_row_of`, `dep_col_of`, `depFacet_of_rho_zero` | `rho = 0` (with `Q⁻¹` positive definite) is an exact dependency, which gives every `DepFacet` hypothesis with the recomputed multipliers | proved |
 | Mixed search | `reach_mixed_facets`, `reach_mixed`, `no_toggle_tableau_of_zero_pivot` | a per-facet (or per-region) choice between the facet search and a test that returns every neighbour the search would explores at least as much and only regions of the partition (proposal, no code) | proved |
+| Multi-row facet | `basis_change_in_Z` | `A' \ A ⊆ Z` always; `A \ A' ⊆ Z` when the multipliers at the facet point agree (fails under dual degeneracy, as at rank-1 facets) | proved |
 | Skip 3 | `reach_skip_reverse` | skipping the search of `(R, F)` when an explored region crossed `F` into `R` keeps the explored set, given that this region is `R`'s only neighbour across `F` | proved |
 | Facets | `relint_of_strict` | a point on the facet plane that clears every other row strictly is a relative-interior point of the facet | proved |
 | Start | `chebyshev_ball_feasible` | every point within the radius of a Chebyshev centre satisfies every inequality row | proved |
@@ -199,63 +201,64 @@ rather than returns.
 
 ## Correspondence with the Rust code
 
-`mplcp.rs` at `308d384` unless noted; `build` is `mplcp_build.rs`.
+`mplcp.rs` at `1e32363` unless noted; `build` is `mplcp_build.rs`.
 
 | Lean theorem | Rust function or step | What it justifies |
 |:-------------|:----------------------|:------------------|
-| `lcpM`, `lcpq`, `lcpQ`, `slack_primalOf` | `Plcp::new` (99-180) | the pLCP data `M, q, R` from the KKT cache |
-| `lcp_unique_optimizer`, `region_law_optimal` | `tableau_law` (3806), `complete_primal_law` | `x(θ) = -H⁻¹(c + Hθ + Aᵀλ(θ))` is the optimizer on the region |
-| `law_eq_kkt` | `TABLEAU_LAW` switch (3780), `tableau_law` vs `optimal_control_law_dual` | the tableau law equals the KKT-solve law |
-| `tableau_unique`, `pivotSeq_eq_of_isTableau` | `REFACTOR` (2802), `TabSrc::Lazy` and `resolve` (2999-3037), `candidate_law` (3843), `pivot_solve` (4137-4168) | a tableau reached by a chain of pivots, applied when the child is popped, equals the one rebuilt from scratch, for any period |
-| `rebuilt_eq_pivoted`, `pivotSeq_perm`, `tableau_unique` | tableau budget `TAB_BUDGET` (2955, 512 MiB, `set_tab_budget` 2992), shared by live parents and owned queued tableaux (`ready_bytes` 4060-4066, `tab_len_bytes` 2970-2972): over budget a toggle child is queued as `TabSrc::None` (4142, 4151) and an owned tableau that does not fit is dropped (4152-4159); both are rebuilt by `rebuild_dropped` (3139-3153: `tableau_for` on `z_of`, then the twin snap) from `resolve` (3034); a failed rebuild counts `ResolveNone` (census builds) and the region takes `across_fallback` | the rebuilt tableau equals the pivoted or dropped one, so the explored set is unchanged (finding 18) |
-| `rebuilt_eq_pivoted`, `reach_congr` | relative-toggle hand-over: a toggle accepted through `nonzero_rel` returns `Nbr::Z(z_toggle(tab, n, v), None)` (2199), the basis of `Nbr::Toggle(v, kk)` without its pivot or entry hyperplane (3714-3736); `candidate_law` rebuilds the tableau with `tableau_for` (3877-3891), kept as `TabSrc::Ready` with depth 0 while it fits the budget, else rebuilt at pop (4152-4159) | the child's tableau and law equal those of the toggle pivot, so the neighbour and the explored set are unchanged (finding 16) |
-| `isTableau_empty`, `tableauFor_isTableau`, `pivotSeq_perm` | `tableau_for` (372-418): pivots in the order of `z`, each checked against `pivot_floor` `1e-11 min(M_ii, 1)` (361-363, check at 387); after a failure one retry with the largest remaining relative pivot first (396-415, check at 407, `TabRescued` 416) | the region tableau rebuilt from an active set, the same in either order |
-| `pivotSeq_perm` | twin snap in `rebuild_dropped` (3139-3153): `snap_noise` (3221-3264) factors the basis again in reverse order and zeroes the entries of twin rows and columns (`twin_rows`, 62-96) that both orders put below `SNAP_REL` 1e-18 of the row maximum and on which they are `unrelated` (3199-3201) | in exact arithmetic both orders give the same tableau, so the snap changes nothing; a numerical safeguard (finding 18) |
-| `lex_unique` | probe-across fallback for a region whose tableau cannot be factored: `across_fallback` (3175-3195), the lexicographic Lemke basis at the facet point nearest the centre moved `1e-6` across, kept if its tableau exists and is lexico-feasible; from `pivot_solve` (4106-4107) and `pivot_solve_par` (4242-4243), always counted (`RESOLVE_FALLBACKS` 3308, `resolve_fallbacks` 3311); test `no_region_is_skipped_without_trace` | a kept basis is the only lexico-feasible basis at the probe point, the region containing it; not every neighbour across a degenerate facet (finding 16) |
-| `exchange_iff`, `pivVec`, `pivT` | `Tab::defer_pivot` (265), `Tab::flush` (326), `Tab::pivoted` (289), `Tab::tv`/`rv` (220-256) | the pivot formulas |
-| `pivot_isTableau`, `toggle` | `Nbr::Toggle` (2201, used at 3734), `z_toggle` (1142) | the neighbour's tableau is one principal pivot away |
-| `Case1` (fields), `Case1.facet_eq` | `adjacent` (2064): `zrows` (2081-2104), `pv` (2111-2112), `tve` (2118), `single` and the measure (2123-2137), absolute (`tve > PTOL` and not `demoted`, 2172) or scale-free (`nonzero_rel`, 2171) acceptance (2179), `blocked` (2182) | the exact conditions of the fast path |
-| `Case1.across`, `Case1.lex_cover` | fast path return: `Nbr::Toggle` (2201), or the basis only, `Nbr::Z`, for `nonzero_rel` (2199) | the toggled basis is the region across the facet |
-| `pivot_nonneg`, `column_le_pivot`, `slack_column_zero_of_pivot_zero` | `pivot_measure` (1724-1793) and its O(1) pivot part `pivot_part` (1797-1801), `MEASURE_ZERO` 1e-9 and `MEASURE_NONZERO` 1e-6 (2022-2023), evaluated in `adjacent` for a single vanishing slack row (2127-2172, the column loop skipped when the pivot part decides; a measure in the band decided by `rho`, 2144-2170) and in `rank1_case2` (1341, pivot part first) | the pivot of a vanishing slack row is `≥ 0`; the slack-column part of the measure squared is at most the pivot part; a zero pivot forces a zero slack column; the short-circuits are exact because the measure is a maximum (finding 18) |
-| `entry_facet_unique_neighbour` | entry-facet skip in `expand_candidates` (3584-3615), `Item::entry` (4166) | the skipped search could only return the parent |
-| `LexPos`, `LexNonneg` | `lex_nonneg` (445-452), `lex_nonneg_rel` (457-460), `lex_cmp` (431-442) | lexicographic sign, without tolerance |
+| `lcpM`, `lcpq`, `lcpQ`, `slack_primalOf` | `Plcp::new` (117-199) | the pLCP data `M, q, R` from the KKT cache |
+| `lcp_unique_optimizer`, `region_law_optimal` | `tableau_law` (4409), `complete_primal_law` | `x(θ) = -H⁻¹(c + Hθ + Aᵀλ(θ))` is the optimizer on the region |
+| `law_eq_kkt` | `TABLEAU_LAW` switch (4383), `tableau_law` vs `optimal_control_law_dual` | the tableau law equals the KKT-solve law |
+| `tableau_unique`, `pivotSeq_eq_of_isTableau` | `REFACTOR` (3336), `TabSrc::Lazy` and `resolve` (3575-3613), `candidate_law` (4446), `pivot_solve` (4743-4774) | a tableau reached by a chain of pivots, applied when the child is popped, equals the one rebuilt from scratch, for any period |
+| `rebuilt_eq_pivoted`, `pivotSeq_perm`, `tableau_unique` | tableau budget `TAB_BUDGET` (3531, 512 MiB, `set_tab_budget` 3568), shared by live parents and owned queued tableaux (`ready_bytes` 4666-4672, `tab_len_bytes` 3546-3548): over budget a toggle child is queued as `TabSrc::None` (4748, 4757) and an owned tableau that does not fit is dropped (4758-4765); both are rebuilt by `rebuild_dropped` (3715-3729: `tableau_for` on `z_of`, then the twin snap) from `resolve` (3610); a failed rebuild counts `ResolveNone` (census builds) and the region takes `across_fallback` | the rebuilt tableau equals the pivoted or dropped one, so the explored set is unchanged (finding 18) |
+| `rebuilt_eq_pivoted`, `reach_congr` | relative-toggle hand-over: a toggle accepted through `nonzero_rel` returns `Nbr::Z(z_toggle(tab, n, v), None)` (2698), the basis of `Nbr::Toggle(v, kk)` without its pivot or entry hyperplane (4317-4339); `candidate_law` rebuilds the tableau with `tableau_for` (4483-4497), kept as `TabSrc::Ready` with depth 0 while it fits the budget, else rebuilt at pop (4758-4765) | the child's tableau and law equal those of the toggle pivot, so the neighbour and the explored set are unchanged (finding 16) |
+| `isTableau_empty`, `tableauFor_isTableau`, `pivotSeq_perm` | `tableau_for` (397-445): pivots in the order of `z`, each checked against `pivot_floor` `1e-11 min(M_ii, 1)` (380-388, check at 412); after a failure one retry with the largest remaining relative pivot first (421-441, check at 432, `TabRescued` 443) | the region tableau rebuilt from an active set, the same in either order |
+| `pivotSeq_perm` | twin snap in `rebuild_dropped` (3715-3729): `snap_noise` (3807-3850) factors the basis again in reverse order and zeroes the entries of twin rows and columns (`twin_rows`, 68-102) that both orders put below `SNAP_REL` 1e-18 of the row maximum and on which they are `unrelated` (3785-3787) | in exact arithmetic both orders give the same tableau, so the snap changes nothing; a numerical safeguard (finding 18) |
+| `lex_unique` | probe-across fallback for a region whose tableau cannot be factored: `across_fallback` (3751-3781), the lexicographic Lemke basis at the facet point nearest the centre moved `1e-6` across, kept if its tableau exists and is lexico-feasible; from `pivot_solve` (4712-4713) and `pivot_solve_par` (4848-4849), always counted (`RESOLVE_FALLBACKS` 3894, `resolve_fallbacks` 3897); test `no_region_is_skipped_without_trace` | a kept basis is the only lexico-feasible basis at the probe point, the region containing it; not every neighbour across a degenerate facet (finding 16) |
+| `exchange_iff`, `pivVec`, `pivT` | `Tab::defer_pivot` (284), `Tab::flush` (345), `Tab::pivoted` (308), `Tab::tv`/`rv` (239-275) | the pivot formulas |
+| `pivot_isTableau`, `toggle` | `Nbr::Toggle` (2700, used at 4337), `z_toggle` (1501) | the neighbour's tableau is one principal pivot away |
+| `Case1` (fields), `Case1.facet_eq` | `adjacent` (2548): `zrows` (2565-2601), `pv` (2608-2609), `tve` (2615), `single` and the measure (2620-2634), absolute (`tve > PTOL` and not `demoted`, 2669) or scale-free (`nonzero_rel`, 2668) acceptance (2676), `blocked` (2681) | the exact conditions of the fast path |
+| `Case1.across`, `Case1.lex_cover` | fast path return: `Nbr::Toggle` (2700), or the basis only, `Nbr::Z`, for `nonzero_rel` (2698) | the toggled basis is the region across the facet |
+| `pivot_nonneg`, `column_le_pivot`, `slack_column_zero_of_pivot_zero` | `pivot_measure` (2083-2152) and its O(1) pivot part `pivot_part` (2156-2160), `MEASURE_ZERO` 1e-9 and `MEASURE_NONZERO` 1e-6 (2381-2382), evaluated in `adjacent` for a single vanishing slack row (2624-2669, the column loop skipped when the pivot part decides; a measure in the band decided by `rho`, 2641-2667) and in `rank1_case2` (1700, pivot part first) | the pivot of a vanishing slack row is `≥ 0`; the slack-column part of the measure squared is at most the pivot part; a zero pivot forces a zero slack column; the short-circuits are exact because the measure is a maximum (finding 18) |
+| `entry_facet_unique_neighbour` | entry-facet skip in `expand_candidates` (4170-4201), `Item::entry` (4772) | the skipped search could only return the parent |
+| `LexPos`, `LexNonneg` | `lex_nonneg` (491-498), `lex_nonneg_rel` (503-506), `lex_cmp` (461-487) | lexicographic sign, without tolerance |
 | `LexPos.eventually_pos` | header (7-9): `ε = (ε0, ε0², …)` | symbolic `ε` is sound |
-| `lexRows`, `isLexTableau_of_isTableau` | `rfull` (534-547), `rowmax` (548); `lex_feasible` (4575) | the β block is `-T[:, c]` for nonbasic `w_j`, a unit vector for basic `w_j` |
-| `lex_ratio_pivot_on`, `zero_row_beats_positive_row`, `lexmin_zero_row` | `in_z` (550, relative through `Facet::sc`, 2088-2095), Case 1 (573-610): lexmin over `P ∩ Z` on β | the Case-1 pivot keeps the non-α rows lexico-positive |
-| `WalkState`, `WalkStep` | `walk_one` (479): `Tab` with `row_var`, `col_var`, entering column `e`; `e = col_of(comp(leaving))` (596, 785); `WalkKey` (827-835) | the walk of `pivot_facet` |
-| `first_step_rows`, `first_step_nonAlpha` | first call of `walk_one`, `e` = the α column of the work tableau (2267-2280) | the first pivot establishes the walk invariant |
+| `lexRows`, `isLexTableau_of_isTableau` | `rfull` (758-771), `rowmax` (772); `lex_feasible` (5182) | the β block is `-T[:, c]` for nonbasic `w_j`, a unit vector for basic `w_j` |
+| `lex_ratio_pivot_on`, `zero_row_beats_positive_row`, `lexmin_zero_row` | `in_z` (846, relative through `Facet::sc`, 2577-2587), Case 1 (878-915): lexmin over `P ∩ Z` on β | the Case-1 pivot keeps the non-α rows lexico-positive |
+| `WalkState`, `WalkStep` | `walk_one` (703): `Tab` with `row_var`, `col_var`, entering column `e`; `e = col_of(comp(leaving))` (901, 1106); `WalkKey` (1166-1174) | the walk of `pivot_facet` |
+| `first_step_rows`, `first_step_nonAlpha` | first call of `walk_one`, `e` = the α column of the work tableau (2766-2779) | the first pivot establishes the walk invariant |
 | `pivVec_num_zero` | Case 1 (zero leaving row) and Case 2 (α's coefficient within `PTOL`) | α stays on the facet |
-| `terminal_rows`, `ray_lexFeasible`, `walk_sound` | terminal push `push_leaf(z_after(...))` (556-569), tested before the `P` empty exit (570) | the returned basis is lexico-feasible just across the facet |
-| `case2_lexmin_accepted`, `case2_accept_unique`, `gamma_scale`, `gamma_scale_nonneg` | Case 2 (611-812): scale-free Γ from the rows of `P` divided by `a_j` once per iteration (616-625) and their pairwise differences (640-660), `gq_zero` relative (646-647), `lex_nonneg_rel` (652), cut rows staged (627-628, 657-660) and added only to a surviving branch (668-672), DAQP filter then Chebyshev (719-767) | the sub-facets cover the facet and at most one candidate wins at each point |
-| `farkas_box`, `facet_coord_le`, `box_sq_le`, `daqp_box_certificate` | `daqp_certainly_empty` (2849-2936): multipliers clamped to `p⁺ = max(p, 0)`, `gap` and `res` recomputed from `p⁺` (2904-2906), check `Σp⁺ > 0` and `gap + res R < -1e-10 Σp⁺` (2907), no certificate unless `R ≥ 0` (2851); `R` = `Plcp::coord_bound` (47-48, 165-168), the Euclidean radius of `theta_bbox` (program.rs 276-318), -1 when unbounded; used for the Case-2 sub-facets (719) and the rank-1 pieces (1673); pdaqp.rs `Daqp::certificate` (142) | a sub-facet declared empty without the LP is empty (finding 17) |
+| `terminal_rows`, `ray_lexFeasible`, `walk_sound` | terminal push `push_leaf(z_after(...))` (852-868), tested before the `P` empty exit (869) | the returned basis is lexico-feasible just across the facet |
+| `walk_sound`, `walk_no_repeat` (via the probe of finding 10) | walk sub-facet LP (`walk_one` 1040-1081): a verified infeasible LP or a radius at most `1e-9` drops the branch; an undecided LP marks the walk incomplete and puts the frame's centre into `lost` (1074-1077, 1141-1147); budget and cycle stops carry each unfinished sub-facet centre (1093-1097, 1206-1245) | no sub-facet is dropped on an LP failure; the lost ones get one probe point each (finding 27) |
+| `case2_lexmin_accepted`, `case2_accept_unique`, `gamma_scale`, `gamma_scale_nonneg` | Case 2 (916-1147): scale-free Γ from the rows of `P` divided by `a_j` once per iteration (923-932) and their pairwise differences (947-967), `gq_zero` relative (953-954), `lex_nonneg_rel` (959), cut rows staged (934-935, 964-967) and added only to a surviving branch (975-979), DAQP filter then Chebyshev (1026-1082) | the sub-facets cover the facet and at most one candidate wins at each point |
+| `farkas_box`, `facet_coord_le`, `box_sq_le`, `daqp_box_certificate` | `daqp_certainly_empty` (3383-3470): multipliers clamped to `p⁺ = max(p, 0)`, `gap` and `res` recomputed from `p⁺` (3438-3440), check `Σp⁺ > 0` and `gap + res R < -1e-10 Σp⁺` (3441), no certificate unless `R ≥ 0` (3385); `R` = `Plcp::coord_bound` (47-48, 183-186), the Euclidean radius of `theta_bbox` (program.rs 276-318), -1 when unbounded; used for the Case-2 sub-facets (1026) and the rank-1 pieces (2032); pdaqp.rs `Daqp::certificate` (142) | a sub-facet declared empty without the LP is empty (finding 17) |
 | `box_gap_certified`, `box_lp_optimal`, `box_lp_gap` | boxlp.rs `box_chain_in` (436-489): primal simplex from the previous optimum (`optimise`, 288-409), an optimum accepted when the slacks at the vertex are at least `-1e-8 (1 + abs b)` and the certified gap `g` (`certify`, 240-283) is at most `1e-6 (1 + abs bound)`, after one rebuild on a failure (`rebuild_state`, 211-236); the returned box widened by `g` (484-485); a fallback objective goes to the engine, uncertified (474); called by mplcp_build.rs `lp_path` (283, 321) at 6 or more parameters with the propagated outer box | the widened box contains the region for any multipliers, residual and conditioning, given a valid outer box (finding 19) |
 | `Case1.shared_point`, `facet_eq` | boxlp.rs `shared_start` (414-429): a parent box point on the entry hyperplane that satisfies every child row; `init_state` (162-207) needs `n` independent tight rows; only for a Case-1 child (`entry`, mplcp_build.rs 314-317) | on the shared facet the parent's points are the child's, with the same tight rows; the code checks it anyway |
 | (exact screen, no theorem) | mplcp_build.rs `lp_path` screen (301-353): reject by a box (301), keep when tight at a box point or the projected centre (342-350), else the LP (352) | in exact arithmetic the kept rows are those that touch the polytope, for any valid outer box; grazing rows at degenerate vertices are a tolerance decision (finding 19) |
-| `chebyshev_radius_le`, `reach_of_claims` | cold retry in mplcp_build.rs `build_region` (67-81): a warm Chebyshev LP from the hint with radius at most `1e-8` or a failure is decided again by a cold `chebyshev_ball`; `seen_claim` before `build_cand` (mplcp.rs 4117) | a drop needs two LP runs to agree (no certificate); a claimed set is built or rejected as a non-region, up to the `1e-8` threshold (finding 21) |
-| `affine_vanish_prop`, `toggle_pivot_pos`, `Case1.of_single_row`, `index_first_unique_neighbour`, `reach_skip` | index-first skip: `idx_settled` (3551-3575) with the builder's `facet_single` flags (utils.rs `unique_hyperplane_flags`, 102-127), whole-region skip `idx_region_settled` (3578-3582, used at 4074) | the skipped facet is Case 1 with `Z = {v}` and its only neighbour is the known toggle; a Θ row has nothing across (finding 22) |
-| `zobrist_toggle`, `verified_lookup_iff` | seen_set.rs (`key_of` 89-91, `find` 104-129); keys of `A xor {i}` in `idx_settled` (3561, 3569) with set-verifying closures | the key only chooses where to look; the stored-set comparison makes the lookup exact (finding 22) |
+| `chebyshev_radius_le`, `reach_of_claims` | cold retry in mplcp_build.rs `build_region` (67-81): a warm Chebyshev LP from the hint with radius at most `1e-8` or a failure is decided again by a cold `chebyshev_ball`; `seen_claim` before `build_cand` (mplcp.rs 4723) | a drop needs two LP runs to agree (no certificate); a claimed set is built or rejected as a non-region, up to the `1e-8` threshold (finding 21) |
+| `affine_vanish_prop`, `toggle_pivot_pos`, `Case1.of_single_row`, `index_first_unique_neighbour`, `reach_skip` | index-first skip: `idx_settled` (4137-4161) with the builder's `facet_single` flags (utils.rs `unique_hyperplane_flags`, 102-127), whole-region skip `idx_region_settled` (4164-4168, used at 4680) | the skipped facet is Case 1 with `Z = {v}` and its only neighbour is the known toggle; a Θ row has nothing across (finding 22) |
+| `zobrist_toggle`, `verified_lookup_iff` | seen_set.rs (`key_of` 89-91, `find` 104-129); keys of `A xor {i}` in `idx_settled` (4147, 4155) with set-verifying closures | the key only chooses where to look; the stored-set comparison makes the lookup exact (finding 22) |
 | `weakly_active_same_rows`, `weakly_active_same_region` | algorithms/mod.rs `drop_weakly_active_duplicates` (162-202): drop `A \ {i}` when `A` has `λ_i ≡ 0` and the same law | both labels have the same rows, region and law, so dropping one loses nothing (finding 23) |
 | `Twins.tight_iff`, `Twins.vecMul_split`, `Twins.kkt_split` | program.rs `remove_duplicate_rows` (458-486): equal rows after scaling merged, first copy kept, an equality replaces an inequality it duplicates | same feasible set and optimizer; the multiplier of a merged copy folds onto the kept row (finding 23) |
-| `Twins.feasible_iff`, `Twins.kkt_reduce`, `Twins.kkt_split`, `lex_unique` | twin dedupe: `solve_with_dedupe` (2652-2676), `duplicate_rows` (2680-2730, positive multiples of `[A, F, b]` to 1e-11), `dedupe_program` (2734-2752, lowest index kept), `unreduce_regions` (2756-2784, kept indices reported, multiplier total on the kept row) | same optimizer and regions as sets; the output is the reduced program's partition, which can differ from the full program's only where a twin group is part of a primal degeneracy (finding 20) |
-| `neighbour_unique_on_ray` | `push_leaf` (564, 1120) | one neighbour per facet point |
-| `case2_needs_dependent_rows` | slow path entered with `tve ≈ 0` (2118) or `demoted` (2172); Case 2 (611) | Case 2 moves multipliers among dependent active rows |
-| `walk_repeat_returns` | exact cycle check against the state after the first pivot (598-609 in Case 1, 787-795 for Case-2 children) | any repetition returns there, so the check catches every cycle in exact arithmetic |
-| `walk_no_repeat`, `chain_length_bound` | explicit stack `pivot_facet` (855-894), `Frame` (839-851), budget `WALK_BUDGET_PER_ROW`, `WALK_BUDGET_MIN` (2945-2946, used at 2318) | the walk is finite; the budget is a cost limit, not a correctness bound |
-| `reach_skip` | leaf pruning: a leaf whose active set is in `Seen` is skipped (675-684) | the caller would drop it anyway: same explored set |
-| `depFacet_of_rho_zero`, `residual_zero_of_rho`, `of_dependency` | gap-band pivot decided from the rows: `refined_dependency` (1861-1907), `classify_pivot` (1756-1793), `RHO_ZERO`/`RHO_NONZERO` (1971-1974); forced rank-1 call (1340-1363) with the recomputed multipliers (1394-1414) and the row-`c` checks skipped or relaxed (1376, 1448); in `adjacent` a band measure with `rho ≥ 1e-18` hands over the toggle as a basis (2144-2199) | a pivot decided zero is a rank-1 facet with the `DepFacet` structure from the data; one decided nonzero is a Case-1 toggle (finding 25) |
-| `DepFacet` (fields) | `rank1_case2` (1324-1716) tests: one vanishing row `c` with `γ_c < 0` (1328), a slack row (1333), zero pivot and zero slack column as `pivot_measure ≤ MEASURE_ZERO` (1341), row `c` zero on the `z` columns (1368-1380) and equal to `μ_i = -T[i,kk]` on each active `w_i` column, relative to `√(M_cc / M_jj)` (1448; skipped on a forced call) | the tableau structure of the dependent-row facet, checked directly (instead of `of_dependency`) |
-| `hinj_of_dependency` | scale-free multiplier rule: `ν_j`, the size of `μ_j` in units of `√(M_cc / M_jj)` (1421-1425), is zero at most `MU_ZERO` and nonzero above `MU_NONZERO` (2020-2021); a call with a multiplier between goes to the walk (1453-1487; recomputed from the rows by `refined_dependency`) | `T \ {j}` independent for every `j` with `μ_j ≠ 0` (hypothesis `hinj` of `unique_across`); every member kept has `μ_j > 0` (finding 14) |
-| `needs_pos`, `no_solution_of_empty`, `qp_infeasible_of_empty` | `P⁻` = the `j` with `μ_j > 0` and `ν_j > MU_NONZERO` (1488-1489); `P⁻` empty returns no neighbour (1516), after the empty-P⁻ safeguard (1491-1512) sends a doubtful zero to the walk | only `j ∈ P⁻` can work across; with `P⁻` empty nothing is feasible across |
-| `known_region_skip`, `reach_skip` | members already in `Seen` dropped first (1551) | same explored set as returning them |
-| `on_facet`, `pieces_cover`, `argmin_only_on_facet` | pieces `F ∩ {μ_k λ_j - μ_j λ_k ≤ 0}` (1627-1658), `facet_polytope` (1291-1308); tie of two ratios as affine functions returns `None` to the walk (1581-1590, 1645) | each member borders `F` on its piece; the pieces cover `F`; at a strict-argmin point only that member is valid |
-| `across`, `unique_across`, `returned_mem_S` | piece nonempty by a witness with margin `WITNESS_MARGIN` (1660-1671), then the DAQP filter (1673) or a Chebyshev radius `> 1e-9` (1685-1713; an undecided LP goes to the walk, 1691); call site in `adjacent` (2216-2231), `RANK1` (1284) | the member of a full-dimensional piece is the unique neighbour just across it |
-| `known_region_unique_neighbour`, `known_region_skip`, `vertices_subset_polyhedron` | facet certificate `certify` (3411-3480), asked in `adjacent` after the fast path (2205-2210); `CERT` mode (3292, default 0 since 9fec1d5: optional modes 1 to 4); audit counter per certified facet (3653-3655), `certificate_audit` (3318), test `certificate_changes_no_region` (`tests/mplcp_certificate.rs`) | skipping a Case-2 facet contained in a known region; the test compares the regions with the certificate on and off (finding 18) |
+| `Twins.feasible_iff`, `Twins.kkt_reduce`, `Twins.kkt_split`, `lex_unique` | twin dedupe: `solve_with_dedupe` (3186-3210), `duplicate_rows` (3214-3264, positive multiples of `[A, F, b]` to 1e-11), `dedupe_program` (3268-3286, lowest index kept), `unreduce_regions` (3290-3318, kept indices reported, multiplier total on the kept row) | same optimizer and regions as sets; the output is the reduced program's partition, which can differ from the full program's only where a twin group is part of a primal degeneracy (finding 20) |
+| `neighbour_unique_on_ray` | `push_leaf` (863, 1479) | one neighbour per facet point |
+| `case2_needs_dependent_rows` | slow path entered with `tve ≈ 0` (2615) or `demoted` (2669); Case 2 (916) | Case 2 moves multipliers among dependent active rows |
+| `walk_repeat_returns` | exact cycle check against the state after the first pivot (903-914 in Case 1, 1108-1124 for Case-2 children) | any repetition returns there, so the check catches every cycle in exact arithmetic |
+| `walk_no_repeat`, `chain_length_bound` | explicit stack `pivot_facet` (1194-1255), `Frame` (1178-1190), budget `WALK_BUDGET_PER_ROW`, `WALK_BUDGET_MIN` (3479, 3522, used at 2818) | the walk is finite; the budget is a cost limit, not a correctness bound |
+| `reach_skip` | leaf pruning: a leaf whose active set is in `Seen` is skipped (982-991) | the caller would drop it anyway: same explored set |
+| `depFacet_of_rho_zero`, `residual_zero_of_rho`, `of_dependency` | gap-band pivot decided from the rows: `refined_dependency` (2220-2266), `classify_pivot` (2115-2152), `RHO_ZERO`/`RHO_NONZERO` (2330-2333); forced rank-1 call (1699-1722) with the recomputed multipliers (1753-1773) and the row-`c` checks skipped or relaxed (1735, 1807); in `adjacent` a band measure with `rho ≥ 1e-18` hands over the toggle as a basis (2641-2698) | a pivot decided zero is a rank-1 facet with the `DepFacet` structure from the data; one decided nonzero is a Case-1 toggle (finding 25) |
+| `DepFacet` (fields) | `rank1_case2` (1683-2075) tests: one vanishing row `c` with `γ_c < 0` (1687), a slack row (1692), zero pivot and zero slack column as `pivot_measure ≤ MEASURE_ZERO` (1700), row `c` zero on the `z` columns (1727-1739) and equal to `μ_i = -T[i,kk]` on each active `w_i` column, relative to `√(M_cc / M_jj)` (1807; skipped on a forced call) | the tableau structure of the dependent-row facet, checked directly (instead of `of_dependency`) |
+| `hinj_of_dependency` | scale-free multiplier rule: `ν_j`, the size of `μ_j` in units of `√(M_cc / M_jj)` (1780-1784), is zero at most `MU_ZERO` and nonzero above `MU_NONZERO` (2379-2380); a call with a multiplier between goes to the walk (1812-1846; recomputed from the rows by `refined_dependency`) | `T \ {j}` independent for every `j` with `μ_j ≠ 0` (hypothesis `hinj` of `unique_across`); every member kept has `μ_j > 0` (finding 14) |
+| `needs_pos`, `no_solution_of_empty`, `qp_infeasible_of_empty` | `P⁻` = the `j` with `μ_j > 0` and `ν_j > MU_NONZERO` (1847-1848); `P⁻` empty returns no neighbour (1875), after the empty-P⁻ safeguard (1850-1871) sends a doubtful zero to the walk | only `j ∈ P⁻` can work across; with `P⁻` empty nothing is feasible across |
+| `known_region_skip`, `reach_skip` | members already in `Seen` dropped first (1910) | same explored set as returning them |
+| `on_facet`, `pieces_cover`, `argmin_only_on_facet` | pieces `F ∩ {μ_k λ_j - μ_j λ_k ≤ 0}` (1986-2017), `facet_polytope` (1650-1667); tie of two ratios as affine functions returns `None` to the walk (1940-1949, 2004) | each member borders `F` on its piece; the pieces cover `F`; at a strict-argmin point only that member is valid |
+| `across`, `unique_across`, `returned_mem_S` | piece nonempty by a witness with margin `WITNESS_MARGIN` (2019-2030), then the DAQP filter (2032) or a Chebyshev radius `> 1e-9` (2044-2072; an undecided LP goes to the walk, 2050); call site in `adjacent` (2715-2730), `RANK1` (1643) | the member of a full-dimensional piece is the unique neighbour just across it |
+| `known_region_unique_neighbour`, `known_region_skip`, `vertices_subset_polyhedron` | facet certificate `certify` (3997-4066), asked in `adjacent` after the fast path (2704-2709); `CERT` mode (3878, default 0 since 9fec1d5: optional modes 1 to 4); audit counter per certified facet (4239-4241), `certificate_audit` (3904), test `certificate_changes_no_region` (`tests/mplcp_certificate.rs`) | skipping a Case-2 facet contained in a known region; the test compares the regions with the certificate on and off (finding 18) |
 | `cr_interiors_disjoint` | stray overlapping regions (pop_005, pop_007, pop_011) | which hypothesis an overlap breaks |
-| `basic_solves`, `slack_primalOf`, `lcp_unique_optimizer` | tightness guard: `TIGHT_TOL` (3900), `qp_agrees` (3917), `tight_residual` (3933), used in `build_cand` (4013-4023) | an exact tableau makes its active rows tight under its law (residual 0); the QP optimizer at a point is unique |
+| `basic_solves`, `slack_primalOf`, `lcp_unique_optimizer` | tightness guard: `TIGHT_TOL` (4506), `qp_agrees` (4523), `tight_residual` (4539), used in `build_cand` (4619-4629) | an exact tableau makes its active rows tight under its law (residual 0); the QP optimizer at a point is unique |
 | `relint_of_strict` | mplp_lex.rs facet point: foot of the region's Chebyshev centre (628-648), else the facet's Chebyshev LP (649-678) | the point used for the lexicographic neighbour is in the facet's relative interior |
 | `chebyshev_ball_feasible` | program.rs `ball_points` (1301), `feasible_space_chebychev_ball` (1149) with the Clarabel fallback (`chebyshev_ball_interior_point`, 1316); used by `gen_optimal_active_set` and `degenerate_start` | sampled start parameters are feasible (inequality rows) |
-| `reach_least` | `pivot_solve` (4030), `pivot_solve_par` (4207), `seen` (4042, 4117, 4161, 4219, 4265, 4290) | the explored set does not depend on the visiting order |
-| `reach_skip` | `seen_claim` before `build_cand` (3088, 4117); mplp_lex `crossed` (mplp_lex.rs 517, 529, 560-562, 695) | skipping known neighbours is safe |
+| `reach_least` | `pivot_solve` (4636), `pivot_solve_par` (4813), `seen` (4648, 4723, 4767, 4825, 4871, 4896) | the explored set does not depend on the visiting order |
+| `reach_skip` | `seen_claim` before `build_cand` (3664, 4723); mplp_lex `crossed` (mplp_lex.rs 517, 529, 560-562, 695) | skipping known neighbours is safe |
 | `lp_certificate`, `basis_certificate` | mplp_lex.rs header (13-16), `Lex::solve` (273-386), `Ok(())` at 367 | a basis with no lexico-negative slack or multiplier row is optimal |
 | `rank1_inverse`, `rank1_tableau` | mplp_lex.rs `Lex::pivot` (168-190) | the rank-1 update of `binv` and `t` |
 | `dual_pivot`, `ratio_test` | mplp_lex.rs phase 1 (319-351), ratio `l / y` with `y > 1e-9` (333-347) | phase 1 keeps dual feasibility |
@@ -310,7 +313,7 @@ All of these appear as explicit hypotheses of the theorems that need them.
   finding 19.
 - Tableau refactoring and drift (`REFACTOR`, `mplp_lex` `REFRESH`), beyond the exact statement
   `tableau_unique`.
-- Start-region selection (`initial_region` 3116, `degenerate_start`, `lex_feasible_start` 4717,
+- Start-region selection (`initial_region` 3692, `degenerate_start`, `lex_feasible_start` 5366,
   `mplp_lex` initial basis; `drop_lex_infeasible` was removed in 52f3103). Only the feasibility of the sampled points is
   covered (`chebyshev_ball_feasible`). Past bugs of this kind, such as the zero-region
   start from dependent active rows fixed in `668403e`, live at this level.
@@ -1197,7 +1200,8 @@ All of these appear as explicit hypotheses of the theorems that need them.
           cold LP (finding 21).
 
         Both could use `chebyshev_ball_status` in the same way. In the walk an undecided LP could keep the
-        branch (only cost) or mark the walk incomplete, so that the `Across` probe runs.
+        branch (only cost) or mark the walk incomplete, so that the `Across` probe runs. Since 1e32363 the
+        walk does the latter (finding 27); the builder's cold retry is still open.
 26. **A per-facet mix of the facet search and a combinatorial test (proposal, no code; proved in
     `Optimizations/MixedSearch.lean`).** Each facet of a popped region `R(A)` is settled in one of two ways:
     by (F), the facet search as now; or by (C), a test of the facet's candidate bases for a certified
@@ -1247,6 +1251,65 @@ All of these appear as explicit hypotheses of the theorems that need them.
       is not identically zero is positive. So (C)'s filtered results are exactly regions of the same partition
       (F) explores, and nothing changes in the labels. Without the filter the output is still a correct cover
       (each region's law is optimal on it), but not a partition.
+27. **Walk scale fixes (68e124f, merged at 250bc36; lines at 1e32363).**
+    - *(1) The walk's undecided sub-facet LP* (`walk_one`, 1040-1081). A branch is dropped only when the LP
+      proves infeasibility (`LpStatus::Infeasible`, a verified Farkas ray, which is a certificate) or returns
+      a ball of radius at most `1e-9`. Any other answer without a solution marks the walk incomplete and puts
+      the current frame's centre into `lost` (1074-1077, 1141-1147). The Across probe then runs there, at the
+      facet centre at depth 0. The walk's other branches go on.
+      - This closes the silent half of the gap noted in finding 25. An LP failure is no longer read as
+        "empty", and a sub-facet that may hold a neighbour is no longer dropped without trace.
+      - It closes the gap less strongly than rank-1's change. Rank-1 hands an undecided facet to the walk, a
+        complete method up to `WalkEndsWithPush`. Here the fallback is the probe, which finds the region
+        containing one point per lost centre (finding 16's guarantees). That point is the parent frame's
+        centre, not one inside the undecided branch's own piece, because the LP that would have given that
+        centre failed. So the facet's completeness then depends on the probe and on other facets, exactly as
+        for a budget stop (finding 10).
+      - The other drop, a returned radius at most `1e-9`, is an uncertified engine optimum and the sliver
+        threshold, as on the rank-1 side.
+    - *(2) Membership tests as a union.* A row is in `P` if the old absolute test (`T_ie < -PTOL`) or the
+      scale-free measure (above `1e-6`, with a scaled floor of `1e-10` for rows only it adds) says so.
+      - No lemma's hypothesis changes. `WalkStep`, `walk_sound`, `terminal_rows`, `case2_lexmin_accepted` and
+        `case2_accept_unique` are stated for the exact `P = {i : T_ie < 0}`. Both tests approximate that
+        set, and the union moves the code's `P` toward it from below: a small real negative entry that the
+        absolute test missed is now included.
+      - In exact arithmetic the two tests agree (tolerances 0), so the union changes nothing in the model.
+      - The risk is a false positive: a row whose exact entry is 0 but whose rounding passes the scale-free
+        test. It could win the lexicographic minimum on noise. The scaled floor is the guard, and the rejected
+        first form (which lost masses3_N7) shows that the guard is needed. This is a tolerance-level
+        departure, of the same kind as finding 3.
+      - The vanishing set `Z` only shrinks under the new `vanish_row` rule, except for the α row (looser).
+        Fewer false vanishing rows is again a move toward the exact `Z`.
+    - *(3) Smaller changes.*
+      - The relative pivot floors (`pivot_floor`, `max(1e-11 M_ii, 1e-13 unreduced M_ii)`) are 0 in the model.
+        `pivotSeq_perm` and the rebuild lemmas are unchanged.
+      - The per-position `lex_cmp` is a tolerance on each entry of an exact lexicographic comparison (`LexPos`
+        is unchanged).
+      - Budget and cycle stops now carry every unfinished sub-facet's centre into `lost`: the staged
+        children, the branch in hand and a cycled branch's own centre. So the probe of finding 10 gets one
+        point per lost sub-facet (up to the cap of 64), not one per facet. The probe's per-point guarantee is
+        unchanged, but the coverage is better.
+28. **Neighbours across a facet with several vanishing rows (parked question; `Optimizations/MultiRowFacet.lean`).**
+    The question was whether every region adjacent to `R(A)` across a facet `F` has a basis
+    `(A \ S) ∪ T` with `S ⊆ Z ∩ A` and `T ⊆ Z \ A`, which would settle `F` by enumerating `2^|Z|` candidates
+    instead of walking. It was parked: such facets are 0.1% of the search on the two largest problems.
+    - *Proved* (`basis_change_in_Z`). Let `A` be valid at a point `θ₀` of `F` where every row outside `Z` is
+      positive (every relative-interior point of `F`), and let `A'` be any complementary basis valid at
+      `θ₀`. A basis valid at points converging to `θ₀` is valid at `θ₀` by continuity of its rows, so this
+      covers every region meeting `F`'s relative interior; adjacency in a `(d-1)`-dimensional piece is more
+      than needed. Then:
+      - `A' \ A ⊆ Z` always (`T ⊆ Z \ A`): a slack outside `Z` is positive at `θ₀`, and the slacks of the LCP
+        are unique (`lcp_w_unique`), so it stays nonbasic.
+      - `A \ A' ⊆ Z` when the multipliers of `A'` at `θ₀` equal those of `A`, in particular when the rows
+        tight at `θ₀`, `A ∪ (Z \ A)`, are independent and the multipliers are unique.
+    - *Where the claim breaks: dual degeneracy at `θ₀`.* With dependent tight rows the multipliers are not
+      unique (`lcp_multipliers_dependent`), and a row of `A` outside `Z` can leave. The rank-1 facets are the
+      instance with `|Z| = 1`: their neighbours `A + {c} - {j}`, `j ∈ P⁻`, drop a row `j` whose multiplier is
+      positive at `θ₀`. A repaired candidate set lets `S` also range over the rows of `A` in the support of a
+      dependency of the tight rows. It is finite, but it can be much larger than `2^|Z|`.
+    - *As a settling method* the enumeration, restricted to facets whose tight rows are independent, fits
+      `reach_mixed_facets` as one more `cand` relation. Its results need the certified global test and the
+      lex filter of finding 26. Not pursued.
 
 The measurements in findings 3 to 5 come from an uncommitted debug build run on the laptop (runs of 4
 to 30 s). They are diagnostics, not timings.
