@@ -590,16 +590,16 @@ against off) shows no set difference. Not checked: parallel runs (deferred).
 The neighbour search reads its zero and sign tests from the tableau against fixed bands. On ill-conditioned active sets (condition 1e5 to 1e8) the tableau is wrong by 1e-8 to 1e-5,
 so the walk handled facets that the rank-1 enumeration could have answered (reason 5: 6,381 calls on `masses4_N5`, 3,682 on `masses5_N4`). Layer 1 (`mplcp_decide.rs`) is a fallback: main's
 rules decide first, and only when `rank1_case2` refuses with reason 5 (tableau facet law not symmetric) or reason 3 (pivot measure up to 1e-3 with the rows not consulted) is the same call decided
-again from the original rows (`refined_dependency`), with the facet law from the KKT system of the active set. `adjacent` Case 1 is main's code. On by default; `MPLCP_LAYER1=0` restores main exactly. Serial; parallel not checked (deferred).
+again from the original rows (`refined_dependency`), with the facet law from the KKT system of the active set. `adjacent` Case 1 is main's code. On by default; `MPLCP_LAYER1=0` restores main exactly. Under the defaults (`RHO_WIDE` on) the layer is the reason-5 fallback only. Serial; parallel not checked (deferred). Timings: rebased gate 8, main cc65f45.
 
 | problem | layer / main | A/A |
 |---|---:|---:|
-| `masses4_N5` | **0.705** | 0.967 |
-| `masses5_N4` | **0.807** | 0.999 |
-| `masses3_N7` | **0.830** | 1.000 |
-| `masses3_N6`, `masses4_N4` | 0.929, 0.956 | 1.001, 0.997 |
-| `masses5_N3`, `masses4_N3`, `pop_005`, `pop_021` | 1.003, 1.003, 0.997, 1.000 | 1.004, 1.000, 0.998, 1.000 |
-| `masses2_N8`, `masses2_N10`, `rand_t3`, `rand_t4`, `rand_t5` (s0, s1), `rand_t12`, `sys3x2_N5` | 0.981 to 1.006 | 1.000 |
+| `masses4_N5` | **0.671** | 0.940 |
+| `masses5_N4` | **0.760** | 0.997 |
+| `masses3_N7` | **0.821** | 0.998 |
+| `masses3_N6`, `masses4_N4` | 0.924, 0.953 | 1.001, 0.998 |
+| `pop_005`, `rand_t5`, `rand_t12` | 0.997, 0.990, 1.010 | 0.997, 1.000, 1.001 |
+| `masses2_N8`, `rand_t4` (4 ms, noise level) | 1.013, 1.038 | 0.993, 1.000 |
 
 Region sets on the 157 problems are identical to main, the three sets that must stay are present, and 38 row-scaled variants give main's sets. Row decisions from the data fall from about 1.16 million to 6,382
 (`masses4_N5`); walks from 3,376 to 28 (`masses4_N5`) and from 1,434 to 0 (`masses5_N4`). Findings: the tableau noise is up to 1e6 times the observed asymmetry, so the estimate is a law-trust test and not a bound on pivots,

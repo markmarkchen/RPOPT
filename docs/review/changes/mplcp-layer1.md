@@ -80,3 +80,15 @@ Result (`bench/results/mplcp_layer1.md`): sets identical on 157 problems and on 
 P3 (estimate does not bound errors): the asymmetry estimate does not bound pivot or multiplier errors (audit: noise up to 1e6 to 1e7 times the estimate; multiplier error per unit 1e-3 to 1e10). Its roles are the law-trust test and the blocked test of Case 1 (unused by default now); the floor 1e-3 protects pivot verdicts. Also in `docs/tableau-numerics.md`.
 P4 (rows at 1e-6): largest relative row difference on the 16 problems: masses4_N5 4.2e-5 (10 rows above 1e-6), masses5_N4 2.1e-6, all others below 5e-8; pop_047 has one region with a different row count.
 P5 (parallel parity): not checked, deferred (serial focus).
+
+## 8. Conflict resolution (rebase onto main cc65f45)
+
+Main moved 44 commits past 05e7aee. Conflicts: `mplcp.rs` (the `rank1_case2` body, the constants block, the exits) and `walk_scale.rs`.
+
+- `walk_scale.rs`: both additions kept (`RPOPT_SOL_OUT` saving and the `MPLCP_L1_REPORT` print, after the main's REJECT line).
+- `mplcp.rs`: main's code (reject-early-2 release and `active_rows_dependent`, the `radius_split` timers and exits) is kept as is; every refusal of the new main body is `Err(reason)`, every exit `Ok(..)`. The `radius_split` timers and `set_exit` sit inside `rank1_inner`, so both passes (main's and the layer's) are accounted; the last `set_exit` wins. The `LAW_TRUST` constant of an intermediate commit was dropped with its removal in the later commit.
+- `cargo check --lib --tests --examples` passes with default features, `radius_split` and `lp_census`.
+
+Gate 8 (`bench/results/mplcp_layer1.md`): sets identical to main cc65f45 on 157 of 157 (named sets present), 38 variants identical, masses4_N5 0.671, masses5_N4 0.760, masses3_N7 0.821 (A/A 0.94 to 1.00), 39 targeted tests pass.
+
+Plain statement of scope. Under the defaults (`RHO_WIDE` on) main's gap refinement already decides the reason-3 band from the rows, so the layer acts as the reason-5 fallback only (reason 3 tried 0 times on the gate problems). The census reason counts include refusals that the fallback later settled, so a count of reason 5 in `R1REASONS` with the layer off is the number of calls the fallback retries, not the number that end in the walk.
