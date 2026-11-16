@@ -2223,6 +2223,17 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     }
     #[cfg(feature = "radius_split")]
     crate::bprof::set_exit(if out.is_empty() { 6 } else { 7 });
+    #[cfg(feature = "lp_census")]
+    if let Ok(w) = std::env::var("RPOPT_WANT") {
+        let want: Vec<usize> = w.split(',').filter_map(|t| t.trim().parse().ok()).collect();
+        let zs: Vec<usize> = zrows_all.iter().map(|&r| tab.row_var[r] - n).collect();
+        let cand = |jj: usize| { let mut v: Vec<usize> = zs.iter().cloned().filter(|&x| x != jj).collect(); v.push(var); p.active_set(v.into_iter()) };
+        let in_pm = pm.iter().map(|&r| tab.row_var[r] - n).collect::<Vec<_>>();
+        if zs.iter().any(|&jj| cand(jj) == want) || out.iter().any(|nb| if let Nbr::Z(z, _) = nb { p.active_set(z.iter().copied()) == want } else { false }) {
+            let cj: Vec<(usize, bool, f64)> = zs.iter().filter(|&&jj| cand(jj) == want).map(|&jj| (jj, in_pm.contains(&jj), tab.t[zrows_all[zs.iter().position(|&x| x == jj).unwrap()] * n + kk])).collect();
+            eprintln!("want: rank1 facet z {:?} c {} l1 {} forced {} pm {:?} out {} sets, want-candidate (j, in_pm, T[i,kk]) {:?}, want in out {}", zs, var, l1_dep.is_some(), forced, in_pm, out.len(), cj, out.iter().any(|nb| if let Nbr::Z(z, _) = nb { p.active_set(z.iter().copied()) == want } else { false }));
+        }
+    }
     Some(out)
 }
 
@@ -3319,6 +3330,14 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     trace::path(if complete { "walk (rank-1 refused or off)" } else { "walk incomplete (+ across probes)" });
     #[cfg(feature = "lp_census")]
     crate::census::c2_commit(3, &cm0, wk_class);
+    #[cfg(feature = "lp_census")]
+    if let Ok(w) = std::env::var("RPOPT_WANT") {
+        let want: Vec<usize> = w.split(',').filter_map(|t| t.trim().parse().ok()).collect();
+        if nbrs.iter().any(|nb| if let Nbr::Z(z, _) = nb { p.active_set(z.iter().copied()) == want } else { false }) {
+            let zs: Vec<usize> = (0..p.n).filter(|&i| tab.row_var[i] >= p.n && tab.row_var[i] < 2 * p.n).map(|i| tab.row_var[i] - p.n).collect();
+            eprintln!("want: walk facet z {:?} c {:?} reason {} returned {} nbrs", zs, zrows.iter().map(|&i| tab.row_var[i]).collect::<Vec<_>>(), crate::census::reason_peek(), nbrs.len());
+        }
+    }
     #[cfg(feature = "lp_census")]
     {
         crate::census::bump(crate::census::Counter::HyperNs, _cen_t.elapsed().as_nanos() as u64);
