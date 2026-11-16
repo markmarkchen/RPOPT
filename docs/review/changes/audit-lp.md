@@ -45,6 +45,8 @@ The assumed case is a real gap, and the Lean counterexample (`farkas_default_box
 
 ## 4. A3 and the C items
 
+Switch defaults: only bit 8 is on; bits 1, 2, 4 are off because of their cost (section 5).
+
 | path | before | now (`A3` bit) |
 |---|---|---|
 | lex solve ends `Singular` or `Stalled` | facet dropped | retried twice from a fresh factorisation, new artificial cost, another point of the facet (1). On masses15inf_N1: 131 final Stalled, 262 retries, **0 recovered**: a stall is not a bad start point. Still counted, not hidden |
@@ -57,10 +59,10 @@ The assumed case is a real gap, and the Lean counterexample (`farkas_default_box
 
 C2 (ratio ties by an absolute 1e-9), C3 (zero slack relative 1e-12 in `solve`, `candidate_ok`; absolute 1e-8 in `region_context`): not changed. No set or coverage change can be shown from them: the `region_context` set only feeds the direct crossing, whose result is verified by a lex solve and `has_reverse`. C4's pivot rule is the only one of the three that was switched, and it never fired.
 
-## 5. Gate
+## 5. Gate (details in `bench/results/audit_lp.md`)
 
-Raw files in `bench/results/audit_lp/`, tables in `bench/results/audit_lp.md`.
-
-- mplcp and graph, 163 problems: sets identical to ed5a1e9 on all.
-- mplp_lex, 58 mpLPs: 57 identical, `masses15inf_N1` +1 region (QP-confirmed at its centre, radius 2.6e-8, active set equal).
-- Counters, coverage, timing, tests: see the results file.
+- Sets against ed5a1e9: mplcp 163/163 identical, graph 163/163, mplp_lex 57/57 at the default. With the thin-facet release on, `masses15inf_N1` gains one region (radius 2.6e-8, QP-confirmed); nothing lost.
+- Coverage on `masses15inf_N1`: 137 of 4000 uncovered under every setting. Of the 118 failed lex solves, 115 are Infeasible boundaries (an LP inside Theta never contradicts one) and 3 Stalled. **A3 does not explain #112.**
+- Defaults, after measuring: only the ambiguous-pivot rule (bit 8, never fired) is on. Stall retry (bit 1): 1.92x on `masses5inf_N2`, 5% recovered, no set change. Thin release (bit 2): +9% to 5x for one region. Build release (bit 4): +11% on `masses15inf_N1`, no set change. All three stay as switches (`RPOPT_LEXA3`) with counters.
+- Timing: mpQP median 1.002 (A/A 1.001); mpLP final 0.99 to 1.00 (A/A 0.99 to 1.00). Tests: 82/82.
+- Not done: C1, C5 to C11 (other owners or out of scope). C2 and C3 left as documented. The simplex pivot threshold (C8) is unchanged, so the small path can answer Undecided on a feasible system with a 1e8 row (never Infeasible).
