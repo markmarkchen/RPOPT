@@ -9,7 +9,7 @@ Lean 4 and Mathlib proofs of the mathematics behind two RPOPT solvers:
 
 The proofs are at the model level, in exact real arithmetic. They justify the steps the Rust code
 takes, not its floating point execution. Every result listed as proved has no `sorry`, and
-`Audit.lean` prints the axioms of all 162 main theorems: each uses at most `propext`,
+`Audit.lean` prints the axioms of all 163 main theorems: each uses at most `propext`,
 `Classical.choice` and `Quot.sound` (five use none, two only `propext` and `Quot.sound`). Modelling
 assumptions are explicit hypotheses,
 never axioms.
@@ -60,6 +60,7 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | `Optimizations/WeaklyActive.lean` | a weakly active constraint: both labels have the same rows, region and law |
 | `Optimizations/PivotGap.lean` | a pivot decided zero by the dependency residual `rho` from the rows: the exact dependency and the `DepFacet` structure |
 | `Optimizations/MixedSearch.lean` | a per-facet mix of the facet search and a certified combinatorial test of the facet's candidate bases (proposal) |
+| `Optimizations/MultiRowFacet.lean` | a basis valid at a relative-interior facet point differs from `A` inside the vanishing set on the slack side, and on the multiplier side when the multipliers agree (parked question) |
 | `Optimizations/ReverseCrossing.lean` | reverse crossing of a Case-1 facet: the pivot keeps the zero rows, the second toggle returns the first region, and the skip keeps the explored set (planned in `mplcp-order`) |
 | `MplpLex/Certificate.lean` | LP weak duality and the basis certificate |
 | `MplpLex/Pivot.lean` | ratio tests, rank-1 basis update, dual and primal simplex steps |
@@ -134,6 +135,7 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | Weakly active | `weakly_active_same_rows`, `weakly_active_same_region` | with `λ_i ≡ 0` the labels `A` and `A \ {i}` have the same rows, region and law | proved |
 | Pivot gap | `residual_zero_of_rho`, `dep_row_of`, `dep_col_of`, `depFacet_of_rho_zero` | `rho = 0` (with `Q⁻¹` positive definite) is an exact dependency, which gives every `DepFacet` hypothesis with the recomputed multipliers | proved |
 | Mixed search | `reach_mixed_facets`, `reach_mixed`, `no_toggle_tableau_of_zero_pivot` | a per-facet (or per-region) choice between the facet search and a test that returns every neighbour the search would explores at least as much and only regions of the partition (proposal, no code) | proved |
+| Multi-row facet | `basis_change_in_Z` | `A' \ A ⊆ Z` always; `A \ A' ⊆ Z` when the multipliers at the facet point agree (fails under dual degeneracy, as at rank-1 facets) | proved |
 | Skip 3 | `reach_skip_reverse` | skipping the search of `(R, F)` when an explored region crossed `F` into `R` keeps the explored set, given that this region is `R`'s only neighbour across `F` | proved |
 | Facets | `relint_of_strict` | a point on the facet plane that clears every other row strictly is a relative-interior point of the facet | proved |
 | Start | `chebyshev_ball_feasible` | every point within the radius of a Chebyshev centre satisfies every inequality row | proved |
@@ -1287,6 +1289,27 @@ All of these appear as explicit hypotheses of the theorems that need them.
         children, the branch in hand and a cycled branch's own centre. So the probe of finding 10 gets one
         point per lost sub-facet (up to the cap of 64), not one per facet. The probe's per-point guarantee is
         unchanged, but the coverage is better.
+28. **Neighbours across a facet with several vanishing rows (parked question; `Optimizations/MultiRowFacet.lean`).**
+    The question was whether every region adjacent to `R(A)` across a facet `F` has a basis
+    `(A \ S) ∪ T` with `S ⊆ Z ∩ A` and `T ⊆ Z \ A`, which would settle `F` by enumerating `2^|Z|` candidates
+    instead of walking. It was parked: such facets are 0.1% of the search on the two largest problems.
+    - *Proved* (`basis_change_in_Z`). Let `A` be valid at a point `θ₀` of `F` where every row outside `Z` is
+      positive (every relative-interior point of `F`), and let `A'` be any complementary basis valid at
+      `θ₀`. A basis valid at points converging to `θ₀` is valid at `θ₀` by continuity of its rows, so this
+      covers every region meeting `F`'s relative interior; adjacency in a `(d-1)`-dimensional piece is more
+      than needed. Then:
+      - `A' \ A ⊆ Z` always (`T ⊆ Z \ A`): a slack outside `Z` is positive at `θ₀`, and the slacks of the LCP
+        are unique (`lcp_w_unique`), so it stays nonbasic.
+      - `A \ A' ⊆ Z` when the multipliers of `A'` at `θ₀` equal those of `A`, in particular when the rows
+        tight at `θ₀`, `A ∪ (Z \ A)`, are independent and the multipliers are unique.
+    - *Where the claim breaks: dual degeneracy at `θ₀`.* With dependent tight rows the multipliers are not
+      unique (`lcp_multipliers_dependent`), and a row of `A` outside `Z` can leave. The rank-1 facets are the
+      instance with `|Z| = 1`: their neighbours `A + {c} - {j}`, `j ∈ P⁻`, drop a row `j` whose multiplier is
+      positive at `θ₀`. A repaired candidate set lets `S` also range over the rows of `A` in the support of a
+      dependency of the tight rows. It is finite, but it can be much larger than `2^|Z|`.
+    - *As a settling method* the enumeration, restricted to facets whose tight rows are independent, fits
+      `reach_mixed_facets` as one more `cand` relation. Its results need the certified global test and the
+      lex filter of finding 26. Not pursued.
 
 The measurements in findings 3 to 5 come from an uncommitted debug build run on the laptop (runs of 4
 to 30 s). They are diagnostics, not timings.

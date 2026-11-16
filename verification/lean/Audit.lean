@@ -192,3 +192,5 @@ import RpoptProofs
 #print axioms Rpopt.reach_mixed_facets
 #print axioms Rpopt.reach_mixed
 #print axioms Rpopt.no_toggle_tableau_of_zero_pivot
+-- Round 26: neighbours across a multi-row facet (parked)
+#print axioms Rpopt.basis_change_in_Z
