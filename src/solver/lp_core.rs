@@ -164,13 +164,29 @@ pub(crate) fn take_marginal() -> bool {
     MARGINAL.with(|c| c.replace(false))
 }
 
-/// Accepted rays (audit-lp): all, those that used an assumed box for some variable, and of those the ones with less than a factor 100 of headroom.
-pub static FARKAS_ACCEPTED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-pub static FARKAS_ASSUMED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-pub static FARKAS_TIGHT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Process-wide counter, sharded per thread so the parallel solvers do not contend on one atomic (`load` keeps the `AtomicUsize` call shape).
+pub struct FarkasCount(crate::stats::Sharded);
+impl FarkasCount {
+    pub const fn new() -> Self {
+        FarkasCount(crate::stats::Sharded::new())
+    }
+    #[inline]
+    pub fn add(&self, n: u64) {
+        self.0.add(n)
+    }
+    pub fn load(&self, _o: std::sync::atomic::Ordering) -> u64 {
+        self.0.load()
+    }
+}
+
+/// Accepted rays (audit-lp): all, those that used an assumed box for some variable, and of those the ones whose assumed-box part has less than a
+/// factor 100 of headroom (the own-row and declared boxes are kept as they are).
+pub static FARKAS_ACCEPTED: FarkasCount = FarkasCount::new();
+pub static FARKAS_ASSUMED: FarkasCount = FarkasCount::new();
+pub static FARKAS_TIGHT: FarkasCount = FarkasCount::new();
 
 /// Farkas rays that the old acceptance would have taken and the rigorous bound refused (process-wide).
-pub static FARKAS_REFUSED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+pub static FARKAS_REFUSED: FarkasCount = FarkasCount::new();
 
 #[cfg(feature = "box118_diag")]
 pub mod fdiag {
@@ -257,13 +273,14 @@ pub(crate) fn farkas_accept<'a>(
     // every region LP carries; widened by the primal tolerance band), which hold for every point the engine could call feasible. Both are valid, so the
     // smaller wins. (3) Else an assumption, `r_default`: FARKAS_R_DEFAULT, raised to 100 times the largest offset |b_i| / max_k |a_ik| of the rows
     // (audit-lp A1: a system feasible only at |z| = 5.5e4 was refused by no rule).
-    let (mut lo, mut hi) = (vec![f64::NEG_INFINITY; n], vec![f64::INFINITY; n]);
     let mut offset: f64 = 0.0;
     // a fully declared box (the row tests) needs no scan of the rows: the declared half-widths are valid as they are
     let all_declared = FARKAS_R.with(|c| {
         let c = c.borrow();
         c.len() == n && c.iter().all(|r| r.is_finite())
     });
+    // allocated only when the rows are scanned (the fully declared case stays allocation-free)
+    let (mut lo, mut hi) = if all_declared { (Vec::new(), Vec::new()) } else { (vec![f64::NEG_INFINITY; n], vec![f64::INFINITY; n]) };
     for i in 0..if all_declared { 0 } else { m } {
         let r = row(i);
         let (mut nz, mut k1, mut amx) = (0usize, 0usize, 0.0f64);
@@ -288,7 +305,7 @@ pub(crate) fn farkas_accept<'a>(
         }
     }
     let r_default = FARKAS_R_DEFAULT.max(100.0 * offset);
-    let mut rs_sum = 0.0;
+    let mut rs_assumed = 0.0;
     let mut undeclared = false;
     FARKAS_R.with(|c| {
         let c = c.borrow();
@@ -297,7 +314,9 @@ pub(crate) fn farkas_accept<'a>(
                 Some(&r) if c.len() == n && r.is_finite() => Some(r),
                 _ => None,
             };
-            let own = if lo[k].is_finite() && hi[k].is_finite() { Some(lo[k].abs().max(hi[k].abs()) * (1.0 + 1e-12)) } else { None };
+            let (lk, hk) = if all_declared { (f64::NEG_INFINITY, f64::INFINITY) } else { (lo[k], hi[k]) };
+            // widened so that the bound covers every point `primal_ok` accepts: it admits 1e-9 (1 + |b| + |a z|) on a one-nonzero row, so R_k is divided by (1 - 1e-9)
+            let own = if lk.is_finite() && hk.is_finite() { Some(lk.abs().max(hk.abs()) / (1.0 - 1e-9)) } else { None };
             let rk = match (declared, own) {
                 (Some(a), Some(b)) => a.min(b),
                 (Some(a), None) => a,
@@ -317,18 +336,20 @@ pub(crate) fn farkas_accept<'a>(
                 sa += t.abs();
             }
             lhs += s.abs() * rk;
-            rs_sum += s.abs() * rk;
+            if declared.is_none() && own.is_none() {
+                rs_assumed += s.abs() * rk;
+            }
             abs_terms += sa * rk;
         }
     });
     let new_ok = ycs > 0.0 && lhs + gamma * abs_terms + allow < 0.0;
     if new_ok && old_ok {
-        FARKAS_ACCEPTED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        FARKAS_ACCEPTED.add(1);
         if undeclared {
             // accepted on an assumed box; "tight" = it would not survive a feasible set 100 times larger than assumed
-            FARKAS_ASSUMED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            if !(byc + 100.0 * rs_sum + allow < 0.0) {
-                FARKAS_TIGHT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            FARKAS_ASSUMED.add(1);
+            if !(lhs + 99.0 * rs_assumed + allow < 0.0) {
+                FARKAS_TIGHT.add(1);
             }
         }
     }
@@ -338,7 +359,7 @@ pub(crate) fn farkas_accept<'a>(
     });
     let _ = path;
     if old_ok && !new_ok && mode != 0 {
-        FARKAS_REFUSED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        FARKAS_REFUSED.add(1);
         // Every ray the old checks accept and the bound refuses ends the solve Undecided (`take_marginal`). The review (low item) asked to do so only when
         // `lhs + gamma * abs_terms < 0` and the allowance alone refuses; tried in lp-cert2-fix and rejected: graph on masses4_N3 went from 1.025 to 1.085 of
         // cc65f45 (4 paired alternations, `bench/results/lp_cert2.md` section 9), because a ray refused by the residual-times-R term then goes through the
@@ -1075,16 +1096,16 @@ mod farkas_tests {
     }
 
     #[test]
-    fn audit_row_norm_1e8_is_never_declared_infeasible() {
-        // the system is feasible (t = (-1, 0.01)); a path may fail to answer (Undecided, measured on the small path) but must not prove infeasibility
+    fn audit_row_norm_1e8_is_undecided_not_infeasible() {
+        // the system is feasible (t = (-1, 0.01)). Measured on Negishi (audit-lp-fix): every path ends Undecided, so `lp_feasible` is false and
+        // `lp_feasible_point` is None (a bool caller drops the set, as before audit-lp), and none of them proves infeasibility
         let (a, b) = audit_system();
-        let ok = |what: &str| assert_ne!(last_status(), LpStatus::Infeasible, "{what}");
-        let _ = crate::solver::lp::lp_feasible(&a, &b, &[]);
-        ok("small path, lp_feasible");
-        let _ = crate::solver::lp::lp_feasible_point(&a, &b, &[], None);
-        ok("small path, lp_feasible_point");
+        assert!(!crate::solver::lp::lp_feasible(&a, &b, &[]));
+        assert_eq!(last_status(), LpStatus::Undecided, "small path, lp_feasible");
+        assert!(crate::solver::lp::lp_feasible_point(&a, &b, &[], None).is_none());
+        assert_eq!(last_status(), LpStatus::Undecided, "small path, lp_feasible_point");
         let _ = solve(None, &a, &b, &[], Want::Feasible);
-        ok("tableau path");
+        assert_eq!(last_status(), LpStatus::Undecided, "tableau path");
     }
 
     #[test]
