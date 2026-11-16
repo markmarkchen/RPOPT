@@ -113,3 +113,11 @@ Follow-ups (not blocking, layer 1b list):
   right by recomputing those rows from the KKT system of their active set with refinement.
 - pop_047: one region with the same set has a different row count than main (a near-redundant row kept or dropped); classify.
 - The per-decision cost of the O(1) path was not benchmarked; with 6,382 fallback decisions per large solve it no longer matters for this milestone.
+
+## Rebase check (head 41d9afe on main cc65f45), by the coordinator, 2026-11-16
+
+Approved for merge (fast-forward onto cc65f45). Main's reject-early-2 release, `active_rows_dependent` and the `radius_split` timers are kept; the timers sit in
+`rank1_inner`, so a refused first pass and the fallback pass are both counted. Gate 8: sets identical to main on 157 of 157, the three named sets present,
+38 row-scaled variants identical with the layer on and off; masses4_N5 0.671, masses5_N4 0.760, masses3_N7 0.821, masses3_N6 0.924, clean problems
+0.990 to 1.038 inside their A/A ranges; reason-5 fallbacks 6,382 of 6,382 and 3,677 of 3,681 decided; the 39 targeted mplcp and decide tests pass
+(full suite not rerun, per the user's rule; last full run l1-7 169/0/4 before the rebase).
