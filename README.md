@@ -193,10 +193,14 @@ function. Every exact method returns the same set of critical regions as PPOPT o
 - **Strictly convex mpQP with 6 or more parameters:** `parametric_daqp` or `graph`. There `mplcp` is fastest on 5 of
   67 problems and takes 1.19x to 1.49x the best solver's time (geometric mean per parameter count; 1.3x to 1.9x in the
   first measurement); the gap is largest on `masses5_N3` (3.2x) and `masses4_N4` (2.7x). `combinatorial` is worth trying when the constraints are few.
+  At 20 and 30 parameters the order reverses again (`bench/results/highdim_20_30.md`): `mplcp` is the fastest complete solver on all 6
+  problems measured, at 0.32x to 0.63x the time of the best other solver that covers the parameter set (`parametric_daqp` returns 21% and
+  19% fewer regions on the two masses problems and is not counted there).
 - **mpLP:** `mplp_lex`. It is the fastest on all 30 mpLPs at 2 to 4 parameters (the `graph` runs that looked faster on dione_N6, N8 and
   N10 return 0 regions) and on all 21 mpLPs at 5 to 16 parameters where another valid solver finished (randlp_t10_x6_m50_s0: 0.97x of
   `combinatorial_graph`, paired; it is the only solver that finishes on masses5inf_N2, masses7one_N1 and masses8one_N1; `bench/results/mplp_lex_14_16_params.md`), where it beats `graph` by 3x to 30x; it gives a
-  unique gap-free partition even when the problem is primal and dual degenerate. Small H = 0 problems are solved
+  unique gap-free partition even when the problem is primal and dual degenerate. At 20 and 30 parameters it is the fastest on the random mpLP with 20 parameters (0.84x of the best other solver), ties on the one with 30 (1.01x), and takes 1.4x and 1.2x
+  the time of `combinatorial` on the oscillating-masses mpLPs (`bench/results/highdim_20_30.md`). Small H = 0 problems are solved
   by enumeration instead of a walk (see the table row).
 - **General fallback:** `geometric`, which handles every program class and is robust on degenerate problems.
 - **`combinatorial`:** only for small problems, or when an exhaustive active-set enumeration is the point.

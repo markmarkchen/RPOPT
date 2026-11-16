@@ -292,6 +292,11 @@ HIGHDIM = {
     'masses7_N2': lambda m: oscillating_masses(2, n_masses=7, model_out=m),
     'masses8_N2': lambda m: oscillating_masses(2, n_masses=8, model_out=m),
 }
+# 20 and 30 parameters (`--highdim30`, same directory): oscillating masses with 10 and 15 masses.
+HIGHDIM30 = {
+    'masses10_N2': lambda m: oscillating_masses(2, n_masses=10, model_out=m),
+    'masses15_N2': lambda m: oscillating_masses(2, n_masses=15, model_out=m),
+}
 
 
 def model_to_json(model):
@@ -304,11 +309,12 @@ def model_to_json(model):
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     large = '--large' in sys.argv
-    highdim = '--highdim' in sys.argv
+    highdim = '--highdim' in sys.argv or '--highdim30' in sys.argv
+    table = HIGHDIM30 if '--highdim30' in sys.argv else HIGHDIM
     out_dir = Path(args[0] if args else ('problems_highdim' if highdim else 'problems_large' if large else 'problems'))
     out_dir.mkdir(parents=True, exist_ok=True)
     if large or highdim:
-        for name, builder in (HIGHDIM if highdim else LARGE).items():
+        for name, builder in (table if highdim else LARGE).items():
             model = {}
             prob = builder(model)
             with open(out_dir / f'{name}.json', 'w') as fh:
