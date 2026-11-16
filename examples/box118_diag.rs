@@ -45,7 +45,10 @@ fn solve(p: &Arc<MpProgram>, chain: bool) -> rpopt::solution::Solution {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let env = |k: &str| std::env::var(k).ok().and_then(|v| v.parse::<u32>().ok());
-    rpopt::boxlp::set_box_cut(env("RPOPT_BOXCUT").unwrap_or(0));
+    // RPOPT_BOXCUT unset: the library default (mode 3 from 10 parameters)
+    if let Some(m) = env("RPOPT_BOXCUT") {
+        rpopt::boxlp::set_box_cut(m);
+    }
     rpopt::boxlp::set_engine_cert(env("RPOPT_ENGCERT").unwrap_or(1));
     rpopt::solver::lp::set_dual_check(env("RPOPT_LPDUAL").unwrap_or(1) != 0);
     let detail = env("DETAIL").unwrap_or(0) == 1;
