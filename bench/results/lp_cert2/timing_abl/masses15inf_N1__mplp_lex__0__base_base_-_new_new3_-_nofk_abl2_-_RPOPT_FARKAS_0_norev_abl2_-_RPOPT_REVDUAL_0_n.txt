@@ -1,0 +1,6 @@
+masses15inf_N1 mplp_lex 0 nokeep 81 9816.982 2 a048 9.75 e044d915
+masses15inf_N1 mplp_lex 0 nofk 81 9767.742 2 a048 9.75 e044d915
+masses15inf_N1 mplp_lex 0 base 81 8144.898 2 a048 9.75 b1d12524
+masses15inf_N1 mplp_lex 0 all0 81 9701.823 2 a048 9.75 e044d915
+masses15inf_N1 mplp_lex 0 norev 81 9782.252 2 a048 9.75 e044d915
+masses15inf_N1 mplp_lex 0 new 81 9912.318 2 a048 9.75 c8087133

@@ -49,6 +49,17 @@ fn main() {
     if std::env::var("RELEASE_SKIP").map_or(false, |v| v == "1") {
         rpopt::algorithms::mplcp::set_release_skip(true);
     }
+    // task lp-cert2: RPOPT_FARKAS=0 the old Farkas acceptance; RPOPT_REVDUAL=0 no multiplier check at the revised path's optimal exit
+    if let Some(m) = std::env::var("RPOPT_FARKAS").ok().and_then(|v| v.parse::<u8>().ok()) {
+        rpopt::solver::lp::set_farkas_mode(m);
+    }
+    // task lp-cert2-fix: RPOPT_LEXRETRY=0|1|2 retry level of mplp_lex's undecided Chebyshev balls (default 0, see `BALL_RETRY`)
+    if let Some(m) = std::env::var("RPOPT_LEXRETRY").ok().and_then(|v| v.parse::<u8>().ok()) {
+        rpopt::algorithms::mplp_lex::set_ball_retry(m);
+    }
+    if std::env::var("RPOPT_REVDUAL").map_or(false, |v| v == "0") {
+        rpopt::solver::lp::set_rev_dual_check(false);
+    }
     // KEEP_ROWS=0: an undecided row LP reads as "does not bind" (as on main)
     if std::env::var("KEEP_ROWS").map_or(false, |v| v == "0") {
         rpopt::solver::lp::set_keep_rows(false);
@@ -294,6 +305,7 @@ fn main() {
         let l: Vec<String> = rpopt::algorithms::mplcp::rescue_log().iter().map(|(c, s)| format!("{c} {s:?}")).collect();
         std::fs::write(p, l.join("\n") + "\n").unwrap();
     }
+    println!("lpcert2 farkas_refused {} rows_kept_undecided {} rev_dual (checked, refused) {:?} walk_undecided {:?} filter_undecided {}", rpopt::solver::lp::FARKAS_REFUSED.load(std::sync::atomic::Ordering::Relaxed), rpopt::solver::lp::kept_rows_undecided(), rpopt::solver::lp::rev_dual_counts(), rpopt::algorithms::mplp_lex::walk_undecided(), rpopt::mpqp_utils::FILTER_UNDECIDED.load(std::sync::atomic::Ordering::Relaxed));
     // the law retry and the undecided sets of mplcp (stacked builder fix)
     {
         let (fired, rescued) = rpopt::algorithms::mplcp::law_retries();

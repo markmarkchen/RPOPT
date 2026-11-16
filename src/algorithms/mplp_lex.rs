@@ -41,7 +41,82 @@ use crate::fxhash::FxHashSet as HashSet;
 use crate::linalg::{norm, rank, Lu, Mat};
 use crate::mpqp_utils::gen_cr_from_active_set_lambda_first;
 use crate::program::MpProgram;
-use crate::utils::chebyshev_ball;
+use crate::linalg::Mat as LMat;
+use crate::solver::lp::{last_status, LpStatus};
+use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering as AOrd};
+
+/// Counters of the walk (process-wide, task lp-cert2): [0 facet balls with an undecided LP, 1 of them recovered by the reversed-row retry, 2 still
+/// undecided after it, 3 builds that returned None while an LP of the build was undecided, 4 centre balls undecided, 5 centre recovered, 6 centre
+/// still undecided, 7 lex solves that failed (the facet is skipped), 8 facet balls of radius <= 1e-9 (skipped)].
+pub static WALK_UND: [AtomicUsize; 9] = [const { AtomicUsize::new(0) }; 9];
+
+pub fn walk_undecided() -> [usize; 9] {
+    let mut o = [0; 9];
+    for (i, a) in WALK_UND.iter().enumerate() {
+        o[i] = a.load(AOrd::Relaxed);
+    }
+    o
+}
+
+/// Retry level of `ball_retry` (task lp-cert2-fix, review item A). Default 0: an undecided ball is counted and then read as before (no ball).
+///   * 0: count only;
+///   * 1: retry once with the rows in reverse order (another pivoting path; exact, the system is the same);
+///   * 2: level 1, then a third try with the inequality rows relaxed by 1e-9 (1 + |b|). The radius is then off by up to that amount, so a facet
+///     whose true radius is 0 can come back with a radius above the `<= 1e-9` skip in the walk (a false facet). If level 2 is ever
+///     turned on, raise that skip threshold by the relaxation first.
+/// Measured on masses15inf_N1 (`bench/results/lp_cert2.md`): the retry costs +21% and changes no region, hence off.
+pub static BALL_RETRY: AtomicU8 = AtomicU8::new(0);
+
+pub fn set_ball_retry(level: u8) {
+    BALL_RETRY.store(level, AOrd::Relaxed);
+}
+
+/// `chebyshev_ball` that does not read an LP without a verified answer as "no ball" (when `BALL_RETRY` > 0): on `Undecided` the same system is solved
+/// once more with its rows in reverse order. A `None` that remains is either a proof (infeasible) or still undecided (counted in `WALK_UND[slot + 2]`);
+/// the caller keeps its old behaviour for it. `slot` is 0 for a facet ball, 4 for the region centre.
+fn ball_retry(a: &LMat, b: &[f64], eq: &[usize], slot: usize) -> Option<crate::solver::lp::LpSolution> {
+    let (r, st) = crate::utils::chebyshev_ball_status(a, b, eq);
+    if r.is_some() || st != LpStatus::Undecided {
+        return r;
+    }
+    WALK_UND[slot].fetch_add(1, AOrd::Relaxed);
+    let level = BALL_RETRY.load(AOrd::Relaxed);
+    if level == 0 {
+        WALK_UND[if slot == 0 { 2 } else { 6 }].fetch_add(1, AOrd::Relaxed);
+        return r;
+    }
+    let m = a.rows;
+    let idx: Vec<usize> = (0..m).rev().collect();
+    let ar = a.select_rows(&idx);
+    let br: Vec<f64> = idx.iter().map(|&i| b[i]).collect();
+    let eqr: Vec<usize> = eq.iter().map(|&i| m - 1 - i).collect();
+    let (mut r2, mut st2) = crate::utils::chebyshev_ball_status(&ar, &br, &eqr);
+    if level >= 2 && r2.is_none() && st2 == LpStatus::Undecided {
+        // third try, as `chebyshev_ball_from_or_cold` does: the inequality rows relaxed by 1e-9 (relative); the radius is off by at most that
+        let mut is_eq = vec![false; m];
+        for &i in eq {
+            is_eq[i] = true;
+        }
+        let relaxed: Vec<f64> = (0..m).map(|i| if is_eq[i] { b[i] } else { b[i] + 1e-9 * (1.0 + b[i].abs()) }).collect();
+        (r2, st2) = crate::utils::chebyshev_ball_status(a, &relaxed, eq);
+    }
+    if r2.is_some() {
+        WALK_UND[slot + 1].fetch_add(1, AOrd::Relaxed);
+    } else if st2 == LpStatus::Undecided {
+        WALK_UND[if slot == 0 { 2 } else { 6 }].fetch_add(1, AOrd::Relaxed);
+    }
+    r2
+}
+
+/// `gen_cr_from_active_set_lambda_first` that counts a `None` returned while an LP of the build ended undecided (such a set may be a region).
+fn build_counted(program: &MpProgram, set: &[usize]) -> Option<CriticalRegion> {
+    let u0 = crate::solver::lp::undecided_count();
+    let r = gen_cr_from_active_set_lambda_first(program, set, true);
+    if r.is_none() && crate::solver::lp::undecided_count() != u0 {
+        WALK_UND[3].fetch_add(1, AOrd::Relaxed);
+    }
+    r
+}
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use std::cmp::Ordering;
@@ -599,7 +674,7 @@ pub fn solve(program: &MpProgram, seed: u64) -> Result<Vec<CriticalRegion>, Stri
                 } else if seen.contains(nb) {
                     false
                 } else {
-                    let built = gen_cr_from_active_set_lambda_first(program, nb, true);
+                    let built = build_counted(program, nb);
                     if built.as_ref().is_some_and(|cr| has_reverse(cr)) {
                         prebuilt = built;
                         true
@@ -629,7 +704,7 @@ pub fn solve(program: &MpProgram, seed: u64) -> Result<Vec<CriticalRegion>, Stri
                     let (am, ar) = all_rows.get_or_insert_with(|| (Mat::from_rows(&facets.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>()), facets.iter().map(|(_, f)| *f).collect::<Vec<f64>>()));
                     centre = Some({
                         crate::census_purpose!(Neighbour);
-                        chebyshev_ball(am, ar, &[]).map(|b| b.x[..nt].to_vec())
+                        ball_retry(am, ar, &[], 4).map(|b| b.x[..nt].to_vec())
                     });
                 }
                 let mut foot: Option<Vec<f64>> = None;
@@ -655,7 +730,7 @@ pub fn solve(program: &MpProgram, seed: u64) -> Result<Vec<CriticalRegion>, Stri
                         // all facet rows: the region's shared matrix, no copies
                         let (am, ar) = all_rows.get_or_insert_with(|| (Mat::from_rows(&facets.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>()), facets.iter().map(|(_, f)| *f).collect::<Vec<f64>>()));
                         crate::census_purpose!(Neighbour);
-                        chebyshev_ball(am, ar, &[k])
+                        ball_retry(am, ar, &[k], 0)
                     } else {
                         let mut rows: Vec<Vec<f64>> = vec![];
                         let mut rhs: Vec<f64> = vec![];
@@ -668,10 +743,11 @@ pub fn solve(program: &MpProgram, seed: u64) -> Result<Vec<CriticalRegion>, Stri
                         }
                         let kk = rows.iter().position(|r| r == nk).unwrap_or(0);
                         crate::census_purpose!(Neighbour);
-                        chebyshev_ball(&Mat::from_rows(&rows), &rhs, &[kk])
+                        ball_retry(&Mat::from_rows(&rows), &rhs, &[kk], 0)
                     };
                     let Some(ball) = ball else { continue };
                     if ball.x[nt] <= 1e-9 {
+                        WALK_UND[8].fetch_add(1, AOrd::Relaxed);
                         continue;
                     }
                     ball_x = ball.x;
@@ -686,6 +762,7 @@ pub fn solve(program: &MpProgram, seed: u64) -> Result<Vec<CriticalRegion>, Stri
                 wk.clone_from(&parent);
                 let r = lex.solve(&mut wk, &mut sc, &q0, &q1, &d0, &d1, &cp);
                 if r.is_err() {
+                    WALK_UND[7].fetch_add(1, AOrd::Relaxed);
                     continue;
                 }
                 let mut nb = wk.b.clone();
@@ -705,7 +782,7 @@ pub fn solve(program: &MpProgram, seed: u64) -> Result<Vec<CriticalRegion>, Stri
             }
             let built = match cached {
                 Some((cb, cr)) if cb == nb => cr,
-                _ => gen_cr_from_active_set_lambda_first(program, &nb, true),
+                _ => build_counted(program, &nb),
             };
             if let Some(ncr) = built {
                 index.insert(nb.clone(), regions.len());

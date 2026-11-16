@@ -1,0 +1,2 @@
+current mplcp: 32768 regions
+[15, 16, 18, 20, 22, 24, 27, 28, 30, 32, 35, 36, 38, 40]: lex_infeasible=false radius=2.856e-7 contained_in_current=[[15, 16, 18, 20, 22, 24, 27, 28, 30, 32, 35, 36, 38, 40]] qp_active_set_at_center=Some([15, 16, 18, 20, 22, 24, 27, 28, 30, 32, 35, 36, 38, 40])

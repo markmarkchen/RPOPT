@@ -57,6 +57,12 @@ pub(crate) enum Rhs<'a> {
     Shifted(&'a [f64]),
 }
 
+/// Optimal exits of the revised path with an objective whose multipliers were looked at, and those refused for a negative multiplier (process-wide).
+pub static REV_CHECKED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+pub static REV_NEG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Switch of the multiplier check of the revised path's optimal exit (default on).
+pub static REV_DUAL_CHECK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
 pub(crate) enum Rev {
     Done(Option<Core>),
     Undecided,
@@ -503,30 +509,7 @@ fn certificate<const N: usize>(st: &St<N>, rows: &[f64], bs: &[f64], flags: &[u8
         val[cnt] = o * v;
         cnt += 1;
     }
-    let ysum: f64 = val[..cnt].iter().map(|v| v.abs()).sum::<f64>().max(1e-300);
-    let mut amax: f64 = 0.0;
-    for q in 0..cnt {
-        let i = idx[q];
-        if flags[i] & F_EQ == 0 && val[q] < -1e-9 * ysum {
-            return false;
-        }
-        amax = amax.max(rows[i * N..(i + 1) * N].iter().fold(0.0f64, |s, v| s.max(v.abs())));
-    }
-    let amax = amax.max(1e-300);
-    let mut by = 0.0;
-    for q in 0..cnt {
-        by += bs[idx[q]] * val[q];
-    }
-    for k in 0..N {
-        let mut s = 0.0;
-        for q in 0..cnt {
-            s += rows[idx[q] * N + k] * val[q];
-        }
-        if s.abs() > 1e-9 * ysum * amax {
-            return false;
-        }
-    }
-    by < -1e-12 * ysum
+    super::farkas_accept(N, &idx[..cnt], &val[..cnt], &|i| flags[i] & F_EQ != 0, &|i| &rows[i * N..(i + 1) * N], &|i| bs[i], "rev")
 }
 
 #[inline(never)]
@@ -587,8 +570,13 @@ fn run<const N: usize>(rs: &mut RevScratch, c: Option<&[f64]>, a: &Mat, b: &[f64
     match out {
         Out::IterLimit => Rev::Undecided,
         Out::Unbounded { e, oe, u } => {
+            let _ = super::take_marginal();
             if certificate::<N>(&st, rows, bs, flags, e, oe, &u) {
                 super::set_status(super::LpStatus::Infeasible);
+                Rev::Done(None)
+            } else if super::take_marginal() {
+                // a good ray whose bound is inside the margin (see `take_marginal`): the tableau would find it again
+                super::set_status(super::LpStatus::Undecided);
                 Rev::Done(None)
             } else {
                 Rev::Undecided
@@ -599,6 +587,22 @@ fn run<const N: usize>(rs: &mut RevScratch, c: Option<&[f64]>, a: &Mat, b: &[f64
             for k in 0..N {
                 x[k] = st.sigma[k] * st.pi[k];
                 if !x[k].is_finite() {
+                    return Rev::Undecided;
+                }
+            }
+            // multipliers (task lp-cert2, F6): the exit checked primal feasibility only. With an objective, a basic inequality row whose multiplier beta is
+            // negative beyond rounding means the basis is not optimal (the iteration drifted); the answer is refused here and the tableau solves the LP afresh.
+            if c.is_some() && REV_DUAL_CHECK.load(std::sync::atomic::Ordering::Relaxed) {
+                REV_CHECKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let (mut mn, mut mx) = (0.0f64, 0.0f64);
+                for r in 0..N {
+                    if st.kind[r] == K_INEQ {
+                        mn = mn.min(st.beta[r]);
+                        mx = mx.max(st.beta[r].abs());
+                    }
+                }
+                if mn < -1e-8 * (c_scale + mx) {
+                    REV_NEG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     return Rev::Undecided;
                 }
             }

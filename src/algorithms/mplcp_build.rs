@@ -107,7 +107,8 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     COLD_RADIUS.with(|c| c.set(f64::NAN));
     // a flag left by an earlier build on this thread must not be read as this build's (F2a of the v3 review)
     COLD_UND.with(|x| x.set(false));
-    // the row tests of this build keep a row whose LP is undecided (see `lp_row_binds`); the other solvers that share the tests do not
+    // the row tests of this build keep a row whose LP is undecided (see `lp_row_binds`); this is the default for every solver now, so the guard is a no-op
+    // unless the ablation `KEEP_ROWS=0` is set
     let _keep_rows = crate::solver::lp::keep_undecided_rows();
     // a law handed in comes from a tableau (a pivot of the parent's, or a fresh factorization) and carries its rounding noise; `None` is the law
     // formed from the active set
@@ -298,6 +299,7 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let _tclip = crate::census_diag::t0();
     #[cfg(feature = "radius_split")]
     let (_bp_cl, _bp_cllp) = (crate::bprof::now(), crate::bprof::lp_mark());
+    let _rbox = crate::solver::lp::row_box(&blo, &bhi);
     let clip_res = clip_flags(&e, &f, &order, &blo, &bhi, want_verts);
     #[cfg(feature = "lp_census")]
     {
@@ -527,6 +529,7 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
         None => (vec![f64::NEG_INFINITY; nt], vec![f64::INFINITY; nt]),
     };
     crate::mpqp_utils::propagate_box_pub(&e, &f, &mut blo, &mut bhi, 6);
+    let _rbox = crate::solver::lp::row_box(&blo, &bhi);
     crate::census_bump!(RedRowsIn, e.rows);
     let mut boxflat: Option<Vec<f64>> = None;
     let flags: Vec<bool> = {

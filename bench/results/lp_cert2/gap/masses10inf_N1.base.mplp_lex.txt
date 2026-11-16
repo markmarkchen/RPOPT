@@ -1,0 +1,3 @@
+masses10inf_N1 mplp_lex 20 68 813.635 solved
+masses10inf_N1 mplp_lex 20 68 813.635 checked 294 0
+masses10inf_N1 mplp_lex 20 68 hitandrun 4000 0

@@ -1,0 +1,2 @@
+current mplcp: 38353 regions
+[0, 1, 6, 10, 11, 46, 79]: lex_infeasible=false radius=2.712e-8 contained_in_current=[] qp_active_set_at_center=None

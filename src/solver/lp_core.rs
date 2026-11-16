@@ -13,6 +13,16 @@ use std::cell::{Cell, RefCell};
 #[path = "lp_rev.rs"]
 mod rev;
 
+/// (optimal exits of the revised path looked at, refused for a negative multiplier)
+pub fn rev_dual_counts() -> (usize, usize) {
+    (rev::REV_CHECKED.load(Ordering::Relaxed), rev::REV_NEG.load(Ordering::Relaxed))
+}
+
+/// Switches the multiplier check of the revised path's optimal exit (default on).
+pub fn set_rev_dual_check(on: bool) {
+    rev::REV_DUAL_CHECK.store(on, Ordering::Relaxed);
+}
+
 /// How the last LP of this thread ended. `None` from an LP call means "no point", which covers a proof of infeasibility and also a solve that gave up
 /// (iteration limit, a Farkas ray that did not verify, a basis that did not pass the check): a caller that treats the second as the first discards a
 /// region or a facet on numerical noise. `last_status` tells them apart.
@@ -45,8 +55,20 @@ pub fn last_status() -> LpStatus {
 fn finish<T>(out: Option<T>) -> Option<T> {
     if out.is_some() {
         set_status(LpStatus::Optimal);
+    } else if last_status() == LpStatus::Undecided {
+        UND.with(|c| c.set(c.get() + 1));
     }
     out
+}
+
+thread_local! {
+    static UND: Cell<u64> = const { Cell::new(0) };
+}
+
+/// Number of LP calls of this thread that ended without a verified answer (`None` with status `Undecided`) so far. A caller that reads a `None` from
+/// a long computation compares it before and after to see whether an undecided LP may have been behind the `None`.
+pub fn undecided_count() -> u64 {
+    UND.with(|c| c.get())
 }
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -87,6 +109,183 @@ pub fn set_dual_check_mode(mode: u8) {
 
 pub fn dual_check_mode() -> u8 {
     DUAL_CHECK.load(Ordering::Relaxed)
+}
+
+/// Farkas acceptance (task lp-cert2). A ray y (y_I >= 0) that the simplex reports for an infeasible system is accepted only when it proves
+/// infeasibility on the original data with a rigorous bound. For y clamped to y_I >= 0 and any z with |z_k| <= R_k (z the variable of the LP, a
+/// shift of x by the start point) that satisfies A z <= b: 0 <= y.(b - A z) = b.y - s.z <= b.y + sum_k |s_k| R_k, s = A'y. So
+/// `b.y + sum_k |s_k| R_k + rounding allowance < 0` proves that no such z exists. The old acceptance took residuals |s_k| up to 1e-9 ysum amax and
+/// multipliers down to -1e-9 ysum and then `b.y < -1e-12 ysum`: three orders of slack, so a tiny feasible facet could be declared infeasible
+/// (masses5_N3: 4 binding rows dropped by the shared builder). R is the half-width of the box around the shift point that holds the feasible set
+/// when the caller knows one (`farkas_box`, set by the row-redundancy tests from the parameter box), else `FARKAS_R_DEFAULT`. Mode 0 is the old
+/// acceptance, mode 1 (default) requires the old checks and the bound.
+static FARKAS_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(1);
+
+pub fn set_farkas_mode(mode: u8) {
+    FARKAS_MODE.store(mode, Ordering::Relaxed);
+}
+
+pub fn farkas_mode() -> u8 {
+    FARKAS_MODE.load(Ordering::Relaxed)
+}
+
+/// Half-width of the box about the shift point used when no caller supplied one (a feasible z beyond it is outside the assumption of the bound).
+pub const FARKAS_R_DEFAULT: f64 = 1e4;
+
+/// Relative margin of the rigorous Farkas bound: the primal tolerance of the optimal exits.
+pub const FARKAS_MARGIN: f64 = 1e-9;
+
+thread_local! {
+    static FARKAS_R: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
+}
+
+/// While the guard lives, Farkas acceptances on this thread use the half-widths `r` (one per variable; a non-finite entry means the default).
+pub struct FarkasBox(Vec<f64>);
+
+pub fn farkas_box(r: Vec<f64>) -> FarkasBox {
+    FarkasBox(FARKAS_R.with(|c| c.replace(r)))
+}
+
+impl Drop for FarkasBox {
+    fn drop(&mut self) {
+        let old = std::mem::take(&mut self.0);
+        FARKAS_R.with(|c| *c.borrow_mut() = old);
+    }
+}
+
+thread_local! {
+    static MARGINAL: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Did the last `farkas_accept` of this thread refuse a ray that the old tolerances accept (the bound is inside the margin)? Reading clears it. Such a
+/// ray is a numerically good one that cannot prove infeasibility; rebuilding the tableau or solving afresh would find it again, so the caller ends the
+/// solve `Undecided` at once (the first version of this change retried and cost graph +16% on `masses4_N3`).
+pub(crate) fn take_marginal() -> bool {
+    MARGINAL.with(|c| c.replace(false))
+}
+
+/// Farkas rays that the old acceptance would have taken and the rigorous bound refused (process-wide).
+pub static FARKAS_REFUSED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+#[cfg(feature = "box118_diag")]
+pub mod fdiag {
+    use std::cell::RefCell;
+    /// (by / ysum, max |s_k| / (ysum amax), min multiplier / ysum, path, old accepted, rigorous accepted) of the last Farkas check of this thread
+    #[derive(Clone, Debug, Default)]
+    pub struct Last {
+        pub by_rel: f64,
+        pub s_rel: f64,
+        pub min_mult_rel: f64,
+        pub path: &'static str,
+        pub old_ok: bool,
+        pub new_ok: bool,
+        pub lhs_rel: f64,
+    }
+    thread_local! {
+        pub static LAST: RefCell<Option<Last>> = const { RefCell::new(None) };
+    }
+    pub fn take() -> Option<Last> {
+        LAST.with(|c| c.borrow_mut().take())
+    }
+}
+
+/// The Farkas acceptance on the nonzero multipliers `val` of the rows `idx` (the rows and `b` are those of the LP as solved, that is shifted).
+pub(crate) fn farkas_accept<'a>(
+    n: usize,
+    idx: &[usize],
+    val: &[f64],
+    is_eq: &dyn Fn(usize) -> bool,
+    row: &dyn Fn(usize) -> &'a [f64],
+    b: &dyn Fn(usize) -> f64,
+    path: &'static str,
+) -> bool {
+    let cnt = idx.len();
+    let ysum: f64 = val.iter().map(|v| v.abs()).sum::<f64>().max(1e-300);
+    let mut amax: f64 = 0.0;
+    let mut min_mult = f64::INFINITY;
+    for q in 0..cnt {
+        let i = idx[q];
+        if !is_eq(i) {
+            min_mult = min_mult.min(val[q]);
+        }
+        amax = amax.max(row(i).iter().fold(0.0f64, |s, v| s.max(v.abs())));
+    }
+    let amax = amax.max(1e-300);
+    let mut by = 0.0;
+    for q in 0..cnt {
+        by += b(idx[q]) * val[q];
+    }
+    let mut s_max: f64 = 0.0;
+    for k in 0..n {
+        let mut s = 0.0;
+        for q in 0..cnt {
+            s += row(idx[q])[k] * val[q];
+        }
+        s_max = s_max.max(s.abs());
+    }
+    let old_ok = !(min_mult < -1e-9 * ysum) && !(s_max > 1e-9 * ysum * amax) && by < -1e-12 * ysum;
+    let mode = FARKAS_MODE.load(Ordering::Relaxed);
+    if mode == 0 && cfg!(not(feature = "box118_diag")) {
+        return old_ok;
+    }
+    // rigorous bound on the clamped multipliers
+    let gamma = 1e-15 * (cnt as f64 + 4.0);
+    let mut byc = 0.0;
+    let mut absb = 0.0;
+    let mut allow = 0.0;
+    let mut ycs = 0.0;
+    for q in 0..cnt {
+        let i = idx[q];
+        let y = if is_eq(i) { val[q] } else { val[q].max(0.0) };
+        ycs += y.abs();
+        byc += b(i) * y;
+        absb += (b(i) * y).abs();
+        // margin: the primal exits accept a point whose rows are violated by up to 1e-9 (1 + |b|), so a ray is trusted only when its bound clears that
+        // band (masses5_N3 rows 14 and 21 had a margin of 1.6e-10 ysum: infeasible in exact terms, feasible to the primal tolerance); it also covers
+        // the rounding of b - A x0 in the shifted right-hand side
+        allow += y.abs() * FARKAS_MARGIN * (1.0 + b(i).abs());
+    }
+    let mut lhs = byc;
+    let mut abs_terms = absb;
+    FARKAS_R.with(|c| {
+        let c = c.borrow();
+        for k in 0..n {
+            let rk = match c.get(k) {
+                Some(&r) if c.len() == n && r.is_finite() => r,
+                _ => FARKAS_R_DEFAULT,
+            };
+            let mut s = 0.0;
+            let mut sa = 0.0;
+            for q in 0..cnt {
+                let i = idx[q];
+                let y = if is_eq(i) { val[q] } else { val[q].max(0.0) };
+                let t = row(i)[k] * y;
+                s += t;
+                sa += t.abs();
+            }
+            lhs += s.abs() * rk;
+            abs_terms += sa * rk;
+        }
+    });
+    let new_ok = ycs > 0.0 && lhs + gamma * abs_terms + allow < 0.0;
+    #[cfg(feature = "box118_diag")]
+    fdiag::LAST.with(|c| {
+        *c.borrow_mut() = Some(fdiag::Last { by_rel: by / ysum, s_rel: s_max / (ysum * amax), min_mult_rel: min_mult / ysum, path, old_ok, new_ok, lhs_rel: lhs / ysum });
+    });
+    let _ = path;
+    if old_ok && !new_ok && mode != 0 {
+        FARKAS_REFUSED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        // Every ray the old checks accept and the bound refuses ends the solve Undecided (`take_marginal`). The review (low item) asked to do so only when
+        // `lhs + gamma * abs_terms < 0` and the allowance alone refuses; tried in lp-cert2-fix and rejected: graph on masses4_N3 went from 1.025 to 1.085 of
+        // cc65f45 (4 paired alternations, `bench/results/lp_cert2.md` section 9), because a ray refused by the residual-times-R term then goes through the
+        // refactor rounds, which cost +16% when every refused ray did.
+        MARGINAL.with(|c| c.set(true));
+    }
+    if mode == 0 {
+        old_ok
+    } else {
+        old_ok && new_ok
+    }
 }
 
 /// `true` = mode 1, `false` = mode 0.
@@ -443,30 +642,8 @@ impl Data<'_> {
                 return self.certificate_dense(tab, e);
             }
         }
-        let ysum: f64 = val[..cnt].iter().map(|v| v.abs()).sum::<f64>().max(1e-300);
-        let mut amax: f64 = 0.0;
-        for q in 0..cnt {
-            let i = idx[q] as usize;
-            if !self.is_eq[i] && val[q] < -1e-9 * ysum {
-                return false;
-            }
-            amax = amax.max(self.a.row(i).iter().fold(0.0f64, |s, v| s.max(v.abs())));
-        }
-        let amax = amax.max(1e-300);
-        let mut by = 0.0;
-        for q in 0..cnt {
-            by += self.b[idx[q] as usize] * val[q];
-        }
-        for k in 0..n {
-            let mut s = 0.0;
-            for q in 0..cnt {
-                s += self.a[(idx[q] as usize, k)] * val[q];
-            }
-            if s.abs() > 1e-9 * ysum * amax {
-                return false;
-            }
-        }
-        by < -1e-12 * ysum
+        let ix: Vec<usize> = idx[..cnt].iter().map(|&i| i as usize).collect();
+        farkas_accept(n, &ix, &val[..cnt], &|i| self.is_eq[i], &|i| self.a.row(i), &|i| self.b[i], "tableau")
     }
 
     /// Dense fallback of `certificate_holds` (n > 64).
@@ -490,29 +667,9 @@ impl Data<'_> {
             let ci = self.cols[bj];
             y[ci.con as usize] += ci.sign * v;
         }
-        let ysum: f64 = y.iter().map(|v| v.abs()).sum::<f64>().max(1e-300);
-        let mut amax: f64 = 0.0;
-        for i in 0..m {
-            if y[i] != 0.0 {
-                if !self.is_eq[i] && y[i] < -1e-9 * ysum {
-                    return false;
-                }
-                amax = amax.max(self.a.row(i).iter().fold(0.0f64, |s, v| s.max(v.abs())));
-            }
-        }
-        let amax = amax.max(1e-300);
-        for k in 0..n {
-            let mut s = 0.0;
-            for i in 0..m {
-                if y[i] != 0.0 {
-                    s += self.a[(i, k)] * y[i];
-                }
-            }
-            if s.abs() > 1e-9 * ysum * amax {
-                return false;
-            }
-        }
-        dot(self.b, &y) < -1e-12 * ysum
+        let ix: Vec<usize> = (0..m).filter(|&i| y[i] != 0.0).collect();
+        let vv: Vec<f64> = ix.iter().map(|&i| y[i]).collect();
+        farkas_accept(n, &ix, &vv, &|i| self.is_eq[i], &|i| self.a.row(i), &|i| self.b[i], "tableau_dense")
     }
 
     /// x = pi read from the tableau satisfies every original row (= dual reduced costs >= 0).
@@ -733,9 +890,14 @@ fn solve_in(s: &mut Scratch, c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize]
                 return None;
             }
             Outcome::Unbounded(e) => {
+                let _ = take_marginal();
                 if data.certificate_holds(&tab, e, y) {
                     set_status(LpStatus::Infeasible);
                     return None; // primal infeasible, proved by the Farkas ray
+                }
+                if take_marginal() {
+                    set_status(LpStatus::Undecided);
+                    return None; // a good ray whose bound is inside the margin: a rebuild finds it again
                 }
                 #[cfg(feature = "radius_split")]
                 crate::bprof::gl(crate::bprof::G_LPCORE_UNB_REFAC, 1);
@@ -794,5 +956,40 @@ fn solve_in(s: &mut Scratch, c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize]
             }
             Some(Core { x: x.clone(), dual })
         }
+    }
+}
+
+#[cfg(test)]
+mod farkas_tests {
+    use super::*;
+
+    // rows x <= 0 and -x <= -g (that is x >= g): infeasible by g; the ray y = (1, 1) has b.y = -g and A'y = 0
+    fn accept(g: f64, r: Option<f64>) -> bool {
+        let rows = [[1.0], [-1.0]];
+        let b = [0.0, -g];
+        let _bx = r.map(|r| farkas_box(vec![r]));
+        farkas_accept(1, &[0, 1], &[1.0, 1.0], &|_| false, &|i| &rows[i][..], &|i| b[i], "test")
+    }
+
+    #[test]
+    fn clear_margin_is_accepted() {
+        assert!(accept(1e-3, None));
+        assert!(accept(1e-3, Some(10.0)));
+    }
+
+    #[test]
+    fn margin_inside_the_primal_tolerance_is_refused() {
+        // infeasible by 1e-10: a point violating the rows by the primal tolerance (1e-9) exists
+        assert!(!accept(1e-10, None));
+        assert!(!accept(1e-10, Some(1.0)));
+    }
+
+    #[test]
+    fn residual_times_box_is_charged() {
+        // y = (1, 0.9) leaves the residual 0.1 per unit: b.y = -0.045 and the bound adds 0.1 R
+        let rows = [[1.0], [-1.0]];
+        let b = [0.0, -0.05];
+        let _bx = farkas_box(vec![10.0]);
+        assert!(!farkas_accept(1, &[0, 1], &[1.0, 0.9], &|_| false, &|i| &rows[i][..], &|i| b[i], "test"));
     }
 }
