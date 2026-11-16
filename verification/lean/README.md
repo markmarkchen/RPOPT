@@ -9,8 +9,8 @@ Lean 4 and Mathlib proofs of the mathematics behind two RPOPT solvers:
 
 The proofs are at the model level, in exact real arithmetic. They justify the steps the Rust code
 takes, not its floating point execution. Every result listed as proved has no `sorry`, and
-`Audit.lean` prints the axioms of all 159 main theorems: each uses at most `propext`,
-`Classical.choice` and `Quot.sound` (three use none, two only `propext` and `Quot.sound`). Modelling
+`Audit.lean` prints the axioms of all 162 main theorems: each uses at most `propext`,
+`Classical.choice` and `Quot.sound` (five use none, two only `propext` and `Quot.sound`). Modelling
 assumptions are explicit hypotheses,
 never axioms.
 
@@ -59,6 +59,7 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | `Optimizations/SeenTable.lean` | the flat `Seen` table: incremental Zobrist key, and exactness of a verified lookup for any key |
 | `Optimizations/WeaklyActive.lean` | a weakly active constraint: both labels have the same rows, region and law |
 | `Optimizations/PivotGap.lean` | a pivot decided zero by the dependency residual `rho` from the rows: the exact dependency and the `DepFacet` structure |
+| `Optimizations/MixedSearch.lean` | a per-facet mix of the facet search and a certified combinatorial test of the facet's candidate bases (proposal) |
 | `Optimizations/ReverseCrossing.lean` | reverse crossing of a Case-1 facet: the pivot keeps the zero rows, the second toggle returns the first region, and the skip keeps the explored set (planned in `mplcp-order`) |
 | `MplpLex/Certificate.lean` | LP weak duality and the basis certificate |
 | `MplpLex/Pivot.lean` | ratio tests, rank-1 basis update, dual and primal simplex steps |
@@ -132,6 +133,7 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | Seen table | `zobrist_toggle`, `verified_lookup_iff` | the key of `A xor {i}` is the key of `A` XOR the word of `i`; a lookup that compares the stored set is exact for any key | proved |
 | Weakly active | `weakly_active_same_rows`, `weakly_active_same_region` | with `λ_i ≡ 0` the labels `A` and `A \ {i}` have the same rows, region and law | proved |
 | Pivot gap | `residual_zero_of_rho`, `dep_row_of`, `dep_col_of`, `depFacet_of_rho_zero` | `rho = 0` (with `Q⁻¹` positive definite) is an exact dependency, which gives every `DepFacet` hypothesis with the recomputed multipliers | proved |
+| Mixed search | `reach_mixed_facets`, `reach_mixed`, `no_toggle_tableau_of_zero_pivot` | a per-facet (or per-region) choice between the facet search and a test that returns every neighbour the search would explores at least as much and only regions of the partition (proposal, no code) | proved |
 | Skip 3 | `reach_skip_reverse` | skipping the search of `(R, F)` when an explored region crossed `F` into `R` keeps the explored set, given that this region is `R`'s only neighbour across `F` | proved |
 | Facets | `relint_of_strict` | a point on the facet plane that clears every other row strictly is a relative-interior point of the facet | proved |
 | Start | `chebyshev_ball_feasible` | every point within the radius of a Chebyshev centre satisfies every inequality row | proved |
@@ -1196,6 +1198,55 @@ All of these appear as explicit hypotheses of the theorems that need them.
 
         Both could use `chebyshev_ball_status` in the same way. In the walk an undecided LP could keep the
         branch (only cost) or mark the walk incomplete, so that the `Across` probe runs.
+26. **A per-facet mix of the facet search and a combinatorial test (proposal, no code; proved in
+    `Optimizations/MixedSearch.lean`).** Each facet of a popped region `R(A)` is settled in one of two ways:
+    by (F), the facet search as now; or by (C), a test of the facet's candidate bases for a certified
+    nonempty, lexico-feasible region.
+    - *The claim, per facet.* `reach_mixed_facets` states it: if (C) is chosen only on facets where every
+      neighbour (F) would return is among (C)'s results, and both return only regions of the lexicographic
+      partition, then any per-facet choice explores at least what (F) explores and nothing else. The
+      per-region choice (`reach_mixed`) is the special case. The mix inherits (F)'s completeness with no new
+      condition: `WalkEndsWithPush` for the walk, and facet-graph connectivity.
+    - *Which facets (C) can settle.* The vanishing rows `Z` of the facet give three cases, which together
+      cover every facet.
+      - `Z = {v}` with a nonzero pivot, that is, the toggled basis satisfies LICQ. The only neighbour is
+        `A xor {v}` (`Case1.of_single_row`, `index_first_unique_neighbour`), and its region is
+        full-dimensional across the facet (`Case1.across`). So (C) settles the facet by testing `A xor {v}`.
+        A multiplier row always has a nonzero pivot, since `A - {v}` keeps independent rows (argued). A slack
+        row has one exactly when `A + {c}` has a tableau (`pivot_ne_zero_of_toggle`,
+        `no_toggle_tableau_of_zero_pivot`).
+      - `Z = {c}` with a zero pivot (rank 1: `a_c` in the span of `A`'s rows, from the data by `rho`,
+        `depFacet_of_rho_zero`). Every neighbour is a member `A + {c} - {j}` with `j ∈ P⁻` (`returned_mem_S`,
+        `unique_across`), and its region is full-dimensional, since it contains points just across its piece.
+        So (C) settles the facet by testing the members `j ∈ P⁻`: the same set rank-1 generates now, tested
+        globally instead of on the sub-facet cut polytope.
+      - Two or more vanishing rows: (C) does not apply, and the walk keeps the facet.
+    - *Point 1: members that do not border the facet.* (C) may return a member whose region is nonempty
+      elsewhere but whose piece of the facet is empty or lower-dimensional. It is still a basis with a
+      tableau (`hinj_of_dependency`: independent for `μ_j ≠ 0`), a full-dimensional region and, with the lex
+      filter, a lexico-feasible basis, so it is a region of the partition. Emitting it is harmless:
+      `reach_mixed_facets` only needs (C)'s results to lie in that set. The lex filter is needed. Without it,
+      primal-degenerate corners (finding 20's example) and weakly active constraints (finding 23) give several
+      bases with nonempty unperturbed regions that overlap. With it, `lex_unique` excludes any overlap.
+    - *Point 2: what "empty" must mean.* (C) may skip a candidate only on a certificate:
+      - a verified Farkas ray for its region's rows (`LpStatus::Infeasible`);
+      - a dual vector bounding its Chebyshev radius by the sliver threshold (`chebyshev_radius_le`);
+      - the DAQP box certificate (`farkas_box`, `daqp_box_certificate`), with a box that contains the
+        feasible parameters.
+
+      The box is `theta_bbox`, computed by LPs, so this last case rests on the LP oracle unless the box is
+      certified too. "Nonempty" needs a checked interior ball (`chebyshev_ball_feasible`), a tableau and
+      `lex_feasible`. Anything uncertified falls back to (F) on that facet.
+      - In exact arithmetic a correct certificate never says "empty" for a candidate that (F) would return,
+        because that candidate's region is full-dimensional. So a certificate saying "empty" there signals a
+        numerical problem, and the fallback to (F) is the right response.
+      - A radius threshold above 0 drops slivers by design, as the builder does.
+    - *The lexicographic labels.* (F) follows the lexicographic order at degenerate points. (C) tests regions,
+      not that order, so (C) must apply `lex_feasible` with the same perturbation order. A lexico-feasible
+      basis with a full-dimensional region is lexico-feasible on that region's interior, where every row that
+      is not identically zero is positive. So (C)'s filtered results are exactly regions of the same partition
+      (F) explores, and nothing changes in the labels. Without the filter the output is still a correct cover
+      (each region's law is optimal on it), but not a partition.
 
 The measurements in findings 3 to 5 come from an uncommitted debug build run on the laptop (runs of 4
 to 30 s). They are diagnostics, not timings.

@@ -188,3 +188,7 @@ import RpoptProofs
 #print axioms Rpopt.dep_row_of
 #print axioms Rpopt.dep_col_of
 #print axioms Rpopt.depFacet_of_rho_zero
+-- Round 24: per-facet mix of the facet search and a combinatorial test (proposal)
+#print axioms Rpopt.reach_mixed_facets
+#print axioms Rpopt.reach_mixed
+#print axioms Rpopt.no_toggle_tableau_of_zero_pivot
