@@ -55,3 +55,18 @@ fn chebyshev_status() {
     assert!(lp_point(Some(&[1.0, 0.0, 0.0]), &a, &b, &[]).is_some());
     assert_eq!(last_status(), LpStatus::Optimal);
 }
+
+/// The slack LP of the margin test has an equality row that cannot hold at this centre: lp_point gives no point and the status says Infeasible (not Undecided).
+#[test]
+fn equality_that_cannot_hold_is_infeasible() {
+    let mut a = Mat::zeros(0, 2);
+    let mut b = vec![];
+    a.push_row(&[1.0, 0.0]);
+    b.push(2.0); // x0 = 2 (equality)
+    a.push_row(&[1.0, 0.0]);
+    b.push(3.0); // x0 = 3 (equality): the two cannot both hold
+    a.push_row(&[0.0, 1.0]);
+    b.push(1.0); // t <= 1
+    assert!(lp_point(Some(&[0.0, -1.0]), &a, &b, &[0, 1]).is_none());
+    assert_eq!(last_status(), LpStatus::Infeasible);
+}

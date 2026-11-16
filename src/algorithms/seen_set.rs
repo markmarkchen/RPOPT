@@ -26,6 +26,8 @@ struct Entry {
 
 const EMPTY: u32 = u32::MAX;
 const FREE: Entry = Entry { key: 0, off: EMPTY, alen: 0, slot: 0, _pad: 0 };
+/// Slot code of a removed entry: it keeps its place in the probe chain (open addressing) but no lookup returns it.
+const TOMB: u32 = u32::MAX - 1;
 
 pub(crate) struct SeenSet {
     zob: Vec<u128>,
@@ -112,7 +114,7 @@ impl SeenSet {
             if e.off == EMPTY {
                 return None;
             }
-            if e.key == key && e.alen as usize == alen {
+            if e.key == key && e.alen as usize == alen && e.slot != TOMB {
                 #[cfg(feature = "lp_census")]
                 stats::HITS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 let stored = &self.arena[e.off as usize..e.off as usize + alen];
@@ -165,6 +167,15 @@ impl SeenSet {
         self.mask = mask;
     }
 
+    /// Forgets `set`: every later lookup finds nothing, as if it had never been claimed. Used for a set whose build was undecided, so that a later
+    /// arrival of the same set (through another facet, with another hint) builds it again instead of being dropped as known.
+    pub(crate) fn remove(&mut self, set: &[usize]) {
+        let key = self.key_of(set);
+        if let Some(i) = self.find(key, set.len(), |s| s.iter().zip(set).all(|(&a, &b)| a as usize == b)) {
+            self.entries[i].slot = TOMB;
+        }
+    }
+
     /// Adds `set` (or replaces the slot of the same set).
     pub(crate) fn insert(&mut self, set: &[usize], slot: Slot) {
         let slot = match slot {
@@ -187,5 +198,53 @@ impl SeenSet {
         }
         self.entries[i] = Entry { key, off, alen: set.len() as u32, slot, _pad: 0 };
         self.len += 1;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn set(i: usize) -> Vec<usize> {
+        // distinct sets of length 3 over 0..=63
+        vec![i % 61, 1 + (i / 61) % 61, 2 + (i / 3721) % 61]
+    }
+
+    #[test]
+    fn remove_then_insert_and_find_across_growth() {
+        let mut s = SeenSet::new(64, &[]);
+        let n = 3000; // many growths from the initial 1024 entries
+        let sets: Vec<Vec<usize>> = (0..n).map(set).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+        for (i, a) in sets.iter().enumerate() {
+            s.insert(a, Slot::Built(i));
+        }
+        // remove every third set; the others stay found, the removed ones read as unknown (also for contains_key and get)
+        for (i, a) in sets.iter().enumerate() {
+            if i % 3 == 0 {
+                s.remove(a);
+            }
+        }
+        for (i, a) in sets.iter().enumerate() {
+            assert_eq!(s.contains_key(a), i % 3 != 0, "set {i} after remove");
+            assert_eq!(s.get(a), if i % 3 != 0 { Some(Slot::Built(i)) } else { None });
+        }
+        // claim the removed ones again as rejected, then force more growth with new sets: nothing is lost or resurrected
+        for (i, a) in sets.iter().enumerate() {
+            if i % 3 == 0 {
+                s.insert(a, Slot::Rejected);
+            }
+        }
+        for j in 0..4000 {
+            s.insert(&vec![3 + j % 50, 60 + j / 50 % 3, 1 + (j / 150) % 2, 62], Slot::Built(j));
+        }
+        for (i, a) in sets.iter().enumerate() {
+            assert_eq!(s.get(a), Some(if i % 3 == 0 { Slot::Rejected } else { Slot::Built(i) }), "set {i} after growth");
+        }
+        // remove a rejected one twice: still unknown, and it can be inserted again
+        s.remove(&sets[0]);
+        s.remove(&sets[0]);
+        assert!(!s.contains_key(&sets[0]));
+        s.insert(&sets[0], Slot::Built(7));
+        assert_eq!(s.get(&sets[0]), Some(Slot::Built(7)));
     }
 }

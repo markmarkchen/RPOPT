@@ -290,6 +290,7 @@ mod imp {
         TightFlagged,
         TightKeptByQp,
         TightRejected,
+        TightUndecided,
         /// `pivot_facet` leaf branches (the next basis is complementary): skipped without their
         /// Chebyshev LP because the active set is already in the `Seen` map, and not skipped
         LeafSkip,

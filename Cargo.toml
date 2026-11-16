@@ -21,6 +21,11 @@ lp_census = []
 # Slow test tier: tests marked `cfg_attr(not(feature = "slow_tests"), ignore)` (minutes each on one core) are skipped
 # by the merge gate and run before every push (`ci_build.sh <tag> full` on Negishi, or `--features slow_tests`).
 slow_tests = []
+mplcp_trace = []
+
+[[example]]
+name = "mplcp_trace"
+required-features = ["mplcp_trace"]
 
 [[example]]
 name = "lp_census"

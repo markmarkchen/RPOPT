@@ -30,6 +30,34 @@ fn main() {
     if let Some(v) = std::env::var("RPOPT_WALK_NOISE").ok().and_then(|v| v.parse::<f64>().ok()) {
         rpopt::algorithms::mplcp::set_walk_noise(v);
     }
+    // RETRY_MASK=<bits>: law retries only for the classes whose bit is set (class order of `build::RETRY_CLASSES`)
+    if let Some(m) = std::env::var("RETRY_MASK").ok().and_then(|v| v.parse::<u32>().ok()) {
+        rpopt::algorithms::mplcp::set_retry_mask(m);
+    }
+    // RELEASE_SKIP=1: no release for a set whose retry ended undecided at the cold LP
+    if std::env::var("RELEASE_SKIP").map_or(false, |v| v == "1") {
+        rpopt::algorithms::mplcp::set_release_skip(true);
+    }
+    // KEEP_ROWS=0: an undecided row LP reads as "does not bind" (as on main)
+    if std::env::var("KEEP_ROWS").map_or(false, |v| v == "0") {
+        rpopt::solver::lp::set_keep_rows(false);
+    }
+    // MEMO=1: skip the retry of a set whose retry already ended with the cold LP undecided
+    if let Ok(v) = std::env::var("MEMO") {
+        rpopt::algorithms::mplcp::set_memo(v != "0");
+    }
+    // UNDECIDED_LIMIT=<k>: later arrivals of an undecided set allowed
+    if let Some(k) = std::env::var("UNDECIDED_LIMIT").ok().and_then(|v| v.parse::<usize>().ok()) {
+        rpopt::algorithms::mplcp::set_undecided_limit(k);
+    }
+    // MARGIN_TEST=0: no margin test on retried regions
+    if std::env::var("MARGIN_TEST").map_or(false, |v| v == "0") {
+        rpopt::algorithms::mplcp::set_margin_test(false);
+    }
+    // LAW_RETRY=0: the stacked mplcp builder without the law retry (first attempts only)
+    if std::env::var("LAW_RETRY").map_or(false, |v| v == "0") {
+        rpopt::algorithms::mplcp::set_law_retry(false);
+    }
     let alg = MpqpAlgorithm::from_name(&args[1]).expect("algorithm");
     // RPOPT_INDEX_FIRST=0|1|2: index-first lookup off, on (default), audit
     if let Ok(m) = std::env::var("RPOPT_INDEX_FIRST") {
@@ -191,5 +219,44 @@ fn main() {
             std::fs::write(path, line).unwrap();
         }
         println!("{name} {} regions {} facet_rows {rows} hash {:016x} sets {:016x} solve_s {dt:.3} peak_parents {peak_parents} tab_bytes {tab_bytes} peak_parent_mb {:.0} rss_peak_mb {hwm_mb:.0}", args[1], recs.len(), h.finish(), hs.finish(), (peak_parents * tab_bytes) as f64 / 1048576.0);
+    }
+    // events of the LP fixes (A and B) over all solves of this process
+    {
+        let (refused, undecided, qp_agrees, dec, infeasible) = rpopt::algorithms::mplcp::margin_counts();
+        println!("margin_test refused_by_class {refused:?} margin_lp_undecided {undecided} margin_lp_infeasible {infeasible} refused_with_qp_agreeing {qp_agrees} refused_by_decade {dec:?}");
+    }
+    for (name, o) in rpopt::algorithms::mplcp::retry_outcomes() {
+        let names = ["built", "empty", "thin", "undecided", "singular"];
+        let s: Vec<String> = o.iter().zip(names).map(|((n, ns), nm)| format!("{nm} {n} ({:.0} ms)", *ns as f64 / 1e6)).collect();
+        println!("retry_outcome {} | {}", name.replace(' ', "_"), s.join(" | "));
+    }
+    {
+        let (rec, rep, skip) = rpopt::algorithms::mplcp::memo_counts();
+        println!("memo recorded {rec} repeats {rep} skipped {skip}");
+    }
+    {
+        let (qn, qns, rn, rns, an, ans) = rpopt::algorithms::mplcp::cost_counters();
+        println!("cost qp_verdicts {qn} {:.0} ms | builds_of_released_sets {rn} {:.0} ms | all_builds {an} {:.0} ms | rows_kept_undecided {}", qns as f64 / 1e6, rns as f64 / 1e6, ans as f64 / 1e6, rpopt::solver::lp::kept_rows_undecided());
+    }
+    {
+        let (r, a) = rpopt::algorithms::mplcp::release_refusals();
+        println!("release_margin refused {r} refused_with_qp_agreeing {a}");
+    }
+    // the retry table by class and the rescued sets
+    for (name, n, ns, resc) in rpopt::algorithms::mplcp::retry_table() {
+        println!("retry_class {} | retries {n} | ms {:.0} | rescued {resc}", name.replace(' ', "_"), ns as f64 / 1e6);
+    }
+    if let Ok(p) = std::env::var("RESCUE_LOG") {
+        let l: Vec<String> = rpopt::algorithms::mplcp::rescue_log().iter().map(|(c, s)| format!("{c} {s:?}")).collect();
+        std::fs::write(p, l.join("\n") + "\n").unwrap();
+    }
+    // the law retry and the undecided sets of mplcp (stacked builder fix)
+    {
+        let (fired, rescued) = rpopt::algorithms::mplcp::law_retries();
+        let (rec, rel, built, left) = rpopt::algorithms::mplcp::undecided_sets();
+        println!("mplcp_v3 law_retries={fired} rescued={rescued} retry_ms={:.0} undecided_recorded={rec} released={rel} built_after_release={built} left={left} rows_kept_undecided={} signed_depth_lps={} tight_undecided={}", rpopt::algorithms::mplcp::law_retry_nanos() as f64 / 1e6, rpopt::solver::lp::kept_rows_undecided(), rpopt::algorithms::mplcp::signed_depth_lps(), rpopt::algorithms::mplcp::tight_undecided());
+        let (labels, counts) = (rpopt::algorithms::mplcp::undecided_source_labels(), rpopt::algorithms::mplcp::undecided_sources());
+        let src: Vec<String> = labels.iter().zip(counts).map(|(l, c)| format!("{}={c}", l.replace(' ', "_"))).collect();
+        println!("mplcp_v3_sources {}", src.join(" "));
     }
 }

@@ -37,6 +37,28 @@ pub fn chebyshev_ball_status(a: &Mat, b: &[f64], eq: &[usize]) -> (Option<LpSolu
     (r, crate::solver::lp::last_status())
 }
 
+/// Signed-depth Chebyshev LP: max r s.t. A x + ||A_i|| r <= b with r free (no `r >= 0` row). Always feasible (r very negative satisfies every row), so
+/// its outcome is a verified optimum or `Undecided`, never an infeasibility proof; r* > 0 is the radius of the largest ball, r* < 0 is how far the system
+/// is from having a point (the least uniform loosening of every row that makes it nonempty). Returns the LP solution with the variables ordered (x, r).
+pub fn chebyshev_signed(a: &Mat, b: &[f64]) -> (Option<LpSolution>, crate::solver::lp::LpStatus) {
+    let n = a.cols;
+    let m = a.rows;
+    let mut ab = Mat::zeros(m, n + 1);
+    for i in 0..m {
+        let r = a.row(i);
+        ab.row_mut(i)[..n].copy_from_slice(r);
+        ab[(i, n)] = norm(r);
+    }
+    let mut c = vec![0.0; n + 1];
+    c[n] = -1.0;
+    let x = crate::solver::lp::lp_point(Some(&c), &ab, b, &[]);
+    let st = crate::solver::lp::last_status();
+    (x.map(|x| {
+        let obj = -x[n];
+        LpSolution { x, obj, dual: vec![], slack: vec![], active_set: vec![] }
+    }), st)
+}
+
 /// Chebyshev center and radius, convenience wrapper.
 pub fn chebyshev_center(a: &Mat, b: &[f64]) -> Option<(Vec<f64>, f64)> {
     let s = chebyshev_ball(a, b, &[])?;

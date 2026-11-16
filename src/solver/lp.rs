@@ -107,11 +107,39 @@ pub fn lp_row_binds(a: &Mat, b: &[f64], p: usize, x0: &[f64]) -> bool {
     if lp_feasible_from(a, b, &[p], x0) {
         return true;
     }
-    if last_status() == LpStatus::Undecided {
+    if last_status() == LpStatus::Undecided && KEEP_UNDECIDED.with(|c| c.get()) {
         KEPT_ROWS_UNDECIDED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         return true;
     }
     false
+}
+
+thread_local! {
+    static KEEP_UNDECIDED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// While the guard lives, `lp_row_binds` on this thread keeps a row whose LP is undecided; without it (every other solver) an undecided LP reads as "does
+/// not bind", as before.
+pub struct KeepUndecidedRows(bool);
+
+pub fn keep_undecided_rows() -> KeepUndecidedRows {
+    if !KEEP_ROWS_ON.load(std::sync::atomic::Ordering::Relaxed) {
+        return KeepUndecidedRows(KEEP_UNDECIDED.with(|c| c.get()));
+    }
+    KeepUndecidedRows(KEEP_UNDECIDED.with(|c| c.replace(true)))
+}
+
+static KEEP_ROWS_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Switches the keeping of rows whose LP is undecided off (an undecided row LP then reads as "does not bind", as on main); default on.
+pub fn set_keep_rows(on: bool) {
+    KEEP_ROWS_ON.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+impl Drop for KeepUndecidedRows {
+    fn drop(&mut self) {
+        KEEP_UNDECIDED.with(|c| c.set(self.0));
+    }
 }
 
 static KEPT_ROWS_UNDECIDED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);

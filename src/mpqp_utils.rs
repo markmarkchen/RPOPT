@@ -273,7 +273,7 @@ pub fn gen_cr_from_kkt(program: &MpProgram, active_set: &[usize], kkt: KktRegion
         if inside && (crate::linalg::dot(a, &q) - fp).abs() <= tol {
             return true;
         }
-        crate::solver::lp::lp_feasible_from(&e, &f, &[p], c)
+        crate::solver::lp::lp_row_binds(&e, &f, p, c)
     };
     for idx in 0..n_lambda {
         let p = pos[idx];
@@ -900,7 +900,7 @@ pub fn gen_cr_from_prepared(program: &MpProgram, active_set: &[usize], try_clip:
         let slack: Vec<f64> = (0..e.rows).map(|i| f[i] - crate::linalg::dot(e.row(i), &center)).collect();
         order.sort_by(|&x, &y| slack[x].partial_cmp(&slack[y]).unwrap_or(std::cmp::Ordering::Equal));
         match if try_clip { clip_flags(&e, &f, &order, &blo, &bhi) } else { None } {
-            Some(fl) => fl.iter().enumerate().map(|(p, &v)| if v >= 0 { v == 1 } else { crate::solver::lp::lp_feasible_from(&e, &f, &[p], &center) }).collect(),
+            Some(fl) => fl.iter().enumerate().map(|(p, &v)| if v >= 0 { v == 1 } else { crate::solver::lp::lp_row_binds(&e, &f, p, &center) }).collect(),
             None => lp_flags(&e, &f, &center, &blo, &bhi),
         }
     };
@@ -990,7 +990,7 @@ fn row_flags(program: &MpProgram, e: &Mat, f: &[f64], center: &[f64]) -> Vec<boo
         return lp_flags(e, f, center, &blo, &bhi);
     }
     match clip_flags(e, f, &order, &blo, &bhi) {
-        Some(fl) => fl.iter().enumerate().map(|(p, &v)| if v >= 0 { v == 1 } else { crate::solver::lp::lp_feasible_from(e, f, &[p], center) }).collect(),
+        Some(fl) => fl.iter().enumerate().map(|(p, &v)| if v >= 0 { v == 1 } else { crate::solver::lp::lp_row_binds(e, f, p, center) }).collect(),
         None => lp_flags(e, f, center, &blo, &bhi),
     }
 }
@@ -1047,7 +1047,7 @@ fn lp_flags(e: &Mat, f: &[f64], center: &[f64], blo: &[f64], bhi: &[f64]) -> Vec
             rec!(p, 3);
             return true;
         }
-        let v = crate::solver::lp::lp_feasible_from(&el, &fl, &[lp_], center);
+        let v = crate::solver::lp::lp_row_binds(&el, &fl, lp_, center);
         rec!(p, if v { 4 } else { 5 });
         v
     };

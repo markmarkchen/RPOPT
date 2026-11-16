@@ -28,6 +28,10 @@ use std::collections::VecDeque;
 #[path = "mplcp_build.rs"]
 mod build;
 
+#[cfg(feature = "mplcp_trace")]
+#[path = "mplcp_trace.rs"]
+pub mod trace;
+
 /// The reduced pLCP (equalities eliminated).
 struct Plcp {
     n: usize,
@@ -2599,6 +2603,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         IDX_PATH.with(|c| c.set(1));
         crate::census_bump!(AdjNone, 1);
         crate::census_bump!(AdjNoneNanos, _cen_t.elapsed().as_nanos());
+        #[cfg(feature = "mplcp_trace")]
+        trace::path("no vanishing row");
         return (vec![], None);
     }
     crate::census_lap!(cm, Pre);
@@ -2695,8 +2701,12 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
                     // the pivot step cannot be trusted with: hand over the basis only, so the child is
                     // factored from its active set (measured on masses8_N2: keeping the pivoted tableau
                     // cost 1.5x main, this costs 0.86x)
+                    #[cfg(feature = "mplcp_trace")]
+                    trace::path("case 1, nonzero_rel (basis only)");
                     return (vec![Nbr::Z(z_toggle(tab, n, v), None)], None);
                 }
+                #[cfg(feature = "mplcp_trace")]
+                trace::path("case 1 toggle");
                 return (vec![Nbr::Toggle(v, kk)], None);
             }
         }
@@ -2705,6 +2715,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     if certified.is_some() && !audit {
         crate::census_bump!(AdjCertSkip, 1);
         crate::census_bump!(AdjCertSkipNanos, _cen_t.elapsed().as_nanos());
+        #[cfg(feature = "mplcp_trace")]
+        trace::path("certificate skip");
         return (vec![], certified);
     }
     crate::census_lap!(cm, Gate);
@@ -2727,6 +2739,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
             crate::census_bump!(AdjCase2Nanos, _cen_t.elapsed().as_nanos());
             #[cfg(feature = "lp_census")]
             crate::census::c2_commit(2, &cm0, 0);
+            #[cfg(feature = "mplcp_trace")]
+            trace::path("rank-1 case 2");
             return (nbrs, certified);
         }
         crate::census_bump!(R1Fallback, 1);
@@ -3020,6 +3034,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         }
     }
     crate::census_lap!(cm, Post);
+    #[cfg(feature = "mplcp_trace")]
+    trace::path(if complete { "walk (rank-1 refused or off)" } else { "walk incomplete (+ across probes)" });
     #[cfg(feature = "lp_census")]
     crate::census::c2_commit(3, &cm0, wk_class);
     #[cfg(feature = "lp_census")]
@@ -3192,6 +3208,8 @@ pub fn solve_with_dedupe(program: &MpProgram, seed: u64, method: Method, dedupe:
             if dedupe {
                 if let Some((reduced, kept)) = dedupe_program(program) {
                     if let Some(plcp) = Plcp::new(&reduced) {
+                        #[cfg(feature = "mplcp_trace")]
+                        trace::set_kept(&kept);
                         let regions = if method == Method::PivotParallel { pivot_solve_par(&reduced, &plcp, seed) } else { pivot_solve(&reduced, &plcp, seed) };
                         return Ok(unreduce_regions(regions, &kept, program.a.rows));
                     }
@@ -3202,6 +3220,8 @@ pub fn solve_with_dedupe(program: &MpProgram, seed: u64, method: Method, dedupe:
             let plcp = Plcp::new(program).ok_or("mplcp: no pLCP form (Q not positive definite or singular equality block)")?;
             #[cfg(feature = "lp_census")]
             crate::census_diag::lap(crate::census_diag::s::PF_SETUP_NS, _tsetup);
+            #[cfg(feature = "mplcp_trace")]
+            trace::set_kept(&[]);
             let regions = if method == Method::PivotParallel { pivot_solve_par(program, &plcp, seed) } else { pivot_solve(program, &plcp, seed) };
             Ok(regions)
         }
@@ -3661,12 +3681,87 @@ fn seen_arg(seen: &Seen) -> Option<&Seen> {
     Some(seen)
 }
 
-fn seen_claim(seen: &mut Seen, aset: &[usize]) -> bool {
+/// Active sets whose build gave no verified answer (an LP or the QP could not decide, see `build::Refusal::Undecided`), with the number of builds that
+/// were undecided. Such a set is not left claimed in `Seen` (it is removed, so that every lookup reads it as unknown: the rank-1 and walk searches
+/// return it again, the index-first and pre-check shortcuts do not skip it); the next arrival of the set builds it again, up to `UNDECIDED_TRIES`
+/// builds, after which it stays claimed as rejected and is counted by `undecided_sets().3`.
+type Undecided = crate::fxhash::FxHashMap<Vec<usize>, u8>;
+
+static UNDECIDED_TRIES_A: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(3);
+
+/// Later arrivals of an undecided set that may build it again (default 3).
+pub fn set_undecided_limit(k: usize) {
+    UNDECIDED_TRIES_A.store(k.min(255) as u8, std::sync::atomic::Ordering::Relaxed);
+}
+
+static UNDECIDED_RECORDED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static UNDECIDED_RELEASED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static UNDECIDED_BUILT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static UNDECIDED_LEFT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// (sets recorded as undecided, releases (builds repeated on a later arrival), regions built by such a repeat, sets still undecided at the end of the last
+/// solve). The last number is the count of active sets whose emptiness the solve could not prove: when it is not 0, completeness is not proven.
+pub fn undecided_sets() -> (usize, usize, usize, usize) {
+    use std::sync::atomic::Ordering::Relaxed;
+    (UNDECIDED_RECORDED.load(Relaxed), UNDECIDED_RELEASED.load(Relaxed), UNDECIDED_BUILT.load(Relaxed), UNDECIDED_LEFT.load(Relaxed))
+}
+
+static FORCE_UNDECIDED_EVERY: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static FORCE_COUNTER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// TEST ONLY: with `k > 0` the first build of every k-th claimed set is declared undecided (its region is discarded), so that the release path of the
+/// undecided sets (tombstone, claim again, limit) runs on problems whose LPs are all decided. 0 (default) is off.
+#[doc(hidden)]
+pub fn set_force_undecided_every(k: usize) {
+    FORCE_UNDECIDED_EVERY.store(k, std::sync::atomic::Ordering::Relaxed);
+    FORCE_COUNTER.store(0, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Applies the test switch to a finished build: true when this (first) build of the set is to be treated as undecided.
+fn forced_undecided(undecided: &Undecided, aset: &[usize]) -> bool {
+    let k = FORCE_UNDECIDED_EVERY.load(std::sync::atomic::Ordering::Relaxed);
+    k > 0 && !undecided.contains_key(aset) && FORCE_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % k == 0
+}
+
+fn seen_claim(seen: &mut Seen, undecided: &mut Undecided, aset: &[usize]) -> bool {
     if seen.contains_key(aset) {
-        false
+        return false;
+    }
+    if let Some(&tries) = undecided.get(aset) {
+        if tries >= UNDECIDED_TRIES_A.load(std::sync::atomic::Ordering::Relaxed) {
+            seen.insert(aset, Slot::Rejected);
+            return false;
+        }
+        UNDECIDED_RELEASED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+    seen.insert(aset, Slot::Rejected);
+    true
+}
+
+/// Records how the build of a claimed set ended: built, refused for good, or undecided (the claim is dropped and the set may be built again).
+fn undecided_done(seen: &mut Seen, undecided: &mut Undecided, aset: &[usize], built: bool, undecided_now: bool) {
+    memo_flush();
+    // RELEASE_SKIP: a set whose retry ended undecided at the cold LP under the KKT law is not released for a later arrival (the cold LP does not depend on the arrival)
+    let undecided_now = undecided_now && !(RELEASE_SKIP.load(std::sync::atomic::Ordering::Relaxed) && memo_has(aset));
+    if built {
+        if undecided.remove(aset).is_some() {
+            UNDECIDED_BUILT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            // class 9 in the rescue log: a set built after the release of an earlier undecided arrival
+            if let Ok(mut l) = RESCUE_LOG.lock() {
+                let mut v = aset.to_vec();
+                v.sort_unstable();
+                l.push((9, v));
+            }
+        }
+    } else if undecided_now {
+        let t = undecided.entry(aset.to_vec()).or_insert(0);
+        if *t == 0 {
+            UNDECIDED_RECORDED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+        *t += 1;
+        seen.remove(aset);
     } else {
-        seen.insert(aset, Slot::Rejected);
-        true
+        undecided.remove(aset);
     }
 }
 
@@ -3896,6 +3991,318 @@ static RESOLVE_FALLBACKS: std::sync::atomic::AtomicUsize = std::sync::atomic::At
 /// Number of regions that took the probe-across fallback because their tableau could not be factored.
 pub fn resolve_fallbacks() -> usize {
     RESOLVE_FALLBACKS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Candidates whose law came from a tableau and which `build_cand` refused on the radius or the tightness guard, so that the region was built
+/// again with the law formed from the active set (`law_retries().0`), and how many of those retries gave a region (`.1`). Always counted.
+/// Law retries, their time and their rescues by retry class (`build::RETRY_CLASSES`); the rescued active sets with their class (for classifying the rescued regions).
+static CLASS_RETRIES: [std::sync::atomic::AtomicUsize; 7] = [const { std::sync::atomic::AtomicUsize::new(0) }; 7];
+static CLASS_RESCUES: [std::sync::atomic::AtomicUsize; 7] = [const { std::sync::atomic::AtomicUsize::new(0) }; 7];
+static CLASS_NS: [std::sync::atomic::AtomicU64; 7] = [const { std::sync::atomic::AtomicU64::new(0) }; 7];
+static RESCUE_LOG: std::sync::Mutex<Vec<(usize, Vec<usize>)>> = std::sync::Mutex::new(Vec::new());
+static CLASS_OUTCOME: [[std::sync::atomic::AtomicUsize; 5]; 7] = [const { [const { std::sync::atomic::AtomicUsize::new(0) }; 5] }; 7];
+static CLASS_OUTCOME_NS: [[std::sync::atomic::AtomicU64; 5]; 7] = [const { [const { std::sync::atomic::AtomicU64::new(0) }; 5] }; 7];
+
+/// Per retry class: how the second build ended (built, Empty, Thin, Undecided, Singular) with the count and the time of each.
+pub fn retry_outcomes() -> Vec<(&'static str, Vec<(usize, u64)>)> {
+    (0..7)
+        .map(|i| (build::RETRY_CLASSES[i], (0..5).map(|k| (CLASS_OUTCOME[i][k].load(std::sync::atomic::Ordering::Relaxed), CLASS_OUTCOME_NS[i][k].load(std::sync::atomic::Ordering::Relaxed))).collect()))
+        .collect()
+}
+
+/// Per-set memo: the active sets whose build under the active-set law ended with the cold Chebyshev LP undecided. The LP depends only on the set, so on a later
+/// arrival of the same set the retry cannot give another answer (`MEMO_ON`: skip it; always counts the repeats).
+static MEMO: std::sync::Mutex<Option<std::collections::HashSet<Vec<usize>>>> = std::sync::Mutex::new(None);
+static MEMO_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+static MEMO_RECORDED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static MEMO_REPEATS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static MEMO_SKIPPED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+pub fn set_memo(on: bool) {
+    MEMO_ON.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// (sets recorded, retries of an already recorded set that ended with the cold LP undecided again, retries skipped by the memo)
+pub fn memo_counts() -> (usize, usize, usize) {
+    (MEMO_RECORDED.load(std::sync::atomic::Ordering::Relaxed), MEMO_REPEATS.load(std::sync::atomic::Ordering::Relaxed), MEMO_SKIPPED.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+fn memo_skip(aset: &[usize]) -> bool {
+    if !MEMO_ON.load(std::sync::atomic::Ordering::Relaxed) {
+        return false;
+    }
+    let mut s = aset.to_vec();
+    s.sort_unstable();
+    let hit = MEMO.lock().map(|m| m.as_ref().map_or(false, |h| h.contains(&s))).unwrap_or(false);
+    if hit {
+        MEMO_SKIPPED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+    hit
+}
+
+/// Sets recorded since the last flush. The memo that `memo_skip` reads only changes at `memo_flush` (called by `undecided_done`, which runs after the builds of a
+/// batch, serially), so the retries skipped in one batch do not depend on the order in which parallel builds finished; it is cleared at the start of every solve.
+static MEMO_PENDING: std::sync::Mutex<Vec<Vec<usize>>> = std::sync::Mutex::new(Vec::new());
+
+fn memo_record(aset: &[usize]) {
+    let mut s = aset.to_vec();
+    s.sort_unstable();
+    if let Ok(mut p) = MEMO_PENDING.lock() {
+        p.push(s);
+    }
+}
+
+fn memo_flush() {
+    let Ok(mut p) = MEMO_PENDING.lock() else { return };
+    if p.is_empty() {
+        return;
+    }
+    if let Ok(mut m) = MEMO.lock() {
+        let h = m.get_or_insert_with(Default::default);
+        for s in p.drain(..) {
+            if !h.insert(s) {
+                MEMO_REPEATS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            } else {
+                MEMO_RECORDED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+        }
+    }
+}
+
+static RELEASE_REFUSED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static RELEASE_REFUSED_QP_AGREES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// (regions built after a release and refused by the margin test, of those the QP agrees with)
+pub fn release_refusals() -> (usize, usize) {
+    (RELEASE_REFUSED.load(std::sync::atomic::Ordering::Relaxed), RELEASE_REFUSED_QP_AGREES.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+fn release_margin_refuses(program: &MpProgram, cr: &CriticalRegion, ce: &[f64]) -> bool {
+    if !MARGIN_ON.load(std::sync::atomic::Ordering::Relaxed) {
+        return false;
+    }
+    let (out, _) = outside_centre(program, cr, ce);
+    match out {
+        Some((c, _)) => {
+            RELEASE_REFUSED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if qp_verdict(program, cr, &c) == Qp::Agree {
+                RELEASE_REFUSED_QP_AGREES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            true
+        }
+        None => false,
+    }
+}
+
+static RELEASE_SKIP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_release_skip(on: bool) {
+    RELEASE_SKIP.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn memo_has(aset: &[usize]) -> bool {
+    let mut s = aset.to_vec();
+    s.sort_unstable();
+    MEMO.lock().map(|m| m.as_ref().map_or(false, |h| h.contains(&s))).unwrap_or(false)
+}
+
+fn memo_clear() {
+    if let Ok(mut p) = MEMO_PENDING.lock() {
+        p.clear();
+    }
+    if let Ok(mut m) = MEMO.lock() {
+        *m = None;
+    }
+}
+
+/// Which retry classes are retried (bit i = class i; default all).
+static RETRY_MASK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x4f);
+
+/// The margin test on regions built by a retry (default on): the centre of a region must not lie outside the feasible parameter set (the slack LP on the processed
+/// program: max t such that A x + t <= b + F theta on the inequality rows, equalities kept) by more than 1e-9; such a region is refused as empty. When
+/// the equality rows cannot be met at the centre the LP is verified infeasible and the region is refused too (`MARGIN_INFEASIBLE`). A QP-confirmed region has a
+/// feasible centre, so the test cannot remove one (`MARGIN_REFUSED_QP_AGREES` counts the refused regions the QP at their centre agrees with; it must stay 0).
+/// An LP without a verified answer accepts the region (`MARGIN_UNDECIDED`).
+static MARGIN_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+static MARGIN_REFUSED: [std::sync::atomic::AtomicUsize; 7] = [const { std::sync::atomic::AtomicUsize::new(0) }; 7];
+static MARGIN_UNDECIDED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static MARGIN_INFEASIBLE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static MARGIN_REFUSED_QP_AGREES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Refused retried regions by decade of the margin (index 0: below 1e-8, then 1e-8..1e-7, ..., 1e-3 and above) .
+static MARGIN_DECADES: [std::sync::atomic::AtomicUsize; 8] = [const { std::sync::atomic::AtomicUsize::new(0) }; 8];
+
+pub fn set_margin_test(on: bool) {
+    MARGIN_ON.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// (refused by retry class, margin LP undecided, refused with QP agreeing, refused by decade of the margin)
+pub fn margin_counts() -> (Vec<usize>, usize, usize, Vec<usize>, usize) {
+    (
+        MARGIN_REFUSED.iter().map(|a| a.load(std::sync::atomic::Ordering::Relaxed)).collect(),
+        MARGIN_UNDECIDED.load(std::sync::atomic::Ordering::Relaxed),
+        MARGIN_REFUSED_QP_AGREES.load(std::sync::atomic::Ordering::Relaxed),
+        MARGIN_DECADES.iter().map(|a| a.load(std::sync::atomic::Ordering::Relaxed)).collect(),
+        MARGIN_INFEASIBLE.load(std::sync::atomic::Ordering::Relaxed),
+    )
+}
+
+/// The slack LP at a centre: a margin, a proof that the equality rows cannot be met there, or no verified answer.
+enum Margin {
+    Value(f64),
+    Infeasible,
+    Undecided,
+}
+
+/// max t with A x + t <= b + F theta (inequality rows), equality rows exact.
+fn centre_margin(program: &MpProgram, th: &[f64]) -> Margin {
+    let (m, nx, nt) = (program.a.rows, program.num_x(), program.num_t());
+    let mut a = Mat::zeros(m, nx + 1);
+    let mut b = vec![0.0; m];
+    for i in 0..m {
+        a.row_mut(i)[..nx].copy_from_slice(program.a.row(i));
+        a[(i, nx)] = if program.equality_indices.contains(&i) { 0.0 } else { 1.0 };
+        b[i] = program.b[i] + (0..nt).map(|t| program.f[(i, t)] * th[t]).sum::<f64>();
+    }
+    let mut c = vec![0.0; nx + 1];
+    c[nx] = -1.0;
+    // t is bounded above by the rows when an inequality exists; cap it otherwise
+    let mut cap = vec![0.0; nx + 1];
+    cap[nx] = 1.0;
+    a.push_row(&cap);
+    b.push(1.0);
+    match crate::solver::lp::lp_point(Some(&c), &a, &b, &program.equality_indices) {
+        Some(x) => Margin::Value(x[nx]),
+        None if crate::solver::lp::last_status() == crate::solver::lp::LpStatus::Infeasible => Margin::Infeasible,
+        None => Margin::Undecided,
+    }
+}
+
+/// The centre of a region outside the feasible set: tests the builder's centre and the Chebyshev centre of the final rows (they differ for a thin region). Returns the
+/// failing centre with its margin (`None` = the equality rows cannot be met there), or `None` when neither is outside; `undecided` when a slack LP gave no answer.
+fn outside_centre(program: &MpProgram, cr: &CriticalRegion, ce: &[f64]) -> (Option<(Vec<f64>, Option<f64>)>, bool) {
+    let mut centres: Vec<Vec<f64>> = vec![ce.to_vec()];
+    if let Some(sol) = crate::utils::chebyshev_ball(&cr.e, &cr.f, &[]) {
+        if sol.x.len() > ce.len() {
+            centres.push(sol.x[..ce.len()].to_vec());
+        }
+    }
+    let mut undecided = false;
+    let mut worst: Option<(Vec<f64>, Option<f64>)> = None;
+    for c in centres {
+        match centre_margin(program, &c) {
+            Margin::Infeasible => return (Some((c, None)), false),
+            Margin::Undecided => undecided = true,
+            Margin::Value(t) if t < -1e-9 => {
+                if worst.as_ref().map_or(true, |w| w.1.map_or(false, |m| t < m)) {
+                    worst = Some((c, Some(t)));
+                }
+            }
+            Margin::Value(_) => {}
+        }
+    }
+    (worst, undecided)
+}
+
+fn margin_check(program: &MpProgram, second: Result<CheckedBuild, build::Refusal>, class: usize) -> Result<CheckedBuild, build::Refusal> {
+    if !MARGIN_ON.load(std::sync::atomic::Ordering::Relaxed) {
+        return second;
+    }
+    let Ok(built) = second else { return second };
+    let (out, undecided) = outside_centre(program, &built.0, &built.1);
+    match out {
+        Some((c, t)) => {
+            MARGIN_REFUSED[class].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            match t {
+                None => {
+                    MARGIN_INFEASIBLE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
+                Some(t) => {
+                    let d = if -t < 1e-8 { 0 } else { (((-t).log10().floor() as i32) + 8).clamp(1, 7) as usize };
+                    MARGIN_DECADES[d].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
+            }
+            // the QP is asked at the centre that failed
+            if qp_verdict(program, &built.0, &c) == Qp::Agree {
+                MARGIN_REFUSED_QP_AGREES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            Err(build::Refusal::Empty)
+        }
+        None => {
+            if undecided {
+                MARGIN_UNDECIDED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            Ok(built)
+        }
+    }
+}
+
+pub fn set_retry_mask(mask: u32) {
+    RETRY_MASK.store(mask, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// (class name, retries, retry nanoseconds, rescues) per retry class.
+pub fn retry_table() -> Vec<(&'static str, usize, u64, usize)> {
+    (0..7).map(|i| (build::RETRY_CLASSES[i], CLASS_RETRIES[i].load(std::sync::atomic::Ordering::Relaxed), CLASS_NS[i].load(std::sync::atomic::Ordering::Relaxed), CLASS_RESCUES[i].load(std::sync::atomic::Ordering::Relaxed))).collect()
+}
+
+/// The rescued active sets with their retry class.
+pub fn rescue_log() -> Vec<(usize, Vec<usize>)> {
+    RESCUE_LOG.lock().map(|l| l.clone()).unwrap_or_default()
+}
+
+static LAW_RETRIES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static LAW_RESCUES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+static TIGHT_UNDECIDED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Bits of the smallest positive cold Chebyshev radius (first attempt, tableau law) among the rescued candidates; f64::MAX before the first.
+static RESCUED_MIN_RADIUS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0x7FEF_FFFF_FFFF_FFFF);
+
+/// Candidates whose tightness flag ended undecided (the QP failed at both centres), process-wide.
+pub fn tight_undecided() -> usize {
+    TIGHT_UNDECIDED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Builds refused as undecided or singular by source, process-wide (labels in `undecided_source_labels`).
+pub fn undecided_sources() -> [usize; 5] {
+    build::undecided_sources()
+}
+
+pub fn undecided_source_labels() -> [&'static str; 5] {
+    build::UNDECIDED_SOURCES
+}
+
+/// Signed-depth LPs run by the retry filter, process-wide.
+pub fn signed_depth_lps() -> usize {
+    0
+}
+
+/// Smallest positive cold Chebyshev radius that the first attempt computed for a rescued candidate (infinity if none): the lower edge of the band in which
+/// the retry filter must keep the retry.
+pub fn rescued_min_radius() -> f64 {
+    let v = f64::from_bits(RESCUED_MIN_RADIUS.load(std::sync::atomic::Ordering::Relaxed));
+    if v == f64::MAX {
+        f64::INFINITY
+    } else {
+        v
+    }
+}
+
+static LAW_RETRY_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static LAW_RETRY_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Switch of the law retry (default on); off restores the behaviour before it, for A/B runs.
+pub fn set_law_retry(on: bool) {
+    LAW_RETRY_ON.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Nanoseconds spent in retries (the second `build_checked`), cumulative over the process.
+pub fn law_retry_nanos() -> u64 {
+    LAW_RETRY_NS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// (retries, rescued regions) of the law retry in `build_cand`; cumulative over the process.
+pub fn law_retries() -> (usize, usize) {
+    (LAW_RETRIES.load(std::sync::atomic::Ordering::Relaxed), LAW_RESCUES.load(std::sync::atomic::Ordering::Relaxed))
 }
 
 /// Audit mode counters: certified facets whose search ran (whether or not it returned a candidate; a rank-1 search of a facet
@@ -4167,6 +4574,26 @@ fn idx_region_settled(plcp: &Plcp, cur: &CriticalRegion, entry: Option<&(Vec<f64
     (0..cur.e.rows).all(|k| skip == Some(k) || idx_settled(&c, cur, sn, k).is_some())
 }
 
+/// Trace only: builds target `ti` from the hint of row `k` of `cur` (the parent centre projected onto the row) and logs the stages.
+#[cfg(feature = "mplcp_trace")]
+fn trace_probe(plcp: &Plcp, program: &MpProgram, ti: usize, center: Option<&Vec<f64>>, cur: &CriticalRegion, k: usize) {
+    let red = trace::reduced_of(ti);
+    let mut aset: Vec<usize> = plcp.eq.clone();
+    aset.extend(red.iter().cloned().filter(|i| !plcp.eq.contains(i)));
+    let hint: Option<Vec<f64>> = center.map(|c| {
+        let a = cur.e.row(k);
+        let sft = cur.f[k] - a.iter().zip(c).map(|(x, y)| x * y).sum::<f64>();
+        c.iter().zip(a).map(|(ci, ai)| ci + sft * ai).collect()
+    });
+    trace::note_clear();
+    let r = build::build_region(program, &aset, hint.as_deref(), None, false, None, None, &build::ChainGuard::new());
+    if let Some((cr, ce, _, _)) = &r {
+        let res = tight_residual(program, cr, ce);
+        trace::note(&format!("built from the active-set law: radius {:.3e}, tightness residual {:.2e} (flag above {TIGHT_TOL}), QP agrees at the centre {}", cr.cheb_radius.unwrap_or(f64::NAN), res, qp_agrees(program, cr, ce)));
+    }
+    trace::log(format!("PROBE build of target {} from the hint of parent {} row {k}: {} ; notes: {}", trace::fmt_set(&aset), trace::fmt_set(&cur.active_set), if r.is_some() { "built" } else { "REJECTED" }, trace::note_take()));
+}
+
 fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>>, tab: &Tab, depth: usize, entry: Option<&(Vec<f64>, f64)>, cert: Option<&CertCtx>, seen: Option<&Seen>, program: &MpProgram, ws: &mut Option<Tab>) -> Vec<Cand> {
     let mut cands = vec![];
     // Entry facet skip. A child reached by a Case-1 Toggle pivot (principal pivot of one z row v with
@@ -4184,9 +4611,15 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
     let idx_mode = INDEX_FIRST.load(std::sync::atomic::Ordering::Relaxed);
     let idx_ctx_v = if idx_mode != 0 { seen.and_then(|sn| idx_ctx(plcp, cur, sn)) } else { None };
     for k in 0..cur.e.rows {
+        #[cfg(feature = "mplcp_trace")]
+        let hits = trace::facet_hits(cur, k);
         if skip == Some(k) {
             #[cfg(feature = "lp_census")]
             crate::census_diag::conn_facet(1);
+            #[cfg(feature = "mplcp_trace")]
+            for &(ti, j) in &hits {
+                trace::facet_event(&cur.active_set, ti, j, k, cur.e.rows, "SKIPPED by the entry skip (the parent was entered through this facet)", &[], false);
+            }
             continue;
         }
         let mut idx_audit: Option<(bool, u128)> = None;
@@ -4194,6 +4627,10 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
             if let Some(r) = idx_settled(c, cur, sn, k) {
                 if idx_mode == 1 {
                     INDEX_STATS[0].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    #[cfg(feature = "mplcp_trace")]
+                    for &(ti, j) in &hits {
+                        trace::facet_event(&cur.active_set, ti, j, k, cur.e.rows, "SKIPPED by the index-first lookup (all its neighbours are known)", &[], false);
+                    }
                     continue;
                 }
                 idx_audit = Some(r);
@@ -4263,7 +4700,16 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
                 }
             }
         }
+        #[cfg(feature = "mplcp_trace")]
+        let trace_path = trace::last_path();
         if nbrs.is_empty() {
+            #[cfg(feature = "mplcp_trace")]
+            for &(ti, j) in &hits {
+                let what = format!("searched, path '{trace_path}', certified {certified:?}, no candidate");
+                if trace::facet_event(&cur.active_set, ti, j, k, cur.e.rows, &what, &[], true) {
+                    trace_probe(plcp, program, ti, center, cur, k);
+                }
+            }
             continue;
         }
         #[cfg(feature = "lp_census")]
@@ -4279,6 +4725,8 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
             }
         }
         let hint = mk_hint();
+        #[cfg(feature = "mplcp_trace")]
+        let first_new = cands.len();
         for nb in nbrs {
             if let Nbr::Across(pt) = &nb {
                 // fallback: the lexicographic Lemke basis at the probe point just across the facet (the QP's
@@ -4338,6 +4786,28 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
                 _ => None,
             };
             cands.push(Cand { aset: plcp.active_set(z.into_iter()), hint, piv, entry, cert: certified, kind: if is_toggle { 1 } else if facet_single { 2 } else { 3 } });
+        }
+        #[cfg(feature = "mplcp_trace")]
+        {
+            let returned: Vec<(String, Vec<usize>)> = cands[first_new..]
+                .iter()
+                .map(|c| {
+                    let kind = if c.entry.is_some() { "toggle" } else if c.piv.is_none() && c.hint.is_some() && c.cert.is_none() && c.entry.is_none() { "z/across" } else { "z" };
+                    (kind.to_string(), c.aset.clone())
+                })
+                .collect();
+            for &(ti, j) in &hits {
+                let what = format!("searched, path '{trace_path}', certified {certified:?}");
+                if trace::facet_event(&cur.active_set, ti, j, k, cur.e.rows, &what, &returned, true) {
+                    trace_probe(plcp, program, ti, center, cur, k);
+                }
+            }
+            for c in &cands[first_new..] {
+                if let Some(ti) = trace::watched(&c.aset) {
+                    let _ = ti;
+                    trace::log(format!("GEN target {} from parent {} row {k} of {} via path '{trace_path}'", trace::fmt_set(&c.aset), trace::fmt_set(&cur.active_set), cur.e.rows));
+                }
+            }
         }
     }
     #[cfg(feature = "lp_census")]
@@ -4455,6 +4925,12 @@ fn candidate_law(plcp: &Plcp, parent: &Tab, c: &Cand) -> Option<(crate::program:
             let floor = if fix_off(FIX_FLOOR) {
                 if vr < n { 1e-9 * plcp.m[vr * n + vr].abs().min(1.0) } else { 1e-9 }
             } else if vr < n { 1e-9 * plcp.m[vr * n + vr].abs() } else { 1e-9 / plcp.m[(vr - n) * n + (vr - n)].abs().max(1e-300) };
+            #[cfg(feature = "mplcp_trace")]
+            {
+                let rel = p.abs() / if vr < n { plcp.m[vr * n + vr].abs().min(1.0) } else { 1.0 };
+                trace::count_pivot(rel, p.abs() > floor.max(1e-300));
+                trace::note_pivot(rel);
+            }
             if !(p.abs() > floor.max(1e-300)) {
                 crate::census_bump!(CandLawSmallPiv, 1);
                 return None;
@@ -4591,7 +5067,7 @@ fn diag_tab_rows(plcp: &Plcp, parent: &Tab, c: &Cand) {
     crate::census_diag::set_tab_rows(Some(m));
 }
 
-fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_verts: bool, parent_box: Option<&[f64]>, guard: &build::ChainGuard) -> Option<(CriticalRegion, Option<Vec<f64>>, Option<Tab>, Option<Vec<f64>>, Option<Vec<f64>>)> {
+fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_verts: bool, parent_box: Option<&[f64]>, guard: &build::ChainGuard) -> Result<(CriticalRegion, Option<Vec<f64>>, Option<Tab>, Option<Vec<f64>>, Option<Vec<f64>>), bool> {
     if program.num_t() > 1 {
         #[cfg(feature = "lp_census")]
         if crate::census_diag::on() {
@@ -4600,37 +5076,255 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
         }
         #[cfg(feature = "lp_census")]
         let _tlaw = crate::census_diag::t0();
+        #[cfg(feature = "mplcp_trace")]
+        trace::clear_pivot();
         let (law, own) = if TABLEAU_LAW.load(std::sync::atomic::Ordering::Relaxed) {
             match candidate_law(plcp, parent, c) {
                 Some((l, t)) => (Some(l), t),
-                None => (None, None),
+                None => {
+                    #[cfg(feature = "mplcp_trace")]
+                    trace::note("tableau law none (the builder forms the law from the active set)");
+                    (None, None)
+                }
             }
         } else {
             (None, None)
         };
         #[cfg(feature = "lp_census")]
         crate::census_diag::lap(crate::census_diag::s::LAW_NS, _tlaw);
-        let (cr, ce, verts, boxpts) = build::build_region(program, &c.aset, c.hint.as_deref(), law, want_verts, parent_box, c.entry.as_ref(), guard)?;
-        // A basis that is singular in exact arithmetic (parallel rows both active) can pass every
-        // other test with a garbage law; its region then overlaps the true ones (pop_005, pop_007,
-        // pop_011). Legitimate regions have residuals up to 1e-5 (masses5_N3), garbage ones 1e-1. The
-        // residual only flags a candidate; a direct QP at the region's centre decides, so a genuine
-        // sliver in an ill-conditioned problem is kept.
-        if TIGHT_ON.load(std::sync::atomic::Ordering::Relaxed) && tight_residual(program, &cr, &ce) > TIGHT_TOL {
-            crate::census_bump!(TightFlagged, 1);
-            // the builder's centre comes from an LP started at a hint; a region of radius 1e-8 can have
-            // the QP flip at that point, so the centre of the final rows is tried as well
-            let c2: Option<Vec<f64>> = crate::utils::chebyshev_ball(&cr.e, &cr.f, &[]).map(|sol| sol.x[..ce.len()].to_vec());
-            if !qp_agrees(program, &cr, &ce) && !c2.map_or(false, |c| qp_agrees(program, &cr, &c)) {
-                crate::census_bump!(TightRejected, 1);
-                return None;
-            }
-            crate::census_bump!(TightKeptByQp, 1);
+        #[cfg(feature = "mplcp_trace")]
+        if let (Some(l), Some(r)) = (law.as_ref(), program.optimal_control_law_dual(&c.aset)) {
+            let rel = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| (x - y).abs() / (1.0 + y.abs())).fold(0.0f64, f64::max);
+            let d = rel(&l.a_l.data, &r.a_l.data).max(rel(&l.b_l, &r.b_l)).max(rel(&l.a_x.data, &r.a_x.data)).max(rel(&l.b_x, &r.b_x));
+            trace::note(&format!("law from {}: largest relative difference to the active-set law {:.2e}", if c.piv.is_some() { "the parent's pivot" } else { "a fresh tableau" }, d));
         }
-        Some((cr, Some(ce), own, verts, boxpts))
+        // The law of a tableau candidate (a pivot of the parent's tableau, or a fresh factorization) carries rounding noise of 1e-12 to 1e-8
+        // relative, enough to push a region 1e-8 to 1e-4 thick under the radius threshold, to make its Chebyshev LP fail, or to shift it past
+        // its own radius so that the tightness guard (rightly, for that law) refuses it; and a refusal is final, since the active set stays
+        // claimed in `Seen`. A refusal that the noise can have caused (`Refusal::Thin`, or `Undecided`) is therefore tried again with the law
+        // formed from the active set. What stays refused is `Empty` (certified under the active-set law, or hopeless by the signed depth of the
+        // rows) or, for `Err(true)`, undecided: the caller then lets a later arrival of the same set try again.
+        let tableau_law = law.is_some();
+        #[cfg(feature = "mplcp_trace")]
+        let own_ratio = trace::own_pivot();
+        let first = build_checked(program, c, law, want_verts, parent_box, guard);
+        let retry_class = build::take_class() as usize;
+        let cold_radius = build::take_cold_radius();
+        #[cfg(feature = "mplcp_trace")]
+        let rho_tab: Option<f64> = match &first {
+            Ok(b) => b.0.cheb_radius,
+            Err(_) => {
+                let r = trace::take_rstar();
+                if tableau_law {
+                    trace::count_rstar(0, r);
+                }
+                r
+            }
+        };
+        #[cfg(feature = "mplcp_trace")]
+        let mut rho_act: Option<Option<f64>> = None;
+        let retry_on = LAW_RETRY_ON.load(std::sync::atomic::Ordering::Relaxed);
+        let built: Result<CheckedBuild, build::Refusal> = match first {
+            Ok(b) => Ok(b),
+            // a retry the memo skips ends as the earlier retry of this set did (undecided at the cold LP), so the release logic sees the same outcome as with the retry
+            Err(r1) if tableau_law && retry_on && matches!(r1, build::Refusal::Thin | build::Refusal::Undecided) && RETRY_MASK.load(std::sync::atomic::Ordering::Relaxed) >> retry_class & 1 == 1 && memo_skip(&c.aset) => Err(build::Refusal::Undecided),
+            Err(r1) if tableau_law && retry_on && matches!(r1, build::Refusal::Thin | build::Refusal::Undecided) && RETRY_MASK.load(std::sync::atomic::Ordering::Relaxed) >> retry_class & 1 == 1 => {
+                LAW_RETRIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                CLASS_RETRIES[retry_class].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                #[cfg(feature = "mplcp_trace")]
+                trace::note("RETRY with the law formed from the active set");
+                let t_retry = std::time::Instant::now();
+                let second = build_checked(program, c, None, want_verts, parent_box, guard);
+                let cold_und = build::take_cold_undecided();
+                if cold_und && matches!(second, Err(build::Refusal::Undecided)) {
+                    memo_record(&c.aset);
+                }
+                let second = margin_check(program, second, retry_class);
+                {
+                    // what the second build ended as, by retry class: 0 built, 1 Empty, 2 Thin, 3 Undecided, 4 Singular; and the time of each
+                    let k = match &second {
+                        Ok(_) => 0,
+                        Err(build::Refusal::Empty) => 1,
+                        Err(build::Refusal::Thin) => 2,
+                        Err(build::Refusal::Undecided) => 3,
+                        Err(build::Refusal::Singular) => 4,
+                    };
+                    CLASS_OUTCOME[retry_class][k].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    CLASS_OUTCOME_NS[retry_class][k].fetch_add(t_retry.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
+                }
+                #[cfg(feature = "mplcp_trace")]
+                {
+                    let r = match &second {
+                        Ok(b) => b.0.cheb_radius,
+                        Err(_) => trace::take_rstar(),
+                    };
+                    trace::count_rstar(1, r);
+                    rho_act = Some(r);
+                }
+                LAW_RETRY_NS.fetch_add(t_retry.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
+                CLASS_NS[retry_class].fetch_add(t_retry.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
+                if second.is_ok() {
+                    CLASS_RESCUES[retry_class].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if let Ok(mut l) = RESCUE_LOG.lock() {
+                        let mut s = c.aset.clone();
+                        s.sort_unstable();
+                        l.push((retry_class, s));
+                    }
+                    if cold_radius > 0.0 {
+                        // positive floats order as their bits
+                        RESCUED_MIN_RADIUS.fetch_min(cold_radius.to_bits(), std::sync::atomic::Ordering::Relaxed);
+                    }
+                    #[cfg(feature = "mplcp_trace")]
+                    {
+                        trace::count_rescued(rho_tab);
+                        trace::rescue_row(&c.aset, if c.piv.is_some() { "the parent's pivot" } else { "tableau_for" }, if c.piv.is_some() { own_ratio } else { None }, if c.piv.is_some() { trace::parent_chain() } else { f64::INFINITY });
+                    }
+                    LAW_RESCUES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
+                second
+            }
+            Err(r1) => Err(r1),
+        };
+        #[cfg(feature = "mplcp_trace")]
+        if tableau_law {
+            // census: the radius under the active-set law for every tableau-law candidate (a build the solver itself does only after a refusal)
+            let act = match rho_act {
+                Some(r) => r,
+                None => match build::build_region(program, &c.aset, c.hint.as_deref(), None, false, None, c.entry.as_ref(), guard) {
+                    Some(b) => b.0.cheb_radius,
+                    None => trace::take_rstar(),
+                },
+            };
+            trace::count_sides(rho_tab, act);
+        }
+        match built {
+            Ok((cr, ce, verts, boxpts)) => {
+                #[cfg(feature = "mplcp_trace")]
+                trace::set_chain(&c.aset, if c.piv.is_some() { trace::parent_chain().min(own_ratio.unwrap_or(f64::INFINITY)) } else { f64::INFINITY });
+                Ok((cr, Some(ce), own, verts, boxpts))
+            }
+            Err(r) => {
+                // undecided: an LP or the QP gave no verified answer, or the active rows are rank deficient although a tableau had a law for them
+                let undecided = match r {
+                    build::Refusal::Undecided => true,
+                    // rank-deficient active rows are a property of the rows, not of a law: the retry with the active-set law fails the same way (it
+                    // is counted by `undecided_sources`); treating them as undecided made thousands of sets per solve come back three times for nothing
+                    build::Refusal::Singular => false,
+                    build::Refusal::Thin => false,
+                    build::Refusal::Empty => false,
+                };
+                Err(undecided)
+            }
+        }
     } else {
-        Some((gen_cr_from_active_set_lambda_first(program, &c.aset, true)?, None, None, None, None))
+        gen_cr_from_active_set_lambda_first(program, &c.aset, true).map(|cr| (cr, None, None, None, None)).ok_or(false)
     }
+}
+
+type CheckedBuild = (CriticalRegion, Vec<f64>, Option<Vec<f64>>, Option<Vec<f64>>);
+
+/// The verdict of the QP at a point on whether it has the region's active set (or the region's primal solution) there.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Qp {
+    Agree,
+    Disagree,
+    /// the QP gave no solution (infeasible or failed): neither agreement nor disagreement
+    Failed,
+}
+
+static QP_N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static QP_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// Builds of sets that an earlier arrival had left undecided (the later arrivals of the release logic): count and time of the whole `build_cand` call.
+static REL_N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static REL_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// All `build_cand` calls of the serial path: count and time.
+static ALL_N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static ALL_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// (QP verdict calls, their time ns, builds of released sets, their time ns, all builds, their time ns)
+pub fn cost_counters() -> (usize, u64, usize, u64, usize, u64) {
+    let o = std::sync::atomic::Ordering::Relaxed;
+    (QP_N.load(o), QP_NS.load(o), REL_N.load(o), REL_NS.load(o), ALL_N.load(o), ALL_NS.load(o))
+}
+
+fn qp_verdict(program: &MpProgram, cr: &CriticalRegion, centre: &[f64]) -> Qp {
+    let t_qp = std::time::Instant::now();
+    let v = qp_verdict_inner(program, cr, centre);
+    QP_N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    QP_NS.fetch_add(t_qp.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
+    v
+}
+
+fn qp_verdict_inner(program: &MpProgram, cr: &CriticalRegion, centre: &[f64]) -> Qp {
+    let Some(out) = program.solve_theta(centre) else { return Qp::Failed };
+    let mut qa = out.active_set.clone();
+    qa.sort_unstable();
+    let mut ca = cr.active_set.clone();
+    ca.sort_unstable();
+    if qa == ca {
+        return Qp::Agree;
+    }
+    let x = cr.evaluate(centre);
+    if x.len() == out.sol.len() && x.iter().zip(&out.sol).all(|(a, b)| (a - b).abs() <= 1e-6 * (1.0 + b.abs())) {
+        Qp::Agree
+    } else {
+        Qp::Disagree
+    }
+}
+
+/// `build_region` with the tightness guard. `Err` carries the reason (see `build::Refusal`).
+fn build_checked(program: &MpProgram, c: &Cand, law: Option<crate::program::ControlLaw>, want_verts: bool, parent_box: Option<&[f64]>, guard: &build::ChainGuard) -> Result<CheckedBuild, build::Refusal> {
+    let tableau_law = law.is_some();
+    let Some((cr, ce, verts, boxpts)) = build::build_region(program, &c.aset, c.hint.as_deref(), law, want_verts, parent_box, c.entry.as_ref(), guard) else {
+        return Err(build::take_refusal());
+    };
+    #[cfg(feature = "mplcp_trace")]
+    trace::note(&format!("built, radius {:.3e}, {} rows", cr.cheb_radius.unwrap_or(f64::NAN), cr.e.rows));
+    // A basis that is singular in exact arithmetic (parallel rows both active) can pass every
+    // other test with a garbage law; its region then overlaps the true ones (pop_005, pop_007,
+    // pop_011). Legitimate regions have residuals up to 1e-5 (masses5_N3), garbage ones 1e-1. The
+    // residual only flags a candidate; a direct QP at the region's centre decides, so a genuine sliver in an ill-conditioned problem is kept. A QP
+    // that does not agree under a tableau law sends the candidate to the build with the law formed from the active set. A QP that fails (infeasible at the centre of a region 1e-8 thick) is neither agreement nor disagreement: the
+    // candidate is undecided and not rejected.
+    if TIGHT_ON.load(std::sync::atomic::Ordering::Relaxed) && tight_residual(program, &cr, &ce) > TIGHT_TOL {
+        crate::census_bump!(TightFlagged, 1);
+        #[cfg(feature = "mplcp_trace")]
+        trace::note(&format!("tightness residual {:.2e} > {TIGHT_TOL}: flagged", tight_residual(program, &cr, &ce)));
+        let v1 = qp_verdict(program, &cr, &ce);
+        if v1 == Qp::Agree {
+            crate::census_bump!(TightKeptByQp, 1);
+            return Ok((cr, ce, verts, boxpts));
+        }
+        // the builder's centre comes from an LP started at a hint; a region of radius 1e-8 can have the QP flip at that point, so the centre of
+        // the final rows is tried as well
+        let v2 = match crate::utils::chebyshev_ball(&cr.e, &cr.f, &[]) {
+            Some(sol) => qp_verdict(program, &cr, &sol.x[..ce.len()]),
+            None => Qp::Failed,
+        };
+        #[cfg(feature = "mplcp_trace")]
+        trace::note(&format!("QP verdicts {v1:?}, {v2:?}"));
+        if v2 == Qp::Agree {
+            crate::census_bump!(TightKeptByQp, 1);
+            return Ok((cr, ce, verts, boxpts));
+        }
+        if tableau_law {
+            // no agreement under a tableau law: the same set is built with the law formed from the active set, whose QP verdicts are then final.
+            // (The QP is asked first: a region that the tableau law gives and the QP confirms stays, as before; building it again first lost 14
+            // regions of main on masses4_N5 whose active-set-law version fails the QP at its centres.)
+            build::class(2);
+            return Err(build::Refusal::Thin);
+        }
+        if v1 == Qp::Disagree && v2 == Qp::Disagree {
+            crate::census_bump!(TightRejected, 1);
+            #[cfg(feature = "mplcp_trace")]
+            trace::note("QP disagrees at both centres: REJECTED by the tightness guard");
+            return Err(build::Refusal::Empty);
+        }
+        crate::census_bump!(TightUndecided, 1);
+        TIGHT_UNDECIDED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        return Err(build::Refusal::Undecided);
+    }
+    Ok((cr, ce, verts, boxpts))
 }
 
 fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegion> {
@@ -4642,9 +5336,14 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
     #[cfg(feature = "lp_census")]
     let _tloop = crate::census_diag::t0();
     DQ_EPOCH.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    memo_clear();
     let guard = build::ChainGuard::new();
     let live_parents = std::sync::atomic::AtomicUsize::new(0);
     let mut seen: Seen = new_seen(plcp);
+    let mut undecided: Undecided = Undecided::default();
+    UNDECIDED_RECORDED.store(0, std::sync::atomic::Ordering::Relaxed);
+    UNDECIDED_RELEASED.store(0, std::sync::atomic::Ordering::Relaxed);
+    UNDECIDED_BUILT.store(0, std::sync::atomic::Ordering::Relaxed);
     seen.insert(&initial.active_set, Slot::Built(0));
     let mut regions = vec![initial];
     let cmode = CERT.load(std::sync::atomic::Ordering::Relaxed);
@@ -4710,6 +5409,12 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
             None => {
                 // never skip a region silently: probe across its facets and count it
                 RESOLVE_FALLBACKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                #[cfg(feature = "mplcp_trace")]
+                for k in 0..cur.e.rows {
+                    for &(ti, j) in &trace::facet_hits(cur, k) {
+                        trace::facet_event(&cur.active_set, ti, j, k, cur.e.rows, "parent has NO tableau (resolve fallback: only the points just across its facets are probed)", &[], false);
+                    }
+                }
                 (Tab::empty(), across_fallback(plcp, cur, center.as_ref()))
             }
         };
@@ -4719,17 +5424,62 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
         }
         #[cfg(feature = "lp_census")]
         let conn_recs: Vec<(u8, Vec<usize>)> = if crate::census_diag::conn_on() { cands.iter().filter(|c| c.kind >= 1).map(|c| (c.kind, c.aset.clone())).collect() } else { vec![] };
+        #[cfg(feature = "mplcp_trace")]
+        trace::set_parent(&cur.active_set);
         for c in cands {
-            let fresh = seen_claim(&mut seen, &c.aset);
+            let fresh = seen_claim(&mut seen, &mut undecided, &c.aset);
             #[cfg(feature = "lp_census")]
             crate::census::seen(fresh);
+            #[cfg(feature = "mplcp_trace")]
+            let trace_why = trace::interesting(&c.aset);
             if !fresh {
                 crate::census_bump!(Dup, 1);
+                #[cfg(feature = "mplcp_trace")]
+                if let Some(why) = &trace_why {
+                    let slot = match seen.get(&c.aset) {
+                        Some(Slot::Built(i)) => format!("already built as region {i}"),
+                        _ => format!("already claimed in Seen as REJECTED ({})", trace::rejection_of(&c.aset).unwrap_or_else(|| "reason not recorded (first generated before it was watched, or still pending)".into())),
+                    };
+                    trace::log(format!("CAND {} ({why}) from parent {}: not fresh, {slot}", trace::fmt_set(&c.aset), trace::fmt_set(&cur.active_set)));
+                }
                 continue;
             }
             crate::census_bump!(CandGen, 1);
-            let built = crate::census_timed!(MplcpBuildNanos, build_cand(program, plcp, &tab, &c, cert_active(cmode, plcp.nt), parent_box.as_deref(), &guard));
-            if let Some((cr, ce, own, vt, bp)) = built {
+            #[cfg(feature = "mplcp_trace")]
+            trace::note_clear();
+            let was_undecided = undecided.contains_key(&c.aset);
+            let t_bc = std::time::Instant::now();
+            let mut built = crate::census_timed!(MplcpBuildNanos, build_cand(program, plcp, &tab, &c, cert_active(cmode, plcp.nt), parent_box.as_deref(), &guard));
+            {
+                let ns = t_bc.elapsed().as_nanos() as u64;
+                ALL_N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                ALL_NS.fetch_add(ns, std::sync::atomic::Ordering::Relaxed);
+                if was_undecided {
+                    REL_N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    REL_NS.fetch_add(ns, std::sync::atomic::Ordering::Relaxed);
+                }
+            }
+            if built.is_ok() && forced_undecided(&undecided, &c.aset) {
+                built = Err(true);
+            }
+            // a region built on a later arrival of a set that was undecided before is as suspect as a retried one: the same margin test (counted separately)
+            if was_undecided {
+                if let Ok((cr, Some(ce), _, _, _)) = &built {
+                    if release_margin_refuses(program, cr, ce) {
+                        built = Err(false);
+                    }
+                }
+            }
+            undecided_done(&mut seen, &mut undecided, &c.aset, built.is_ok(), matches!(built, Err(true)));
+            #[cfg(feature = "mplcp_trace")]
+            if let Some(why) = &trace_why {
+                let notes = trace::note_take();
+                if built.is_err() {
+                    trace::remember_rejection(&c.aset, &notes);
+                }
+                trace::log(format!("CAND {} ({why}) from parent {}: fresh, {}; notes: {notes}", trace::fmt_set(&c.aset), trace::fmt_set(&cur.active_set), match &built { Ok(_) => "BUILT", Err(true) => "UNDECIDED (may be tried again)", Err(false) => "REJECTED" }));
+            }
+            if let Ok((cr, ce, own, vt, bp)) = built {
                 if c.cert.is_some() {
                     // audit: the search across a certified facet also reached a new region (it
                     // touches the facet only in a lower dimension; it is found through another
@@ -4791,6 +5541,7 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
     }
     #[cfg(feature = "lp_census")]
     crate::census_diag::lap(crate::census_diag::s::PF_LOOP_NS, _tloop);
+    UNDECIDED_LEFT.store(undecided.len(), std::sync::atomic::Ordering::Relaxed);
     SEEN_LEN.store(seen.len(), std::sync::atomic::Ordering::Relaxed);
     // hashbrown: one control byte per bucket and (key header + slot) per bucket, at the load factor 7/8
     SEEN_BYTES.store(seen.bytes(), std::sync::atomic::Ordering::Relaxed);
@@ -4819,9 +5570,14 @@ fn pivot_solve_par(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalR
     }
     let Some((initial, init_center)) = initial_region(program, seed) else { return vec![] };
     DQ_EPOCH.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    memo_clear();
     let guard = build::ChainGuard::new();
     let live_parents = std::sync::atomic::AtomicUsize::new(0);
     let mut seen: Seen = new_seen(plcp);
+    let mut undecided: Undecided = Undecided::default();
+    UNDECIDED_RECORDED.store(0, std::sync::atomic::Ordering::Relaxed);
+    UNDECIDED_RELEASED.store(0, std::sync::atomic::Ordering::Relaxed);
+    UNDECIDED_BUILT.store(0, std::sync::atomic::Ordering::Relaxed);
     seen.insert(&initial.active_set, Slot::Built(0));
     let mut regions = vec![initial];
     let cmode = CERT.load(std::sync::atomic::Ordering::Relaxed);
@@ -4868,12 +5624,13 @@ fn pivot_solve_par(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalR
         let mut jobs: Vec<(Arc<Tab>, usize, Cand)> = vec![];
         for (tab, depth, cands) in expanded.into_iter().flatten() {
             for c in cands {
-                if seen_claim(&mut seen, &c.aset) {
+                if seen_claim(&mut seen, &mut undecided, &c.aset) {
                     jobs.push((tab.clone(), depth, c));
                 }
             }
         }
-        let build = |(tab, depth, c): &(Arc<Tab>, usize, Cand)| -> Option<(CriticalRegion, Option<Vec<f64>>, Option<Tab>, usize, Option<(Vec<f64>, f64)>, Option<Vec<f64>>)> {
+        type ParBuilt = (CriticalRegion, Option<Vec<f64>>, Option<Tab>, usize, Option<(Vec<f64>, f64)>, Option<Vec<f64>>);
+        let build = |(tab, depth, c): &(Arc<Tab>, usize, Cand)| -> Result<ParBuilt, bool> {
             let (cr, center, own, vt, _) = build_cand(program, plcp, tab, c, cert_active(cmode, plcp.nt), None, &guard)?;
             let (ntab, nd) = match c.piv {
                 Some((v, kk)) => {
@@ -4881,12 +5638,19 @@ fn pivot_solve_par(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalR
                 }
                 None => (own, 0),
             };
-            Some((cr, center, ntab, nd, c.entry.clone(), vt))
+            Ok((cr, center, ntab, nd, c.entry.clone(), vt))
         };
         let nj = jobs.len();
         let go_par = nj >= 2 && ns_build * nj as f64 >= PAR_NS;
         let t0 = Instant::now();
-        let built: Vec<Option<(CriticalRegion, Option<Vec<f64>>, Option<Tab>, usize, Option<(Vec<f64>, f64)>, Option<Vec<f64>>)>> = if go_par { jobs.par_iter().map(build).collect() } else { jobs.iter().map(build).collect() };
+        let built: Vec<Result<ParBuilt, bool>> = if go_par { jobs.par_iter().map(build).collect() } else { jobs.iter().map(build).collect() };
+        let mut built = built;
+        for (r, job) in built.iter_mut().zip(jobs.iter()) {
+            if r.is_ok() && forced_undecided(&undecided, &job.2.aset) {
+                *r = Err(true);
+            }
+            undecided_done(&mut seen, &mut undecided, &job.2.aset, r.is_ok(), matches!(r, Err(true)));
+        }
         if !go_par && nj > 0 {
             let per = t0.elapsed().as_nanos() as f64 / nj as f64;
             ns_build = if ns_build == 0.0 { per } else { 0.5 * (ns_build + per) };

@@ -15,16 +15,115 @@ use std::cmp::Ordering;
 /// region polytope, flattened (nt coordinates each).
 pub(super) type Built = (CriticalRegion, Vec<f64>, Option<Vec<f64>>, Option<Vec<f64>>);
 
+/// Why `build_region` returned `None`. A region is built, or the active set is certified to have none, or the builder could not tell.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Refusal {
+    /// no region: a zero row that is clearly violated, or a Chebyshev LP proved infeasible, or a radius of at most 1e-8, all under the law formed from the active set
+    Empty,
+    /// the law given by a tableau led to a refusal that its rounding noise (1e-12 to 1e-8 relative) can have caused: a violated zero row, an LP proved
+    /// infeasible, a radius of at most 1e-8. Not final: the same set is built again with the law formed from the active set.
+    Thin,
+    /// no verified answer: an LP gave up (iteration limit, a Farkas ray that did not verify), or there was no feasible point to start from
+    Undecided,
+    /// the active rows are rank deficient under the law formed from the active set
+    Singular,
+}
+
+thread_local! {
+    /// A `None` that nobody marked reads as undecided, never as a proof of emptiness (the same rule as the LP status).
+    static REFUSAL: std::cell::Cell<Refusal> = const { std::cell::Cell::new(Refusal::Undecided) };
+    /// The radius of the cold Chebyshev LP of the last build (NaN when it did not run or gave none), for `rescued_min_radius`.
+    static COLD_RADIUS: std::cell::Cell<f64> = const { std::cell::Cell::new(f64::NAN) };
+}
+
+/// Builds (not sets) refused as undecided or singular, by source: zero row between -1e-6 and -1e-8 under the active-set law; no feasible point to start
+/// from and the LP undecided; the cold Chebyshev LP undecided; the signed-depth LP undecided or contradicting an infeasibility proof; rank-deficient active
+/// rows (undecided only after a tableau law); (the guard's QP failure is counted by `tight_undecided`).
+pub const UNDECIDED_SOURCES: [&str; 5] = ["zero row, active-set law", "no start point, LP undecided", "cold Chebyshev LP undecided", "unused", "rank-deficient active rows (final: empty)"];
+static UNDECIDED_SRC: [std::sync::atomic::AtomicUsize; 5] = [const { std::sync::atomic::AtomicUsize::new(0) }; 5];
+
+fn src(i: usize) {
+    UNDECIDED_SRC[i].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub(super) fn undecided_sources() -> [usize; 5] {
+    std::array::from_fn(|i| UNDECIDED_SRC[i].load(std::sync::atomic::Ordering::Relaxed))
+}
+
+pub(super) fn take_cold_radius() -> f64 {
+    COLD_RADIUS.with(|c| c.replace(f64::NAN))
+}
+
+fn refuse(r: Refusal) {
+    REFUSAL.with(|c| c.set(r));
+    if r == Refusal::Undecided {
+        class(1);
+    }
+}
+
+/// Retry classes (what the refusal that leads to a retry was): 0 a violated zero row under a tableau law; 1 an LP without a verified answer on the first
+/// attempt; 2 the tightness guard (no QP agreement under a tableau law); 3 the cold Chebyshev LP verified the rows infeasible or returned a radius below 1e-12 (under a tableau law); 4 unused; 5 cold radius in [1e-9, 1e-8]
+/// (not retried: the radius flips at the 1e-8 cut); 6 anything else.
+pub const RETRY_CLASSES: [&str; 7] = ["zero row", "LP without a verified answer", "tightness guard", "cold LP verified infeasible or flat (< 1e-12)", "unused (merged into class 3)", "cold radius in [1e-9, 1e-8] (not retried)", "other"];
+
+thread_local! {
+    static CLASS: std::cell::Cell<u8> = const { std::cell::Cell::new(6) };
+    /// Set when the last refusal of this thread came from the cold Chebyshev LP ending without a verified answer.
+    static COLD_UND: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+pub(super) fn take_cold_undecided() -> bool {
+    COLD_UND.with(|x| x.replace(false))
+}
+
+pub(super) fn class(c: u8) {
+    CLASS.with(|x| x.set(c));
+}
+
+pub(super) fn take_class() -> u8 {
+    CLASS.with(|x| x.replace(6))
+}
+
+/// The refusal for rows that have no point with radius > 0 (the cold Chebyshev LP proved them infeasible, or returned a radius below 1e-12) under a tableau law:
+/// the law's rounding noise can have caused it, so the set is built again with the law formed from the active set (retry class 3). An earlier version asked a
+/// signed-depth LP first and dropped the retry when the rows were far from nonempty (r* < -1e-4); that LP cost 1.6% to 2.4% of the solve and the sets
+/// were identical without it (masses4_N5, masses5_N4, ten masses problems), so it is gone.
+fn flat_or_infeasible() -> Refusal {
+    class(3);
+    Refusal::Thin
+}
+
+/// The reason of the last refusal of this thread's `build_region` (read it right after a `None`).
+pub(super) fn take_refusal() -> Refusal {
+    REFUSAL.with(|c| c.replace(Refusal::Undecided))
+}
+
 pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Option<&[f64]>, law: Option<crate::program::ControlLaw>, want_verts: bool, parent_box: Option<&[f64]>, entry: Option<&(Vec<f64>, f64)>, guard: &ChainGuard) -> Option<Built> {
     use crate::mpqp_utils::kkt_region_from_law;
     crate::census_purpose!(Chebyshev);
+    refuse(Refusal::Undecided);
+    COLD_RADIUS.with(|c| c.set(f64::NAN));
+    // the row tests of this build keep a row whose LP is undecided (see `lp_row_binds`); the other solvers that share the tests do not
+    let _keep_rows = crate::solver::lp::keep_undecided_rows();
+    // a law handed in comes from a tableau (a pivot of the parent's, or a fresh factorization) and carries its rounding noise; `None` is the law
+    // formed from the active set
+    let tableau_law = law.is_some();
     #[cfg(feature = "lp_census")]
     let _tb = crate::census_diag::t0();
     use crate::utils::{numerically_nonzero_rows, remove_duplicate_rows};
     let nt = program.num_t();
     let law = match law {
         Some(l) => l,
-        None => program.optimal_control_law_dual(active_set)?,
+        None => match program.optimal_control_law_dual(active_set) {
+            Some(l) => l,
+            None => {
+                #[cfg(feature = "mplcp_trace")]
+                super::trace::note("optimal_control_law_dual: none (singular active rows)");
+                src(4);
+                refuse(Refusal::Singular);
+                return None;
+            }
+        },
     };
     let neq = program.num_equality_constraints();
     #[cfg(feature = "lp_census")]
@@ -34,6 +133,11 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let n_omega = program.a_t.rows;
 
     let kept_rows = numerically_nonzero_rows(&e_all);
+    #[cfg(feature = "mplcp_trace")]
+    {
+        super::trace::clear_rstar();
+        super::trace::count_dropped(&e_all, &f_all, &kept_rows, program.theta_bbox().map(|(l, h)| (l, h)));
+    }
     let mut pos = vec![usize::MAX; e_all.rows];
     for (p, &r) in kept_rows.iter().enumerate() {
         pos[r] = p;
@@ -53,12 +157,35 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     crate::stats::lp(1);
     for r in 0..e_all.rows {
         if pos[r] == usize::MAX && f_all[r] < -1e-8 {
+            #[cfg(feature = "mplcp_trace")]
+            super::trace::note(&format!("zero row {r} with rhs {:.2e} < -1e-8: region empty", f_all[r]));
+            // a row that vanishes in exact arithmetic reads about -3e-8 from the noise of a tableau law; under the active-set law it is empty only well
+            // beyond that
+            if !tableau_law && f_all[r] >= -1e-6 {
+                src(0);
+            }
+            refuse(if tableau_law { Refusal::Thin } else if f_all[r] < -1e-6 { Refusal::Empty } else { Refusal::Undecided });
+            if tableau_law {
+                class(0);
+            }
             return None;
         }
     }
     let start = match hint {
         Some(h) => h.to_vec(),
-        None => crate::solver::lp::lp_feasible_point(&e, &f, &[], None)?,
+        None => match crate::solver::lp::lp_feasible_point(&e, &f, &[], None) {
+            Some(p) => p,
+            None => {
+                let st = crate::solver::lp::last_status();
+                if st != crate::solver::lp::LpStatus::Infeasible {
+                    src(1);
+                }
+                #[cfg(feature = "mplcp_trace")]
+                super::trace::note("no hint and lp_feasible_point none");
+                refuse(if st != crate::solver::lp::LpStatus::Infeasible { Refusal::Undecided } else if tableau_law { Refusal::Thin } else { Refusal::Empty });
+                return None;
+            }
+        },
     };
     #[cfg(feature = "lp_census")]
     let _tc = crate::census_diag::t0();
@@ -67,13 +194,55 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     // The LP started at the hint (a point on the facet the region was reached through, so on its boundary) can stop at radius 0 or fail on a thin
     // region (masses5_N3: regions of radius 2e-6 and 4e-8 were dropped, and their active sets stayed claimed in `Seen`, so no later facet tried again);
     // a cold Chebyshev LP then decides, as it does for every region built without a hint.
-    let warm = cheb_from(&e, &f, &start_r).filter(|s| s.x[nt] > 1e-8);
+    #[cfg(feature = "mplcp_trace")]
+    let warm_raw = cheb_from(&e, &f, &start_r);
+    #[cfg(feature = "mplcp_trace")]
+    super::trace::note(&format!("warm Chebyshev radius {}", warm_raw.as_ref().map_or("none (LP failed)".to_string(), |s| format!("{:.3e}", s.x[nt]))));
+    let warm = {
+        cheb_from(&e, &f, &start_r).filter(|s| s.x[nt] > 1e-8)
+    };
     let s = match warm {
         Some(s) => s,
         None => {
             crate::census_bump!(BuildColdRetry, 1);
-            let s = crate::utils::chebyshev_ball(&e, &f, &[])?;
+            let cold = crate::utils::chebyshev_ball(&e, &f, &[]);
+            let cold_status = crate::solver::lp::last_status();
+            #[cfg(feature = "mplcp_trace")]
+            super::trace::note(&format!("cold Chebyshev radius {}", cold.as_ref().map_or("none (LP failed)".to_string(), |s| format!("{:.3e}", s.x[nt]))));
+            let Some(s) = cold else {
+                #[cfg(feature = "mplcp_trace")]
+                super::trace::set_rstar(&e, &f);
+                // an LP that gave up is undecided; one that proved the rows infeasible is final only under the active-set law
+                if cold_status != crate::solver::lp::LpStatus::Infeasible {
+                    src(2);
+                    COLD_UND.with(|x| x.set(true));
+                }
+                refuse(if cold_status != crate::solver::lp::LpStatus::Infeasible {
+                    Refusal::Undecided
+                } else if tableau_law {
+                    flat_or_infeasible()
+                } else {
+                    Refusal::Empty
+                });
+                return None;
+            };
+            COLD_RADIUS.with(|c| c.set(s.x[nt]));
             if s.x[nt] <= 1e-8 {
+                #[cfg(feature = "mplcp_trace")]
+                {
+                    super::trace::note("cold radius <= 1e-8: rejected by the radius threshold");
+                    super::trace::set_rstar(&e, &f);
+                }
+                refuse(if !tableau_law {
+                    Refusal::Empty
+                } else if s.x[nt] < 1e-12 {
+                    flat_or_infeasible()
+                } else if s.x[nt] < 1e-9 {
+                    Refusal::Empty
+                } else {
+                    class(5);
+                    Refusal::Thin
+                });
                 return None;
             }
             s
@@ -111,7 +280,7 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let flags: Vec<bool> = match clip_res {
         Some((fl, vt)) => {
             verts = if want_verts { Some(vt) } else { None };
-            fl.iter().enumerate().map(|(p, &v)| if v >= 0 { v == 1 } else { crate::solver::lp::lp_feasible_from(&e, &f, &[p], &center) }).collect()
+            fl.iter().enumerate().map(|(p, &v)| if v >= 0 { v == 1 } else { crate::solver::lp::lp_row_binds(&e, &f, p, &center) }).collect()
         }
         None => {
             #[cfg(feature = "lp_census")]
@@ -349,7 +518,7 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             if inside && (crate::linalg::dot(a, &q) - fp).abs() <= tol {
                 return true;
             }
-            crate::solver::lp::lp_feasible_from(&el, &fl, &[lp_], &center)
+            crate::solver::lp::lp_row_binds(&el, &fl, lp_, &center)
         };
         #[cfg(feature = "lp_census")]
         let _trow = crate::census_diag::t0();
