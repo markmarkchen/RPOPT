@@ -1950,7 +1950,7 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         if pm.is_empty() {
             None
         } else {
-            if d.err <= decide::law_trust() {
+            if (if d.err.is_nan() { decide::local_error(p, tab, c) } else { d.err }) <= decide::law_trust() {
                 None
             } else {
                 let zj: Vec<usize> = zrows_all.iter().map(|&i| tab.row_var[i] - n).collect();
@@ -2928,6 +2928,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
             // the rate of row i along the entering variable, judged in the units of the row and the column (scale-free)
             let ucol = |v: usize| if v < n { (p.m[v * n + v].max(1e-300)).sqrt() } else if v < 2 * n { 1.0 / (p.m[(v - n) * n + (v - n)].max(1e-300)).sqrt() } else { 1.0 };
             let blocked = if let Some(d) = &l1_dep {
+                let derr = if d.err.is_nan() { decide::local_error(p, tab, v) } else { d.err };
                 // the rate of another vanishing row, a negative entry beyond the error of this tableau blocks; one inside the error but not at rounding level is not trusted
                 zrows.iter().any(|&i| {
                     if i == v {
@@ -2935,7 +2936,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
                     }
                     let val = tab.t[i * n + kk] + gam[i] * tve;
                     let meas = val.abs() * ucol(tab.col_var[kk]) / ucol(tab.row_var[i]);
-                    match decide::entry_sign(val, meas, d.err) {
+                    match decide::entry_sign(val, meas, derr) {
                         Some(decide::Sign::Neg) => true,
                         Some(_) => false,
                         None => val < 0.0 && meas > MEASURE_ZERO,
