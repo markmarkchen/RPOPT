@@ -31,8 +31,8 @@ static EMIN_BITS: AtomicU64 = AtomicU64::new(1e-10f64.to_bits());
 /// Smallest pivot measure the tableau may call nonzero on its own (review R1: the reason-3 noise reached 1e-4; `MEASURE_RHO_MAX` of the reason-3 fix).
 /// Local error below which a tableau's own law rows are used (the KKT law of the active set is solved only above it).
 static LAW_BITS: AtomicU64 = AtomicU64::new(1e-10f64.to_bits());
-/// Parts of the layer that are on (bit 0 Case 1 in `adjacent`, bit 1 the rank-1 gate, bit 2 the KKT facet law): an ablation aid, all on by default.
-static PARTS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(7);
+/// Parts of the layer that are on (bit 0 Case 1 in `adjacent`, bit 1 the rank-1 gate, bit 2 the KKT facet law, bit 3 the z-column check of a forced call is kept: dropping it loses [1,4,8,33,50] on masses3_N6 row 0.1 x1e6): an ablation aid, all on by default.
+static PARTS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(15);
 static FLOOR_BITS: AtomicU64 = AtomicU64::new(1e-3f64.to_bits());
 
 /// Switch of the decision layer (default off: the search keeps its fixed bands).
