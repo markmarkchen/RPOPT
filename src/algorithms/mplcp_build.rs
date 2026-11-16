@@ -117,9 +117,10 @@ pub(super) fn facet_pair_on() -> bool {
     FACET_PAIR.load(std::sync::atomic::Ordering::Relaxed) != 0
 }
 
-/// The certificate fires when its bound is at most this fraction of THIN_RADIUS (default 1). The LPs' own radius is only accurate to about 1e-9 at the scales of
-/// the row-scaled walk variants (it read 1.003e-8 where the bound proves at most 9.09e-9), so a fraction below 1 keeps the certificate out of that band.
-static FP_FRAC: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0x3FF0000000000000);
+/// The certificate fires when its bound is at most this fraction of THIN_RADIUS (default 0.1). The LPs' own radius is only accurate to about 1e-9 to 1e-7 at the scales of
+/// the row-scaled and theta-scaled walk variants (it read 1.003e-8 where the bound proves at most 9.09e-9, and 1.4e-7 for balls that violate their rows by 2.7e-7), so a
+/// fraction of 1 loses 1 to 2 regions of masses5_N3 in 3 of the 50 variants (regions the bound proves thinner than 1e-8); 0.1 keeps all 50 identical.
+static FP_FRAC: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0x3FB999999999999A);
 
 pub(super) fn set_facet_pair_frac(x: f64) {
     FP_FRAC.store(x.to_bits(), std::sync::atomic::Ordering::Relaxed);
