@@ -54,6 +54,12 @@ struct Plcp {
     /// that `refined_multipliers` recomputes a dependency from
     arows: Mat,
     aqi: Mat,
+    /// diagonal of M before the equality rows are eliminated (the scale of the rounding left in the reduced diagonal)
+    m_diag_unreduced: Vec<f64>,
+    /// variable units of the walk (see `WalkScale`), computed on first use
+    unit: std::sync::OnceLock<Vec<f64>>,
+    /// `row_grad_floor` of each variable 0..2n, computed on first use
+    gfloor: std::sync::OnceLock<Vec<f64>>,
 }
 
 /// Rows of [M | q | R] that are a positive multiple of another row (within 1e-9 of the row's largest entry).
@@ -96,6 +102,18 @@ fn twin_rows(n: usize, nt: usize, m: &[f64], q: &[f64], r: &[f64]) -> Vec<bool> 
 }
 
 impl Plcp {
+    /// Units of the pLCP variables: sqrt(M_jj) for a slack, 1/sqrt(M_jj) for a multiplier, 1 for alpha.
+    fn gfloor_vec(&self) -> &[f64] {
+        self.gfloor.get_or_init(|| (0..2 * self.n).map(|v| row_grad_floor(self, v)).collect())
+    }
+
+    fn unit_vec(&self) -> &[f64] {
+        self.unit.get_or_init(|| {
+            let n = self.n;
+            (0..2 * n + 1).map(|v| if v < n { self.m[v * n + v].abs().max(1e-300).sqrt() } else if v < 2 * n { 1.0 / self.m[(v - n) * n + (v - n)].abs().max(1e-300).sqrt() } else { 1.0 }).collect()
+        })
+    }
+
     fn new(program: &MpProgram) -> Option<Plcp> {
         let kc = program.kkt_cache_pub()?;
         let nt = program.num_t();
@@ -176,7 +194,8 @@ impl Plcp {
                 aqi.row_mut(a).copy_from_slice(kc.a_qi.row(i));
             }
         }
-        Some(Plcp { n, nt, m, q, r, ineq, eq, pos, xe, coord_bound, twin: Default::default(), arows, aqi })
+        let m_diag_unreduced: Vec<f64> = ineq.iter().map(|&i| kc.m[(i, i)].abs()).collect();
+        Some(Plcp { n, nt, m, q, r, ineq, eq, pos, xe, coord_bound, twin: Default::default(), arows, aqi, m_diag_unreduced, unit: Default::default(), gfloor: Default::default() })
     }
 
     /// Full active set (equalities first) of the z-basic rows.
@@ -359,7 +378,13 @@ impl Tab {
 /// that a constraint of small scale (the diagonal of M runs from 5e-13 to 5e2 on the masses family) is not refused for
 /// having a pivot below an absolute 1e-11; unchanged (1e-11) for rows of scale 1 and above.
 fn pivot_floor(p: &Plcp, i: usize) -> f64 {
-    (1e-11 * p.m[i * p.n + i].abs().min(1.0)).max(1e-300)
+    // relative to the diagonal at every scale (the old cap `min(1)` left an absolute 1e-11 for M_ii above 1, 1e-23 relative at 1e12),
+    // and never below the rounding left in the reduced diagonal when equality rows were eliminated (a constraint in the span of
+    // the equalities has a reduced diagonal near zero and its pivots are noise: 1e-13 of the unreduced diagonal is above that noise)
+    if fix_off(FIX_FLOOR) {
+        return (1e-11 * p.m[i * p.n + i].abs().min(1.0)).max(1e-300);
+    }
+    (1e-11 * p.m[i * p.n + i].abs()).max(1e-13 * p.m_diag_unreduced[i]).max(1e-300)
 }
 
 /// Persistent tableau of the basis with z-basic rows `z`: rows [q | R | I], T = M, then one
@@ -405,6 +430,7 @@ fn tableau_for(p: &Plcp, z: &[usize]) -> Option<Tab> {
         let i = left.swap_remove(k);
         let piv = tab.t[i * n + i];
         if !(piv.abs() >= pivot_floor(p, i)) || !best.is_finite() {
+            walk_stat_bump(WALK_TAB_REFUSE);
             crate::census_bump!(TabRefuse, 1);
             if piv.abs() > 1e-6 * p.m[i * n + i].abs() {
                 crate::census_bump!(TabRefuseRel, 1);
@@ -413,6 +439,7 @@ fn tableau_for(p: &Plcp, z: &[usize]) -> Option<Tab> {
         }
         tab.pivot(i, i);
     }
+    walk_stat_bump(WALK_TAB_RESCUED);
     crate::census_bump!(TabRescued, 1);
     Some(tab)
 }
@@ -428,13 +455,31 @@ fn comp(var: usize, n: usize) -> usize {
     }
 }
 
+/// Lexicographic comparison with a tolerance relative to the largest entry of the two vectors (rounding in a vector built from a
+/// row divided by a pivot is relative to that row's largest entry, in whatever units the row is). Exact ties stay `Equal`: equal
+/// vectors differ by 0, and a pair that is zero everywhere has tolerance 0. The old `1e-12 (1 + |x|)` was absolute below 1.
 fn lex_cmp(a: &[f64], b: &[f64]) -> Ordering {
+    let old_rule = fix_off(FIX_LEX);
+    let mut vmax = -1.0f64;
     for (x, y) in a.iter().zip(b) {
-        let tol = 1e-12 * (1.0 + x.abs().max(y.abs()));
-        if x - y > tol {
+        let d = x - y;
+        let rel = 1e-12 * x.abs().max(y.abs());
+        // per position: relative to the pair of entries (small real differences stay), plus the rounding that an exact zero carries from the
+        // vector's largest entry (computed only when the relative term does not already call the pair equal)
+        let tol = if old_rule {
+            1e-12 * (1.0 + x.abs().max(y.abs()))
+        } else if d.abs() <= rel {
+            continue;
+        } else {
+            if vmax < 0.0 {
+                vmax = a.iter().chain(b).fold(0.0f64, |m, x| m.max(x.abs()));
+            }
+            rel + 1e-15 * vmax
+        };
+        if d > tol {
             return Ordering::Greater;
         }
-        if y - x > tol {
+        if -d > tol {
             return Ordering::Less;
         }
     }
@@ -442,6 +487,7 @@ fn lex_cmp(a: &[f64], b: &[f64]) -> Ordering {
 }
 
 /// Is `v` (first entry the scalar part, then the perturbation columns) lexico-nonnegative?
+#[allow(dead_code)]
 fn lex_nonneg(v: &[f64]) -> bool {
     for x in v {
         if x.abs() > ZTOL {
@@ -459,7 +505,185 @@ fn lex_nonneg_rel(v: &[f64]) -> bool {
     v.iter().find(|x| x.abs() > ZTOL * vm).map_or(true, |x| *x > 0.0)
 }
 
+/// Units of the variables of the pLCP and gradient norms of their laws, for the scale-free tests of the walk. A slack w_j is in units of
+/// sqrt(M_jj), a multiplier z_j in 1/sqrt(M_jj) (so that |T[i,k]| unit[col k] / unit[row i] is dimensionless, the convention of
+/// `pivot_measure`); alpha has unit 1 and is judged against the gradient norm of the row instead (`entry_measure`).
+struct WalkScale<'a> {
+    unit: &'a [f64],
+    /// norm of the parameter gradient of the law of each variable that is basic in the region's tableau (indexed by variable)
+    gn: &'a [f64],
+}
+
+/// Noise floor of the walk's scale-free tests: a positive entry whose measure lies between this and `MEASURE_ZERO` is too small to
+/// count as a decreasing row but too large to be certainly rounding, so a walk with no other decreasing row is sent to the probe.
+/// 1e-10 is the old PTOL: an entry at or below it was never a decreasing row; one between it and MEASURE_ZERO was (the walk now drops it and probes).
+/// Switches that turn the scale-free walk fixes off one at a time (bit set = the fix is off, the earlier rule runs), for attribution of cost
+/// and of set differences. `RPOPT_FIX_OFF=<mask>` in the examples.
+pub const FIX_WALK: u32 = 1;
+pub const FIX_LOST: u32 = 2;
+pub const FIX_STEPS: u32 = 4;
+pub const FIX_LEX: u32 = 8;
+pub const FIX_VANISH: u32 = 16;
+pub const FIX_FLOOR: u32 = 32;
+pub const FIX_BAND: u32 = 64;
+pub const FIX_LPSTAT: u32 = 128;
+/// The four walk tests singly (bit set = that test is the old absolute one) and the pure scale-free form (no union with the old rule).
+pub const FIX_WALK_P: u32 = 256;
+pub const FIX_WALK_LEAF: u32 = 512;
+pub const FIX_WALK_GAM: u32 = 1024;
+pub const FIX_WALK_BLOCK: u32 = 2048;
+pub const FIX_PURE: u32 = 4096;
+static ADDED_RAW_MIN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0x7ff0_0000_0000_0000);
+static ADDED_RATIO_MIN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0x7ff0_0000_0000_0000);
+static ADDED_RAW_HIST: [std::sync::atomic::AtomicUsize; 20] = [const { std::sync::atomic::AtomicUsize::new(0) }; 20];
+static ADDED_SCALED_HIST: [std::sync::atomic::AtomicUsize; 20] = [const { std::sync::atomic::AtomicUsize::new(0) }; 20];
+
+/// Decade histograms (bucket k = ratio in [10^-(k+1), 10^-k), last bucket the rest) of the raw and the scaled ratio of the rows only the
+/// scale-free test added: raw = |T_ie| / max_k |T_ik|, scaled = s_ie / max_k s_ik with s_ik = |T_ik| unit(col k).
+pub fn added_rows_hist() -> ([usize; 20], [usize; 20]) {
+    use std::sync::atomic::Ordering::Relaxed;
+    (std::array::from_fn(|k| ADDED_RAW_HIST[k].load(Relaxed)), std::array::from_fn(|k| ADDED_SCALED_HIST[k].load(Relaxed)))
+}
+
+fn hist_bucket(r: f64) -> usize {
+    if r >= 1.0 { 0 } else if r > 0.0 { ((-r.log10()).floor() as usize).min(19) } else { 19 }
+}
+
+static ADDED_SPLIT: [std::sync::atomic::AtomicUsize; 2] = [const { std::sync::atomic::AtomicUsize::new(0) }; 2];
+static ADDED_OTHER_SCALED_MIN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0x7ff0_0000_0000_0000);
+
+/// Rows only the scale-free test added, after the floor: (alpha-column rows, other rows, smallest scaled ratio among the other rows).
+pub fn added_rows_split() -> (usize, usize, f64) {
+    use std::sync::atomic::Ordering::Relaxed;
+    (ADDED_SPLIT[0].load(Relaxed), ADDED_SPLIT[1].load(Relaxed), f64::from_bits(ADDED_OTHER_SCALED_MIN.load(Relaxed)))
+}
+
+static ADDED_JOINT: [std::sync::atomic::AtomicUsize; 4] = [const { std::sync::atomic::AtomicUsize::new(0) }; 4];
+static ADD_DBG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Added rows by the two candidate floors: [below both (raw < 1e-12 and scaled < 1e-10), below the raw one only, below the scaled one only, above both].
+pub fn added_rows_joint() -> [usize; 4] {
+    std::array::from_fn(|k| ADDED_JOINT[k].load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// Debug (`RPOPT_ADD_DBG`): for added rows where the two floors disagree, the entry recomputed by fresh factorizations of the same basis in two
+/// pivot orders (forward and reversed). Rounding shows as disagreement between the three values, a genuine small entry as agreement.
+fn add_debug(p: &Plcp, tab: &Tab, i: usize, e: usize, raw: f64, rr: f64, rs: f64) {
+    let (below_raw, below_sc) = (rr < 1e-12, rs < 1e-10);
+    if below_raw == below_sc || ADD_DBG.fetch_add(1, std::sync::atomic::Ordering::Relaxed) >= 12 || std::env::var_os("RPOPT_ADD_DBG").is_none() {
+        return;
+    }
+    let n = p.n;
+    let (vr, vc) = (tab.row_var[i], tab.col_var[e]);
+    if vc >= 2 * n {
+        eprintln!("ADDDBG row_var {vr} col alpha raw {raw:.3e} raw_ratio {rr:.2e} scaled_ratio {rs:.2e} (alpha column: not recomputed)");
+        return;
+    }
+    let mut z: Vec<usize> = tab.row_var.iter().filter(|&&v| v >= n && v < 2 * n).map(|&v| v - n).collect();
+    let fwd = tableau_for(p, &z);
+    z.reverse();
+    let rev = tableau_for(p, &z);
+    let get = |t: &Option<Tab>| -> f64 {
+        match t {
+            Some(t) => match (t.row_var.iter().position(|&v| v == vr), t.col_var.iter().position(|&v| v == vc)) {
+                (Some(r), Some(c)) => t.tv(r, c),
+                _ => f64::NAN,
+            },
+            None => f64::NAN,
+        }
+    };
+    eprintln!("ADDDBG row_var {vr} col_var {vc} walk_tab {:.4e} fresh_fwd {:.4e} fresh_rev {:.4e} raw_ratio {rr:.2e} scaled_ratio {rs:.2e} M_rr {:.2e} M_cc {:.2e}", tab.tv(i, e), get(&fwd), get(&rev), p.m[(vr % n) * n + vr % n], p.m[(vc % n) * n + vc % n]);
+}
+
+pub const FIX_ADD_NOFLOOR: u32 = 8192;
+/// With this bit the earlier raw-ratio floor (ADD_REL_FLOOR) replaces the scaled one.
+pub const FIX_ADD_SCALED: u32 = 16384;
+static ADDED_COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// (smallest raw value, smallest raw value relative to the largest entry of its row, count) among the P rows that only the scale-free
+/// test added (the old absolute test said no): a ratio below about 1e-12 means the branch is adding rounding.
+pub fn added_rows_stats() -> (f64, f64, usize) {
+    (f64::from_bits(ADDED_RAW_MIN.load(std::sync::atomic::Ordering::Relaxed)), f64::from_bits(ADDED_RATIO_MIN.load(std::sync::atomic::Ordering::Relaxed)), ADDED_COUNT.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+fn note_added(raw: f64, ratio: f64) {
+    use std::sync::atomic::Ordering::Relaxed;
+    ADDED_COUNT.fetch_add(1, Relaxed);
+    for (cell, v) in [(&ADDED_RAW_MIN, raw), (&ADDED_RATIO_MIN, ratio)] {
+        let mut cur = cell.load(Relaxed);
+        while v < f64::from_bits(cur) {
+            match cell.compare_exchange_weak(cur, v.to_bits(), Relaxed, Relaxed) {
+                Ok(_) => break,
+                Err(c) => cur = c,
+            }
+        }
+    }
+}
+
+static FIX_OFF: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+pub fn set_fix_off(mask: u32) {
+    FIX_OFF.store(mask, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// One walk test: the old absolute answer `old`, the scale-free answer `new()`, or (default) the union of the two.
+#[inline]
+fn walk_rule(bit: u32, old: bool, new: impl FnOnce() -> bool) -> bool {
+    if fix_off(FIX_WALK) || fix_off(bit) {
+        old
+    } else if fix_off(FIX_PURE) {
+        new()
+    } else {
+        old || new()
+    }
+}
+
+#[inline]
+fn fix_off(bit: u32) -> bool {
+    FIX_OFF.load(std::sync::atomic::Ordering::Relaxed) & bit != 0
+}
+
+/// A row only the scale-free test adds must also have a raw entry above this fraction of the largest entry of its row: below it the entry is
+/// rounding of the row's larger terms (the log on masses3_N6 showed 447 added rows down to 1e-15).
+const ADD_REL_FLOOR: f64 = 1e-12;
+const ADD_SCALED_FLOOR: f64 = 1e-10;
+const WALK_NOISE_DEFAULT: f64 = 1e-10;
+static WALK_NOISE_BITS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Test hook: the lower edge of the noise band (0 restores the default 1e-10; a value at or above MEASURE_ZERO turns the band probe off).
+pub fn set_walk_noise(v: f64) {
+    WALK_NOISE_BITS.store(v.to_bits(), std::sync::atomic::Ordering::Relaxed);
+}
+
+fn walk_noise() -> f64 {
+    match WALK_NOISE_BITS.load(std::sync::atomic::Ordering::Relaxed) {
+        0 => WALK_NOISE_DEFAULT,
+        b => f64::from_bits(b),
+    }
+}
+
+/// Steps of the probe across a facet (relative to 1 + |theta|), and the most points probed per facet.
+const PROBE_STEPS: [f64; 3] = [1e-6, 1e-8, 1e-10];
+const PROBE_CAP: usize = 64;
+
+/// Scale-free size of the entry `val` of the walk tableau in row `i` and column `e`.
+fn entry_measure(ws: &WalkScale<'_>, tab: &Tab, i: usize, e: usize, val: f64) -> f64 {
+    let alpha = ws.unit.len() - 1;
+    let (vr, vc) = (tab.row_var[i], tab.col_var[e]);
+    if vc == alpha {
+        // the alpha column: the part of the row's gradient along the facet normal, relative to the whole gradient
+        return val.abs() / ws.gn[vr].max(1e-300);
+    }
+    if vr == alpha {
+        // the alpha row has no unit of its own: judge the entry against the largest scaled entry of its row
+        let den = (0..tab.nc).fold(0.0f64, |m, k| m.max(tab.tv(i, k).abs() * ws.unit[tab.col_var[k]]));
+        return val.abs() * ws.unit[vc] / den.max(1e-300);
+    }
+    val.abs() * ws.unit[vc] / ws.unit[vr]
+}
+
 struct Facet<'a> {
+    ws: &'a WalkScale<'a>,
     /// facet-space rows of the polytope F (E_f θ_f <= f_f)
     ef: &'a Mat,
     ff: &'a [f64],
@@ -476,7 +700,7 @@ struct Facet<'a> {
 /// Algorithm 2 (`pivot`): from the ACLFB `tab` (α basic or entering as column `e`) returns the
 /// z-row sets of the adjacent bases.
 #[inline(never)]
-fn walk_one(p: &Plcp, tab: &mut Tab, e: usize, fpoly: Facet, depth: usize, centre: Option<&[f64]>, witness: Option<&[f64]>, first: Option<WalkKey>, left: &mut usize, stack: &mut Vec<Frame>, out: &mut Vec<(Vec<usize>, Option<Vec<f64>>)>) -> WalkEnd {
+fn walk_one(p: &Plcp, tab: &mut Tab, e: usize, fpoly: Facet, depth: usize, centre: Option<&[f64]>, witness: Option<&[f64]>, first: Option<WalkKey>, left: &mut usize, stack: &mut Vec<Frame>, out: &mut Vec<(Vec<usize>, Option<Vec<f64>>)>, lost: &mut Vec<Vec<f64>>) -> WalkEnd {
     let n = p.n;
     let d1 = p.nt - 1;
     let alpha = 2 * n;
@@ -546,7 +770,79 @@ fn walk_one(p: &Plcp, tab: &mut Tab, e: usize, fpoly: Facet, depth: usize, centr
             }
         };
         let rowmax = |i: usize| (0..1 + d1).fold(0.0f64, |m, k| m.max(tab.rv(i, k).abs()));
-        let pset: Vec<usize> = (0..n).filter(|&i| a[i] > PTOL).collect();
+        // rows decreasing in the entering variable, judged by the scale-free measure of the entry (a multiplier in units of
+        // sqrt(M_cc/M_jj) can be 3e-11 where its scale-free value is 1e-3, so an absolute PTOL dropped rows that rank-1 keeps).
+        // Entries between WALK_NOISE and MEASURE_ZERO are not rows of P but not certainly rounding either (`band`).
+        let ws = fpoly.ws;
+        let wn = walk_noise();
+        let mut band = false;
+        let pset: Vec<usize> = (0..n)
+            .filter(|&i| {
+                if !(a[i] > 0.0) {
+                    return false;
+                }
+                let old = a[i] > PTOL;
+                // the old absolute test decides first (no measure for the common clear row), unless only the scale-free test is wanted
+                if old && !fix_off(FIX_PURE) {
+                    return true;
+                }
+                let m = if fix_off(FIX_WALK) { 0.0 } else { entry_measure(ws, tab, i, e, a[i]) };
+                // by default a row of P by the old absolute test or by the scale-free one (FIX_PURE: the scale-free one alone)
+                let mut added_ratio = 0.0;
+                let mut added_scaled = 0.0;
+                if walk_rule(FIX_WALK_P, old, || {
+                    if m <= MEASURE_NONZERO {
+                        return false;
+                    }
+                    let (mut rawmax, mut scmax) = (0.0f64, 0.0f64);
+                    for k in 0..tab.nc {
+                        let t = tab.tv(i, k).abs();
+                        rawmax = rawmax.max(t);
+                        scmax = scmax.max(t * ws.unit[tab.col_var[k]]);
+                    }
+                    added_ratio = a[i] / rawmax.max(1e-300);
+                    added_scaled = a[i] * ws.unit[tab.col_var[e]] / scmax.max(1e-300);
+                    if a[i] <= PTOL {
+                        let (br, bs) = (added_ratio < ADD_REL_FLOOR, added_scaled < 1e-10);
+                        ADDED_JOINT[if br && bs { 0 } else if br { 1 } else if bs { 2 } else { 3 }].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        add_debug(p, tab, i, e, a[i], added_ratio, added_scaled);
+                    }
+                    // The floor is on scaled entries (a row's entries sit in columns of different units, so a raw comparison with the row's
+                    // largest entry is unit dependent): the entry must exceed ADD_SCALED_FLOOR of the row's largest scaled entry, about 1e-16 of
+                    // rounding times growth from small pivots plus six decades of margin. The alpha column is judged by the gradient-norm
+                    // measure with its data floor instead and needs none.
+                    if fix_off(FIX_ADD_NOFLOOR) || tab.col_var[e] >= 2 * n {
+                        true
+                    } else if fix_off(FIX_ADD_SCALED) {
+                        added_ratio > ADD_REL_FLOOR
+                    } else {
+                        added_scaled > ADD_SCALED_FLOOR
+                    }
+                }) {
+                    if !old {
+                        if tab.col_var[e] >= 2 * n {
+                            ADDED_SPLIT[0].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        } else {
+                            ADDED_SPLIT[1].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                            let mut cur = ADDED_OTHER_SCALED_MIN.load(std::sync::atomic::Ordering::Relaxed);
+                            while added_scaled < f64::from_bits(cur) {
+                                match ADDED_OTHER_SCALED_MIN.compare_exchange_weak(cur, added_scaled.to_bits(), std::sync::atomic::Ordering::Relaxed, std::sync::atomic::Ordering::Relaxed) {
+                                    Ok(_) => break,
+                                    Err(c) => cur = c,
+                                }
+                            }
+                        }
+                        note_added(a[i], added_ratio);
+                        ADDED_RAW_HIST[hist_bucket(added_ratio)].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        ADDED_SCALED_HIST[hist_bucket(added_scaled)].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    }
+                    true
+                } else {
+                    band |= m > wn;
+                    false
+                }
+            })
+            .collect();
         let in_z = |i: usize| rowmax(i) <= ZTOL * fpoly.sc[tab.row_var[i]];
         let pz: Vec<usize> = pset.iter().cloned().filter(|&i| in_z(i)).collect();
         let alpha_row = tab.row_var.iter().position(|&v| v == alpha);
@@ -557,7 +853,10 @@ fn walk_one(p: &Plcp, tab: &mut Tab, e: usize, fpoly: Facet, depth: usize, centr
         // pivot had exchanged a dependent pair (pop_081: parallel rows of a one-variable program).
         if pz.is_empty() {
             if let Some(ra) = alpha_row {
-                if tab.tv(ra, e) > PTOL {
+                let tva = tab.tv(ra, e);
+                let mea = if fix_off(FIX_WALK) || tva <= 0.0 || (tva > PTOL && !fix_off(FIX_PURE)) { 0.0 } else { entry_measure(ws, tab, ra, e, tva) };
+                band |= mea > wn && mea <= MEASURE_NONZERO;
+                if walk_rule(FIX_WALK_LEAF, tva > PTOL, || mea > MEASURE_NONZERO && tva * ws.unit[tab.col_var[e]] > ADD_SCALED_FLOOR * (0..tab.nc).fold(0.0f64, |mx, k| mx.max(tab.tv(ra, k).abs() * ws.unit[tab.col_var[k]]))) {
                     // the hint of the returned neighbour is the Chebyshev centre of the sub-facet, or the witness
                     // that certified it nonempty (a sub-facet accepted without its LP has no centre)
                     let z = z_after(tab, n, ra, e);
@@ -568,6 +867,12 @@ fn walk_one(p: &Plcp, tab: &mut Tab, e: usize, fpoly: Facet, depth: usize, centr
             }
         }
         if pset.is_empty() {
+            if band && !fix_off(FIX_BAND) {
+                // an entry too small for P and too large for rounding: not a silent end, the facet gets the probe
+                walk_stat_bump(WALK_BAND_PROBE);
+                return WalkEnd::Probe;
+            }
+            walk_stat_bump(WALK_EMPTY_EXIT);
             return WalkEnd::Done;
         }
         if !pz.is_empty() {
@@ -612,6 +917,8 @@ fn walk_one(p: &Plcp, tab: &mut Tab, e: usize, fpoly: Facet, depth: usize, centr
         crate::census_bump!(PfCase2, 1);
         let mut children: Vec<Frame> = vec![];
         let mut cycled = false;
+        let mut carried = false;
+        let mut undecided_lp = false;
         crate::census_skip!(cm);
         // the rows of P scaled by 1/a, once for all pairs: R[pi][k] = rfull(j, k) / a[j] (the same division the
         // pairwise differences below used), and the largest |R| over the first 1 + d1 entries
@@ -734,9 +1041,9 @@ fn walk_one(p: &Plcp, tab: &mut Tab, e: usize, fpoly: Facet, depth: usize, centr
                     let piv0 = crate::census::piv_get();
                     #[cfg(feature = "lp_census")]
                     let lp_t = std::time::Instant::now();
-                    let ball = {
+                    let (ball, ball_status) = {
                         crate::census_purpose!(Neighbour);
-                        chebyshev_ball(&ef, &ff, &[])
+                        crate::utils::chebyshev_ball_status(&ef, &ff, &[])
                     };
                     crate::census_lap!(cm, Lp);
                     #[cfg(feature = "lp_census")]
@@ -760,7 +1067,15 @@ fn walk_one(p: &Plcp, tab: &mut Tab, e: usize, fpoly: Facet, depth: usize, centr
                             bcentre = Some(s.x[..d1].to_vec());
                             bwit = bcentre.clone();
                         }
-                        _ => {
+                        other => {
+                            // Three outcomes: a verified infeasible LP or a solved ball of radius <= 1e-9 drop the branch (empty, thin);
+                            // anything else (iteration limit, unverified ray) is undecided: the branch may be a real sub-facet, so the
+                            // parent's centre goes to the probe (no child frame, no walk budget).
+                            if other.is_none() && ball_status != crate::solver::lp::LpStatus::Infeasible && !fix_off(FIX_LPSTAT) {
+                                walk_stat_bump(WALK_LP_NONE);
+                                lost.extend(centre.or(witness).map(|c| c.to_vec()));
+                                undecided_lp = true;
+                            }
                             crate::census_bump!(PfChebEmpty, 1);
                             continue;
                         }
@@ -769,11 +1084,17 @@ fn walk_one(p: &Plcp, tab: &mut Tab, e: usize, fpoly: Facet, depth: usize, centr
             }
             if let Some(z) = leaf_z {
                 crate::census_skip!(cm);
-                push_leaf(&Facet { ef: &ef, ff: &ff, sc: fpoly.sc, seen: fpoly.seen, hint_f: fpoly.hint_f }, z, bcentre.as_deref(), out);
+                push_leaf(&Facet { ws: fpoly.ws, ef: &ef, ff: &ff, sc: fpoly.sc, seen: fpoly.seen, hint_f: fpoly.hint_f }, z, bcentre.as_deref(), out);
                 crate::census_lap!(cm, Leaf);
                 continue;
             }
             if *left == 0 {
+                // the sub-facets already staged in `children` and the branch in hand would be dropped with this frame: their
+                // centres go to the probe
+                if !fix_off(FIX_LOST) {
+                    lost.extend(children.iter().filter_map(|c| c.centre.clone().or_else(|| c.witness.clone())));
+                    lost.extend(bcentre.clone().or_else(|| bwit.clone()));
+                }
                 return WalkEnd::Budget;
             }
             *left -= 1;
@@ -788,7 +1109,15 @@ fn walk_one(p: &Plcp, tab: &mut Tab, e: usize, fpoly: Facet, depth: usize, centr
                 None => Some(walk_key(&next, ne)),
                 Some(k) if walk_key_is(k, &next, ne) => {
                     crate::census_bump!(WalkCycle, 1);
-                    cycled = true;
+                    // the lost sub-facet's own centre is probed; only a branch without one leaves the parent's centre to stand for it
+                    match bcentre.clone().or_else(|| bwit.clone()).filter(|_| !fix_off(FIX_LOST)) {
+                        Some(c) => {
+                            walk_stat_bump(WALK_CYCLE_CARRIED);
+                            lost.push(c);
+                            carried = true;
+                        }
+                        None => cycled = true,
+                    }
                     continue;
                 }
                 Some(k) => Some(k.clone()),
@@ -809,7 +1138,13 @@ fn walk_one(p: &Plcp, tab: &mut Tab, e: usize, fpoly: Facet, depth: usize, centr
         // the branches are explored in order, depth first: the first one is on top of the stack
         stack.extend(children.into_iter().rev());
         crate::census_lap!(cm, Stack);
-        return if cycled { WalkEnd::Cycle } else { WalkEnd::Done };
+        return if cycled || (undecided_lp && centre.or(witness).is_none()) {
+            WalkEnd::Cycle
+        } else if carried || undecided_lp {
+            WalkEnd::CycleCarried
+        } else {
+            WalkEnd::Done
+        };
     }
 }
 
@@ -817,8 +1152,12 @@ fn walk_one(p: &Plcp, tab: &mut Tab, e: usize, fpoly: Facet, depth: usize, centr
 enum WalkEnd {
     /// every branch of this walk ended (a returned basis or a dead end)
     Done,
-    /// a state repeated: some branch is lost
+    /// a state repeated: some branch is lost (the caller probes the frame's centre)
     Cycle,
+    /// like `Cycle`, but the centres of the lost branches were already put into `lost`
+    CycleCarried,
+    /// the walk could not decide (an entry between rounding and a decreasing row): the caller probes the frame's centre
+    Probe,
     /// the pivot budget of the facet ran out
     Budget,
 }
@@ -852,14 +1191,21 @@ struct Frame {
 /// Algorithm 2 on an explicit work stack (no depth limit, no iteration cap). Returns false when a
 /// repeated state or the pivot `budget` stopped some branch, so a neighbour may be missing.
 #[inline(never)]
-fn pivot_facet(p: &Plcp, tab: &mut Tab, e: usize, fpoly: Facet, budget: usize, out: &mut Vec<(Vec<usize>, Option<Vec<f64>>)>, lost: &mut Vec<Vec<f64>>) -> bool {
+fn pivot_facet(p: &Plcp, tab: &mut Tab, e: usize, fpoly: Facet, budget: usize, out: &mut Vec<(Vec<usize>, Option<Vec<f64>>)>, lost: &mut Vec<Vec<f64>>, hard: &mut bool) -> bool {
     let mut left = budget;
     let mut stack: Vec<Frame> = vec![];
     let mut complete = true;
-    match walk_one(p, tab, e, Facet { ef: fpoly.ef, ff: fpoly.ff, sc: fpoly.sc, seen: fpoly.seen, hint_f: fpoly.hint_f }, 0, None, None, None, &mut left, &mut stack, out) {
+    match walk_one(p, tab, e, Facet { ws: fpoly.ws, ef: fpoly.ef, ff: fpoly.ff, sc: fpoly.sc, seen: fpoly.seen, hint_f: fpoly.hint_f }, 0, None, None, None, &mut left, &mut stack, out, lost) {
         WalkEnd::Done => {}
-        WalkEnd::Cycle => complete = false,
+        WalkEnd::Probe => complete = false,
+        WalkEnd::Cycle | WalkEnd::CycleCarried => {
+            walk_stat_bump(WALK_CYCLE_STOP);
+            *hard = true;
+            complete = false
+        }
         WalkEnd::Budget => {
+            *hard = true;
+            walk_stat_bump(WALK_BUDGET_STOP);
             crate::census_bump!(WalkBudget, 1);
             // the frames not yet walked are lost: their sub-facets are probed by the caller
             lost.extend(stack.drain(..).filter_map(|f| f.centre.or(f.witness)));
@@ -870,17 +1216,30 @@ fn pivot_facet(p: &Plcp, tab: &mut Tab, e: usize, fpoly: Facet, budget: usize, o
         crate::census_t0!(cm);
         let Some(fr) = stack.pop() else { break };
         let Frame { mut tab, e, ef, ff, centre, witness, depth, first } = fr;
-        let facet = Facet { ef: &ef, ff: &ff, sc: fpoly.sc, seen: fpoly.seen, hint_f: fpoly.hint_f };
+        let facet = Facet { ws: fpoly.ws, ef: &ef, ff: &ff, sc: fpoly.sc, seen: fpoly.seen, hint_f: fpoly.hint_f };
         crate::census_lap!(cm, Stack);
-        let end = walk_one(p, &mut tab, e, facet, depth, centre.as_deref(), witness.as_deref(), first, &mut left, &mut stack, out);
+        let end = walk_one(p, &mut tab, e, facet, depth, centre.as_deref(), witness.as_deref(), first, &mut left, &mut stack, out, lost);
         crate::census_skip!(cm);
         match end {
             WalkEnd::Done => {}
-            WalkEnd::Cycle => {
+            WalkEnd::Probe => {
                 complete = false;
                 lost.extend(centre.or(witness));
             }
+            WalkEnd::Cycle => {
+                walk_stat_bump(WALK_CYCLE_STOP);
+                *hard = true;
+                complete = false;
+                lost.extend(centre.or(witness));
+            }
+            WalkEnd::CycleCarried => {
+                walk_stat_bump(WALK_CYCLE_STOP);
+                *hard = true;
+                complete = false;
+            }
             WalkEnd::Budget => {
+                *hard = true;
+                walk_stat_bump(WALK_BUDGET_STOP);
                 crate::census_bump!(WalkBudget, 1);
                 lost.extend(centre.or(witness));
                 lost.extend(stack.drain(..).filter_map(|f| f.centre.or(f.witness)));
@@ -2021,6 +2380,129 @@ const MU_ZERO: f64 = 1e-9;
 const MU_NONZERO: f64 = 1e-6;
 const MEASURE_ZERO: f64 = 1e-9;
 const MEASURE_NONZERO: f64 = 1e-6;
+/// A row whose deviation from vanishing on a facet is above `ZTOL` of its scale and at most this fraction of it lies geometrically near the
+/// facet (a sliver region between): counted, and kept non-vanishing.
+const VANISH_GAP_HI: f64 = 1e-6;
+
+/// Result of `vanish_row`.
+struct VanishRow {
+    /// the row's gradient norm
+    gnorm: f64,
+    /// does the row's law vanish on the facet
+    vanishes: bool,
+    /// the scale the walk compares the row with (`in_z`)
+    sc: f64,
+    /// not vanishing, but its zero hyperplane lies within `VANISH_GAP_HI` (relative) of the facet
+    gap: bool,
+}
+
+/// Does row `i` of the tableau `tab` (any tableau of the pLCP) vanish on the facet `g.theta + b = 0` (g a unit normal)?
+/// The test is relative to the row's own scale: with own = max(|constant|, |b gi|, ||gradient||), the offset residual
+/// |c - b gi| and the direction residual ||grad - gi g|| must both be at most ZTOL * own; scaling a constraint scales
+/// its row's constant and gradient together, so the test is invariant to it. It also has to pass the old test (scale
+/// max(1, own)), so the vanishing set only shrinks against the earlier absolute floor. A row whose own size is at rounding
+/// level (identically zero) is judged against `row_data_scale`. Rows within `VANISH_GAP_HI` of own are flagged `gap`.
+fn vanish_row(p: &Plcp, tab: &Tab, i: usize, g: &[f64], b: f64, gi: f64) -> VanishRow {
+    let nt = p.nt;
+    let rr = &tab.rho[i * tab.w..(i + 1) * tab.w];
+    let gnorm = (0..nt).map(|k| rr[1 + k] * rr[1 + k]).sum::<f64>().sqrt();
+    let own = rr[0].abs().max((b * gi).abs()).max(gnorm);
+    let off_dev = (rr[0] - b * gi).abs();
+    let sc_old = 1.0f64.max(own);
+    // the offset residual alone already puts most rows far from vanishing: the direction residual (a pass and a sqrt over nt) is needed only
+    // when the offset residual is within the gap band, which is what the old test did too (it short-circuited)
+    if off_dev > VANISH_GAP_HI * own && off_dev > ZTOL * sc_old {
+        return VanishRow { gnorm, vanishes: false, sc: if fix_off(FIX_VANISH) { sc_old } else { own.max(1e-300) }, gap: false };
+    }
+    let dev = off_dev.max((0..nt).map(|k| (rr[1 + k] - gi * g[k]).powi(2)).sum::<f64>().sqrt());
+    let mut sc = own;
+    let mut gnorm = gnorm;
+    let mut vanishes = false;
+    if fix_off(FIX_VANISH) {
+        return VanishRow { gnorm, vanishes: dev <= ZTOL * sc_old, sc: sc_old, gap: false };
+    }
+    if dev <= ZTOL * sc_old {
+        if dev <= ZTOL * own {
+            vanishes = true;
+        } else {
+            let rds = row_data_scale(p, tab, i);
+            if own <= ZTOL * rds {
+                vanishes = true;
+                sc = rds.min(sc_old);
+                // an identically zero row has no gradient of its own to measure its alpha entry against (both are rounding): the
+                // data scale stands in, so its alpha column measures as zero and it is not a leaving candidate on rounding
+                gnorm = gnorm.max(rds);
+            }
+        }
+    }
+    VanishRow { gnorm, vanishes, sc: sc.max(1e-300), gap: !vanishes && dev <= VANISH_GAP_HI * own }
+}
+
+/// `vanish_row(..).vanishes`, for callers with their own tableau (the hybrid's derived nodes).
+#[allow(dead_code, private_interfaces)]
+pub(crate) fn vanishes_on_facet(p: &Plcp, tab: &Tab, i: usize, g: &[f64], b: f64) -> bool {
+    let gi: f64 = (0..p.nt).map(|k| tab.rho[i * tab.w + 1 + k] * g[k]).sum();
+    vanish_row(p, tab, i, g, b, gi).vanishes
+}
+
+/// Data scale of the law of variable `v` (a slack w_j, or a multiplier z_j in the units of w_j divided by M_jj): the size of the row of
+/// [q | R] of its constraint. A cheap lower bound of `row_data_scale`.
+fn row_data_floor(p: &Plcp, v: usize) -> f64 {
+    let j = v % p.n;
+    if v < p.n {
+        qr_of(p, j)
+    } else {
+        qr_of(p, j) / p.m[j * p.n + j].abs().max(1e-300)
+    }
+}
+
+/// Size of the gradient part ||R_j|| of the data of variable `v` (divided by M_jj for a multiplier).
+fn row_grad_floor(p: &Plcp, v: usize) -> f64 {
+    let j = v % p.n;
+    let g = p.r[j * p.nt..(j + 1) * p.nt].iter().map(|x| x * x).sum::<f64>().sqrt();
+    if v < p.n {
+        g
+    } else {
+        g / p.m[j * p.n + j].abs().max(1e-300)
+    }
+}
+
+/// Size of the row j of [q | R] (the data of constraint j in the units of its slack).
+fn qr_of(p: &Plcp, j: usize) -> f64 {
+    p.r[j * p.nt..(j + 1) * p.nt].iter().fold(p.q[j].abs() * p.q[j].abs(), |a, x| a + x * x).sqrt()
+}
+
+/// The scale of the terms that the law of row `i` of the region tableau is computed from: its constraint's data plus the data of every
+/// column weighted by the tableau entry. A row that is exactly zero carries rounding of this size, not of its own (zero) size.
+fn row_data_scale(p: &Plcp, tab: &Tab, i: usize) -> f64 {
+    let (c, g) = row_data_parts(p, tab, i);
+    c + g
+}
+
+/// `row_data_scale` split into the part from the constants q and the part from the parameter gradients R: the constant of a law is
+/// compared with the first, its gradient with the second (rescaling theta rescales only the second).
+fn row_data_parts(p: &Plcp, tab: &Tab, i: usize) -> (f64, f64) {
+    let part = |v: usize| -> (f64, f64) {
+        let j = v % p.n;
+        let c = p.q[j].abs();
+        let g = p.r[j * p.nt..(j + 1) * p.nt].iter().map(|x| x * x).sum::<f64>().sqrt();
+        if v < p.n {
+            (c, g)
+        } else {
+            let m = p.m[j * p.n + j].abs().max(1e-300);
+            (c / m, g / m)
+        }
+    };
+    let (mut c, mut g) = part(tab.row_var[i]);
+    for k in 0..tab.nc {
+        // the data of a column's variable in its own units (a nonbasic multiplier's column carries the data of its slack divided by M_kk)
+        let (ck, gk) = part(tab.col_var[k]);
+        let t = tab.t[i * tab.nc + k].abs();
+        c += t * ck;
+        g += t * gk;
+    }
+    (c, g)
+}
 
 /// Scratch vectors of one `adjacent` call, kept between calls (the call allocates nothing for them).
 #[derive(Default)]
@@ -2030,6 +2512,8 @@ struct AdjBufs {
     zrows: Vec<usize>,
     rowsc: Vec<f64>,
     pv: Vec<usize>,
+    /// gradient norm of the law of each variable (see `WalkScale`)
+    gn: Vec<f64>,
 }
 
 struct AdjHold(Option<AdjBufs>);
@@ -2074,7 +2558,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     let nrm = erow.iter().map(|v| v * v).sum::<f64>().sqrt();
     // the per-call buffers come from a thread-local pool and go back on every exit (the guard's Drop)
     let mut hold = AdjHold(Some(ADJ_BUFS.with(|c| c.borrow_mut().take()).unwrap_or_default()));
-    let AdjBufs { g, gam, zrows, rowsc, pv } = hold.0.as_mut().unwrap();
+    let AdjBufs { g, gam, zrows, rowsc, pv, gn } = hold.0.as_mut().unwrap();
     g.clear();
     g.extend(erow.iter().map(|v| v / nrm));
     let b = -frhs / nrm; // γ'θ + b = 0
@@ -2084,18 +2568,31 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     gam.resize(n, 0.0);
     zrows.clear();
     rowsc.clear();
-    rowsc.resize(2 * n + 1, 1.0f64);
+    rowsc.resize(2 * n + 1, -1.0f64);
+    gn.clear();
+    gn.resize(2 * n + 1, 0.0f64);
+    // a row whose deviation from vanishing is in the gap between rounding (ZTOL of its scale) and VANISH_GAP_HI of it
+    let mut vanish_gap = false;
+    let gfl = p.gfloor_vec();
     for i in 0..n {
         let rr = &tab.rho[i * tab.w..(i + 1) * tab.w];
         let gi: f64 = (0..nt).map(|k| rr[1 + k] * g[k]).sum();
         gam[i] = gi;
-        // relative to the row's magnitude: rows with gradients of 1e6 carry rounding errors above
-        // the absolute tolerance, and an identically-zero row would then be missed (no neighbour)
-        let sc = 1.0f64.max(rr[0].abs()).max((b * gi).abs()).max((0..nt).map(|k| rr[1 + k] * rr[1 + k]).sum::<f64>().sqrt());
-        rowsc[tab.row_var[i]] = sc;
-        if (rr[0] - b * gi).abs() <= ZTOL * sc && (0..nt).map(|k| (rr[1 + k] - gi * g[k]).powi(2)).sum::<f64>().sqrt() <= ZTOL * sc {
+        let vr = vanish_row(p, tab, i, g, b, gi);
+        // a gradient at the rounding level of its constraint's gradient data is no direction to measure the alpha column against (the dump on
+        // masses3_N7: slack rows with gradient 1e-15, gam 1e-15, ratio 1, counted as decreasing)
+        // (the gate `gnorm < 1e-6` is an absolute constant: it only skips the floor for ordinary gradients, since a multiplier row's gradient
+        // data floor can be huge and would override a real gradient; below 1e-6 the floor is the larger of the two)
+        gn[tab.row_var[i]] = if vr.gnorm < 1e-6 { vr.gnorm.max(ZTOL * gfl[tab.row_var[i]]) } else { vr.gnorm };
+        rowsc[tab.row_var[i]] = vr.sc;
+        if vr.vanishes {
             zrows.push(i);
+        } else if vr.gap {
+            vanish_gap = true;
         }
+    }
+    if vanish_gap {
+        walk_stat_bump(WALK_VANISH_GAP);
     }
     IDX_PATH.with(|c| c.set(0));
     if zrows.is_empty() {
@@ -2109,7 +2606,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     // which α is basic and the entering variable comp(v) makes P' ∩ Z' empty with α rising:
     // the neighbour is the principal pivot (toggle) of v. Only column entries are needed.
     pv.clear();
-    pv.extend(zrows.iter().cloned().filter(|&i| gam[i] < -PTOL));
+    pv.extend(zrows.iter().cloned().filter(|&i| walk_rule(FIX_WALK_GAM, gam[i] < -PTOL, || gam[i] < -MEASURE_NONZERO * gn[tab.row_var[i]])));
     if pv.len() == 1 {
         let v = pv[0];
         let var = tab.row_var[v];
@@ -2179,7 +2676,9 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         if (tve > PTOL && !demoted) || nonzero_rel {
             // (a pivot in the undecided band that the dependency residual calls nonzero is mostly rounding in the tableau: the child is factored
             // from its basis, never pivoted, whatever the size of tve)
-            let blocked = zrows.iter().any(|&i| i != v && -(tab.t[i * n + kk] + gam[i] * tve) > PTOL);
+            // the rate of row i along the entering variable, judged in the units of the row and the column (scale-free)
+            let ucol = |v: usize| if v < n { (p.m[v * n + v].max(1e-300)).sqrt() } else if v < 2 * n { 1.0 / (p.m[(v - n) * n + (v - n)].max(1e-300)).sqrt() } else { 1.0 };
+            let blocked = zrows.iter().any(|&i| i != v && walk_rule(FIX_WALK_BLOCK, -(tab.t[i * n + kk] + gam[i] * tve) > PTOL, || -(tab.t[i * n + kk] + gam[i] * tve) * ucol(tab.col_var[kk]) / ucol(tab.row_var[i]) > MEASURE_NONZERO));
             if !blocked {
                 crate::census_bump!(AdjFast, 1);
                 crate::census_bump!(AdjFastNanos, _cen_t.elapsed().as_nanos());
@@ -2315,7 +2814,10 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     // masses8_N2, pop_005, rand_t12 and rand_t14: 30 to 20,000 pivots give the same regions apart from 3 on
     // pop_005, while the time grows 10-fold at 300 and 300-fold at 3,000). 2n pivots (at least 64) keeps the
     // cost of the old caps, and a spent budget is not silent: the facet also gets the QP just across it.
-    let budget = (WALK_BUDGET_PER_ROW * n).max(WALK_BUDGET_MIN);
+    let budget = match WALK_BUDGET_OVERRIDE.load(std::sync::atomic::Ordering::Relaxed) {
+        0 => (WALK_BUDGET_PER_ROW * n).max(WALK_BUDGET_MIN),
+        b => b,
+    };
     crate::census_lap!(cm, Setup);
     #[cfg(feature = "lp_census")]
     let r1_reason = crate::census::reason_take();
@@ -2356,8 +2858,20 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     #[cfg(feature = "lp_census")]
     box_set(e_all, f_all, region_centre, &nb);
     crate::census_lap!(cm, Census);
+    // variables that are not basic in the region's tableau (they enter during the walk) get the scale of their constraint's data, capped at
+    // the old absolute 1 so that the vanishing set can only shrink; alpha is a distance in theta units, bounded by 1 + |b| (both follow the
+    // FIX_VANISH switch: off restores the old default of 1). Only the walk reads these, so they are filled just before it.
+    let old_defaults = fix_off(FIX_VANISH);
+    for v in 0..2 * n {
+        if rowsc[v] < 0.0 {
+            rowsc[v] = if old_defaults { 1.0 } else { row_data_floor(p, v).clamp(1e-300, 1.0) };
+        }
+    }
+    rowsc[2 * n] = if old_defaults { 1.0 } else { 1.0 + b.abs() };
+    let wscale = WalkScale { unit: p.unit_vec(), gn: gn.as_slice() };
     let mut lost: Vec<Vec<f64>> = vec![];
-    let complete = pivot_facet(p, &mut work, n, Facet { ef: &ef, ff: &ff, sc: &rowsc, seen, hint_f: hint_f.as_deref() }, budget, &mut out, &mut lost);
+    let mut hard_stop = false;
+    let complete = pivot_facet(p, &mut work, n, Facet { ws: &wscale, ef: &ef, ff: &ff, sc: &rowsc, seen, hint_f: hint_f.as_deref() }, budget, &mut out, &mut lost, &mut hard_stop);
     *ws = Some(work);
     crate::census_skip!(cm);
     crate::census_bump!(AdjCase2, 1);
@@ -2472,17 +2986,37 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         // walk was stopped or never started, so that the neighbours across those are not lost either
         // (at most 16 points, so the cost stays negligible).
         let sol = if d1 > 0 { chebyshev_ball(&ef, &ff, &[]) } else { None };
-        let cf: Vec<f64> = sol.map_or(vec![0.0; d1], |s| s.x[..d1].to_vec());
-        let mut probes: Vec<Vec<f64>> = vec![cf];
+        if d1 > 0 && sol.is_none() {
+            walk_stat_bump(WALK_FACET_LP_FAIL);
+        }
+        // a failed facet LP gives no centre: theta_f = 0 can lie off the facet, so it is a probe only when nothing else is known
+        let old_probes = fix_off(FIX_STEPS);
+        let mut probes: Vec<Vec<f64>> = match sol {
+            Some(s) => vec![s.x[..d1].to_vec()],
+            None if old_probes => vec![vec![0.0; d1]],
+            None => vec![],
+        };
         for pt in lost {
-            if probes.len() < 16 && !probes.iter().any(|q| q.iter().zip(&pt).all(|(a, b)| (a - b).abs() <= 1e-9)) {
-                probes.push(pt);
+            if !probes.iter().any(|q| q.iter().zip(&pt).all(|(a, b)| (a - b).abs() <= 1e-9)) {
+                if probes.len() < if old_probes { 16 } else { PROBE_CAP } {
+                    probes.push(pt);
+                } else {
+                    walk_stat_bump(WALK_PROBE_CAPPED);
+                }
             }
+        }
+        if probes.is_empty() {
+            probes.push(vec![0.0; d1]);
         }
         for cf in probes {
             let on: Vec<f64> = (0..nt).map(|k| nb.iter().zip(&cf).map(|(v, x)| v[k] * x).sum::<f64>() - g[k] * b).collect();
-            let delta = 1e-6 * (1.0 + on.iter().fold(0.0f64, |m, v| m.max(v.abs())));
-            nbrs.push(Nbr::Across(on.iter().zip(g.iter()).map(|(x, gk)| x + delta * gk).collect()));
+            // a neighbour thinner than the first step is jumped by it: the smaller steps find it
+            // (a walk that only met an entry in the noise band is probed once, as before: three solves per such facet cost 12-37% of the solve)
+            let steps: &[f64] = if hard_stop && !fix_off(FIX_STEPS) { &PROBE_STEPS } else { &PROBE_STEPS[..1] };
+            for &step in steps {
+                let delta = step * (1.0 + on.iter().fold(0.0f64, |m, v| m.max(v.abs())));
+                nbrs.push(Nbr::Across(on.iter().zip(g.iter()).map(|(x, gk)| x + delta * gk).collect()));
+            }
         }
     }
     crate::census_lap!(cm, Post);
@@ -2943,6 +3477,48 @@ const WITNESS_MARGIN: f64 = 1e-8;
 /// pop_005 (30 or 60 pivots: 10,294 regions, 100 or more: 10,297); see
 /// `bench/results/mplcp_case2_phase3.md`.
 const WALK_BUDGET_PER_ROW: usize = 2;
+/// Test hook: when nonzero, the pivot budget of every facet walk (default 0: `WALK_BUDGET_PER_ROW * n`, at least `WALK_BUDGET_MIN`).
+static WALK_BUDGET_OVERRIDE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+pub fn set_walk_budget(budget: usize) {
+    WALK_BUDGET_OVERRIDE.store(budget, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Release counters of the Case-2 walk and its probe (also in release builds), read by `walk_stats`.
+const WALK_EMPTY_EXIT: usize = 0;
+const WALK_BUDGET_STOP: usize = 1;
+const WALK_CYCLE_STOP: usize = 2;
+const WALK_PROBE_FAIL: usize = 3;
+const WALK_PROBE_CAPPED: usize = 4;
+const WALK_FACET_LP_FAIL: usize = 5;
+const WALK_PROBE_LEMKE_NONE: usize = 6;
+const WALK_PROBE_TAB_REFUSED: usize = 7;
+const WALK_PROBE_LEX_INFEAS: usize = 8;
+const WALK_TAB_REFUSE: usize = 9;
+const WALK_TAB_RESCUED: usize = 10;
+const WALK_GAP_ENTRY: usize = 11;
+const WALK_BAND_PROBE: usize = 12;
+const WALK_VANISH_GAP: usize = 13;
+const WALK_CYCLE_CARRIED: usize = 14;
+const WALK_LP_NONE: usize = 15;
+#[allow(dead_code)]
+const WALK_LEXCMP_DIFF: usize = 16;
+static WALK_STATS: [std::sync::atomic::AtomicUsize; 20] = [const { std::sync::atomic::AtomicUsize::new(0) }; 20];
+
+fn walk_stat_bump(i: usize) {
+    WALK_STATS[i].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// [walks that ended with no row decreasing (silent exit), budget stops, cycle stops, probes whose Lemke basis was refused,
+/// probe points dropped by the cap, facets whose Chebyshev LP failed, 0, 0].
+/// Slots 6-8 split the probe failures (Lemke returned None, tableau_for refused its basis, basis lexico-infeasible); 9 and 10 count
+/// tableau_for refusals and greedy-order rescues; 11 walk entries in the gap band (counted P), 12 walks sent to the probe by a band entry
+/// or a vanishing-row gap, 13 facets with a vanishing-row gap, 14 cycled branches whose own centre was carried to the probe, 15 sub-facet
+/// Chebyshev LPs that returned nothing and were not verified infeasible; 16 `lex_cmp` comparisons where the old absolute tolerance and the new
+/// one disagree.
+pub fn walk_stats() -> [usize; 20] {
+    std::array::from_fn(|i| WALK_STATS[i].load(std::sync::atomic::Ordering::Relaxed))
+}
 const WALK_BUDGET_MIN: usize = 64;
 
 /// Memory statistics (reporting only: written at the end or during a solve, never read to decide anything, so concurrent solves can only mix the numbers
@@ -3184,11 +3760,21 @@ fn across_fallback(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>>)
         let g: Vec<f64> = a.iter().map(|v| v / nrm).collect();
         let sft = (cur.f[k] - a.iter().zip(&c).map(|(x, y)| x * y).sum::<f64>()) / nrm;
         let on: Vec<f64> = c.iter().zip(&g).map(|(ci, gi)| ci + sft * gi).collect();
-        let delta = 1e-6 * (1.0 + on.iter().fold(0.0f64, |m, v| m.max(v.abs())));
-        let pt: Vec<f64> = on.iter().zip(&g).map(|(x, gk)| x + delta * gk).collect();
-        let basis = lex_lemke(plcp, &pt).filter(|z| tableau_for(plcp, z).map_or(false, |t| lex_feasible(&t)));
-        if let Some(z) = basis {
-            cands.push(Cand { aset: plcp.active_set(z.into_iter()), hint: Some(pt), piv: None, entry: None, cert: None, kind: 3 });
+        let mut seen_sets: Vec<Vec<usize>> = vec![];
+        for step in if fix_off(FIX_STEPS) { &PROBE_STEPS[..1] } else { &PROBE_STEPS[..] }.iter().copied() {
+            let delta = step * (1.0 + on.iter().fold(0.0f64, |m, v| m.max(v.abs())));
+            let pt: Vec<f64> = on.iter().zip(&g).map(|(x, gk)| x + delta * gk).collect();
+            let basis = lex_lemke(plcp, &pt).filter(|z| tableau_for(plcp, z).map_or(false, |t| lex_feasible(plcp, &t)));
+            match basis {
+                Some(z) => {
+                    let aset = plcp.active_set(z.into_iter());
+                    if !seen_sets.contains(&aset) {
+                        seen_sets.push(aset.clone());
+                        cands.push(Cand { aset, hint: Some(pt), piv: None, entry: None, cert: None, kind: 3 });
+                    }
+                }
+                None => walk_stat_bump(WALK_PROBE_FAIL),
+            }
         }
     }
     cands
@@ -3698,7 +4284,23 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
                 // fallback: the lexicographic Lemke basis at the probe point just across the facet (the QP's
                 // optimal active set can be a lexico-infeasible twin); a basis whose tableau does not exist
                 // (rank-deficient active set) or is not lexico-feasible is rejected
-                let basis = lex_lemke(plcp, pt).filter(|z| tableau_for(plcp, z).map_or(false, |t| lex_feasible(&t)));
+                let basis = match lex_lemke(plcp, pt) {
+                    None => {
+                        walk_stat_bump(WALK_PROBE_LEMKE_NONE);
+                        None
+                    }
+                    Some(z) => match tableau_for(plcp, &z) {
+                        None => {
+                            walk_stat_bump(WALK_PROBE_TAB_REFUSED);
+                            None
+                        }
+                        Some(t) if !lex_feasible(plcp, &t) => {
+                            walk_stat_bump(WALK_PROBE_LEX_INFEAS);
+                            None
+                        }
+                        Some(_) => Some(z),
+                    },
+                };
                 let _ = program;
                 match basis {
                     Some(z) => {
@@ -3706,6 +4308,7 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
                         cands.push(Cand { aset: plcp.active_set(z.into_iter()), hint: Some(pt.clone()), piv: None, entry: None, cert: None, kind: 3 });
                     }
                     None => {
+                        walk_stat_bump(WALK_PROBE_FAIL);
                         crate::census_bump!(FallbackFail, 1);
                     }
                 }
@@ -3848,7 +4451,10 @@ fn candidate_law(plcp: &Plcp, parent: &Tab, c: &Cand) -> Option<(crate::program:
             let p = parent.tv(r, col);
             // the step is refused only when the pivot is small against the scale of its row (M_vv below 1), as in `tableau_for`
             let vr = parent.row_var[r];
-            let floor = if vr < n { 1e-9 * plcp.m[vr * n + vr].abs().min(1.0) } else { 1e-9 };
+            // scale-free as the measure: a pivot w_v <- z_v is in units of M_vv, z_v <- w_v in units of 1/M_vv
+            let floor = if fix_off(FIX_FLOOR) {
+                if vr < n { 1e-9 * plcp.m[vr * n + vr].abs().min(1.0) } else { 1e-9 }
+            } else if vr < n { 1e-9 * plcp.m[vr * n + vr].abs() } else { 1e-9 / plcp.m[(vr - n) * n + (vr - n)].abs().max(1e-300) };
             if !(p.abs() > floor.max(1e-300)) {
                 crate::census_bump!(CandLawSmallPiv, 1);
                 return None;
@@ -4332,7 +4938,8 @@ fn lp_plcp(program: &MpProgram) -> Plcp {
             r[(2 * nx + j) * nt + t] = program.f[(j, t)];
         }
     }
-    Plcp { n, nt, m, q, r, ineq: vec![], eq: vec![], pos: vec![], xe: Mat::zeros(0, 0), coord_bound: -1.0, twin: Default::default(), arows: Mat::zeros(0, 0), aqi: Mat::zeros(0, 0) }
+    let m_diag_unreduced: Vec<f64> = (0..n).map(|i| m[i * n + i].abs()).collect();
+    Plcp { n, nt, m, q, r, ineq: vec![], eq: vec![], pos: vec![], xe: Mat::zeros(0, 0), coord_bound: -1.0, twin: Default::default(), arows: Mat::zeros(0, 0), aqi: Mat::zeros(0, 0), m_diag_unreduced, unit: Default::default(), gfloor: Default::default() }
 }
 
 /// State of the depth-first form of Algorithm 1 (pairs are decided one by one; `choice[j]` is
@@ -4511,7 +5118,7 @@ fn permuted(p: &Plcp, perm: &[usize]) -> Plcp {
             m[a * n + b] = p.m[i * n + j];
         }
     }
-    Plcp { n, nt, m, q, r, ineq: p.ineq.clone(), eq: p.eq.clone(), pos: p.pos.clone(), xe: p.xe.clone(), coord_bound: p.coord_bound, twin: Default::default(), arows: Mat::zeros(0, 0), aqi: Mat::zeros(0, 0) }
+    Plcp { n, nt, m, q, r, ineq: p.ineq.clone(), eq: p.eq.clone(), pos: p.pos.clone(), xe: p.xe.clone(), coord_bound: p.coord_bound, twin: Default::default(), arows: Mat::zeros(0, 0), aqi: Mat::zeros(0, 0), m_diag_unreduced: perm.iter().map(|&i| p.m_diag_unreduced[i]).collect(), unit: Default::default(), gfloor: Default::default() }
 }
 
 /// Herceg et al. (2015) Algorithm 1: enumerates the feasible complementary bases of the pLCP and
@@ -4572,7 +5179,7 @@ fn enum_solve(program: &MpProgram) -> Result<Vec<CriticalRegion>, String> {
 /// (a multiplier or slack that is identically zero: dependent active rows) is decided by the
 /// perturbation, so [constant | β row] must be lexico-nonnegative; every other row is positive on
 /// the interior of its region.
-fn lex_feasible(tab: &Tab) -> bool {
+fn lex_feasible(p: &Plcp, tab: &Tab) -> bool {
     let (n, w) = (tab.n, tab.w);
     let mut wcol = vec![usize::MAX; n];
     for (c, &v) in tab.col_var.iter().enumerate() {
@@ -4588,7 +5195,11 @@ fn lex_feasible(tab: &Tab) -> bool {
     }
     let mut v = vec![0.0; 1 + n];
     for i in 0..n {
-        if (1..w).any(|k| tab.rv(i, k).abs() > ZTOL) {
+        // a row is "identically zero" in theta when its theta part is at the rounding level of the data its law is computed from
+        // (`row_data_scale`), not at an absolute ZTOL (the data of a constraint on the masses problems runs from 1e-13 to 1e13)
+        let (cs, gs) = if fix_off(FIX_LEX) { (1.0, 1.0) } else { row_data_parts(p, tab, i) };
+        let sc = cs;
+        if (1..w).any(|k| tab.rv(i, k).abs() > ZTOL * gs) {
             continue;
         }
         v[0] = tab.rv(i, 0);
@@ -4601,11 +5212,21 @@ fn lex_feasible(tab: &Tab) -> bool {
                 0.0
             };
         }
-        if !lex_nonneg(&v) {
+        if !(if fix_off(FIX_LEX) { lex_nonneg(&v) } else { lex_nonneg_split(&v, ZTOL * sc) }) {
             return false;
         }
     }
     true
+}
+
+/// `lex_nonneg` for a vector whose first entry is a law constant in the row's units (zero below `tol0`) and whose other entries are
+/// perturbation coefficients (zero below ZTOL of the largest of them).
+fn lex_nonneg_split(v: &[f64], tol0: f64) -> bool {
+    if v[0].abs() > tol0 {
+        return v[0] > 0.0;
+    }
+    let bm = v[1..].iter().fold(0.0f64, |m, x| m.max(x.abs()));
+    v[1..].iter().find(|x| x.abs() > ZTOL * bm).map_or(true, |x| *x > 0.0)
 }
 
 /// Cheap screen on the region's laws: does a multiplier (active row) or a slack (inactive row)
@@ -4654,20 +5275,48 @@ fn lex_lemke(p: &Plcp, th: &[f64]) -> Option<Vec<usize>> {
     }
     let mut basis: Vec<usize> = (0..n).collect();
     let rhs_beta = |a: &[f64], i: usize| -> Vec<f64> { a[i * wd + nc..(i + 1) * wd].to_vec() };
+    // Units: a slack w_j is in sqrt(M_jj), a multiplier z_j in 1/sqrt(M_jj), and z0 (which replaces the slack of the first pivot row)
+    // in the units of that slack. A pivot or a ratio-test entry is judged by |entry| unit(column) / unit(basic variable of its row)
+    // against 1e-11, as `pivot_measure` and `tableau_for` do; the raw M diagonal runs down to 5e-13, below any absolute floor.
+    // The right-hand side of a row is judged against the size of the data its variable's law is made of.
+    let mut z0u = 1.0;
+    let diag = |j: usize| p.m[j * n + j].abs().max(1e-300);
+    let rhs_scale = |v: usize, z0u: f64| -> f64 {
+        if v >= 2 * n {
+            return z0u;
+        }
+        let j = v % n;
+        let s = p.q[j].abs() + (0..p.nt).map(|t| (p.r[j * p.nt + t] * th[t]).abs()).sum::<f64>();
+        if v < n {
+            s
+        } else {
+            s / diag(j)
+        }
+    };
     // z0 enters at the lexico-minimal row, if any row is lexico-negative
     let mut leave = None;
     for i in 0..n {
         let v = rhs_beta(&a, i);
-        if !lex_nonneg(&v) && leave.map_or(true, |l| lex_cmp(&v, &rhs_beta(&a, l)) == Ordering::Less) {
+        if !(if fix_off(FIX_LEX) { lex_nonneg(&v) } else { lex_nonneg_split(&v, ZTOL * rhs_scale(basis[i], z0u)) }) && leave.map_or(true, |l| lex_cmp(&v, &rhs_beta(&a, l)) == Ordering::Less) {
             leave = Some(i);
         }
     }
     let Some(mut r) = leave else { return Some(vec![]) };
+    z0u = p.m[r * n + r].abs().max(1e-300).sqrt();
+    let uv = |v: usize| -> f64 {
+        if v < n {
+            diag(v).sqrt()
+        } else if v < 2 * n {
+            1.0 / diag(v - n).sqrt()
+        } else {
+            z0u
+        }
+    };
     let mut enter = 2 * n;
     for _ in 0..(50 * n + 200) {
         // pivot (r, enter)
         let piv = a[r * wd + enter];
-        if piv.abs() < 1e-11 {
+        if (if fix_off(FIX_LEX) { piv.abs() } else { piv.abs() * uv(enter) / uv(basis[r]) }) < 1e-11 {
             return None;
         }
         for k in 0..wd {
@@ -4698,7 +5347,7 @@ fn lex_lemke(p: &Plcp, th: &[f64]) -> Option<Vec<usize>> {
         let mut best: Option<(usize, Vec<f64>)> = None;
         for i in 0..n {
             let d = a[i * wd + enter];
-            if d > 1e-11 {
+            if if fix_off(FIX_LEX) { d > 1e-11 } else { d > 0.0 && d * uv(enter) / uv(basis[i]) > 1e-11 } {
                 let v: Vec<f64> = a[i * wd + nc..(i + 1) * wd].iter().map(|x| x / d).collect();
                 if best.as_ref().map_or(true, |(_, b)| lex_cmp(&v, b) == Ordering::Less) {
                     best = Some((i, v));
@@ -4716,7 +5365,7 @@ fn lex_lemke(p: &Plcp, th: &[f64]) -> Option<Vec<usize>> {
 /// lexicographic Lemke method at the Chebyshev center of `init`. `None` keeps `init`.
 fn lex_feasible_start(program: &MpProgram, init: &CriticalRegion) -> Option<CriticalRegion> {
     let plcp = Plcp::new(program)?;
-    if tableau_of(&plcp, init).map_or(true, |t| lex_feasible(&t)) {
+    if tableau_of(&plcp, init).map_or(true, |t| lex_feasible(&plcp, &t)) {
         return None;
     }
     let nt = program.num_t();
@@ -4724,7 +5373,7 @@ fn lex_feasible_start(program: &MpProgram, init: &CriticalRegion) -> Option<Crit
     let z = lex_lemke(&plcp, &th)?;
     let aset = plcp.active_set(z.into_iter());
     let cr = crate::mpqp_utils::gen_cr_from_active_set(program, &aset, false)?;
-    if !tableau_of(&plcp, &cr).map_or(false, |t| lex_feasible(&t)) || !cr.is_inside(&th, 1e-7) {
+    if !tableau_of(&plcp, &cr).map_or(false, |t| lex_feasible(&plcp, &t)) || !cr.is_inside(&th, 1e-7) {
         return None;
     }
     Some(cr)
@@ -4846,7 +5495,7 @@ pub fn count_lex_infeasible(program: &MpProgram, regions: &[CriticalRegion]) -> 
                     .filter(|cr| {
                         let mut r = (*cr).clone();
                         r.active_set.iter_mut().for_each(|v| *v = new_idx[rep[*v]]);
-                        tableau_of(&plcp, &r).map_or(false, |t| !lex_feasible(&t))
+                        tableau_of(&plcp, &r).map_or(false, |t| !lex_feasible(&plcp, &t))
                     })
                     .count(),
                 None => 0,
@@ -4854,7 +5503,54 @@ pub fn count_lex_infeasible(program: &MpProgram, regions: &[CriticalRegion]) -> 
         }
     }
     match Plcp::new(program) {
-        Some(plcp) => regions.iter().filter(|cr| tableau_of(&plcp, cr).map_or(false, |t| !lex_feasible(&t))).count(),
+        Some(plcp) => regions.iter().filter(|cr| tableau_of(&plcp, cr).map_or(false, |t| !lex_feasible(&plcp, &t))).count(),
+        None => 0,
+    }
+}
+
+/// `lex_feasible` with the lexicographic vectors judged relative to their largest entry (and the "vanishing theta part" test relative to the
+/// row's own size), so that the answer does not depend on the units of the constraint: the scale-free variant for diagnostics.
+fn lex_feasible_rel(tab: &Tab) -> bool {
+    let (n, w) = (tab.n, tab.w);
+    let mut wcol = vec![usize::MAX; n];
+    for (c, &v) in tab.col_var.iter().enumerate() {
+        if v < n {
+            wcol[v] = c;
+        }
+    }
+    let mut wrow = vec![usize::MAX; n];
+    for (r, &v) in tab.row_var.iter().enumerate() {
+        if v < n {
+            wrow[v] = r;
+        }
+    }
+    let mut v = vec![0.0; 1 + n];
+    for i in 0..n {
+        let row = (0..w).fold(0.0f64, |m, k| m.max(tab.rv(i, k).abs()));
+        if (1..w).any(|k| tab.rv(i, k).abs() > ZTOL * row) {
+            continue;
+        }
+        v[0] = tab.rv(i, 0);
+        for j in 0..n {
+            v[1 + j] = if wcol[j] != usize::MAX {
+                -tab.tv(i, wcol[j])
+            } else if wrow[j] == i {
+                1.0
+            } else {
+                0.0
+            };
+        }
+        if !lex_nonneg_rel(&v) {
+            return false;
+        }
+    }
+    true
+}
+
+/// Scale-free variant of `count_lex_infeasible` (no dedupe handling: for programs without twin rows).
+pub fn count_lex_infeasible_rel(program: &MpProgram, regions: &[CriticalRegion]) -> usize {
+    match Plcp::new(program) {
+        Some(plcp) => regions.iter().filter(|cr| tableau_of(&plcp, cr).map_or(false, |t| !lex_feasible_rel(&t))).count(),
         None => 0,
     }
 }
