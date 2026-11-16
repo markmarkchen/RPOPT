@@ -58,3 +58,7 @@ incremental = true
 [[example]]
 name = "build_profile"
 required-features = ["radius_split"]
+
+[[example]]
+name = "structure_feat"
+required-features = ["radius_split"]

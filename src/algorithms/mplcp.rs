@@ -2835,6 +2835,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         #[cfg(feature = "radius_split")]
         radius_split::add_walk(if _rs_r1_res.is_some() { 0 } else { 1 }, _rs_r1.elapsed().as_nanos() as u64);
         if let Some(nbrs) = _rs_r1_res {
+            #[cfg(feature = "radius_split")]
+            radius_split::r1_members(nbrs.len());
             crate::census_bump!(AdjCase2, 1);
             crate::census_bump!(AdjCase2Nanos, _cen_t.elapsed().as_nanos());
             #[cfg(feature = "lp_census")]
@@ -5774,7 +5776,11 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
                 let _rs_t = std::time::Instant::now();
                 let cands = crate::census_timed!(MplcpNbrNanos, expand_candidates(plcp, cur, center.as_ref(), &tab, depth, entry.as_ref(), cx.as_ref(), seen_arg(&seen), program, &mut ws));
                 #[cfg(feature = "radius_split")]
-                radius_split::add(0, cur.cheb_radius, _rs_t.elapsed().as_nanos() as u64);
+                {
+                    radius_split::add(0, cur.cheb_radius, _rs_t.elapsed().as_nanos() as u64);
+                    let fresh = cands.iter().filter(|c| !seen.contains_key(&c.aset)).count();
+                    radius_split::log_search(&cur.active_set, cur.cheb_radius, depth as usize, _rs_t.elapsed().as_nanos() as u64, cands.len(), fresh);
+                }
                 #[cfg(feature = "lp_census")]
                 {
                     let nb_ns = _tnb.elapsed().as_nanos() as f64;
@@ -5871,6 +5877,8 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
                     }
                 }
             }
+            #[cfg(feature = "radius_split")]
+            radius_split::log_build(&c.aset, built.is_ok() && _rs_over == 0, built.as_ref().ok().and_then(|x| x.0.cheb_radius), t_bc.elapsed().as_nanos() as u64);
             #[cfg(feature = "radius_split")]
             radius_split::add_build(was_undecided, built.is_ok(), _rs_over, t_bc.elapsed().as_nanos() as u64);
             #[cfg(feature = "radius_split")]
@@ -6856,6 +6864,57 @@ pub mod radius_split {
     pub fn add_walk(kind: usize, ns: u64) {
         WN[kind].fetch_add(1, Relaxed);
         WNS[kind].fetch_add(ns, Relaxed);
+        ACC.with(|a| {
+            let mut v = a.get();
+            v[kind] += 1;
+            v[3 + kind] += ns;
+            a.set(v);
+        });
+    }
+    // per-region log (serial path): one record per neighbour search and one per build attempt
+    thread_local! {
+        /// [rank-1 answered n, refused n, walk n, answered ns, refused ns, walk ns, members of answered rank-1 facets]
+        static ACC: std::cell::Cell<[u64; 7]> = const { std::cell::Cell::new([0; 7]) };
+        static SLOG: std::cell::RefCell<Vec<SearchRec>> = const { std::cell::RefCell::new(Vec::new()) };
+        static BLOG: std::cell::RefCell<Vec<BuildRec>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+    pub fn r1_members(n: usize) {
+        ACC.with(|a| {
+            let mut v = a.get();
+            v[6] += n as u64;
+            a.set(v);
+        });
+    }
+    #[derive(Clone, Debug)]
+    pub struct SearchRec {
+        pub aset: Vec<usize>,
+        pub radius: Option<f64>,
+        pub depth: usize,
+        pub ns: u64,
+        pub cands: usize,
+        pub fresh: usize,
+        pub acc: [u64; 7],
+    }
+    #[derive(Clone, Debug)]
+    pub struct BuildRec {
+        pub aset: Vec<usize>,
+        pub ok: bool,
+        pub radius: Option<f64>,
+        pub ns: u64,
+        pub code: u8,
+        pub retried: bool,
+        pub retry_ns: u64,
+    }
+    pub fn log_search(aset: &[usize], radius: Option<f64>, depth: usize, ns: u64, cands: usize, fresh: usize) {
+        let acc = ACC.with(|a| a.replace([0; 7]));
+        SLOG.with(|l| l.borrow_mut().push(SearchRec { aset: aset.to_vec(), radius, depth, ns, cands, fresh, acc }));
+    }
+    pub fn log_build(aset: &[usize], ok: bool, radius: Option<f64>, ns: u64) {
+        let (code, retried, _c, retry_ns) = LAST.with(|l| l.get());
+        BLOG.with(|l| l.borrow_mut().push(BuildRec { aset: aset.to_vec(), ok, radius, ns, code, retried, retry_ns }));
+    }
+    pub fn take_logs() -> (Vec<SearchRec>, Vec<BuildRec>) {
+        (SLOG.with(|l| std::mem::take(&mut *l.borrow_mut())), BLOG.with(|l| std::mem::take(&mut *l.borrow_mut())))
     }
     pub fn get_walk() -> ([u64; 3], [u64; 3]) {
         (std::array::from_fn(|i| WN[i].load(Relaxed)), std::array::from_fn(|i| WNS[i].load(Relaxed)))
