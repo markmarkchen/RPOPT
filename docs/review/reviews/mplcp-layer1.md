@@ -94,3 +94,22 @@ protects pivot verdicts. Say so in the change note and in `docs/tableau-numerics
 P4 (low). Rows differ at the 1e-6 rounding on 16 problems with equal sets (the KKT law); report the largest relative row difference.
 
 P5 (low). Parallel parity not checked: record as "not checked, deferred (serial focus)" in the change note.
+
+## Fix-round review (head 688141e), by the coordinator, 2026-11-16
+
+Verdict: merge. P1 resolved: the layer is a fallback for main's rank-1 refusals. Sets identical to main on all 157 problems and on the 38 row-scaled
+variants; the three named sets present; CI l1-7 169/0/4; masses4_N5 0.705, masses5_N4 0.807, masses3_N7 0.830, masses3_N6 0.929 (A/A 0.97 to 1.00);
+the clean problems back in the A/A band (0.981 to 1.006, median 1.000); row decisions 6,382 on masses4_N5 (was 1.16 M); reason-5 walks to 0.
+
+Read in the code (`rank1_case2` now wraps `rank1_inner(.., layer)`; main's pass first, the layer pass only on `Err(3)` or `Err(5)`):
+- The reason-3 retry needs `!gap` and a measure at or below the floor. With RHO_WIDE on (default) `gap` already covers every measure up to 1e-3, so the
+  retry cannot fire: under the defaults the layer is the reason-5 fallback (KKT facet law) only, as the counters show. The change note should say so
+  plainly; the reason-3 retry matters only with `MPLCP_RHO_WIDE=0`.
+- A refused first pass leaves no state behind (`seen` is read-only there, the thread-local buffers return on drop); the census reason counter is bumped
+  by both passes, so census reason counts include refusals that the fallback later settled. Census only; note it in the change note.
+
+Follow-ups (not blocking, layer 1b list):
+- P4: on masses4_N5, 10 of 1.5 M rows differ from main above 1e-6 (largest 4.2e-5 relative), masses5_N4 2.1e-6, others below 5e-8. Classify which side is
+  right by recomputing those rows from the KKT system of their active set with refinement.
+- pop_047: one region with the same set has a different row count than main (a near-redundant row kept or dropped); classify.
+- The per-decision cost of the O(1) path was not benchmarked; with 6,382 fallback decisions per large solve it no longer matters for this milestone.
