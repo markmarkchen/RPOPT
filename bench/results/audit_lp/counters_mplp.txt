@@ -1,0 +1,40 @@
+masses15inf_N1 base
+lpcert2 farkas_refused 30 rows_kept_undecided 13 walk_undecided [400, 0, 400, 148, 7, 0, 7, 118, 1209] filter_undecided 0
+masses15inf_N1 fin3
+lpcert2 farkas_refused 30 rows_kept_undecided 13 walk_undecided [400, 0, 400, 148, 7, 0, 7, 118, 1209] filter_undecided 0
+auditlp farkas (accepted, assumed_box, tight) (223, 0, 0) lex_a3 [115, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+masses15inf_N1 new3
+lpcert2 farkas_refused 31 rows_kept_undecided 14 walk_undecided [424, 0, 424, 306, 8, 0, 8, 1016, 1247] filter_undecided 0
+auditlp farkas (accepted, assumed_box, tight) (1930, 1708, 0) lex_a3 [885, 0, 0, 131, 262, 0, 0, 1247, 9, 164, 0, 0, 0, 31, 31, 0]
+masses10inf_N1 base
+lpcert2 farkas_refused 13 rows_kept_undecided 5 walk_undecided [75, 0, 75, 7, 1, 0, 1, 221, 1028] filter_undecided 0
+masses10inf_N1 fin3
+lpcert2 farkas_refused 13 rows_kept_undecided 5 walk_undecided [75, 0, 75, 7, 1, 0, 1, 221, 1028] filter_undecided 0
+auditlp farkas (accepted, assumed_box, tight) (183, 0, 0) lex_a3 [217, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+masses10inf_N1 new3
+lpcert2 farkas_refused 13 rows_kept_undecided 5 walk_undecided [70, 0, 70, 16, 1, 0, 1, 939, 1028] filter_undecided 0
+auditlp farkas (accepted, assumed_box, tight) (1777, 1612, 0) lex_a3 [832, 0, 0, 107, 217, 1, 0, 1028, 6, 5, 0, 0, 0, 26, 26, 0]
+masses5inf_N2 base
+lpcert2 farkas_refused 458 rows_kept_undecided 336 walk_undecided [293, 0, 293, 2, 1, 0, 1, 20931, 44504] filter_undecided 0
+masses5inf_N2 fin3
+lpcert2 farkas_refused 458 rows_kept_undecided 336 walk_undecided [293, 0, 293, 2, 1, 0, 1, 20931, 44504] filter_undecided 0
+auditlp farkas (accepted, assumed_box, tight) (94834, 120, 36) lex_a3 [18449, 0, 0, 2482, 0, 0, 0, 0, 0, 0, 0, 120, 0, 0, 0, 0]
+masses5inf_N2 new3
+lpcert2 farkas_refused 462 rows_kept_undecided 336 walk_undecided [299, 0, 299, 18, 1, 0, 1, 52499, 44483] filter_undecided 0
+auditlp farkas (accepted, assumed_box, tight) (181761, 87228, 54) lex_a3 [44526, 0, 0, 7973, 16309, 253, 0, 44483, 479, 17, 0, 121, 0, 978, 968, 2]
+masses7one_N1 base
+lpcert2 farkas_refused 38 rows_kept_undecided 73 walk_undecided [825, 0, 825, 0, 29, 0, 29, 157818, 1564] filter_undecided 0
+masses7one_N1 fin3
+lpcert2 farkas_refused 38 rows_kept_undecided 73 walk_undecided [825, 0, 825, 0, 29, 0, 29, 157818, 1564] filter_undecided 0
+auditlp farkas (accepted, assumed_box, tight) (1195577, 4, 2) lex_a3 [148620, 0, 0, 9198, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0]
+masses7one_N1 new3
+lpcert2 farkas_refused 64 rows_kept_undecided 72 walk_undecided [824, 0, 824, 0, 29, 0, 29, 158839, 1567] filter_undecided 0
+auditlp farkas (accepted, assumed_box, tight) (1494272, 298398, 2) lex_a3 [149415, 0, 0, 9424, 18933, 71, 0, 1567, 77, 0, 0, 4, 0, 212, 201, 0]
+masses6one_N1 base
+lpcert2 farkas_refused 3 rows_kept_undecided 6 walk_undecided [32, 0, 32, 0, 1, 0, 1, 39797, 14] filter_undecided 0
+masses6one_N1 fin3
+lpcert2 farkas_refused 3 rows_kept_undecided 6 walk_undecided [32, 0, 32, 0, 1, 0, 1, 39797, 14] filter_undecided 0
+auditlp farkas (accepted, assumed_box, tight) (263347, 1, 0) lex_a3 [37763, 0, 0, 2034, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]
+masses6one_N1 new3
+lpcert2 farkas_refused 3 rows_kept_undecided 6 walk_undecided [32, 0, 32, 0, 1, 0, 1, 39788, 14] filter_undecided 0
+auditlp farkas (accepted, assumed_box, tight) (338810, 75530, 0) lex_a3 [37770, 0, 0, 2018, 4059, 18, 0, 14, 2, 0, 0, 1, 0, 5, 6, 0]

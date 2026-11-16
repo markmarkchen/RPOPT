@@ -298,25 +298,10 @@ fn certificate_revised<const N: usize>(a: &Mat, b: &[f64], u: &[f64; N], basis: 
             cnt += 1;
         }
     }
-    let ysum: f64 = val[..cnt].iter().map(|v| v.abs()).sum::<f64>().max(1e-300);
-    let mut amax: f64 = 0.0;
-    let mut by = 0.0;
-    for q in 0..cnt {
-        if val[q] < -1e-9 * ysum {
-            return Verdict::Undecided;
-        }
-        let row = &a.data[idx[q] * N..(idx[q] + 1) * N];
-        amax = row.iter().fold(amax, |s, v| s.max(v.abs()));
-        by += b[idx[q]] * val[q];
+    // the one acceptance of the LP layer (audit-lp A1: this copy still took the old tolerances, without the rigorous bound of lp-cert2)
+    if super::lp_core::farkas_accept(N, a.rows, &idx[..cnt], &val[..cnt], &|_| false, &|i| &a.data[i * N..(i + 1) * N], &|i| b[i], "small") {
+        Verdict::Infeasible
+    } else {
+        Verdict::Undecided
     }
-    for k in 0..N {
-        let mut s = 0.0;
-        for q in 0..cnt {
-            s += a.data[idx[q] * N + k] * val[q];
-        }
-        if s.abs() > 1e-9 * ysum * amax.max(1e-300) {
-            return Verdict::Undecided;
-        }
-    }
-    if by < -1e-12 * ysum { Verdict::Infeasible } else { Verdict::Undecided }
 }

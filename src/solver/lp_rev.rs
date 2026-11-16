@@ -509,7 +509,7 @@ fn certificate<const N: usize>(st: &St<N>, rows: &[f64], bs: &[f64], flags: &[u8
         val[cnt] = o * v;
         cnt += 1;
     }
-    super::farkas_accept(N, &idx[..cnt], &val[..cnt], &|i| flags[i] & F_EQ != 0, &|i| &rows[i * N..(i + 1) * N], &|i| bs[i], "rev")
+    super::farkas_accept(N, bs.len(), &idx[..cnt], &val[..cnt], &|i| flags[i] & F_EQ != 0, &|i| &rows[i * N..(i + 1) * N], &|i| bs[i], "rev")
 }
 
 #[inline(never)]

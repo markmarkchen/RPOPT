@@ -57,6 +57,10 @@ fn main() {
     if let Some(m) = std::env::var("RPOPT_LEXRETRY").ok().and_then(|v| v.parse::<u8>().ok()) {
         rpopt::algorithms::mplp_lex::set_ball_retry(m);
     }
+    // task audit-lp: RPOPT_LEXA3=<mask> A3 switches of mplp_lex (default 8, 0 = ed5a1e9 behaviour, see `mplp_lex::A3`)
+    if let Some(m) = std::env::var("RPOPT_LEXA3").ok().and_then(|v| v.parse::<u8>().ok()) {
+        rpopt::algorithms::mplp_lex::set_a3(m);
+    }
     if std::env::var("RPOPT_REVDUAL").map_or(false, |v| v == "0") {
         rpopt::solver::lp::set_rev_dual_check(false);
     }
@@ -313,6 +317,7 @@ fn main() {
         std::fs::write(p, l.join("\n") + "\n").unwrap();
     }
     println!("lpcert2 farkas_refused {} rows_kept_undecided {} rev_dual (checked, refused) {:?} walk_undecided {:?} filter_undecided {}", rpopt::solver::lp::FARKAS_REFUSED.load(std::sync::atomic::Ordering::Relaxed), rpopt::solver::lp::kept_rows_undecided(), rpopt::solver::lp::rev_dual_counts(), rpopt::algorithms::mplp_lex::walk_undecided(), rpopt::mpqp_utils::FILTER_UNDECIDED.load(std::sync::atomic::Ordering::Relaxed));
+    println!("auditlp farkas (accepted, assumed_box, tight) {:?} lex_a3 {:?}", (rpopt::solver::lp::FARKAS_ACCEPTED.load(std::sync::atomic::Ordering::Relaxed), rpopt::solver::lp::FARKAS_ASSUMED.load(std::sync::atomic::Ordering::Relaxed), rpopt::solver::lp::FARKAS_TIGHT.load(std::sync::atomic::Ordering::Relaxed)), rpopt::algorithms::mplp_lex::lex_fail_counts());
     // the law retry and the undecided sets of mplcp (stacked builder fix)
     {
         let (fired, rescued) = rpopt::algorithms::mplcp::law_retries();
