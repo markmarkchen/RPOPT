@@ -16,8 +16,8 @@ Result, stated plainly:
 | file | item | what |
 |---|---|---|
 | `mplcp.rs` | `build_cand`, `Err` arm, `Singular` | `undecided = tableau_law && retry_class == 2 && GUARD_SINGULAR_RELEASE && !active_rows_dependent(plcp, &c.aset)`; counter `GUARD_SINGULAR_RELEASED` |
-| | `active_rows_dependent` | for each active row a, `refined_dependency(plcp, others, a)` with rho at most `RHO_ZERO`: dependence to a relative residual of about 3e-10 (not exact), which covers duplicate and parallel active rows. `false` when the residual cannot be formed (equality rows, singular Gram matrix of the others): nothing is certified |
-| | `set_guard_singular_release`, `guard_singular_released` | switch and counter |
+| | `active_rows_dependent` | rows mapped through `plcp.pos` (an equality row certifies nothing); one pivoted Cholesky of the equilibrated active Gram matrix; if the smallest remaining pivot is below 1e-8, one `refined_dependency(plcp, independent rows, that row)` (a leave-one-out pass follows if it fails; needed on pop_047, where the greedy test alone certified 13 of 15 and left 1 set undecided); certified when rho at most `RHO_ZERO`: dependence to a relative residual of about 3e-10 (not exact), which covers duplicate and parallel active rows. `false` when the residual cannot be formed (equality rows, singular Gram matrix of the others): nothing is certified |
+| | `set_guard_singular_release`, `guard_singular_released`, `guard_dependence_counts` | switch, release counter, (test calls, certified-final) |
 | `examples/region_hash.rs`, `walk_scale.rs` | `RPOPT_GUARD_SINGULAR_RELEASE=0`, counter line; `walk_scale`: `RPOPT_SOL_OUT=<path>` saves the solution (for `extra_regions_sol`) | |
 
 No change to `mplcp_build.rs`, `pdaqp.rs`, `Cargo.toml`.
@@ -46,8 +46,19 @@ Final tree `reject-early-2` against `c71865f`, binaries built from `git archive`
 - `left` (undecided at the end): equal on 155 of 157; pop_007, pop_047, pop_032 are 0 as on `c71865f`. Differs on masses4_N5 (213 to 228) and masses5_N4 (558 to 560): the rows there are not certified dependent, so the sets are released; no region gained.
 - Walk-scale gate, 50 variants: none lost; gained masses3_N6 row 0.4 x1e-6 (+2) and masses5_N3 theta x1e3 (+1), both due to the release rule (off: equal to `c71865f`). Neither is QP-confirmed (section 4 of the results file). On the layer-1 tree the unrefined rule recovered masses3_N6 row 0.1 x1e6 [1,4,8,33,50]; that tree is not main.
 - Suite `ci_build.sh rejectfix2 full`: 158 passed, 0 failed, 3 ignored.
-- Paired serial timing: see the results file; median of the four timed problems 1.001, A/A 1.000.
+- Paired serial timing (final tree): pop_005 1.006, masses5_N3 1.003, masses4_N5 0.999, pop_007 1.010; median 1.005, A/A 1.001 (results file). Sets and `left` as above, re-checked on the final tree.
 
 ## 6. Hand-off
 
 State: committed on `reject-early-2`, not merged. To restore the older behaviour set `GUARD_SINGULAR_RELEASE` false (`RPOPT_GUARD_SINGULAR_RELEASE=0`). Remote files: `~/rpopt/rejectfix/` (outputs `out_base`, `out_new`, `ws_*`, `out_time`, `attr`); the cargo target `/scratch/negishi/hsuhsing/rejectfix` is deleted.
+
+## 7. Round 2 (review of 092b1b7)
+
+| finding | resolution |
+|---|---|
+| F1 pop_005 at 1.026 | the test makes 0 calls on pop_005; the earlier figure was layout and noise (final tree 1.006). The |A| leave-one-out calls are replaced by one pivoted Cholesky and one `refined_dependency`; counters `guard_dependence_counts` (printed by `region_hash` and `walk_scale`) |
+| F2 wording | "dependence to a relative residual of about 3e-10, not exact" in the code comment, section 3 and MAP |
+| F3 two independent dependencies | handled: the independent rows are the first pivots. A leave-one-out fallback remains for a small pivot without a certificate (pop_047) |
+| F4 indices | mapped through `plcp.pos` |
+| F5 docs | numbers aligned (1.005 / 1.001 everywhere), MAP I9 sentence after condition (2), equality-row clause in README and the switch row, impersonal wording, layer-1 motivation stated |
+| slivers | recorded under task #89 in the results file |
