@@ -28,6 +28,8 @@ fn main() {
         let name = std::path::Path::new(f).file_stem().unwrap().to_string_lossy().to_string();
         // print the timing first: the coverage check below can take longer than the solve
         println!("{name} {} {nt} {} {ms:.3} solved", a[1], sol.critical_regions.len());
+        // task lp-cert2: refusals of the certified LP paths during the solve
+        println!("{name} lpcert2 farkas_refused {} rows_kept_undecided {} rev_dual (checked, refused) {:?} walk_undecided {:?}", rpopt::solver::lp::FARKAS_REFUSED.load(std::sync::atomic::Ordering::Relaxed), rpopt::solver::lp::kept_rows_undecided(), rpopt::solver::lp::rev_dual_counts(), rpopt::algorithms::mplp_lex::walk_undecided());
         if alg == MpqpAlgorithm::Mplcp {
             let (rec, rel, built, left) = rpopt::algorithms::mplcp::undecided_sets();
             println!("{name} mplcp_stats undecided_recorded {rec} released {rel} built_after_release {built} undecided_left {left} resolve_fallbacks {}", rpopt::algorithms::mplcp::resolve_fallbacks());

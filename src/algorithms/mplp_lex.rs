@@ -45,8 +45,9 @@ use crate::linalg::Mat as LMat;
 use crate::solver::lp::{last_status, LpStatus};
 use std::sync::atomic::{AtomicUsize, Ordering as AOrd};
 
-/// Counters of the walk (process-wide, task lp-cert2): [facet balls with an undecided LP, of them recovered by the reversed-row retry, still undecided
-/// after it, builds that returned None while an LP of the build was undecided, centre balls undecided, centre recovered].
+/// Counters of the walk (process-wide, task lp-cert2): [0 facet balls with an undecided LP, 1 of them recovered by the reversed-row retry, 2 still
+/// undecided after it, 3 builds that returned None while an LP of the build was undecided, 4 centre balls undecided, 5 centre recovered, 6 centre
+/// still undecided].
 pub static WALK_UND: [AtomicUsize; 7] = [AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0)];
 
 pub fn walk_undecided() -> [usize; 7] {

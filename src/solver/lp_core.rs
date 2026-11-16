@@ -132,6 +132,9 @@ pub fn farkas_mode() -> u8 {
 /// Half-width of the box about the shift point used when no caller supplied one (a feasible z beyond it is outside the assumption of the bound).
 pub const FARKAS_R_DEFAULT: f64 = 1e4;
 
+/// Relative margin of the rigorous Farkas bound: the primal tolerance of the optimal exits.
+pub const FARKAS_MARGIN: f64 = 1e-9;
+
 thread_local! {
     static FARKAS_R: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
 }
@@ -226,8 +229,10 @@ pub(crate) fn farkas_accept<'a>(
         ycs += y.abs();
         byc += b(i) * y;
         absb += (b(i) * y).abs();
-        // allowance for the rounding of b - A x0 in the shifted right-hand side
-        allow += y.abs() * 1e-13 * (1.0 + b(i).abs());
+        // margin: the primal exits accept a point whose rows are violated by up to 1e-9 (1 + |b|), so a ray is trusted only when its bound clears that
+        // band (masses5_N3 rows 14 and 21 had a margin of 1.6e-10 ysum: infeasible in exact terms, feasible to the primal tolerance); it also covers
+        // the rounding of b - A x0 in the shifted right-hand side
+        allow += y.abs() * FARKAS_MARGIN * (1.0 + b(i).abs());
     }
     let mut lhs = byc;
     let mut abs_terms = absb;
