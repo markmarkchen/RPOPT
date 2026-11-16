@@ -393,11 +393,13 @@ pub(super) struct ChainGuard {
     /// the number of regions the chain had built when the guard switched it off
     off_at: AtomicU64,
     no_outer: AtomicU64,
+    /// per-solve memo of sets whose cold LP was undecided, and log of rescued sets (see `super::SolveMemo`)
+    pub(super) memo: super::SolveMemo,
 }
 
 impl ChainGuard {
     pub(super) fn new() -> ChainGuard {
-        ChainGuard { on: CHAIN.load(AO::Relaxed), count_init: GUARD_INIT.load(AO::Relaxed), reg: AtomicU64::new(0), fb: AtomicU64::new(0), eng: AtomicU64::new(0), init: AtomicU64::new(0), reb: AtomicU64::new(0), off: AtomicBool::new(false), off_at: AtomicU64::new(0), no_outer: AtomicU64::new(0) }
+        ChainGuard { on: CHAIN.load(AO::Relaxed), count_init: GUARD_INIT.load(AO::Relaxed), reg: AtomicU64::new(0), fb: AtomicU64::new(0), eng: AtomicU64::new(0), init: AtomicU64::new(0), reb: AtomicU64::new(0), off: AtomicBool::new(false), off_at: AtomicU64::new(0), no_outer: AtomicU64::new(0), memo: Default::default() }
     }
 
     fn chain_on(&self) -> bool {

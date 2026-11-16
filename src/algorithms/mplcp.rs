@@ -3739,19 +3739,17 @@ fn seen_claim(seen: &mut Seen, undecided: &mut Undecided, aset: &[usize]) -> boo
 }
 
 /// Records how the build of a claimed set ended: built, refused for good, or undecided (the claim is dropped and the set may be built again).
-fn undecided_done(seen: &mut Seen, undecided: &mut Undecided, aset: &[usize], built: bool, undecided_now: bool) {
-    memo_flush();
+fn undecided_done(seen: &mut Seen, undecided: &mut Undecided, memo: &SolveMemo, aset: &[usize], built: bool, undecided_now: bool) {
+    memo.flush();
     // RELEASE_SKIP: a set whose retry ended undecided at the cold LP under the KKT law is not released for a later arrival (the cold LP does not depend on the arrival)
-    let undecided_now = undecided_now && !(RELEASE_SKIP.load(std::sync::atomic::Ordering::Relaxed) && memo_has(aset));
+    let undecided_now = undecided_now && !(RELEASE_SKIP.load(std::sync::atomic::Ordering::Relaxed) && memo.has(aset));
     if built {
         if undecided.remove(aset).is_some() {
             UNDECIDED_BUILT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             // class 9 in the rescue log: a set built after the release of an earlier undecided arrival
-            if let Ok(mut l) = RESCUE_LOG.lock() {
-                let mut v = aset.to_vec();
-                v.sort_unstable();
-                l.push((9, v));
-            }
+            let mut v = aset.to_vec();
+            v.sort_unstable();
+            memo.log_rescue(9, v);
         }
     } else if undecided_now {
         let t = undecided.entry(aset.to_vec()).or_insert(0);
@@ -3999,6 +3997,7 @@ pub fn resolve_fallbacks() -> usize {
 static CLASS_RETRIES: [std::sync::atomic::AtomicUsize; 7] = [const { std::sync::atomic::AtomicUsize::new(0) }; 7];
 static CLASS_RESCUES: [std::sync::atomic::AtomicUsize; 7] = [const { std::sync::atomic::AtomicUsize::new(0) }; 7];
 static CLASS_NS: [std::sync::atomic::AtomicU64; 7] = [const { std::sync::atomic::AtomicU64::new(0) }; 7];
+/// Rescued sets of the last finished solve (copied from the solve's `SolveMemo` when it ends).
 static RESCUE_LOG: std::sync::Mutex<Vec<(usize, Vec<usize>)>> = std::sync::Mutex::new(Vec::new());
 static CLASS_OUTCOME: [[std::sync::atomic::AtomicUsize; 5]; 7] = [const { [const { std::sync::atomic::AtomicUsize::new(0) }; 5] }; 7];
 static CLASS_OUTCOME_NS: [[std::sync::atomic::AtomicU64; 5]; 7] = [const { [const { std::sync::atomic::AtomicU64::new(0) }; 5] }; 7];
@@ -4012,7 +4011,6 @@ pub fn retry_outcomes() -> Vec<(&'static str, Vec<(usize, u64)>)> {
 
 /// Per-set memo: the active sets whose build under the active-set law ended with the cold Chebyshev LP undecided. The LP depends only on the set, so on a later
 /// arrival of the same set the retry cannot give another answer (`MEMO_ON`: skip it; always counts the repeats).
-static MEMO: std::sync::Mutex<Option<std::collections::HashSet<Vec<usize>>>> = std::sync::Mutex::new(None);
 static MEMO_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 static MEMO_RECORDED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static MEMO_REPEATS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -4022,49 +4020,73 @@ pub fn set_memo(on: bool) {
     MEMO_ON.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// (sets recorded, retries of an already recorded set that ended with the cold LP undecided again, retries skipped by the memo)
+/// (of the last solve: sets recorded, retries of an already recorded set that ended with the cold LP undecided again, retries skipped by the memo)
 pub fn memo_counts() -> (usize, usize, usize) {
     (MEMO_RECORDED.load(std::sync::atomic::Ordering::Relaxed), MEMO_REPEATS.load(std::sync::atomic::Ordering::Relaxed), MEMO_SKIPPED.load(std::sync::atomic::Ordering::Relaxed))
 }
 
-fn memo_skip(aset: &[usize]) -> bool {
+fn memo_skip(memo: &SolveMemo, aset: &[usize]) -> bool {
     if !MEMO_ON.load(std::sync::atomic::Ordering::Relaxed) {
         return false;
     }
-    let mut s = aset.to_vec();
-    s.sort_unstable();
-    let hit = MEMO.lock().map(|m| m.as_ref().map_or(false, |h| h.contains(&s))).unwrap_or(false);
+    let hit = memo.has(aset);
     if hit {
         MEMO_SKIPPED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }
     hit
 }
 
-/// Sets recorded since the last flush. The memo that `memo_skip` reads only changes at `memo_flush` (called by `undecided_done`, which runs after the builds of a
-/// batch, serially), so the retries skipped in one batch do not depend on the order in which parallel builds finished; it is cleared at the start of every solve.
-static MEMO_PENDING: std::sync::Mutex<Vec<Vec<usize>>> = std::sync::Mutex::new(Vec::new());
-
-fn memo_record(aset: &[usize]) {
-    let mut s = aset.to_vec();
-    s.sort_unstable();
-    if let Ok(mut p) = MEMO_PENDING.lock() {
-        p.push(s);
-    }
+/// State of one solve that the builder reads and writes: the memo and the log of rescued sets. It lives in the solve's `ChainGuard`, so two solves in one
+/// process never share it. `set` only changes at `flush` (called by `undecided_done`, which runs after the builds of a batch, serially), so the retries skipped
+/// in one batch do not depend on the order in which parallel builds finished; `pending` holds the sets recorded since the last flush.
+#[derive(Default)]
+pub(super) struct SolveMemo {
+    set: std::sync::Mutex<std::collections::HashSet<Vec<usize>>>,
+    pending: std::sync::Mutex<Vec<Vec<usize>>>,
+    rescued: std::sync::Mutex<Vec<(usize, Vec<usize>)>>,
 }
 
-fn memo_flush() {
-    let Ok(mut p) = MEMO_PENDING.lock() else { return };
-    if p.is_empty() {
-        return;
+impl SolveMemo {
+    fn has(&self, aset: &[usize]) -> bool {
+        let mut s = aset.to_vec();
+        s.sort_unstable();
+        self.set.lock().map(|m| m.contains(&s)).unwrap_or(false)
     }
-    if let Ok(mut m) = MEMO.lock() {
-        let h = m.get_or_insert_with(Default::default);
-        for s in p.drain(..) {
-            if !h.insert(s) {
-                MEMO_REPEATS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            } else {
-                MEMO_RECORDED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+
+    fn record(&self, aset: &[usize]) {
+        let mut s = aset.to_vec();
+        s.sort_unstable();
+        if let Ok(mut p) = self.pending.lock() {
+            p.push(s);
+        }
+    }
+
+    fn flush(&self) {
+        let Ok(mut p) = self.pending.lock() else { return };
+        if p.is_empty() {
+            return;
+        }
+        if let Ok(mut m) = self.set.lock() {
+            for s in p.drain(..) {
+                if !m.insert(s) {
+                    MEMO_REPEATS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                } else {
+                    MEMO_RECORDED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
             }
+        }
+    }
+
+    fn log_rescue(&self, class: usize, set: Vec<usize>) {
+        if let Ok(mut l) = self.rescued.lock() {
+            l.push((class, set));
+        }
+    }
+
+    /// Makes this solve's rescue log the one `rescue_log()` reports (replacing the earlier solve's).
+    fn publish(&self) {
+        if let (Ok(src), Ok(mut dst)) = (self.rescued.lock(), RESCUE_LOG.lock()) {
+            *dst = src.clone();
         }
     }
 }
@@ -4098,21 +4120,6 @@ static RELEASE_SKIP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBo
 
 pub fn set_release_skip(on: bool) {
     RELEASE_SKIP.store(on, std::sync::atomic::Ordering::Relaxed);
-}
-
-fn memo_has(aset: &[usize]) -> bool {
-    let mut s = aset.to_vec();
-    s.sort_unstable();
-    MEMO.lock().map(|m| m.as_ref().map_or(false, |h| h.contains(&s))).unwrap_or(false)
-}
-
-fn memo_clear() {
-    if let Ok(mut p) = MEMO_PENDING.lock() {
-        p.clear();
-    }
-    if let Ok(mut m) = MEMO.lock() {
-        *m = None;
-    }
 }
 
 /// Which retry classes are retried (bit i = class i; default all).
@@ -5127,7 +5134,7 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
         let built: Result<CheckedBuild, build::Refusal> = match first {
             Ok(b) => Ok(b),
             // a retry the memo skips ends as the earlier retry of this set did (undecided at the cold LP), so the release logic sees the same outcome as with the retry
-            Err(r1) if tableau_law && retry_on && matches!(r1, build::Refusal::Thin | build::Refusal::Undecided) && RETRY_MASK.load(std::sync::atomic::Ordering::Relaxed) >> retry_class & 1 == 1 && memo_skip(&c.aset) => Err(build::Refusal::Undecided),
+            Err(r1) if tableau_law && retry_on && matches!(r1, build::Refusal::Thin | build::Refusal::Undecided) && RETRY_MASK.load(std::sync::atomic::Ordering::Relaxed) >> retry_class & 1 == 1 && memo_skip(&guard.memo, &c.aset) => Err(build::Refusal::Undecided),
             Err(r1) if tableau_law && retry_on && matches!(r1, build::Refusal::Thin | build::Refusal::Undecided) && RETRY_MASK.load(std::sync::atomic::Ordering::Relaxed) >> retry_class & 1 == 1 => {
                 LAW_RETRIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 CLASS_RETRIES[retry_class].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -5137,7 +5144,7 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
                 let second = build_checked(program, c, None, want_verts, parent_box, guard);
                 let cold_und = build::take_cold_undecided();
                 if cold_und && matches!(second, Err(build::Refusal::Undecided)) {
-                    memo_record(&c.aset);
+                    guard.memo.record(&c.aset);
                 }
                 let second = margin_check(program, second, retry_class);
                 {
@@ -5165,11 +5172,9 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
                 CLASS_NS[retry_class].fetch_add(t_retry.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
                 if second.is_ok() {
                     CLASS_RESCUES[retry_class].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    if let Ok(mut l) = RESCUE_LOG.lock() {
-                        let mut s = c.aset.clone();
-                        s.sort_unstable();
-                        l.push((retry_class, s));
-                    }
+                    let mut s = c.aset.clone();
+                    s.sort_unstable();
+                    guard.memo.log_rescue(retry_class, s);
                     if cold_radius > 0.0 {
                         // positive floats order as their bits
                         RESCUED_MIN_RADIUS.fetch_min(cold_radius.to_bits(), std::sync::atomic::Ordering::Relaxed);
@@ -5336,7 +5341,6 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
     #[cfg(feature = "lp_census")]
     let _tloop = crate::census_diag::t0();
     DQ_EPOCH.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    memo_clear();
     let guard = build::ChainGuard::new();
     let live_parents = std::sync::atomic::AtomicUsize::new(0);
     let mut seen: Seen = new_seen(plcp);
@@ -5344,6 +5348,9 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
     UNDECIDED_RECORDED.store(0, std::sync::atomic::Ordering::Relaxed);
     UNDECIDED_RELEASED.store(0, std::sync::atomic::Ordering::Relaxed);
     UNDECIDED_BUILT.store(0, std::sync::atomic::Ordering::Relaxed);
+    for c in [&MEMO_RECORDED, &MEMO_REPEATS, &MEMO_SKIPPED] {
+        c.store(0, std::sync::atomic::Ordering::Relaxed);
+    }
     seen.insert(&initial.active_set, Slot::Built(0));
     let mut regions = vec![initial];
     let cmode = CERT.load(std::sync::atomic::Ordering::Relaxed);
@@ -5470,7 +5477,7 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
                     }
                 }
             }
-            undecided_done(&mut seen, &mut undecided, &c.aset, built.is_ok(), matches!(built, Err(true)));
+            undecided_done(&mut seen, &mut undecided, &guard.memo, &c.aset, built.is_ok(), matches!(built, Err(true)));
             #[cfg(feature = "mplcp_trace")]
             if let Some(why) = &trace_why {
                 let notes = trace::note_take();
@@ -5546,6 +5553,7 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
     // hashbrown: one control byte per bucket and (key header + slot) per bucket, at the load factor 7/8
     SEEN_BYTES.store(seen.bytes(), std::sync::atomic::Ordering::Relaxed);
     guard.publish();
+    guard.memo.publish();
     regions
 }
 
@@ -5570,7 +5578,6 @@ fn pivot_solve_par(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalR
     }
     let Some((initial, init_center)) = initial_region(program, seed) else { return vec![] };
     DQ_EPOCH.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    memo_clear();
     let guard = build::ChainGuard::new();
     let live_parents = std::sync::atomic::AtomicUsize::new(0);
     let mut seen: Seen = new_seen(plcp);
@@ -5578,6 +5585,9 @@ fn pivot_solve_par(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalR
     UNDECIDED_RECORDED.store(0, std::sync::atomic::Ordering::Relaxed);
     UNDECIDED_RELEASED.store(0, std::sync::atomic::Ordering::Relaxed);
     UNDECIDED_BUILT.store(0, std::sync::atomic::Ordering::Relaxed);
+    for c in [&MEMO_RECORDED, &MEMO_REPEATS, &MEMO_SKIPPED] {
+        c.store(0, std::sync::atomic::Ordering::Relaxed);
+    }
     seen.insert(&initial.active_set, Slot::Built(0));
     let mut regions = vec![initial];
     let cmode = CERT.load(std::sync::atomic::Ordering::Relaxed);
@@ -5658,7 +5668,7 @@ fn pivot_solve_par(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalR
                     }
                 }
             }
-            undecided_done(&mut seen, &mut undecided, &job.2.aset, r.is_ok(), matches!(r, Err(true)));
+            undecided_done(&mut seen, &mut undecided, &guard.memo, &job.2.aset, r.is_ok(), matches!(r, Err(true)));
         }
         if !go_par && nj > 0 {
             let per = t0.elapsed().as_nanos() as f64 / nj as f64;
@@ -5676,6 +5686,7 @@ fn pivot_solve_par(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalR
     }
     UNDECIDED_LEFT.store(undecided.len(), std::sync::atomic::Ordering::Relaxed);
     guard.publish();
+    guard.memo.publish();
     regions
 }
 
