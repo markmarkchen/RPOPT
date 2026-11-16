@@ -21,6 +21,12 @@ Branch `mplcp-layer1` in its own worktree, base main 9bc883d. Not merged, not pu
 6. Optional `Tab` fields for growth and smallest pivot (see the change note, section 4).
 7. Gate as in the change note.
 
+## Phase A results (commit 22357df, Negishi job 45981482, log `~/rpopt/layer1/logs/l1_build_45981482.out`)
+
+- Unit tests: 6 passed, 0 failed (error estimate, threshold, dependency zero and nonzero, audit, entry_sign with NaN, Inf and subnormal).
+- Cost of the error estimate on generated mpQPs (release, one core): n 42, |A| 6: full 4.3 us, sampled(4) 1.9 us, one pivot 0.9 us; n 71, |A| 8: full 7.4 us,
+  sampled(4) 3.0 us, pivot 2.3 us. At these small n the 16 Schur rows dominate (full is about 3 pivots); the ratio falls with n. Measure on masses in phase B.
+
 ## Not done
 
 Wiring, gate, timings, README entry, MAP update (phase B).
