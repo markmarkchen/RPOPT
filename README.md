@@ -190,15 +190,20 @@ function. Every exact method returns the same set of critical regions as PPOPT o
   2 and 3 parameters and on 23 of 26 at 4 and 5 (geometric mean 0.27x to 0.54x the time of the best other solver per
   parameter count, `bench/results/mplcp_goal_status_3.md`; 0.49x to 0.79x and 19 of 26 in the second measurement), and the reference for degenerate mpQPs. `mplcp_parallel`
   scales to 4.7x on 8 threads on the larger problems and falls back to serial on small ones.
-- **Strictly convex mpQP with 6 or more parameters:** `parametric_daqp` or `graph`. There `mplcp` is fastest on 20 of
+- **Strictly convex mpQP with 6 to 16 parameters:** `parametric_daqp` or `graph`. There `mplcp` is fastest on 20 of
   67 problems and takes 0.84x to 1.30x the best solver's time (geometric mean per parameter count: 0.92x at 6 parameters, 1.11x at 7,
   1.17x at 8, 1.30x at 10; 1.19x to 1.49x in the second measurement and 1.3x to 1.9x in the first); the gap is largest on `masses5_N3`
   (2.8x `parametric_daqp`, 1.5x the best solver with complete partitions) and `masses4_N4` (2.2x and 1.4x), where `parametric_daqp` misses
   23% to 31% of the genuine thin regions. `combinatorial` is worth trying when the constraints are few.
+- **Strictly convex mpQP with 20 or 30 parameters:** `mplcp` (`bench/results/highdim_20_30.md`). It is the fastest complete
+  solver on all 6 problems measured, at 0.32x to 0.63x the time of the best other solver that covers the parameter set, and
+  0.32x to 0.92x of the best solver of any kind (`parametric_daqp` returns 21% and 19% fewer regions on the two masses problems
+  and is not counted as complete there).
 - **mpLP:** `mplp_lex`. It is the fastest on all 30 mpLPs at 2 to 4 parameters (the `graph` runs that looked faster on dione_N6, N8 and
   N10 return 0 regions) and on all 21 mpLPs at 5 to 16 parameters where another valid solver finished (randlp_t10_x6_m50_s0: 0.97x of
   `combinatorial_graph`, paired; it is the only solver that finishes on masses5inf_N2, masses7one_N1 and masses8one_N1; `bench/results/mplp_lex_14_16_params.md`), where it beats `graph` by 3x to 30x; it gives a
-  unique gap-free partition even when the problem is primal and dual degenerate. Small H = 0 problems are solved
+  unique gap-free partition even when the problem is primal and dual degenerate. At 20 and 30 parameters it is the fastest on the random mpLP with 20 parameters (0.84x of the best other solver), ties on the one with 30 (1.01x), and takes 1.4x and 1.2x
+  the time of `combinatorial` on the oscillating-masses mpLPs (`bench/results/highdim_20_30.md`). Small H = 0 problems are solved
   by enumeration instead of a walk (see the table row).
 - **General fallback:** `geometric`, which handles every program class and is robust on degenerate problems.
 - **`combinatorial`:** only for small problems, or when an exhaustive active-set enumeration is the point.
