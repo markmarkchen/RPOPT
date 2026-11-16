@@ -1772,7 +1772,10 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     // Hypotheses of the rank-1 lemma (Lean DependentFacet): row c of the tableau is w_c = rho_c + sum_j mu_j w_j with
     // no z column, and column kk is -mu_j on the active rows and 0 elsewhere (checked above for the slack rows).
     // Row c: zero on every nonbasic z column, and mu_j on the nonbasic w_j column of every active row j.
-    // (layer 1: a pivot decided zero from the rows does not need the check, review S2 of mplcp-r3-v3)
+    // (layer 1, review S2 of mplcp-r3-v3: the check is kept. Dropping it, or relaxing it for every call decided from the rows, loses [1,3,4,33,38,83] on masses3_N6
+    // row 0.4 x1e6 and [1,4,8,33,50] on row 0.1 x1e6: the rank-1 candidate of a facet whose row c has z entries of 1e-8 to 1e-5 is built with a worse centre
+    // and fails where the walk's succeeds. The 1e-5 bound stays for the calls main also decided from the rows, those with measure above MEASURE_ZERO.)
+    let zrelax = match &l1_dep { Some(d) => d.measure > MEASURE_ZERO, None => forced };
     for (col, &cv) in tab.col_var.iter().enumerate().take(n) {
         if (l1_dep.is_none() || decide::part(3)) && cv >= n && cv < 2 * n {
             // after a structural zero was decided from the original rows the entries of row c on the z columns are rounding of the tableau (up to
@@ -1781,7 +1784,7 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             if forced && tab.t[c * n + col].abs() > 1e-8 {
                 crate::census::bump_slot(crate::census::PG_BASE + 80, 1);
             }
-            if tab.t[c * n + col].abs() > if forced && ZCOL_RELAX.load(std::sync::atomic::Ordering::Relaxed) { 1e-5 } else { 1e-8 } {
+            if tab.t[c * n + col].abs() > if zrelax && ZCOL_RELAX.load(std::sync::atomic::Ordering::Relaxed) { 1e-5 } else { 1e-8 } {
                 #[cfg(feature = "lp_census")]
                 if forced {
                     crate::census::bump_slot(crate::census::PG_BASE + 88, 1);
