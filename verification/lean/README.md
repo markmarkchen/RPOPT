@@ -9,12 +9,12 @@ Lean 4 and Mathlib proofs of the mathematics behind two RPOPT solvers:
 
 The proofs are at the model level, in exact real arithmetic. They justify the steps the Rust code
 takes, not its floating point execution. Every result listed as proved has no `sorry`, and
-`Audit.lean` prints the axioms of all 163 main theorems: each uses at most `propext`,
-`Classical.choice` and `Quot.sound` (five use none, two only `propext` and `Quot.sound`). Modelling
-assumptions are explicit hypotheses,
-never axioms.
+`Audit.lean` prints the axioms of all 176 main theorems: each uses at most `propext`,
+`Classical.choice` and `Quot.sound` (eight use none, five only `propext` and `Quot.sound`, one only
+`propext`). Modelling assumptions are explicit hypotheses, never axioms.
 
-Rust line numbers refer to main at commit `1e32363`.
+Rust line numbers refer to main at commit `1e32363`, except in findings 29 to 31 and their rows,
+which use `2b2412f`.
 
 ## Build
 
@@ -62,6 +62,7 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | `Optimizations/MixedSearch.lean` | a per-facet mix of the facet search and a certified combinatorial test of the facet's candidate bases (proposal) |
 | `Optimizations/MultiRowFacet.lean` | a basis valid at a relative-interior facet point differs from `A` inside the vanishing set on the slack side, and on the multiplier side when the multipliers agree (parked question) |
 | `Optimizations/ReverseCrossing.lean` | reverse crossing of a Case-1 facet: the pivot keeps the zero rows, the second toggle returns the first region, and the skip keeps the explored set (planned in `mplcp-order`) |
+| `Optimizations/Release.lean` | release of undecided candidates (builder v3): the explored set relative to the undecided sets, the loop with claim, build and release as a transition system, and the release gap |
 | `MplpLex/Certificate.lean` | LP weak duality and the basis certificate |
 | `MplpLex/Pivot.lean` | ratio tests, rank-1 basis update, dual and primal simplex steps |
 | `MplpLex/LexUnique.lean` | uniqueness of the lexico-optimal basis |
@@ -140,7 +141,13 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | Facets | `relint_of_strict` | a point on the facet plane that clears every other row strictly is a relative-interior point of the facet | proved |
 | Start | `chebyshev_ball_feasible` | every point within the radius of a Chebyshev centre satisfies every inequality row | proved |
 | Build | `chebyshev_radius_le` | `y ≥ 0`, `Σ y_k a_k = 0`, `Σ y_k ‖a_k‖ = 1` bound the Chebyshev radius by `Σ y_k b_k` (a certified emptiness test) | proved |
-| Build | `reach_of_claims` | with candidates claimed before they are built, the built regions are the explored set when the builder rejects only non-regions | proved |
+| Build | `reach_of_claims` | with candidates claimed before they are built, the built regions are the explored set when the builder rejects only non-regions (the rule before builder v3; since v3 the case without undecided sets) | proved |
+| Release | `reach_avoid_sub_built`, `built_eq_reach_avoid`, `missed_behind_undecided` | with undecided claims released, the built regions are exactly those reachable without entering an undecided set; every missed region lies behind an undecided reachable region | proved |
+| Release | `built_eq_reach_iff`, `reach_of_claims_release` | complete if and only if no undecided set is a reachable region; `reach_of_claims` is the case without undecided sets | proved |
+| Release | `LoopStep`, `loopInv_of_run`, `release_complete`, `final_of_terminal` | the loop with claim, build and release, serial or by waves: the invariant holds on every run, and a final state satisfies the rows above with at most `L` builds per set | proved |
+| Release | `no_new_arrival`, `release_retried` | an expanded parent never offers a set again; a set released while a neighbour is still queued is built again or decided | proved |
+| Release | `release_not_rescued` | every region next to a released region is reached later | **false**: a run on a path of three regions |
+| Dep. facet | `tie_both_on_facet` | at a tie both members are valid on the facet, so (a) and (b) need the strict argmin | proved |
 | B1 | `lp_certificate`, `basis_certificate`, `lp_weak_duality` | primal and dual feasibility (with complementarity) imply optimality | proved |
 | B2 | `rank1_inverse`, `rank1_tableau` | `Lex::pivot` keeps `β = A_B⁻¹` and `T = Aβ` | proved |
 | B2 | `dual_pivot` | phase 1: the ratio test keeps the multipliers dual feasible and drives the leaving one to 0 | proved |
@@ -234,7 +241,10 @@ rather than returns.
 | `box_gap_certified`, `box_lp_optimal`, `box_lp_gap` | boxlp.rs `box_chain_in` (436-489): primal simplex from the previous optimum (`optimise`, 288-409), an optimum accepted when the slacks at the vertex are at least `-1e-8 (1 + abs b)` and the certified gap `g` (`certify`, 240-283) is at most `1e-6 (1 + abs bound)`, after one rebuild on a failure (`rebuild_state`, 211-236); the returned box widened by `g` (484-485); a fallback objective goes to the engine, uncertified (474); called by mplcp_build.rs `lp_path` (283, 321) at 6 or more parameters with the propagated outer box | the widened box contains the region for any multipliers, residual and conditioning, given a valid outer box (finding 19) |
 | `Case1.shared_point`, `facet_eq` | boxlp.rs `shared_start` (414-429): a parent box point on the entry hyperplane that satisfies every child row; `init_state` (162-207) needs `n` independent tight rows; only for a Case-1 child (`entry`, mplcp_build.rs 314-317) | on the shared facet the parent's points are the child's, with the same tight rows; the code checks it anyway |
 | (exact screen, no theorem) | mplcp_build.rs `lp_path` screen (301-353): reject by a box (301), keep when tight at a box point or the projected centre (342-350), else the LP (352) | in exact arithmetic the kept rows are those that touch the polytope, for any valid outer box; grazing rows at degenerate vertices are a tolerance decision (finding 19) |
-| `chebyshev_radius_le`, `reach_of_claims` | cold retry in mplcp_build.rs `build_region` (67-81): a warm Chebyshev LP from the hint with radius at most `1e-8` or a failure is decided again by a cold `chebyshev_ball`; `seen_claim` before `build_cand` (mplcp.rs 4723) | a drop needs two LP runs to agree (no certificate); a claimed set is built or rejected as a non-region, up to the `1e-8` threshold (finding 21) |
+| `chebyshev_radius_le`, `reach_of_claims` | cold retry in mplcp_build.rs `build_region` (67-81): a warm Chebyshev LP from the hint with radius at most `1e-8` or a failure is decided again by a cold `chebyshev_ball`; `seen_claim` before `build_cand` (mplcp.rs 4723) | a drop needs two LP runs to agree (no certificate); a claimed set is built or rejected as a non-region, up to the `1e-8` threshold (finding 21; replaced by the release rows below since v3) |
+| `LoopStep`, `LoopInv`, `release_complete`, `built_eq_reach_iff` | at `2b2412f`: `seen_claim` (3731-3744; claim as rejected without a build at `UNDECIDED_TRIES_A` 3695), `undecided_done` (3747-3769; release by `seen.remove`, seen_set.rs 172), serial loop (5448-5511; `release_margin_refuses` 5485-5491, `Built` slot 5537), parallel waves (claims 5648-5654, ends 5671-5685); `undecided_sets().3` is `UNDECIDED_LEFT` (5564, 5700) | the built set is the regions reachable without entering an undecided set; a zero count proves completeness only together with sound final refusals (finding 29) |
+| `no_new_arrival`, `release_retried`, `release_not_rescued` | the same loops: a parent's candidates are generated once, when it is popped | a release is used only by neighbours still queued, and can stay unused (finding 30) |
+| `tie_both_on_facet`, `argmin_only_on_facet` | at `2b2412f`: `rank1_case2` tie test on the facet hyperplane (1937-1958, census reason 7) and a tie as a constant (2008-2014, reason 8) | a tie on the whole facet goes to the walk, where the rank-1 lemmas say nothing (finding 31) |
 | `affine_vanish_prop`, `toggle_pivot_pos`, `Case1.of_single_row`, `index_first_unique_neighbour`, `reach_skip` | index-first skip: `idx_settled` (4137-4161) with the builder's `facet_single` flags (utils.rs `unique_hyperplane_flags`, 102-127), whole-region skip `idx_region_settled` (4164-4168, used at 4680) | the skipped facet is Case 1 with `Z = {v}` and its only neighbour is the known toggle; a Θ row has nothing across (finding 22) |
 | `zobrist_toggle`, `verified_lookup_iff` | seen_set.rs (`key_of` 89-91, `find` 104-129); keys of `A xor {i}` in `idx_settled` (4147, 4155) with set-verifying closures | the key only chooses where to look; the stored-set comparison makes the lookup exact (finding 22) |
 | `weakly_active_same_rows`, `weakly_active_same_region` | algorithms/mod.rs `drop_weakly_active_duplicates` (162-202): drop `A \ {i}` when `A` has `λ_i ≡ 0` and the same law | both labels have the same rows, region and law, so dropping one loses nothing (finding 23) |
@@ -294,6 +304,11 @@ All of these appear as explicit hypotheses of the theorems that need them.
   known-region skip a lexico-feasible known region `R`.
 - **KKT necessity**, **facet-graph connectivity**, **`WalkEndsWithPush`** and the **work-tableau link**
   are hypotheses, see Status.
+- **Builder outcomes.** The release theorems leave a build's outcome free, except that a built set is a
+  neighbour of the parent that claimed it and a finally refused set is no region (`LoopStep.built`,
+  `LoopStep.refused`). The search of a popped region returns every neighbour not already in `Seen`
+  (`LoopStep.pop`), and the start region is built. Finding 29 says where floating point breaks the
+  refusal hypothesis.
 - **LP oracle.** Where an argument uses an LP answer that no certificate checks (the screen's per-row LP,
   the Chebyshev LPs, the `theta_bbox` LPs, the box chain's engine fallbacks), it assumes the LP engine returns
   a true optimum or a true infeasibility verdict (finding 24).
@@ -310,7 +325,9 @@ All of these appear as explicit hypotheses of the theorems that need them.
   Chebyshev center and the facet hint. The model treats a region as the set `CR`; its row list only matters
   through the facets that get searched. Only the box LPs of the redundancy screen at 6 or more parameters are
   covered: their acceptance certificate (`box_lp_optimal`) and the shared start (`Case1.shared_point`), see
-  finding 19.
+  finding 19. The v3 policy around the builder (law retry, retry classes, margin test, memo) is
+  floating-point policy and not modelled; the claim and release logic around it is (`Release.lean`,
+  findings 29 and 30).
 - Tableau refactoring and drift (`REFACTOR`, `mplp_lex` `REFRESH`), beyond the exact statement
   `tableau_unique`.
 - Start-region selection (`initial_region` 3692, `degenerate_start`, `lex_feasible_start` 5366,
@@ -1316,6 +1333,120 @@ All of these appear as explicit hypotheses of the theorems that need them.
     - *As a settling method* the enumeration, restricted to facets whose tight rows are independent, fits
       `reach_mixed_facets` as one more `cand` relation. Its results need the certified global test and the
       lex filter of finding 26. Not pursued.
+29. **Release of undecided candidates (builder v3, merged at 2b2412f; lines at 2b2412f;
+    `Optimizations/Release.lean`).**
+    - *The rule.* `seen_claim` (mplcp.rs 3731-3744) claims a candidate as `Rejected` in `Seen`, and the build
+      ends in one of three ways: built, refused for good (Empty, Singular, Thin of retry class 5, margin), or
+      undecided. `undecided_done` (3747-3769) removes an undecided set from `Seen` (a tombstone, seen_set.rs
+      172) and raises its count in the `Undecided` map. A later arrival builds it again while the count is
+      below `UNDECIDED_TRIES_A` = 3 (3695), and claims it as rejected without a build after that. A set that
+      is built or refused for good leaves the map. `undecided_sets().3` is the size of the map at the end
+      (5564 serial, 5700 parallel).
+    - *What `reach_of_claims` needed, and what it needs now.* It had one class `J` of claimed, unbuilt sets
+      and needed each to be a non-region. Under v3 that is false for the released sets. The claimed unbuilt
+      sets now split into `F` (finally refused: `Rejected` and not in the map) and `U` (the keys of the map).
+      The closure hypothesis becomes "every neighbour of a built region is in `E`, `F` or `U`", the soundness
+      hypothesis is needed for `F` only, and the conclusion is relative to `U`:
+      - `reach_avoid_sub_built`, `built_eq_reach_avoid`: the built set is exactly the set of regions
+        reachable from the start by a path that enters no undecided set.
+      - `built_eq_reach_iff`: the built set is the whole reachable set if and only if no undecided set is a
+        reachable region. `U = ∅` is enough, and `reach_of_claims_release` recovers `reach_of_claims` as that
+        case.
+      - `missed_behind_undecided`: every missed region lies, on some path from the start, behind an
+        undecided set that is itself a reachable region.
+
+      So a nonzero count is exactly the gap in this sense: the missed regions are those that `U` cuts off
+      from the start, and there are none if and only if `U` holds no region. A nonzero count does not prove
+      a loss, since an undecided set may be empty. The count also does not see unsound final refusals
+      (departures below).
+    - *Release keeps the claim and visit invariants.* `LoopStep` is the loop as a transition system:
+      - pop a built region that has not expanded and run its search, whose result contains every
+        neighbour not already in `Seen`;
+      - drop a candidate that is in `Seen`;
+      - claim a set as rejected without a build after `L` builds;
+      - claim a set and start its build;
+      - end the build as built (a neighbour of the claiming parent), refused (no region), or undecided
+        (the release).
+
+      Claim and end are separate steps, so the serial loop (each build ends right after its claim,
+      5448-5492) and the parallel waves (claims 5648-5654, builds, ends 5671-5685) are both runs.
+      - `loopInv_of_run`: `LoopInv` holds on every run. Its closure field is the claim invariant in a form
+        that survives release: every neighbour of an expanded region is pending, in `Seen`, or in the map.
+        A release moves a set from `Seen` into the map, and a build or final refusal that takes a set out of
+        the map leaves it in `Seen`, so every step keeps the field.
+      - `release_complete`: on a final state the conclusions of the three theorems above hold, with `E`,
+        `F` and `U` read from `Seen` and the map, and no set was built more than `L` times (the "3 builds in
+        all" of the change note). `final_of_terminal` and `terminal_of_final`: the final states are exactly
+        the states with no successor.
+    - *Departures and hypotheses.*
+      - *Final refusals must reject only non-regions* (`LoopStep.refused`). In exact arithmetic Empty,
+        Singular and margin refusals do. Thin of class 5 is a radius in `[1e-9, 1e-8]` under a tableau law,
+        not retried. The tableau law equals the active-set law in exact arithmetic (`law_eq_kkt`), so there
+        this is the sliver threshold. In floating point a genuine region above `1e-8` can be refused for
+        good: the change note attributes to this rule the 14 of the 57 regions still lost (radius 1.0e-8 to
+        5.1e-8). Such losses never enter the map, so `undecided_sets().3` cannot report them. A zero count
+        proves completeness only together with sound final refusals.
+      - *`RELEASE_SKIP`* (4124, off by default): when on, a set whose retry ended undecided at the cold LP
+        is refused for good and leaves the map. That is a final refusal that may reject a region, and the
+        count then misses the set. The theorems need the default.
+      - *The memo* (`MEMO_ON`, 4019, on) only changes what a later build returns, and the model leaves
+        outcomes free, so it is covered. The test switch `FORCE_UNDECIDED_EVERY` (3714) only turns a built
+        outcome into undecided, also covered.
+      - *The `Built` slot is written late.* The serial loop writes it after the parent's candidate loop
+        (5537), the parallel one after the wave (5692). Until then the set is `Rejected` with no map entry,
+        and a repeat of it is dropped, as in the model.
+      - *The search hypothesis of `pop`.* The shortcuts may omit only sets that are in `Seen`: leaf pruning
+        (993), rank-1 members (3132), the candidate filter (4698-4699), and index-first only on a `Built`
+        slot (4568, 4576). A released set is not in `Seen`, so none of them skips it. The search itself is
+        complete only as before (`WalkEndsWithPush`, the probes of findings 10 and 27), and a region whose
+        tableau cannot be rebuilt takes `across_fallback`, which can omit neighbours. That includes a rescued
+        child that `tableau_for` refuses when it is popped, the open low finding (1) of the review.
+      - The start region is assumed built.
+30. **The release gap of review Q1** (`Optimizations/Release.lean`). "Every region adjacent to a released
+    set's region is reached later" can be stated in the model, and it is false in general.
+    - *Counterexample* (`release_not_rescued`). A run on the path `0 - 1 - 2`: three intervals of a
+      one-parameter problem, all of them regions. The start `0` expands, its only neighbour `1` is claimed,
+      and the build is undecided. The run has then ended (final, no successor). `1` is in the map with one
+      build of 3, and `2`, adjacent to `1` and reachable from the start, is never built. Nothing can rebuild
+      `1`: `0` has expanded and `2` is never built.
+    - *What is true.*
+      - `no_new_arrival`: once a parent has expanded and its pair with `y` has been processed, no later
+        state offers `y` from that parent. So only a parent that has not expanded at release time can use the
+        release.
+      - `release_retried`: if a built neighbour `x` of `y` has not expanded at some state, every final state
+        reached afterwards has a further build of `y`, or has `y` in `Seen` (built, refused, or exhausted).
+        So the release is used by exactly the neighbours still queued when it happens.
+      - With `built_eq_reach_avoid`, a neighbour `z` of a released region is reached if and only if `z` can be
+        reached from the start without entering `U`. Whether a release helps depends on the order and on the
+        partition's facet graph, not on the rule. No cut vertex is needed: on a cycle of four regions where
+        both neighbours of the start are undecided, the opposite region is lost (argued: the same
+        construction as the path).
+    - *Parallel waves (review F4).* A second arrival in the same wave finds the set claimed and is dropped
+      while the build runs, and by `no_new_arrival` its parent never offers the set again. So a wave can leave
+      more sets undecided than the serial order. `release_complete` holds for both; the model does not say
+      which order leaves fewer.
+    - *What would remove the order dependence* (suggested, not proved in Lean). After the queue empties, build
+      once more each set still in the map with fewer than 3 builds, from any built neighbour, and expand what
+      is built, until a pass builds nothing. A set then stays undecided only if all its builds were
+      undecided. With an engine that can stay undecided, no rule makes `U` provably empty;
+      `built_eq_reach_iff` states what is guaranteed.
+31. **Finding 26's tie correction, checked against the theorems.** It is consistent.
+    - `across`, `unique_across` and `returned_mem_S` all take `hmin`, a strict argmin of `λ_j / μ_j` over `P⁻`
+      at the facet point. On a tie over the whole facet no point satisfies it, so the three say nothing
+      there, which is what the correction says. `on_facet` and `pieces_cover` need no strictness: the pieces
+      still cover the facet at a tie, but they may be flat.
+    - New: `tie_both_on_facet`. Where two members tie at the minimum, the point lies in both members' pieces,
+      so `argmin_only_on_facet` needs its strict minimum.
+    - The code's tie test (`rank1_case2`, 1937-1958, census reason 7, and the constant case 2008-2014, reason
+      8) compares the ratios as affine functions on the facet hyperplane, in facet coordinates. A tie on the
+      hyperplane is a tie on the whole facet, so the code refuses exactly the case the lemmas exclude, and the
+      walk decides it.
+    - Without a whole-facet tie, each tie set is a proper affine subset of the facet, and the relative
+      interior of every full-dimensional piece consists of strict-argmin points (finding 14). That step is
+      argued, not formalized.
+    - Example 4 of "Two completeness arguments" (`ex:counter`, the fourth example in section order) is the tie
+      case: on `s = 2t`, `λ_1 / μ_1 = λ_2 / μ_2 = 10 - t` on the whole facet, `hmin` fails everywhere, and both
+      members are flat. Findings 13 and 14 and the Status row "proved (ties excluded)" say the same.
 
 The measurements in findings 3 to 5 come from an uncommitted debug build run on the laptop (runs of 4
 to 30 s). They are diagnostics, not timings.

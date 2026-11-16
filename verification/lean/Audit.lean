@@ -194,3 +194,17 @@ import RpoptProofs
 #print axioms Rpopt.no_toggle_tableau_of_zero_pivot
 -- Round 26: neighbours across a multi-row facet (parked)
 #print axioms Rpopt.basis_change_in_Z
+-- Round 27: release of undecided candidates (builder v3, 2b2412f); ties of the rank-1 ratio test
+#print axioms Rpopt.reach_avoid_sub_built
+#print axioms Rpopt.built_eq_reach_avoid
+#print axioms Rpopt.built_eq_reach_iff
+#print axioms Rpopt.missed_behind_undecided
+#print axioms Rpopt.reach_of_claims_release
+#print axioms Rpopt.loopInv_of_run
+#print axioms Rpopt.release_complete
+#print axioms Rpopt.LoopState.terminal_of_final
+#print axioms Rpopt.LoopState.final_of_terminal
+#print axioms Rpopt.no_new_arrival
+#print axioms Rpopt.release_retried
+#print axioms Rpopt.release_not_rescued
+#print axioms Rpopt.DepFacet.tie_both_on_facet

@@ -452,6 +452,18 @@ theorem argmin_only_on_facet (H : DepFacet M r A ρ T c μ) {θ : Θ} (hD : D ρ
   have h2 := hmin k hk hkj hμk
   linarith
 
+/-- **At a tie both members are valid on the facet**: where `j` and `k` in `P⁻` attain the minimum
+together, `θ` lies in the pieces of both. So `argmin_only_on_facet` needs its strict minimum, and on
+a tie over the whole facet no point satisfies the `hmin` of `across`, `unique_across` and
+`returned_mem_S`: these say nothing there (finding 26's correction). -/
+theorem tie_both_on_facet (H : DepFacet M r A ρ T c μ) {θ : Θ} (hD : D ρ c θ = 0)
+    (hR : ∀ i, 0 ≤ ρ θ i) {j k : ι} (hj : j ∈ A) (hμj : 0 < μ j) (hk : k ∈ A) (hμk : 0 < μ k)
+    (htie : ρ θ j / μ j = ρ θ k / μ k)
+    (hmin : ∀ i ∈ A, 0 < μ i → ρ θ j / μ j ≤ ρ θ i / μ i) :
+    θ ∈ CRj ρ T c μ j ∧ θ ∈ CRj ρ T c μ k :=
+  ⟨(H.on_facet hj hμj hD hR).mpr hmin,
+    (H.on_facet hk hμk hD hR).mpr fun i hi hμi => by rw [← htie]; exact hmin i hi hμi⟩
+
 /-! ### (a), (b) Just across a relative-interior point -/
 
 variable [TopologicalSpace Θ]
