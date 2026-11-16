@@ -1,6 +1,6 @@
-# mplcp-layer1: the neighbour search decides pivots, multipliers and signs from the data (decision layer, wired and on)
+# mplcp-layer1: a fallback that decides main's rank-1 refusals 3 and 5 from the data (decision layer, wired and on)
 
-Branch `mplcp-layer1`, rebased on main `05e7aee` (mplcp-r3-v3 merged). Phase A (module, error estimate) and phase B (wiring, gate) are both in this note.
+Branch `mplcp-layer1`, rebased on main `05e7aee` (mplcp-r3-v3 merged). Phase A (module, error estimate), phase B (wiring, gate) and the fix round of review P1 (fallback design) are in this note; sections 2 to 6 describe the replacement design unless marked 'fallback'.
 Reviews: `reviews/mplcp-layer1.md` (R1 to R5, S1, S2). Proposal: `docs/tableau-numerics.md` (layers 1 and 2). Switch `set_layer1` (default on), `MPLCP_LAYER1=0` restores main.
 
 ## 1. Purpose
@@ -66,3 +66,17 @@ The rebase onto `05e7aee` had no textual conflicts. The `first_dep` reuse (F4) i
 - The S2 failure shows that a rank-1 candidate's centre quality, not its set, decides whether the builder keeps it; layer 1b should look at the build of rank-1 members.
 - S1 is untested by data (never triggers); the argument rests on the code path, not on a failing case.
 - Equality-row programs keep the legacy bands (no data route).
+
+## 7. Fix round (review P1 to P5): the layer is a fallback
+
+Problem (P1): the replacement design took every pivot at or below the floor and every multiplier sign to the rows (1.16 M row decisions on masses4_N5), including calls main decides correctly. Cost: 1.04 to 1.19 on clean small problems.
+
+Change (commit dc8bead): `rank1_case2` is a wrapper over `rank1_inner(.., layer)`. Main's rules run first (`layer = false`, main's code, bands, scale-free multiplier rule, gap refinement, `RHO_WIDE`, symmetry test). When it refuses with reason 5, or with reason 3
+while the rows were not consulted and the pivot measure is at most `NONZERO_FLOOR` (1e-3, the same as `MEASURE_RHO_MAX`), the call is decided again with `layer = true` (the `dependency` call, multipliers and signs from the rows, the KKT facet law above local error 1e-10). Reasons 6 and 9 are not retried: the
+layer meets the same band there. `adjacent` Case 1 is main's code (part bit 0 off, default mask 14), since it never fired on 40 variants. The z-column check and its 1e-5 bound for measure above `MEASURE_ZERO` are kept. `MPLCP_LAYER1=0` restores main. Counters: `L1 fallback reason3/reason5 tried/decided`.
+
+Result (`bench/results/mplcp_layer1.md`): sets identical on 157 problems and on 38 variants; masses4_N5 0.705, masses5_N4 0.807, masses3_N7 0.830 (A/A 0.97 to 1.00); the clean problems within the A/A band; rows from the data 1.16 M to 6,382 (masses4_N5); suite 169/0/4.
+
+P3 (estimate does not bound errors): the asymmetry estimate does not bound pivot or multiplier errors (audit: noise up to 1e6 to 1e7 times the estimate; multiplier error per unit 1e-3 to 1e10). Its roles are the law-trust test and the blocked test of Case 1 (unused by default now); the floor 1e-3 protects pivot verdicts. Also in `docs/tableau-numerics.md`.
+P4 (rows at 1e-6): largest relative row difference on the 16 problems: masses4_N5 4.2e-5 (10 rows above 1e-6), masses5_N4 2.1e-6, all others below 5e-8; pop_047 has one region with a different row count.
+P5 (parallel parity): not checked, deferred (serial focus).

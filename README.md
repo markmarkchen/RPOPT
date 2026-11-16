@@ -585,27 +585,25 @@ Region sets on 157 problems: 156 identical, `masses4_N5` gains `[1,4,13,55,58]` 
 feasible set by 8.9e-6: a stray), none lost, and `masses3_N6` keeps `[1,4,8,33,50]`. The walk-scale gate (50 scaled variants, switch on
 against off) shows no set difference. Not checked: parallel runs (deferred).
 
-### mplcp decision layer: pivots, multipliers and signs from the data (layer 1)
+### mplcp decision layer: a fallback for the rank-1 refusals (layer 1)
 
-The neighbour search read its zero and sign tests from the tableau against fixed bands. On ill-conditioned active sets (condition 1e5 to 1e8) the tableau is wrong by 1e-8 to 1e-5,
-so the walk handled facets that the rank-1 enumeration could have answered (reason 5: 6,381 calls on `masses4_N5`, 3,682 on `masses5_N4`). Layer 1 (`mplcp_decide.rs`) takes every
-structural-zero decision of `rank1_case2` and the toggle decision of `adjacent` Case 1 from the original rows (`refined_dependency`), and accepts a tableau "nonzero" pivot only above
-`max(64 max(err, 1e-10), 1e-3)`, where `err` is the asymmetry of the pivot entry against its partner (a sign symmetry of the principal pivot transform). The facet law of a rank-1 call
-comes from the KKT system of the active set when the tableau is not clean. On by default; `MPLCP_LAYER1=0` restores the previous bands. Serial; parallel not checked.
+The neighbour search reads its zero and sign tests from the tableau against fixed bands. On ill-conditioned active sets (condition 1e5 to 1e8) the tableau is wrong by 1e-8 to 1e-5,
+so the walk handled facets that the rank-1 enumeration could have answered (reason 5: 6,381 calls on `masses4_N5`, 3,682 on `masses5_N4`). Layer 1 (`mplcp_decide.rs`) is a fallback: main's
+rules decide first, and only when `rank1_case2` refuses with reason 5 (tableau facet law not symmetric) or reason 3 (pivot measure up to 1e-3 with the rows not consulted) is the same call decided
+again from the original rows (`refined_dependency`), with the facet law from the KKT system of the active set. `adjacent` Case 1 is main's code. On by default; `MPLCP_LAYER1=0` restores main exactly. Serial; parallel not checked (deferred).
 
 | problem | layer / main | A/A |
 |---|---:|---:|
-| `masses4_N5` | **0.729** | 1.008 |
-| `masses5_N4` | **0.828** | 0.987 |
-| `masses3_N7` | **0.834** | 0.989 |
-| `masses3_N6`, `masses4_N4` | 0.977, 0.987 | 1.025, 1.000 |
-| `masses5_N3`, `masses4_N3`, `pop_005` | 1.016, 1.040, 1.059 | 1.003, 1.002, 0.995 |
-| 6 problems of 2 to 5 parameters (milliseconds) | 1.00 to 1.19 | 1.000 |
+| `masses4_N5` | **0.705** | 0.967 |
+| `masses5_N4` | **0.807** | 0.999 |
+| `masses3_N7` | **0.830** | 1.000 |
+| `masses3_N6`, `masses4_N4` | 0.929, 0.956 | 1.001, 0.997 |
+| `masses5_N3`, `masses4_N3`, `pop_005`, `pop_021` | 1.003, 1.003, 0.997, 1.000 | 1.004, 1.000, 0.998, 1.000 |
+| `masses2_N8`, `masses2_N10`, `rand_t3`, `rand_t4`, `rand_t5` (s0, s1), `rand_t12`, `sys3x2_N5` | 0.981 to 1.006 | 1.000 |
 
-Region sets on the 157 problems are identical to main (rows differ at the 1e-6 rounding on 16 large problems), the three sets that must stay are present, and 40 row-scaled variants give main's sets.
-Walks fall from 3,376 to 28 (`masses4_N5`) and from 1,434 to 0 (`masses5_N4`). Findings: the audit shows the tableau noise is up to 1e6 times the observed asymmetry, so the 1e-3 floor on a tableau
-"nonzero" pivot is needed (8 of 61,176 calls with measure 1e-4 to 1e-3 were structural zeros); and the z-column check of a forced rank-1 call is not redundant (dropping it loses `[1,4,8,33,50]` on
-`masses3_N6` with one row scaled by 1e6). The scaled-row toggle case of the review (S1) never occurred, before or after. Not in this layer: `vanish_row`, ratio ties, the walk's own tests.
+Region sets on the 157 problems are identical to main, the three sets that must stay are present, and 38 row-scaled variants give main's sets. Row decisions from the data fall from about 1.16 million to 6,382
+(`masses4_N5`); walks from 3,376 to 28 (`masses4_N5`) and from 1,434 to 0 (`masses5_N4`). Findings: the tableau noise is up to 1e6 times the observed asymmetry, so the estimate is a law-trust test and not a bound on pivots,
+and the z-column check of a forced rank-1 call is not redundant (dropping it loses `[1,4,8,33,50]` on `masses3_N6` with one row scaled by 1e6). An earlier version that replaced main's decisions cost 4 to 19% on millisecond problems.
 Details: `docs/review/changes/mplcp-layer1.md`, `bench/results/mplcp_layer1.md`.
 
 ## How it is fast
