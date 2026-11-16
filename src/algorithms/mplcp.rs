@@ -25,6 +25,11 @@ use rand::SeedableRng;
 use std::cmp::Ordering;
 use std::collections::VecDeque;
 
+#[path = "mplcp_probe.rs"]
+mod probe;
+#[doc(hidden)]
+pub use probe::margin_probe;
+
 #[path = "mplcp_build.rs"]
 mod build;
 
