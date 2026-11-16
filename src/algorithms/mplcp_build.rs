@@ -612,6 +612,8 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
         crate::census_diag::lap(crate::census_diag::s::PF_PERROW_NS, _trow);
         fl_out
     };
+    #[cfg(feature = "box118_diag")]
+    crate::boxlp::diag::audit(&e, &f, &flags, false);
     #[cfg(feature = "radius_split")]
     {
         // rows phase = the whole redundancy step less the box chain

@@ -1115,6 +1115,8 @@ fn lp_flags(e: &Mat, f: &[f64], center: &[f64], blo: &[f64], bhi: &[f64]) -> Vec
     };
     #[allow(clippy::let_and_return)]
     let out: Vec<bool> = (0..e.rows).map(test).collect();
+    #[cfg(feature = "box118_diag")]
+    crate::boxlp::diag::audit(e, f, &out, true);
     #[cfg(feature = "lp_census")]
     crate::census_diag::set_classes(classes.into_inner(), bbox.map(|(lo, hi, pts)| (lo, hi, pts)));
     out

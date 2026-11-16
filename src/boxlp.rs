@@ -304,6 +304,36 @@ pub mod diag {
     pub static SH_NONE: AtomicU64 = AtomicU64::new(0);
     pub static SH_REF: AtomicU64 = AtomicU64::new(0);
 
+    /// Audit of the row flags against an exact LP per row (switch `AUDIT`): row p binds when max e_p.x over the other rows exceeds f_p
+    /// (strictly: by more than 1e-7 (1 + |f_p|)). Counters by builder (index 0 chain, 1 shared builder): rows checked, flagged out
+    /// although binding strictly (a genuine row dropped), flagged out within 1e-9 to 1e-7 of binding, kept although it does not bind (within 1e-9).
+    pub static AUDIT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    pub static AUD: [[AtomicU64; 4]; 2] = [[AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)], [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)]];
+    pub fn audit(e: &crate::linalg::Mat, f: &[f64], flags: &[bool], shared: bool) {
+        if !AUDIT.load(Relaxed) {
+            return;
+        }
+        let m = e.rows;
+        let s = shared as usize;
+        for p in 0..m {
+            let others: Vec<usize> = (0..m).filter(|&i| i != p).collect();
+            let eo = e.select_rows(&others);
+            let fo: Vec<f64> = others.iter().map(|&i| f[i]).collect();
+            let neg: Vec<f64> = e.row(p).iter().map(|v| -v).collect();
+            let Some(sol) = crate::solver::lp::solve_lp(Some(&neg), &eo, &fo, &[]) else { continue };
+            let over = -sol.obj - f[p];
+            let scale = 1.0 + f[p].abs();
+            AUD[s][0].fetch_add(1, Relaxed);
+            if !flags[p] && over > 1e-7 * scale {
+                AUD[s][1].fetch_add(1, Relaxed);
+            } else if !flags[p] && over > 1e-9 * scale {
+                AUD[s][2].fetch_add(1, Relaxed);
+            } else if flags[p] && over <= -1e-9 * scale {
+                AUD[s][3].fetch_add(1, Relaxed);
+            }
+        }
+    }
+
     pub fn contains_targets(e: &crate::linalg::Mat, f: &[f64]) -> usize {
         let t = TARGETS.lock().unwrap();
         t.iter()

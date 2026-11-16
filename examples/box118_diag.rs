@@ -52,8 +52,17 @@ fn main() {
     let f = &args[1];
     let p = Arc::new(MpProgram::from_json_file(std::path::Path::new(f)).unwrap());
     let name = std::path::Path::new(f).file_stem().unwrap().to_string_lossy().to_string();
+    #[cfg(feature = "box118_diag")]
+    rpopt::boxlp::diag::AUDIT.store(env("AUDIT").unwrap_or(0) == 1, std::sync::atomic::Ordering::Relaxed);
     let on = solve(&p, true);
+    #[cfg(feature = "box118_diag")]
+    let aud_on = rpopt::boxlp::diag::AUD[0].iter().map(|a| a.load(std::sync::atomic::Ordering::Relaxed)).collect::<Vec<_>>();
     let off = solve(&p, false);
+    #[cfg(feature = "box118_diag")]
+    if env("AUDIT").unwrap_or(0) == 1 {
+        let ld = |i: usize| rpopt::boxlp::diag::AUD[i].iter().map(|a| a.load(std::sync::atomic::Ordering::Relaxed)).collect::<Vec<_>>();
+        println!("exact LP-per-row audit [rows checked, flagged out although binding by over 1e-7, flagged out within 1e-9..1e-7 of binding, kept although not binding]: chain builder {:?} (chain run only {:?}), shared builder {:?}", ld(0), aud_on, ld(1));
+    }
     let map_on: HashMap<Vec<usize>, &CriticalRegion> = on.critical_regions.iter().map(|r| (key(r), r)).collect();
     let (mut compared, mut dropped, mut dropped_real, mut extra, mut extra_real, mut only_off) = (0, 0, 0, 0, 0, 0);
     let mut targets: Vec<(Vec<f64>, f64)> = vec![];
