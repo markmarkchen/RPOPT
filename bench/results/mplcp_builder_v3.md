@@ -63,7 +63,7 @@ Cells are "only parallel / only serial". The two extra regions of the unfixed pa
 
 ## 4. Test suite
 
-`~/rpopt/ci/ci_build.sh builder-v3 full` on `git archive 9f25ffc` (source at `~/rpopt/ci/src/builder-v3`): see the result line in the last section.
+`~/rpopt/ci/ci_build.sh builder-v3 full` on `git archive 9f25ffc` (source at `~/rpopt/ci/src/builder-v3`): 158 passed, 0 failed, 3 ignored (see the last section).
 
 ## 5. Paired timing, v3 against main (release)
 
@@ -120,4 +120,4 @@ Release limit 2 against 3 (`gate_lp/fin/lim{2,3}.*`): masses5_N4 same sets, mass
 
 ## Test suite result
 
-(filled in below)
+`ci_build.sh builder-v3 full` on `git archive 9f25ffc` (161 tests, 12 test binaries, slow tier included): **158 passed, 0 failed, 3 ignored** (`~/rpopt/ci/run/builder-v3/summary.txt`). The slow test `pl_wnn::random_mpqp_theta8_b` took 2:53 on one run and 21 to 24 min on others (node dependent; it ran 21 min on another branch too); one task was cancelled by someone else's `scancel` and rerun alone.
