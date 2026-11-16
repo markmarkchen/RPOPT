@@ -1,0 +1,4 @@
+masses10inf_N1 mplp_lex 20 68 861.409 solved
+masses10inf_N1 lpcert2 farkas_refused 19 rows_kept_undecided 5 rev_dual (checked, refused) (0, 0) walk_undecided [75, 38, 37, 7, 1, 1, 0, 227, 1051] filter_undecided 0
+masses10inf_N1 mplp_lex 20 68 861.409 checked 294 0
+masses10inf_N1 mplp_lex 20 68 hitandrun 4000 0

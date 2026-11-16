@@ -1,0 +1,4 @@
+current mplcp: 68286 regions
+[1, 4, 11, 55, 58]: lex_infeasible=false radius=1.031e-8 contained_in_current=[] qp_active_set_at_center=Some([1, 4, 11, 55, 58])
+[19, 62, 63]: no full-dimensional region
+[3, 5, 6, 69, 75]: no full-dimensional region

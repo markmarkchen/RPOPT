@@ -1,0 +1,4 @@
+randlp_t16_x4_m30_s0 mplp_lex 16 365 266.731 solved
+randlp_t16_x4_m30_s0 lpcert2 farkas_refused 0 rows_kept_undecided 0 rev_dual (checked, refused) (11712, 0) walk_undecided [0, 0, 0, 0, 0, 0, 0, 0, 0] filter_undecided 0
+randlp_t16_x4_m30_s0 mplp_lex 16 365 266.731 checked 203 0
+randlp_t16_x4_m30_s0 mplp_lex 16 365 hitandrun 4000 0

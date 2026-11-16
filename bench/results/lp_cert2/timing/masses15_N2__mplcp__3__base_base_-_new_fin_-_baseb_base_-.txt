@@ -1,0 +1,3 @@
+masses15_N2 mplcp 3 base 411 8787.828 2 a065 79.29 b1d12524
+masses15_N2 mplcp 3 new 411 9348.913 2 a065 79.29 94c53e07
+masses15_N2 mplcp 3 baseb 411 8163.501 2 a065 79.29 b1d12524

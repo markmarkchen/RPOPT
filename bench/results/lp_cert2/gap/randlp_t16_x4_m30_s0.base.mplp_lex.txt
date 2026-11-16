@@ -1,0 +1,3 @@
+randlp_t16_x4_m30_s0 mplp_lex 16 365 276.257 solved
+randlp_t16_x4_m30_s0 mplp_lex 16 365 276.257 checked 203 0
+randlp_t16_x4_m30_s0 mplp_lex 16 365 hitandrun 4000 0

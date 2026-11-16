@@ -1,0 +1,4 @@
+masses15inf_N1 mplp_lex 30 81 9827.529 solved
+masses15inf_N1 lpcert2 farkas_refused 57 rows_kept_undecided 13 rev_dual (checked, refused) (0, 0) walk_undecided [398, 216, 182, 162, 7, 4, 3, 212, 1259] filter_undecided 0
+masses15inf_N1 mplp_lex 30 81 9827.529 checked 85 1
+masses15inf_N1 mplp_lex 30 81 hitandrun 4000 137
