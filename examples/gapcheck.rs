@@ -16,6 +16,10 @@ use std::time::Instant;
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() {
+    // task lp-cert2-fix: RPOPT_LEXRETRY=0|1|2 retry level of mplp_lex's undecided Chebyshev balls (default 0, see `BALL_RETRY`)
+    if let Some(m) = std::env::var("RPOPT_LEXRETRY").ok().and_then(|v| v.parse::<u8>().ok()) {
+        rpopt::algorithms::mplp_lex::set_ball_retry(m);
+    }
     let a: Vec<String> = std::env::args().collect();
     let alg = MpqpAlgorithm::from_name(&a[1]).expect("algorithm");
     let ns: usize = a[2].parse().unwrap();

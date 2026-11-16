@@ -43,7 +43,7 @@ use crate::mpqp_utils::gen_cr_from_active_set_lambda_first;
 use crate::program::MpProgram;
 use crate::linalg::Mat as LMat;
 use crate::solver::lp::{last_status, LpStatus};
-use std::sync::atomic::{AtomicUsize, Ordering as AOrd};
+use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering as AOrd};
 
 /// Counters of the walk (process-wide, task lp-cert2): [0 facet balls with an undecided LP, 1 of them recovered by the reversed-row retry, 2 still
 /// undecided after it, 3 builds that returned None while an LP of the build was undecided, 4 centre balls undecided, 5 centre recovered, 6 centre
@@ -58,8 +58,21 @@ pub fn walk_undecided() -> [usize; 9] {
     o
 }
 
-/// `chebyshev_ball` that does not read an LP without a verified answer as "no ball": on `Undecided` the same system is solved once more with its rows in
-/// reverse order (another pivoting path). A `None` that remains is either a proof (infeasible) or still undecided (counted in `WALK_UND[slot + 2]`);
+/// Retry level of `ball_retry` (task lp-cert2-fix, review item A). Default 0: an undecided ball is counted and then read as before (no ball).
+///   * 0: count only;
+///   * 1: retry once with the rows in reverse order (another pivoting path; exact, the system is the same);
+///   * 2: level 1, then a third try with the inequality rows relaxed by 1e-9 (1 + |b|). The radius is then off by up to that amount, so a facet
+///     whose true radius is 0 can come back with a radius above the `<= 1e-9` skip in the walk (a false facet). If level 2 is ever
+///     turned on, raise that skip threshold by the relaxation first.
+/// Measured on masses15inf_N1 (`bench/results/lp_cert2.md`): the retry costs +21% and changes no region, hence off.
+pub static BALL_RETRY: AtomicU8 = AtomicU8::new(0);
+
+pub fn set_ball_retry(level: u8) {
+    BALL_RETRY.store(level, AOrd::Relaxed);
+}
+
+/// `chebyshev_ball` that does not read an LP without a verified answer as "no ball" (when `BALL_RETRY` > 0): on `Undecided` the same system is solved
+/// once more with its rows in reverse order. A `None` that remains is either a proof (infeasible) or still undecided (counted in `WALK_UND[slot + 2]`);
 /// the caller keeps its old behaviour for it. `slot` is 0 for a facet ball, 4 for the region centre.
 fn ball_retry(a: &LMat, b: &[f64], eq: &[usize], slot: usize) -> Option<crate::solver::lp::LpSolution> {
     let (r, st) = crate::utils::chebyshev_ball_status(a, b, eq);
@@ -67,13 +80,18 @@ fn ball_retry(a: &LMat, b: &[f64], eq: &[usize], slot: usize) -> Option<crate::s
         return r;
     }
     WALK_UND[slot].fetch_add(1, AOrd::Relaxed);
+    let level = BALL_RETRY.load(AOrd::Relaxed);
+    if level == 0 {
+        WALK_UND[if slot == 0 { 2 } else { 6 }].fetch_add(1, AOrd::Relaxed);
+        return r;
+    }
     let m = a.rows;
     let idx: Vec<usize> = (0..m).rev().collect();
     let ar = a.select_rows(&idx);
     let br: Vec<f64> = idx.iter().map(|&i| b[i]).collect();
     let eqr: Vec<usize> = eq.iter().map(|&i| m - 1 - i).collect();
     let (mut r2, mut st2) = crate::utils::chebyshev_ball_status(&ar, &br, &eqr);
-    if r2.is_none() && st2 == LpStatus::Undecided {
+    if level >= 2 && r2.is_none() && st2 == LpStatus::Undecided {
         // third try, as `chebyshev_ball_from_or_cold` does: the inequality rows relaxed by 1e-9 (relative); the radius is off by at most that
         let mut is_eq = vec![false; m];
         for &i in eq {
