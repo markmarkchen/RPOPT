@@ -567,6 +567,10 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             #[cfg(feature = "lp_census")]
             crate::census_diag::lap(crate::census_diag::s::PF_BOX_NS, _tbox);
             guard.note(&st, nt);
+            #[cfg(feature = "radius_split")]
+            if let Some(bb) = &r {
+                crate::boxdiag::analyze(&el, &fl, &blo, &bhi, bb, parent_box, entry.is_some(), start.is_some(), &st, e.rows);
+            }
             if let Some((_, _, pts)) = &r {
                 boxflat = Some(pts.iter().flat_map(|p| p.iter().copied()).collect());
             }
@@ -592,8 +596,12 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             let q: Vec<f64> = center.iter().zip(a).map(|(ci, ai)| ci + sft * ai).collect();
             let inside = (0..el.rows).all(|i| i == lp_ || crate::linalg::dot(el.row(i), &q) <= fl[i] + 1e-9 * (1.0 + fl[i].abs()));
             if inside && (crate::linalg::dot(a, &q) - fp).abs() <= tol {
+                #[cfg(feature = "radius_split")]
+                crate::boxdiag::bump(crate::boxdiag::PROJ_ROWS, 1);
                 return true;
             }
+            #[cfg(feature = "radius_split")]
+            crate::boxdiag::bump(crate::boxdiag::LP_ROWS, 1);
             crate::solver::lp::lp_row_binds(&el, &fl, lp_, &center)
         };
         #[cfg(feature = "lp_census")]

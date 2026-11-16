@@ -25,6 +25,7 @@ fn main() {
     let mut runs: Vec<(f64, String)> = vec![];
     for _ in 0..reps {
         bprof::reset();
+        rpopt::boxdiag::reset();
         let lp0 = rpopt::solver::lp::LP_CALLS.load();
         let t = Instant::now();
         let s = solve_mpqp(&p, alg);
@@ -36,6 +37,7 @@ fn main() {
             out += &format!(",\"o{o}\":{{\"n\":{n},\"total_ns\":{tot},\"ns\":[{}],\"lp\":[{}],\"ct\":[{}]}}", arr(&ns), arr(&lp), arr(&ct));
         }
         out += &format!(",\"x\":[{}]", arr(&bprof::xget()));
+        out += &format!(",\"bd\":[{}]", arr(&rpopt::boxdiag::get()));
         out += "}";
         runs.push((ms, out));
     }
