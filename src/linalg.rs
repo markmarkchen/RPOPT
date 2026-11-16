@@ -439,20 +439,18 @@ impl Lu {
         x.clear();
         x.extend(self.piv.iter().map(|&p| b[p]));
         for i in 0..n {
-            let row = &self.lu[i * n..(i + 1) * n];
             let mut s = x[i];
-            for (l, xj) in row[..i].iter().zip(&x[..i]) {
-                s -= l * xj;
+            for j in 0..i {
+                s -= self.lu[i * n + j] * x[j];
             }
             x[i] = s;
         }
         for i in (0..n).rev() {
-            let row = &self.lu[i * n..(i + 1) * n];
             let mut s = x[i];
-            for (u, xj) in row[i + 1..].iter().zip(&x[i + 1..n]) {
-                s -= u * xj;
+            for j in i + 1..n {
+                s -= self.lu[i * n + j] * x[j];
             }
-            x[i] = s / row[i];
+            x[i] = s / self.lu[i * n + i];
         }
     }
 
