@@ -507,7 +507,7 @@ outside the feasible set. Measured on Negishi against main `1e32363` (serial; 1-
 |---|---:|
 | `masses5_N4` (44,263 regions, 176 s) | **1.106** |
 | `masses5_N3` (5,273 regions, 8 s) | 1.078 |
-| `masses4_N5` (68,285 regions, 172 s) | 1.031 |
+| `masses4_N5` (68,285 regions, 172 s) | 1.031 (1.040 after the review fixes, within noise) |
 | `masses4_N4`, `masses4_N3` | 1.031, 1.023 |
 | `masses3_N5`, `N6`, `N7` | 1.016, 1.008, 1.008 |
 | `pop_005`, `rand_t12_x5_m15_s0` (no retries needed) | 0.999, 1.000 |
@@ -515,11 +515,11 @@ outside the feasible set. Measured on Negishi against main `1e32363` (serial; 1-
 
 | what it buys | result |
 |---|---|
-| region sets on 157 problems | 151 identical; 0 regions lost; 72 added on 6 problems, 64 of them confirmed by the QP at their centre |
+| region sets on 157 problems | 151 identical; 0 regions lost; 72 added on 6 problems; of the 68 with radius up to 1e-6, 62 confirmed by the QP at their centre (the 4 wider ones not checked) |
 | genuine regions lost by main (audit of 355) | 341 present in v3 |
 | of the 57 that the earlier fix build still lacked | 43 present; the 14 missing have radius 1.0e-8 to 5.1e-8 |
-| added regions the QP does not confirm | 8 of 72, all with radius 1e-8 to 7e-8 |
-| parallel against serial (`masses4_N4`, `masses5_N3`, `masses3_N7`) | identical sets (a missing margin test in the parallel path gave 2 extra regions on `masses3_N7`; fixed) |
+| added regions the QP does not confirm | 6 of the 68 checked: 4 with no QP solution (centre inside the feasible set, radius 1.2e-8 to 1.5e-8), 2 with another QP active set; none has its centre outside the feasible set |
+| parallel against serial (`masses4_N4`, `masses5_N3`, `masses3_N7`) | identical sets before the review round (a missing margin test in the parallel path gave 2 extra regions on `masses3_N7`; fixed); not rechecked, parallel work is deferred |
 
 The cost sits in two places: the retries themselves (5.3% of the solve on `masses5_N4`, 2.3% on `masses4_N5`) and the
 builds of released sets (922 builds, 3.4% on `masses5_N4`). The signed-depth LP of an earlier draft cost 1.6% to 2.4%
@@ -529,8 +529,8 @@ accepted regions have no QP solution at their centre.
 After the review (`docs/review/reviews/builder-v3.md`): the memo and rescue log are per-solve, a stale flag in the
 builder is cleared, a region rescued by the retry is queued without the tableau whose law was refused, and `left`
 (sets still undecided at the end) is now read correctly. Serial sets are unchanged on all 157 problems and the cost is
-the same (`masses5_N4` 1.105, `masses4_N5` 1.040, `masses5_N3` 1.078). `left` is nonzero on 8 problems (216 on
-`masses4_N5`, 558 on `masses5_N4`), so completeness is not proven by the algorithm there; the recovery counts are the
+the same (`masses5_N4` 1.105, `masses4_N5` 1.040, `masses5_N3` 1.078). `left` is nonzero on 8 of the 157 problems (558 on
+`masses5_N4`, 216 on `masses4_N5`, 21 on `masses3_N7`, a few on the others), so completeness is not proven by the algorithm there; the recovery counts are the
 evidence. Parallel parity of release (review F4) is not checked, because parallel work is deferred.
 
 ## How it is fast
