@@ -1,22 +1,26 @@
 //! Decision layer of the mplcp neighbour search (layers 1 and 2 of `docs/tableau-numerics.md`).
 //!
-//! Layer 2, `tab_error`: one error estimate per tableau. A principal pivot transform of a symmetric M is sign-symmetric,
-//! `T[r,s] = sigma T[comp(s), comp(r)]` with sigma = -1 when the row and the column variable are of the same kind (both slacks or both
-//! multipliers) and +1 otherwise, so the asymmetry of a computed tableau measures its error. The estimate is the largest scale-free
-//! asymmetry over the active block (every row of a basic multiplier) plus a fixed sample of the other rows (the Schur block, where the
-//! pivots live), in the units of the walk (`Plcp::unit_vec`) and relative to `1 + |entry|`, the same measure the reason-5 test reads at one
-//! entry pair.
+//! Layer 2, the error of a tableau. A principal pivot transform of a symmetric M is sign-symmetric, `T[r,s] = sigma T[comp(s), comp(r)]` with
+//! sigma = -1 when the row and the column variable are of the same kind (both slacks or both multipliers) and +1 otherwise, so the asymmetry
+//! of a computed tableau measures its error. Region tableaux are aligned: row i and column i hold complementary variables (every pivot is
+//! principal, `pivoted(v, col_of(comp(row_var[v])))` with that column equal to v), so the partner of T[r,s] is T[s,r] and no index map is needed.
+//! - `local_error(c)`: the asymmetry of row c against column c, O(n), no allocation. These are the entries a decision on row c reads (the column
+//!   part of `pivot_measure` is column c), and `measure_and_error` computes it in the same pass as the measure, so the estimate is almost free.
+//! - `pair_error(r, s)`: one entry pair, O(1), for a single entry (`entry_sign`).
+//! - `tab_error`: the whole-tableau estimate (every active row plus a sample of the others), for the audit and for diagnostics only.
+//! Neither sees the error of a diagonal entry (it is its own partner) nor rounding that came out mirrored, so a pivot verdict "nonzero" from the
+//! tableau also needs the floor `NONZERO_FLOOR` (review R1).
 //!
 //! Layer 1, the decisions: a tableau value is final when it clears `K` times the tableau's error; a value inside that band is recomputed from the
 //! original rows (`refined_dependency`). Nothing else decides a zero or a sign here. With equality rows the data route does not exist
 //! (`Plcp::arows` is empty) and the legacy fixed bands answer.
 //!
 //! Everything is behind `set_layer1` (default off). The functions do not touch `rank1_case2` or `adjacent`; they are the API those two will call.
+//! There is no cache: the local estimate is recomputed with each decision, so it can never belong to another tableau (review R2).
 
 #![allow(dead_code)]
 
-use super::{classify_gap, classify_pivot, comp, pivot_measure, refined_dependency, PivotClass, Plcp, Tab, MU_NONZERO, REFINED_ZERO};
-use std::cell::Cell;
+use super::{classify_gap, classify_pivot, comp, pivot_part, refined_dependency, PivotClass, Plcp, Tab, MU_NONZERO, REFINED_ZERO};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::time::Instant;
 
@@ -24,6 +28,8 @@ static ON: AtomicBool = AtomicBool::new(false);
 static AUDIT: AtomicBool = AtomicBool::new(false);
 static K_BITS: AtomicU64 = AtomicU64::new(64.0f64.to_bits());
 static EMIN_BITS: AtomicU64 = AtomicU64::new(1e-10f64.to_bits());
+/// Smallest pivot measure the tableau may call nonzero on its own (review R1: the reason-3 noise reached 1e-4; `MEASURE_RHO_MAX` of the reason-3 fix).
+static FLOOR_BITS: AtomicU64 = AtomicU64::new(1e-3f64.to_bits());
 
 /// Switch of the decision layer (default off: the search keeps its fixed bands).
 pub fn set_layer1(on: bool) {
@@ -54,81 +60,231 @@ fn e_min() -> f64 {
     f64::from_bits(EMIN_BITS.load(Relaxed))
 }
 
-/// Rows of the Schur block (basic slacks) that the error estimate samples, and the cap on active rows of the sampled mode.
+/// Floor of a tableau verdict "nonzero pivot" (default 1e-3). Lower it only on audit evidence (zero disagreements with the rows).
+pub fn set_layer1_floor(floor: f64) {
+    FLOOR_BITS.store(floor.to_bits(), Relaxed);
+}
+
+fn nonzero_floor() -> f64 {
+    f64::from_bits(FLOOR_BITS.load(Relaxed))
+}
+
+/// Rows of the Schur block (basic slacks) that the whole-tableau estimate samples.
 const SCHUR_SAMPLE: usize = 16;
 
 /// How much of the tableau `tab_error` reads.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum ErrMode {
-    /// every active row plus `SCHUR_SAMPLE` Schur rows: O(|A| n + 16 n), against O(n^2) for one pivot
+    /// every active row plus about `SCHUR_SAMPLE` Schur rows: O(|A| n + 16 n)
     Full,
-    /// at most this many rows of each kind
+    /// about this many rows of each kind
     Sampled(usize),
 }
 
-/// Error estimate of one tableau (layer 2): the largest scale-free sign-symmetry violation `|T[r,s] - sigma T[partner]| (u_s / u_r) / (1 + nu)` over the
-/// checked rows, `nu` the larger scale-free magnitude of the pair. Zero for an exactly symmetric tableau; infinite when an entry is not finite.
-/// The tableau must have no pending pivot and be square (a region tableau). Cost and a decade histogram go to `error_stats`.
+/// Row i and column i hold complementary variables (true for every region tableau; the walk's work tableau need not be).
+#[inline]
+fn aligned(tab: &Tab, n: usize, i: usize) -> bool {
+    tab.col_var[i] == comp(tab.row_var[i], n)
+}
+
+/// Scale-free asymmetry of the pair (r,s) and its partner, `|T[r,s] - sigma T[s',r']| (u_s / u_r) / (1 + nu)`, as `(d, 1 + nu)` so the caller can
+/// keep a maximum without dividing.
+#[inline(always)]
+fn pair_terms(a: f64, b: f64, sigma: f64, sc: f64) -> (f64, f64) {
+    let d = (a - sigma * b).abs() * sc;
+    let den = 1.0 + a.abs().max(b.abs()) * sc;
+    (d, den)
+}
+
+/// Asymmetry of row r against column r of an aligned tableau (the partner of T[r,s] is T[s,r]): O(n), no allocation, no division except on
+/// a new maximum. `None` if some column s is not aligned (the caller then uses the general path). Infinite when an entry is not finite.
+#[inline]
+fn row_check_aligned(tab: &Tab, u: &[f64], n: usize, r: usize) -> Option<f64> {
+    let rv = tab.row_var[r];
+    let r_is_w = rv < n;
+    let ur_inv = 1.0 / u[rv];
+    let row = &tab.t[r * n..(r + 1) * n];
+    let mut worst = 0.0f64;
+    for (s, &a) in row.iter().enumerate() {
+        if s == r {
+            continue;
+        }
+        let sv = tab.col_var[s];
+        if tab.row_var[s] != comp(sv, n) {
+            return None;
+        }
+        let b = tab.t[s * n + r];
+        let sigma = if r_is_w == (sv < n) { -1.0 } else { 1.0 };
+        let (d, den) = pair_terms(a, b, sigma, u[sv] * ur_inv);
+        // `!(x <= y)` is also true for NaN, so a non-finite entry ends the scan with an infinite error
+        if !(d <= worst * den) {
+            worst = d / den;
+            if !worst.is_finite() {
+                return Some(f64::INFINITY);
+            }
+        }
+    }
+    Some(worst)
+}
+
+/// The same check for any tableau, with the partner positions searched (O(n^2)); counted as misaligned.
+fn row_check_general(tab: &Tab, u: &[f64], n: usize, r: usize) -> f64 {
+    MISALIGNED.fetch_add(1, Relaxed);
+    let nv = 2 * n;
+    let rv = tab.row_var[r];
+    let Some(pc) = tab.col_var.iter().position(|&v| v == comp(rv, n)) else { return f64::INFINITY };
+    let r_is_w = rv < n;
+    let mut worst = 0.0f64;
+    for (s, &sv) in tab.col_var.iter().enumerate().take(n) {
+        if sv >= nv {
+            continue;
+        }
+        let cv = comp(sv, n);
+        if cv == rv {
+            continue;
+        }
+        let Some(pr) = tab.row_var.iter().position(|&v| v == cv) else { continue };
+        let sigma = if r_is_w == (sv < n) { -1.0 } else { 1.0 };
+        let (d, den) = pair_terms(tab.t[r * n + s], tab.t[pr * n + pc], sigma, u[sv] / u[rv]);
+        if !(d <= worst * den) {
+            worst = d / den;
+            if !worst.is_finite() {
+                return f64::INFINITY;
+            }
+        }
+    }
+    worst
+}
+
+/// Error of the entries a decision on row `r` reads: row r against its partner column. O(n), the per-decision estimate of layer 2.
+pub(crate) fn local_error(p: &Plcp, tab: &Tab, r: usize) -> f64 {
+    let n = p.n;
+    debug_assert!(tab.pend.is_none() && tab.n == n && tab.nc == n);
+    LOCAL_N.fetch_add(1, Relaxed);
+    let u = p.unit_vec();
+    if aligned(tab, n, r) {
+        if let Some(e) = row_check_aligned(tab, u, n, r) {
+            return e;
+        }
+    }
+    row_check_general(tab, u, n, r)
+}
+
+/// Error of one entry T[r,s] from its partner alone, O(1) on an aligned tableau: the cheapest check, for a single entry (`entry_sign`).
+/// Zero for the diagonal entry T[r,r] of an aligned tableau, which is its own partner (nothing to compare).
+pub(crate) fn pair_error(p: &Plcp, tab: &Tab, r: usize, s: usize) -> f64 {
+    let n = p.n;
+    debug_assert!(tab.pend.is_none() && tab.nc == n);
+    if r == s && aligned(tab, n, r) {
+        return 0.0;
+    }
+    let u = p.unit_vec();
+    let (rv, sv) = (tab.row_var[r], tab.col_var[s]);
+    let (pr, pc) = if aligned(tab, n, r) && aligned(tab, n, s) {
+        (s, r)
+    } else {
+        MISALIGNED.fetch_add(1, Relaxed);
+        match (tab.row_var.iter().position(|&v| v == comp(sv, n)), tab.col_var.iter().position(|&v| v == comp(rv, n))) {
+            (Some(pr), Some(pc)) => (pr, pc),
+            _ => return f64::INFINITY,
+        }
+    };
+    let sigma = if (rv < n) == (sv < n) { -1.0 } else { 1.0 };
+    let (d, den) = pair_terms(tab.t[r * n + s], tab.t[pr * n + pc], sigma, u[sv] / u[rv]);
+    let e = d / den;
+    if e.is_finite() { e } else { f64::INFINITY }
+}
+
+/// `pivot_measure` and `local_error` of row `c` in one pass (on an aligned tableau the measure's column part is column c, the partner of row c).
+/// The measure is bit for bit `pivot_measure` (same operations in the same order); the error is `local_error(c)`.
+pub(crate) fn measure_and_error(p: &Plcp, tab: &Tab, c: usize, kk: usize) -> (f64, f64) {
+    let n = p.n;
+    debug_assert!(tab.pend.is_none() && tab.n == n && tab.nc == n);
+    LOCAL_N.fetch_add(1, Relaxed);
+    let u = p.unit_vec();
+    let vc = tab.row_var[c];
+    let mcc = p.m[vc * n + vc].max(1e-300);
+    let mut m = pivot_part(p, tab, c, kk);
+    if kk == c && aligned(tab, n, c) {
+        let r_is_w = vc < n;
+        let ur_inv = 1.0 / u[vc];
+        let mut worst = 0.0f64;
+        let mut ok = true;
+        for i in 0..n {
+            if i == c {
+                continue;
+            }
+            let vi = tab.row_var[i];
+            let b = tab.t[i * n + c];
+            if vi < n {
+                m = m.max(b.abs() / (p.m[vi * n + vi].max(1e-300) * mcc).sqrt());
+            }
+            if ok {
+                let sv = tab.col_var[i];
+                if sv != comp(vi, n) {
+                    ok = false;
+                    continue;
+                }
+                let a = tab.t[c * n + i];
+                let sigma = if r_is_w == (sv < n) { -1.0 } else { 1.0 };
+                let (d, den) = pair_terms(a, b, sigma, u[sv] * ur_inv);
+                if !(d <= worst * den) {
+                    worst = d / den;
+                    if !worst.is_finite() {
+                        worst = f64::INFINITY;
+                        ok = false;
+                        // keep the loop for the measure; the error stays infinite
+                        continue;
+                    }
+                }
+            }
+        }
+        let e = if ok { worst } else if worst == f64::INFINITY { f64::INFINITY } else { row_check_general(tab, u, n, c) };
+        return (m, e);
+    }
+    for i in 0..n {
+        let vi = tab.row_var[i];
+        if i != c && vi < n {
+            m = m.max(tab.t[i * n + kk].abs() / (p.m[vi * n + vi].max(1e-300) * mcc).sqrt());
+        }
+    }
+    (m, row_check_general(tab, u, n, c))
+}
+
+/// Whole-tableau estimate (every active row plus a strided sample of the others), for the audit and diagnostics; not on the decision path.
+/// Zero for an exactly symmetric tableau; infinite when an entry is not finite. Cost and a decade histogram go to `error_stats`.
 pub(crate) fn tab_error(p: &Plcp, tab: &Tab, mode: ErrMode) -> f64 {
     let t0 = Instant::now();
     let n = p.n;
     debug_assert!(tab.pend.is_none() && tab.n == n && tab.nc == n);
-    let nv = 2 * n;
     let u = p.unit_vec();
-    let mut row_pos = vec![usize::MAX; nv];
-    let mut col_pos = vec![usize::MAX; nv];
-    for (i, &v) in tab.row_var.iter().enumerate() {
-        if v < nv {
-            row_pos[v] = i;
-        }
-    }
-    for (c, &v) in tab.col_var.iter().enumerate() {
-        if v < nv {
-            col_pos[v] = c;
-        }
-    }
     let (cap_active, cap_schur) = match mode {
         ErrMode::Full => (usize::MAX, SCHUR_SAMPLE),
         ErrMode::Sampled(k) => (k, k),
     };
-    let pick = |kind_z: bool, cap: usize| -> Vec<usize> {
-        let all: Vec<usize> = (0..n).filter(|&i| (tab.row_var[i] >= n) == kind_z).collect();
-        if all.len() <= cap {
-            all
-        } else {
-            (0..cap).map(|i| all[i * all.len() / cap]).collect()
-        }
-    };
-    let mut rows = pick(true, cap_active);
-    rows.extend(pick(false, cap_schur));
+    let n_active = tab.row_var.iter().filter(|&&v| v >= n).count();
+    let n_schur = n - n_active;
+    let stride = |len: usize, cap: usize| if len <= cap { 1 } else { len.div_ceil(cap.max(1)) };
+    let (sa, ss) = (stride(n_active, cap_active), stride(n_schur, cap_schur));
+    let (mut ka, mut ks) = (0usize, 0usize);
     let mut worst = 0.0f64;
-    for &r in &rows {
-        let rv = tab.row_var[r];
-        let pc = col_pos[comp(rv, n)];
-        let ur = u[rv];
-        let r_is_w = rv < n;
-        let trow = &tab.t[r * n..(r + 1) * n];
-        for (s, &a) in trow.iter().enumerate() {
-            let sv = tab.col_var[s];
-            let cv = comp(sv, n);
-            if cv == rv {
-                continue;
-            }
-            let b = tab.t[row_pos[cv] * n + pc];
-            let sigma = if r_is_w == (sv < n) { -1.0 } else { 1.0 };
-            let sc = u[sv] / ur;
-            let d = (a - sigma * b).abs() * sc;
-            let nu = a.abs().max(b.abs()) * sc;
-            let rel = d / (1.0 + nu);
-            if !(rel <= worst) {
-                worst = rel; // also takes NaN
-                if !worst.is_finite() {
-                    break;
-                }
-            }
+    for r in 0..n {
+        let take = if tab.row_var[r] >= n {
+            ka += 1;
+            (ka - 1) % sa == 0
+        } else {
+            ks += 1;
+            (ks - 1) % ss == 0
+        };
+        if !take {
+            continue;
         }
-        if !worst.is_finite() {
-            break;
+        let e = if aligned(tab, n, r) { row_check_aligned(tab, u, n, r) } else { None }.unwrap_or_else(|| row_check_general(tab, u, n, r));
+        if !(e <= worst) {
+            worst = e;
+            if !worst.is_finite() {
+                break;
+            }
         }
     }
     ERR_N.fetch_add(1, Relaxed);
@@ -136,27 +292,6 @@ pub(crate) fn tab_error(p: &Plcp, tab: &Tab, mode: ErrMode) -> f64 {
     let dec = if worst > 0.0 && worst.is_finite() { ((-worst.log10()).floor().max(0.0) as usize).min(ERR_BUCKETS - 2) } else if worst == 0.0 { ERR_BUCKETS - 1 } else { 0 };
     ERR_HIST[dec].fetch_add(1, Relaxed);
     worst
-}
-
-thread_local! {
-    static CACHE: Cell<Option<f64>> = const { Cell::new(None) };
-}
-
-/// Forget the cached error: call when the tableau a thread decides on changes.
-pub(crate) fn cache_reset() {
-    CACHE.with(|c| c.set(None));
-}
-
-/// The error of the current tableau, computed on first use after `cache_reset` (so a tableau that needs no decision costs nothing).
-pub(crate) fn cached_error(p: &Plcp, tab: &Tab) -> f64 {
-    CACHE.with(|c| match c.get() {
-        Some(e) => e,
-        None => {
-            let e = tab_error(p, tab, ErrMode::Full);
-            c.set(Some(e));
-            e
-        }
-    })
 }
 
 /// Width of the band around zero inside which the tableau cannot decide, in the scale-free units of the entries: `K max(err, E_MIN)`;
@@ -202,6 +337,8 @@ static ERR_HIST: [AtomicU64; ERR_BUCKETS] = [ZERO; ERR_BUCKETS];
 static NONFINITE: AtomicU64 = AtomicU64::new(0);
 static ERR_N: AtomicU64 = AtomicU64::new(0);
 static ERR_NS: AtomicU64 = AtomicU64::new(0);
+static LOCAL_N: AtomicU64 = AtomicU64::new(0);
+static MISALIGNED: AtomicU64 = AtomicU64::new(0);
 
 /// A usable input: finite and either zero or normal (a subnormal is rounding debris, not a value).
 fn usable(x: f64) -> bool {
@@ -230,10 +367,15 @@ pub fn decision_counts() -> Vec<(&'static str, &'static str, u64, u64)> {
     v
 }
 
-/// Tableaux whose error was estimated, the time spent, and the histogram of the error by decade (bucket d: 10^-(d+1) .. 10^-d, with bucket 0 also holding
-/// 1 and above and a non-finite error; the last bucket is an exactly symmetric tableau).
+/// Whole-tableau estimates (`tab_error`, audit and diagnostics), the time spent on them, and their histogram by decade (bucket d: 10^-(d+1) ..
+/// 10^-d, with bucket 0 also holding 1 and above and a non-finite error; the last bucket is an exactly symmetric tableau).
 pub fn error_stats() -> (u64, u64, Vec<u64>) {
     (ERR_N.load(Relaxed), ERR_NS.load(Relaxed), ERR_HIST.iter().map(|a| a.load(Relaxed)).collect())
+}
+
+/// Per-decision local estimates computed, and checks that met a tableau whose rows and columns are not aligned (general O(n^2) path).
+pub fn local_stats() -> (u64, u64) {
+    (LOCAL_N.load(Relaxed), MISALIGNED.load(Relaxed))
 }
 
 /// Audit: [pivot answers checked, tableau said nonzero but the rows say structural zero, tableau said nonzero and the rows are undecided, multiplier
@@ -249,6 +391,8 @@ pub fn reset_counts() {
     ERR_N.store(0, Relaxed);
     NONFINITE.store(0, Relaxed);
     ERR_NS.store(0, Relaxed);
+    LOCAL_N.store(0, Relaxed);
+    MISALIGNED.store(0, Relaxed);
 }
 
 /// Sign of a multiplier of the dependency a_c = sum_j mu_j a_j.
@@ -284,23 +428,24 @@ pub(crate) struct Dep {
 /// Is the pivot of exchanging row `c` zero, and if so what are the multipliers of the dependency? The one decision for Case 1 (toggle or not, which
 /// settles `adjacent`'s F3) and for the rank-1 gate (reasons 3 and 5, the gap band, the sign of every multiplier):
 ///
-/// - the scale-free pivot measure clears `K max(err, E_MIN)`: nonzero, tableau path, no look at the rows;
+/// - the scale-free pivot measure clears both `K max(err, E_MIN)` and the floor `NONZERO_FLOOR` (1e-3): nonzero, tableau path, no look at
+///   the rows (`err` is the local error of row c, computed in the same pass as the measure);
 /// - otherwise the dependency of the original rows is formed once (`refined_dependency`): `rho <= RHO_ZERO` is a structural zero and the same solve
 ///   gives every multiplier; `rho >= RHO_NONZERO` is nonzero; in between, or with a singular Gram matrix, undecided (walk);
 /// - without a data route (equality rows) the legacy `classify_pivot` answers and the caller reads the multipliers from the tableau as before.
-pub(crate) fn dependency(p: &Plcp, tab: &Tab, c: usize, kk: usize, err: f64) -> Dep {
-    let m = pivot_measure(p, tab, c, kk);
+pub(crate) fn dependency(p: &Plcp, tab: &Tab, c: usize, kk: usize) -> Dep {
+    let (m, err) = measure_and_error(p, tab, c, kk);
     dependency_m(p, tab, c, kk, m, err)
 }
 
-/// `dependency` for a caller that already has the pivot measure.
+/// `dependency` for a caller that already has the pivot measure and an error for it (at least `local_error(c)`).
 pub(crate) fn dependency_m(p: &Plcp, tab: &Tab, c: usize, kk: usize, m: f64, err: f64) -> Dep {
     let n = p.n;
     let var = tab.row_var[c];
     // a non-finite or subnormal measure decides nothing: it goes to the rows like a value inside the band
     let m = if usable(m) { m } else { NONFINITE.fetch_add(1, Relaxed); 0.0 };
     let none = |class, path, rho| Dep { class, path, rho, rows: vec![], mult: vec![] };
-    if clears(m, err) {
+    if m > nonzero_floor() && clears(m, err) {
         note(Kind::PivotZero, Path::Tableau, 0);
         if AUDIT.load(Relaxed) {
             audit_pivot(p, tab, c);
@@ -356,7 +501,8 @@ pub(crate) fn dependency_m(p: &Plcp, tab: &Tab, c: usize, kk: usize, m: f64, err
 
 /// Is the tableau entry `value`, of scale-free size `measure`, trusted? The primitive for a test that only a tableau can answer (the blocking rate in
 /// Case 1, a walk entry): `Some(sign)` when `measure` clears the error, `None` when the entry is within the error of zero and the caller must not
-/// act on it (the facet goes to the rank-1 gate or the walk). Counted as `entry_trust`.
+/// act on it (the facet goes to the rank-1 gate or the walk). Counted as `entry_trust`. `err` is at least `pair_error` of the entry (O(1)) or
+/// `local_error` of its row (O(n)).
 pub(crate) fn entry_sign(value: f64, measure: f64, err: f64) -> Option<Sign> {
     if !usable(value) || !usable(measure) {
         NONFINITE.fetch_add(1, Relaxed);
@@ -388,7 +534,7 @@ fn audit_pivot(p: &Plcp, tab: &Tab, c: usize) {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{tableau_for, Plcp};
+    use super::super::{pivot_measure, tableau_for, Plcp};
     use super::*;
     use crate::linalg::Mat;
     use crate::program::MpProgram;
@@ -477,10 +623,9 @@ mod tests {
         reset_counts();
         // a_d = a_1 + a_2: structural zero, multipliers 1 on e1 and e2 (in the units of the normalised rows), 0 on e3
         let tab = tableau_for(&p, &[e1, e2, e3]).unwrap();
-        let err = tab_error(&p, &tab, ErrMode::Full);
         let c = (0..p.n).find(|&i| tab.row_var[i] == d).unwrap();
         let kk = tab.col_of(p.n + d);
-        let dep = dependency(&p, &tab, c, kk, err);
+        let dep = dependency(&p, &tab, c, kk);
         assert_eq!(dep.class, PivotClass::Zero);
         assert_eq!(dep.path, Path::Data);
         assert!(dep.rho.unwrap() < super::super::RHO_ZERO);
@@ -488,10 +633,9 @@ mod tests {
         assert!(signs.contains(&(e1, Sign::Pos)) && signs.contains(&(e2, Sign::Pos)) && signs.contains(&(e3, Sign::Zero)), "{signs:?}");
         // a_g is not in the span of e1, e2: a clear nonzero pivot, answered by the tableau
         let tab = tableau_for(&p, &[e1, e2]).unwrap();
-        let err = tab_error(&p, &tab, ErrMode::Full);
         let c = (0..p.n).find(|&i| tab.row_var[i] == g).unwrap();
         let kk = tab.col_of(p.n + g);
-        let dep = dependency(&p, &tab, c, kk, err);
+        let dep = dependency(&p, &tab, c, kk);
         assert_eq!((dep.class, dep.path), (PivotClass::Nonzero, Path::Tableau));
         let counts = decision_counts();
         let get = |k: &str, pa: &str| counts.iter().find(|r| r.0 == k && r.1 == pa).unwrap().2;
@@ -508,15 +652,93 @@ mod tests {
         let (e1, e2) = (find(&p, [1., 0., 0.]), find(&p, [0., 1., 0.]));
         let g = find(&p, [1., 1., 1.]);
         let tab = tableau_for(&p, &[e1, e2]).unwrap();
-        let err = tab_error(&p, &tab, ErrMode::Full);
         let c = (0..p.n).find(|&i| tab.row_var[i] == g).unwrap();
         let kk = tab.col_of(p.n + g);
         set_layer1_audit(true);
         reset_counts();
-        let dep = dependency(&p, &tab, c, kk, err);
+        let dep = dependency(&p, &tab, c, kk);
         set_layer1_audit(false);
         assert_eq!(dep.class, PivotClass::Nonzero);
         assert_eq!(audit_counts(), [1, 0, 0, 0]);
+    }
+
+    fn all_sets(p: &Plcp) -> Vec<Vec<usize>> {
+        let (e1, e2, e3) = (find(p, [1., 0., 0.]), find(p, [0., 1., 0.]), find(p, [0., 0., 1.]));
+        vec![vec![], vec![e1], vec![e1, e2], vec![e2, e3], vec![e1, e2, e3]]
+    }
+
+    #[test]
+    fn region_tableaux_are_aligned() {
+        let prog = program();
+        let p = Plcp::new(&prog).unwrap();
+        for z in all_sets(&p) {
+            let tab = tableau_for(&p, &z).unwrap();
+            assert!((0..p.n).all(|i| aligned(&tab, p.n, i)), "z {z:?}");
+        }
+    }
+
+    #[test]
+    fn fused_measure_is_bitwise_and_error_is_local() {
+        let prog = program();
+        let p = Plcp::new(&prog).unwrap();
+        for z in all_sets(&p) {
+            let tab = tableau_for(&p, &z).unwrap();
+            for c in 0..p.n {
+                if tab.row_var[c] >= p.n {
+                    continue;
+                }
+                let kk = tab.col_of(comp(tab.row_var[c], p.n));
+                assert_eq!(kk, c);
+                let (m, e) = measure_and_error(&p, &tab, c, kk);
+                assert_eq!(m.to_bits(), pivot_measure(&p, &tab, c, kk).to_bits(), "z {z:?} c {c}");
+                assert_eq!(e.to_bits(), local_error(&p, &tab, c).to_bits(), "z {z:?} c {c}");
+                assert_eq!(e.to_bits(), row_check_general(&tab, p.unit_vec(), p.n, c).to_bits(), "z {z:?} c {c}");
+            }
+            // the whole-tableau estimate is the largest row check (every row is read at this size)
+            let worst = (0..p.n).map(|r| local_error(&p, &tab, r)).fold(0.0f64, f64::max);
+            assert_eq!(tab_error(&p, &tab, ErrMode::Full).to_bits(), worst.to_bits());
+        }
+    }
+
+    #[test]
+    fn local_and_pair_errors_see_their_entries() {
+        let prog = program();
+        let p = Plcp::new(&prog).unwrap();
+        let (e1, e2) = (find(&p, [1., 0., 0.]), find(&p, [0., 1., 0.]));
+        let mut tab = tableau_for(&p, &[e1, e2]).unwrap();
+        let i = (0..p.n).find(|&i| tab.row_var[i] == p.n + e1).unwrap();
+        let s = (0..p.n).find(|&s| s != i).unwrap();
+        let other = (0..p.n).find(|&r| r != i && r != s).unwrap();
+        let before = tab.t[i * p.n + s];
+        tab.t[i * p.n + s] += 1e-6 * (1.0 + before.abs());
+        assert!(local_error(&p, &tab, i) > 1e-8, "row i");
+        assert!(local_error(&p, &tab, s) > 1e-8, "row s reads the partner column");
+        assert!(local_error(&p, &tab, other) < 1e-13, "another row");
+        assert!(pair_error(&p, &tab, i, s) > 1e-8 && pair_error(&p, &tab, s, i) > 1e-8);
+        assert_eq!(pair_error(&p, &tab, i, i), 0.0);
+        tab.t[i * p.n + s] = f64::NAN;
+        assert!(local_error(&p, &tab, i).is_infinite() && pair_error(&p, &tab, i, s).is_infinite());
+        let kk = tab.col_of(comp(tab.row_var[other], p.n));
+        if tab.row_var[other] < p.n {
+            assert!(measure_and_error(&p, &tab, other, kk).1.is_finite());
+        }
+    }
+
+    #[test]
+    fn floor_sends_small_nonzero_pivots_to_the_rows() {
+        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let prog = program();
+        let p = Plcp::new(&prog).unwrap();
+        let (e1, e2) = (find(&p, [1., 0., 0.]), find(&p, [0., 1., 0.]));
+        let g = find(&p, [1., 1., 1.]);
+        let tab = tableau_for(&p, &[e1, e2]).unwrap();
+        let c = (0..p.n).find(|&i| tab.row_var[i] == g).unwrap();
+        let kk = tab.col_of(p.n + g);
+        set_layer1_floor(10.0);
+        let dep = dependency(&p, &tab, c, kk);
+        set_layer1_floor(1e-3);
+        assert_eq!((dep.class, dep.path), (PivotClass::Nonzero, Path::Data));
+        assert!(dep.rho.unwrap() >= super::super::RHO_NONZERO);
     }
 
     #[test]
@@ -548,24 +770,42 @@ mod tests {
                 }
             }
             let tab = tableau_for(&p, &z).unwrap();
-            let reps = 200;
-            let t0 = Instant::now();
-            let mut e = 0.0;
-            for _ in 0..reps {
-                e = tab_error(&p, &tab, ErrMode::Full);
-            }
-            let full = t0.elapsed().as_secs_f64() / reps as f64;
-            let t0 = Instant::now();
-            for _ in 0..reps {
-                tab_error(&p, &tab, ErrMode::Sampled(4));
-            }
-            let samp = t0.elapsed().as_secs_f64() / reps as f64;
-            let t0 = Instant::now();
-            for _ in 0..reps {
-                let _ = tab.pivoted(0, 0);
-            }
-            let piv = t0.elapsed().as_secs_f64() / reps as f64;
-            println!("n {} |A| {} err {:.2e}: full {:.1} us, sampled(4) {:.1} us, one pivot (clone) {:.1} us", p.n, z.len(), e, full * 1e6, samp * 1e6, piv * 1e6);
+            let c = (0..p.n).find(|&i| tab.row_var[i] < p.n).unwrap();
+            let kk = tab.col_of(comp(tab.row_var[c], p.n));
+            let reps = 2000;
+            let time = |f: &dyn Fn() -> f64| {
+                let t0 = Instant::now();
+                let mut acc = 0.0;
+                for _ in 0..reps {
+                    acc += std::hint::black_box(f());
+                }
+                std::hint::black_box(acc);
+                t0.elapsed().as_secs_f64() / reps as f64 * 1e6
+            };
+            let full = time(&|| tab_error(&p, std::hint::black_box(&tab), ErrMode::Full));
+            let samp = time(&|| tab_error(&p, std::hint::black_box(&tab), ErrMode::Sampled(4)));
+            let local = time(&|| local_error(&p, std::hint::black_box(&tab), c));
+            let pair = time(&|| pair_error(&p, std::hint::black_box(&tab), c, (c + 1) % p.n));
+            let meas = time(&|| pivot_measure(&p, std::hint::black_box(&tab), c, kk));
+            let fused = time(&|| {
+                let (m, e) = measure_and_error(&p, std::hint::black_box(&tab), c, kk);
+                m + e
+            });
+            let piv = time(&|| tab.pivoted(0, 0).t[0]);
+            let e = tab_error(&p, &tab, ErrMode::Full);
+            println!(
+                "n {} |A| {} err {:.2e}: whole {:.3} us, sampled(4) {:.3} us, local {:.3} us, pair {:.4} us, measure {:.3} us, measure+local {:.3} us, one pivot {:.3} us",
+                p.n,
+                z.len(),
+                e,
+                full,
+                samp,
+                local,
+                pair,
+                meas,
+                fused,
+                piv
+            );
         }
     }
 }
