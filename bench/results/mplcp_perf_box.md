@@ -7,7 +7,7 @@ Work directory `/scratch/negishi/hsuhsing/pbwork` (home quota was full); raw cal
 
 ## Answer
 
-1. **Results are bit-identical.** `region_hash` (region count, facet rows, hash of active sets and rows with floats at 1e-9, sorted
+1. **Results are unchanged: the same floating-point operations in the same order by construction, and `region_hash` equal at 1e-9.** `region_hash` (region count, facet rows, hash of active sets and rows with floats at 1e-9, sorted
    sets hash) is equal on 161 of 161 problems: the 157-problem set and `rand_t20_x5_m15_s0`, `rand_t20_x5_m20_s0`,
    `rand_t30_x5_m15_s0`, `rand_t30_x5_m20_s0` (the 20 and 30 parameter set, where the box cut is on).
 2. **Instructions fall 9.2% (`pop_021`) and 17.8% (`rand_t8_x5_m20_s1`)**, almost all inside `box_chain_cut`.

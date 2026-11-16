@@ -737,13 +737,13 @@ pub fn box_chain_in(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, o
 }
 
 /// `box_chain_in` with the box cut: `parent` is the flattened 2n points of the parent's box (NaN for an objective it left out) and
-/// `entry` whether the child was reached across a shared facet. An objective left out has an empty point and the outer bound.
+/// `entry` whether the child was reached across a shared facet. An objective left out has NaN coordinates and the outer bound.
 pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, outer: Option<(&[f64], &[f64])>, parent: Option<(&[f64], bool)>, stats: &mut Stats) -> Option<BoxPts> {
     let n = e.cols;
     let chain = outer.map_or(false, |(lo, hi)| lo.iter().chain(hi).all(|v| v.is_finite()));
     stats.no_outer += (!chain) as u64;
     let ob = outer.unwrap_or((&[], &[]));
-    // order: all maxima, then all minima reversed (adjacent objectives are close)
+    debug_assert!(n > 0, "box_chain_cut needs at least one parameter (chunks_exact(n))");
     let mut pts: Vec<f64> = vec![f64::NAN; 2 * n * n];
     #[cfg(feature = "box118_diag")]
     let mut src = vec![0u8; 2 * n];
@@ -771,6 +771,7 @@ pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, 
         let mut order = std::mem::take(&mut sc.order);
         let mut gaps = std::mem::take(&mut sc.gaps);
         let mut got = std::mem::take(&mut sc.got);
+        // order: all maxima, then all minima reversed (adjacent objectives are close)
         order.clear();
         order.extend((0..n).map(|k| 2 * k + 1));
         order.extend((0..n).rev().map(|k| 2 * k));

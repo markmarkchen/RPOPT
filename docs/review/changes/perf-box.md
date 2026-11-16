@@ -1,7 +1,7 @@
 # perf-box: low-overhead fixes in the box chain (flame items 1, 2, 7; item 6 tried and dropped)
 
 Branch `perf-box` from main `c537117`. Source: `bench/results/mplcp_flame.md`. No algorithm change: every floating-point operation
-runs in the same order, so results are bit-identical (checked below). Measurements: `bench/results/mplcp_perf_box.md`.
+runs in the same order, so results are unchanged by construction; `region_hash` (floats at 1e-9) is equal on 161 of 161 (below). Measurements: `bench/results/mplcp_perf_box.md`.
 
 ## What changed
 
@@ -28,7 +28,7 @@ needs a different layout (rows of M stored contiguously for the Gram products), 
 
 | gate | result |
 |:--|:--|
-| Bit-identical | `region_hash` (regions, facet rows, active sets, 1e-9 float values) equal on 161 of 161 problems: the 157 problems and `rand_t20/t30_x5_m15/m20_s0`. |
+| Identical (1e-9 hash; same operations by construction) | `region_hash` (regions, facet rows, active sets, 1e-9 float values) equal on 161 of 161 problems: the 157 problems and `rand_t20/t30_x5_m15/m20_s0`. |
 | Callgrind Ir | `pop_021` 816.5 M to 741.7 M (-9.2%); `rand_t8_x5_m20_s1` 12,689 M to 10,433 M (-17.8%). `box_chain_cut` inclusive: 302.5 M to 236.8 M (-21.7%) and 5,388 M to 3,262 M (-39.5%). Allocator functions: -9.6 M and -135 M. |
 | Paired serial timing (median of 5 tasks) | `rand_t10_x6_m18_s0` 0.917, `rand_t8_x5_m20_s1` 0.919, `rand_t12_x5_m20_s0` 0.892, `pop_017` 0.966, `pop_021` 0.969, `masses4_N3` 0.952, small problems 0.976 to 1.000; A/A medians 0.996 to 1.019. |
 | Tests | `box_cut` 1/1, `pdaqp` 2/2, lib `engine_bound` 1/1 pass. `box_118` has one test, ignored in the default tier (slow); the hash gate covers it. No full suite. |
