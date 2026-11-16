@@ -3907,12 +3907,26 @@ fn tableau_of(plcp: &Plcp, cr: &CriticalRegion) -> Option<Tab> {
     tableau_for(plcp, &z_of(plcp, cr))
 }
 
+#[cfg(feature = "radius_split")]
+struct GlNs(std::time::Instant);
+#[cfg(feature = "radius_split")]
+impl Drop for GlNs {
+    fn drop(&mut self) {
+        crate::bprof::gl(crate::bprof::G_REBUILD_NS, self.0.elapsed().as_nanos() as u64);
+    }
+}
 /// The tableau of a queued child whose tableau was dropped (or of the root), factored from its active set, with the
 /// rounding noise of structural zeros removed (`snap_noise`).
 #[cold]
 #[inline(never)]
 fn rebuild_dropped(plcp: &Plcp, cr: &CriticalRegion) -> Option<Tab> {
+    #[cfg(feature = "radius_split")]
+    let _gl_t = std::time::Instant::now();
+    #[cfg(feature = "radius_split")]
+    crate::bprof::gl(crate::bprof::G_REBUILD_N, 1);
     let z = z_of(plcp, cr);
+    #[cfg(feature = "radius_split")]
+    let _gl_guard = GlNs(_gl_t);
     let mut t = tableau_for(plcp, &z);
     match t.as_mut() {
         None => {
@@ -5054,6 +5068,10 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
                 _ => None,
             };
             let is_toggle = matches!(nb, Nbr::Toggle(..));
+            #[cfg(feature = "radius_split")]
+            if is_toggle && depth + 1 >= REFACTOR {
+                crate::bprof::gl(crate::bprof::G_REFACTOR_CAP, 1);
+            }
             let piv = match nb {
                 Nbr::Toggle(v, kk) if depth + 1 < REFACTOR => Some((v, kk)),
                 _ => None,
@@ -5916,7 +5934,11 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
                     lazy_children += 1;
                     (TabSrc::Lazy(tab.clone(), v, kk), depth + 1)
                 }
-                Some(_) => (TabSrc::None, 0),
+                Some(_) => {
+                    #[cfg(feature = "radius_split")]
+                    crate::bprof::gl(crate::bprof::G_BUDGET_OVER, 1);
+                    (TabSrc::None, 0)
+                }
                 None => match own {
                     // an owned tableau is kept while the live parents and the owned tableaux fit in the budget
                     Some(t) if budget == 0 || (live_parents.load(std::sync::atomic::Ordering::Relaxed) + 1) * tbytes + ready_bytes + tab_len_bytes(&t) <= budget => {
