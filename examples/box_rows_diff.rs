@@ -18,6 +18,10 @@ fn has(r: &CriticalRegion, e: &[f64], f: f64) -> bool {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    // RPOPT_BOXCUT=<mode>: box cut of the chain run (see boxlp::set_box_cut)
+    if let Some(m) = std::env::var("RPOPT_BOXCUT").ok().and_then(|v| v.parse().ok()) {
+        rpopt::boxlp::set_box_cut(m);
+    }
     for f in &args[1..] {
         let p = Arc::new(MpProgram::from_json_file(std::path::Path::new(f)).unwrap());
         rpopt::algorithms::mplcp::set_box_chain(true);
