@@ -58,7 +58,7 @@ pub fn walk_undecided() -> [usize; 9] {
     o
 }
 
-/// Switches of the audit-lp A3 handling of facets that the walk used to drop silently (bit set = on; `RPOPT_LEXA3`; 0 reproduces ed5a1e9):
+/// Switches of the audit-lp A3 handling of facets that the walk used to drop silently (bit set = on; `RPOPT_LEXA3`; default 45 = all but 2 and 16; 0 reproduces ed5a1e9). Bit 2 is off because it costs +9% to 5x (masses5inf_N2) for one region:
 ///   * 1: a facet crossing that fails with `Singular` or `Stalled` is retried (up to 2 times) from a fresh factorisation with another artificial cost;
 ///   * 2: a facet whose Chebyshev radius is <= 1e-9 is not skipped: the lex solve runs at its centre anyway, and the builder (which tests full dimension
 ///     itself) decides whether the basis found is a region;
@@ -66,7 +66,7 @@ pub fn walk_undecided() -> [usize; 9] {
 ///   * 16: diagnostic: count Infeasible lex solves that an LP contradicts;
 ///   * 32: such a spurious Infeasible is solved again with the pivot threshold 1e-12 (needs the LP check of bit 16 or 32);
 ///   * 8: the direct crossing no longer reads "no row can leave" as a boundary when some pivot candidate lies in (1e-11, 1e-9]: the LP path decides (audit C4).
-pub static A3: AtomicU8 = AtomicU8::new(47);
+pub static A3: AtomicU8 = AtomicU8::new(45);
 
 pub fn set_a3(mask: u8) {
     A3.store(mask, AOrd::Relaxed);

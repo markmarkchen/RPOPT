@@ -259,7 +259,12 @@ pub(crate) fn farkas_accept<'a>(
     // (audit-lp A1: a system feasible only at |z| = 5.5e4 was refused by no rule).
     let (mut lo, mut hi) = (vec![f64::NEG_INFINITY; n], vec![f64::INFINITY; n]);
     let mut offset: f64 = 0.0;
-    for i in 0..m {
+    // a fully declared box (the row tests) needs no scan of the rows: the declared half-widths are valid as they are
+    let all_declared = FARKAS_R.with(|c| {
+        let c = c.borrow();
+        c.len() == n && c.iter().all(|r| r.is_finite())
+    });
+    for i in 0..if all_declared { 0 } else { m } {
         let r = row(i);
         let (mut nz, mut k1, mut amx) = (0usize, 0usize, 0.0f64);
         for (k, &v) in r.iter().enumerate() {
