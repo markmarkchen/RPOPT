@@ -135,7 +135,7 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | Weakly active | `weakly_active_same_rows`, `weakly_active_same_region` | with `λ_i ≡ 0` the labels `A` and `A \ {i}` have the same rows, region and law | proved |
 | Pivot gap | `residual_zero_of_rho`, `dep_row_of`, `dep_col_of`, `depFacet_of_rho_zero` | `rho = 0` (with `Q⁻¹` positive definite) is an exact dependency, which gives every `DepFacet` hypothesis with the recomputed multipliers | proved |
 | Mixed search | `reach_mixed_facets`, `reach_mixed`, `no_toggle_tableau_of_zero_pivot` | a per-facet (or per-region) choice between the facet search and a test that returns every neighbour the search would explores at least as much and only regions of the partition (proposal, no code) | proved |
-| Multi-row facet | `basis_change_in_Z` | `A' \ A ⊆ Z` always; `A \ A' ⊆ Z` when the multipliers at the facet point agree (fails under dual degeneracy, as at rank-1 facets) | proved |
+| Multi-row facet | `basis_change_in_Z` | `A' \ A ⊆ Z` always; `A \ A' ⊆ Z` when the multipliers at the facet point agree (fails under primal degeneracy, that is dependent tight rows, as at rank-1 facets) | proved |
 | Skip 3 | `reach_skip_reverse` | skipping the search of `(R, F)` when an explored region crossed `F` into `R` keeps the explored set, given that this region is `R`'s only neighbour across `F` | proved |
 | Facets | `relint_of_strict` | a point on the facet plane that clears every other row strictly is a relative-interior point of the facet | proved |
 | Start | `chebyshev_ball_feasible` | every point within the radius of a Chebyshev centre satisfies every inequality row | proved |
@@ -1211,8 +1211,12 @@ All of these appear as explicit hypotheses of the theorems that need them.
       partition, then any per-facet choice explores at least what (F) explores and nothing else. The
       per-region choice (`reach_mixed`) is the special case. The mix inherits (F)'s completeness with no new
       condition: `WalkEndsWithPush` for the walk, and facet-graph connectivity.
-    - *Which facets (C) can settle.* The vanishing rows `Z` of the facet give three cases, which together
-      cover every facet.
+    - *Which facets (C) can settle.* This step is argued in prose on top of the Case-1 and rank-1 lemmas;
+      `reach_mixed_facets` itself is stated for arbitrary relations. The vanishing rows `Z` of the facet give
+      the cases below. They do not cover a rank-1 facet with a tie in the ratio test on the whole facet (the
+      rank-1 lemmas assume `j` is the strict argmin); the walk keeps such a facet. Example 4 of the document
+      "Two completeness arguments" is one: on the facet `s = 2t` both members are flat and the neighbour
+      `{3}` is not a member. (Correction of 2026-11-16, from that document's review.)
       - `Z = {v}` with a nonzero pivot, that is, the toggled basis satisfies LICQ. The only neighbour is
         `A xor {v}` (`Case1.of_single_row`, `index_first_unique_neighbour`), and its region is
         full-dimensional across the facet (`Case1.across`). So (C) settles the facet by testing `A xor {v}`.
@@ -1220,7 +1224,8 @@ All of these appear as explicit hypotheses of the theorems that need them.
         row has one exactly when `A + {c}` has a tableau (`pivot_ne_zero_of_toggle`,
         `no_toggle_tableau_of_zero_pivot`).
       - `Z = {c}` with a zero pivot (rank 1: `a_c` in the span of `A`'s rows, from the data by `rho`,
-        `depFacet_of_rho_zero`). Every neighbour is a member `A + {c} - {j}` with `j ∈ P⁻` (`returned_mem_S`,
+        `depFacet_of_rho_zero`), with no tie on the whole facet. Every neighbour is a member
+        `A + {c} - {j}` with `j ∈ P⁻` (`returned_mem_S`,
         `unique_across`), and its region is full-dimensional, since it contains points just across its piece.
         So (C) settles the facet by testing the members `j ∈ P⁻`: the same set rank-1 generates now, tested
         globally instead of on the sub-facet cut polytope.
@@ -1302,7 +1307,8 @@ All of these appear as explicit hypotheses of the theorems that need them.
         are unique (`lcp_w_unique`), so it stays nonbasic.
       - `A \ A' ⊆ Z` when the multipliers of `A'` at `θ₀` equal those of `A`, in particular when the rows
         tight at `θ₀`, `A ∪ (Z \ A)`, are independent and the multipliers are unique.
-    - *Where the claim breaks: dual degeneracy at `θ₀`.* With dependent tight rows the multipliers are not
+    - *Where the claim breaks: primal degeneracy at `θ₀`* (LICQ fails at `θ₀`; this finding first said "dual
+      degeneracy", which usually means a non-unique optimizer, impossible here). With dependent tight rows the multipliers are not
       unique (`lcp_multipliers_dependent`), and a row of `A` outside `Z` can leave. The rank-1 facets are the
       instance with `|Z| = 1`: their neighbours `A + {c} - {j}`, `j ∈ P⁻`, drop a row `j` whose multiplier is
       positive at `θ₀`. A repaired candidate set lets `S` also range over the rows of `A` in the support of a
