@@ -77,8 +77,9 @@ pub fn gap_summary() -> (u64, f64, f64, f64) {
 
 static CUT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 /// Box cut (default 0 = off): leave out the chain objectives whose bound the planned row rejections do not need (see `plan`).
-/// 1: plan from the certified potentials only; 2: plan from the parent's box where the child has an entry facet; 3: the same for any
-/// child with a parent box; +10: the estimated tightening is inflated by 1.5.
+/// Mode = 100 q + c: c = 1 plan from the certified potentials only, 2 from the parent's box where the child has an entry facet, 3 from the
+/// parent's box for any child with a parent box (children without one solve every objective); q = 0 covers every row the plan expects to
+/// reject, q > 0 solves an objective only while it advances at least q / 2 rows' worth of rejections (see `plan`).
 pub fn set_box_cut(mode: u32) {
     CUT.store(mode, std::sync::atomic::Ordering::Relaxed);
 }
@@ -94,7 +95,7 @@ pub fn box_cut() -> u32 {
 /// are chosen by a greedy cover of the targets (an objective that a target cannot do without first). The plan only decides what is
 /// solved: a bound that is left out is the outer bound, which is valid, so the screening stays sound whatever the estimate was, and a row
 /// the plan did not expect to reject goes to the later exact stages.
-fn plan(e: &Mat, f: &[f64], lo: &[f64], hi: &[f64], known: &[&[f64]], est: Option<&[f64]>, infl: f64) -> Vec<bool> {
+fn plan(e: &Mat, f: &[f64], lo: &[f64], hi: &[f64], known: &[&[f64]], est: Option<&[f64]>, theta: f64) -> Vec<bool> {
     let (m, n) = (e.rows, e.cols);
     let no = 2 * n;
     let mut kl = vec![f64::INFINITY; n];
@@ -113,7 +114,7 @@ fn plan(e: &Mat, f: &[f64], lo: &[f64], hi: &[f64], known: &[&[f64]], est: Optio
             Some(pb) if pb.len() == no * n && pb[j * n + k].is_finite() => {
                 let b = pb[j * n + k];
                 let g = if j % 2 == 1 { hi[k] - b.max(kh[k]).min(hi[k]) } else { b.min(kl[k]).max(lo[k]) - lo[k] };
-                (g * infl).min(pot)
+                g.min(pot)
             }
             _ => pot,
         };
@@ -143,6 +144,34 @@ fn plan(e: &Mat, f: &[f64], lo: &[f64], hi: &[f64], known: &[&[f64]], est: Optio
         }
     }
     let mut need = vec![false; no];
+    if theta > 0.0 {
+        // cost-benefit: an objective costs about one LP, so it is solved while it advances at least `theta` rows' worth of rejections
+        let mut cur = vec![0.0f64; tg.len()];
+        for _ in 0..no {
+            let mut best = (usize::MAX, 0.0f64);
+            for j in (0..no).filter(|&j| !need[j]) {
+                let mut credit = 0.0;
+                for ((d, v, _), c) in tg.iter().zip(&cur) {
+                    if let Some(&(_, r)) = v.iter().find(|&&(jj, _)| jj == j) {
+                        credit += r.min((d - c).max(0.0)) / d;
+                    }
+                }
+                if credit > best.1 {
+                    best = (j, credit);
+                }
+            }
+            if best.0 == usize::MAX || best.1 < theta {
+                break;
+            }
+            need[best.0] = true;
+            for ((_, v, _), c) in tg.iter().zip(cur.iter_mut()) {
+                if let Some(&(_, r)) = v.iter().find(|&&(jj, _)| jj == best.0) {
+                    *c += r;
+                }
+            }
+        }
+        return need;
+    }
     for (d, v, tot) in &tg {
         for &(j, r) in v {
             if tot - r < *d {
@@ -560,7 +589,7 @@ pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, 
     let mut gaps = vec![0.0f64; 2 * n];
     let mode = box_cut();
     let need: Option<Vec<bool>> = if chain && mode > 0 {
-        let infl = if mode >= 10 { 1.5 } else { 1.0 };
+        let theta = 0.5 * (mode / 100) as f64;
         let sel: Option<Option<&[f64]>> = match (mode % 10, parent) {
             (2, Some((pb, true))) | (3, Some((pb, _))) => Some(Some(pb)),
             (1, _) => Some(None),
@@ -569,7 +598,7 @@ pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, 
         sel.map(|est| {
             let mut known: Vec<&[f64]> = vec![center];
             known.extend(start);
-            plan(e, f, ob.0, ob.1, &known, est, infl)
+            plan(e, f, ob.0, ob.1, &known, est, theta)
         })
     } else {
         None
