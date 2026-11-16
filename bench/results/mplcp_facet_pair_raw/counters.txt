@@ -1,0 +1,32 @@
+== out_chk2 masses4_N5
+masses4_N5 mplcp regions 68286 facet_rows 1513279 hash 4fa7f42031b3c82d sets ddb1f0d43e03eff4 solve_s 114.311 peak_parents 3797 tab_bytes 69696 peak_parent_mb 252 rss_peak_mb 749
+facet_pair calls 116252 with_facet 116252 fired 21770 fired_active_law 1291 fired_tableau_law 20479 fired_and_built 0 fired_lp_refused 20528 fired_lp_undecided 1242 fired_warm_above_thin 0
+cold_table warm_class(0 <1e-12, 1 <1e-9, 2 <=1e-8, 3 infeasible, 4 undecided) x cold_class(.., 5 built) [[2624, 2481, 46, 42, 363, 77], [1341, 19609, 64, 47, 690, 0], [53, 31, 9319, 0, 136, 13], [53, 75, 0, 9242, 25, 0], [228, 627, 92, 14, 323, 207]]
+== out_chk2 masses5_N4
+masses5_N4 mplcp regions 44263 facet_rows 1514534 hash 15cbd6f191f768c5 sets f6d606566a12bd94 solve_s 154.174 peak_parents 4632 tab_bytes 59520 peak_parent_mb 263 rss_peak_mb 733
+facet_pair calls 97098 with_facet 97098 fired 34450 fired_active_law 3132 fired_tableau_law 31318 fired_and_built 0 fired_lp_refused 31520 fired_lp_undecided 2930 fired_warm_above_thin 0
+cold_table warm_class(0 <1e-12, 1 <1e-9, 2 <=1e-8, 3 infeasible, 4 undecided) x cold_class(.., 5 built) [[5091, 3575, 16, 125, 959, 29], [2099, 20893, 63, 141, 1296, 1], [23, 38, 10025, 0, 220, 4], [158, 179, 0, 5484, 48, 0], [609, 907, 83, 42, 742, 144]]
+== out_chk3 masses4_N5
+masses4_N5 mplcp regions 68286 facet_rows 1513279 hash 4fa7f42031b3c82d sets ddb1f0d43e03eff4 solve_s 117.007 peak_parents 3797 tab_bytes 69696 peak_parent_mb 252 rss_peak_mb 749
+facet_pair calls 116252 with_facet 0 fired 22267 fired_active_law 1332 fired_tableau_law 20935 fired_and_built 0 fired_lp_refused 21002 fired_lp_undecided 1265 fired_warm_above_thin 0
+cold_table warm_class(0 <1e-12, 1 <1e-9, 2 <=1e-8, 3 infeasible, 4 undecided) x cold_class(.., 5 built) [[2624, 2481, 46, 42, 363, 77], [1341, 19609, 64, 47, 690, 0], [53, 31, 9319, 0, 136, 13], [53, 75, 0, 9242, 25, 0], [228, 627, 92, 14, 323, 207]]
+== out_chk3 masses5_N4
+masses5_N4 mplcp regions 44263 facet_rows 1514534 hash 15cbd6f191f768c5 sets f6d606566a12bd94 solve_s 151.213 peak_parents 4632 tab_bytes 59520 peak_parent_mb 263 rss_peak_mb 733
+facet_pair calls 97098 with_facet 0 fired 35176 fired_active_law 3164 fired_tableau_law 32012 fired_and_built 0 fired_lp_refused 32196 fired_lp_undecided 2980 fired_warm_above_thin 0
+cold_table warm_class(0 <1e-12, 1 <1e-9, 2 <=1e-8, 3 infeasible, 4 undecided) x cold_class(.., 5 built) [[5091, 3575, 16, 125, 959, 29], [2099, 20893, 63, 141, 1296, 1], [23, 38, 10025, 0, 220, 4], [158, 179, 0, 5484, 48, 0], [609, 907, 83, 42, 742, 144]]
+== out_on2 masses4_N5
+masses4_N5 mplcp regions 68286 facet_rows 1513279 hash 4fa7f42031b3c82d sets ddb1f0d43e03eff4 solve_s 111.324 peak_parents 3797 tab_bytes 69696 peak_parent_mb 252 rss_peak_mb 748
+facet_pair calls 122534 with_facet 122534 fired 28054 fired_active_law 7757 fired_tableau_law 20297 fired_and_built 0 fired_lp_refused 0 fired_lp_undecided 0 fired_warm_above_thin 0
+cold_table warm_class(0 <1e-12, 1 <1e-9, 2 <=1e-8, 3 infeasible, 4 undecided) x cold_class(.., 5 built) [[252, 436, 34, 3, 22, 77], [282, 10248, 45, 14, 141, 0], [29, 25, 7124, 0, 46, 13], [2, 27, 0, 6790, 18, 0], [9, 98, 34, 8, 66, 207]]
+== out_on2 masses5_N4
+masses5_N4 mplcp regions 44263 facet_rows 1514534 hash 15cbd6f191f768c5 sets f6d606566a12bd94 solve_s 132.086 peak_parents 4632 tab_bytes 59520 peak_parent_mb 263 rss_peak_mb 735
+facet_pair calls 104687 with_facet 104687 fired 42057 fired_active_law 11561 fired_tableau_law 30496 fired_and_built 0 fired_lp_refused 0 fired_lp_undecided 0 fired_warm_above_thin 0
+cold_table warm_class(0 <1e-12, 1 <1e-9, 2 <=1e-8, 3 infeasible, 4 undecided) x cold_class(.., 5 built) [[196, 341, 8, 3, 40, 29], [228, 8509, 40, 39, 155, 1], [11, 15, 6704, 0, 57, 4], [5, 33, 0, 1768, 2, 0], [18, 86, 23, 3, 64, 144]]
+== out_c01 masses4_N5
+masses4_N5 mplcp regions 68286 facet_rows 1513279 hash 4fa7f42031b3c82d sets ddb1f0d43e03eff4 solve_s 109.420 peak_parents 3797 tab_bytes 69696 peak_parent_mb 252 rss_peak_mb 749
+facet_pair calls 116252 with_facet 116252 fired 11332 fired_active_law 687 fired_tableau_law 10645 fired_and_built 0 fired_lp_refused 10595 fired_lp_undecided 737 fired_warm_above_thin 0
+cold_table warm_class(0 <1e-12, 1 <1e-9, 2 <=1e-8, 3 infeasible, 4 undecided) x cold_class(.., 5 built) [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]]
+== out_c01 masses5_N4
+masses5_N4 mplcp regions 44263 facet_rows 1514534 hash 15cbd6f191f768c5 sets f6d606566a12bd94 solve_s 150.127 peak_parents 4632 tab_bytes 59520 peak_parent_mb 263 rss_peak_mb 734
+facet_pair calls 97098 with_facet 97098 fired 21280 fired_active_law 2415 fired_tableau_law 18865 fired_and_built 0 fired_lp_refused 19246 fired_lp_undecided 2034 fired_warm_above_thin 0
+cold_table warm_class(0 <1e-12, 1 <1e-9, 2 <=1e-8, 3 infeasible, 4 undecided) x cold_class(.., 5 built) [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]]
