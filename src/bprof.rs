@@ -124,6 +124,9 @@ pub fn reset() {
     for e in EXTRA.iter() {
         e.store(0, Relaxed);
     }
+    for e in SN.iter().chain(SNS.iter()).chain(OV.iter()) {
+        e.store(0, Relaxed);
+    }
     clear();
 }
 /// (count, ns per phase, LPs per phase, counters, total ns) of one outcome
@@ -151,4 +154,41 @@ pub fn xadd(k: usize, v: u64) {
 }
 pub fn xget() -> [u64; NX] {
     std::array::from_fn(|i| EXTRA[i].load(Relaxed))
+}
+
+// Facet classes of the searched facets (mplcp; branch search-settle): count and nanoseconds of the `adjacent` call (plus the per-facet setup) of each class.
+// 0 searched, at least one candidate; 1..6 no vanishing row (Theta boundary) by row kind (omega, lambda, regular) and facet_single (1 omega single, 2 omega multi,
+// 3 lambda single, 4 lambda multi, 5 regular single, 6 regular multi); 7..10 Case 1 toggle already in Seen (7 no index context, 8 facet_single false, 9 single
+// but the lookup failed, 10 single and found but the slot is not Built); 11 rank-1 with no member to test (pm empty); 12 rank-1 with every member known;
+// 13 rank-1 whose tested members were all empty; 14 certificate skip; 15 walk, no candidate; 16 other.
+pub const NSC: usize = 17;
+pub const SC_NAMES: [&str; NSC] = ["with_cand", "th_omega_single", "th_omega_multi", "th_lambda_single", "th_lambda_multi", "th_regular_single", "th_regular_multi", "c1_known_noctx", "c1_known_not_single", "c1_known_single_lookup_fail", "c1_known_single_slot_not_built", "r1_pm_empty", "r1_all_known", "r1_members_empty", "cert_skip", "walk_empty", "other_empty"];
+static SN: [AtomicU64; NSC] = [Z; NSC];
+static SNS: [AtomicU64; NSC] = [Z; NSC];
+pub fn sadd(class: usize, ns: u64) {
+    SN[class].fetch_add(1, Relaxed);
+    SNS[class].fetch_add(ns, Relaxed);
+}
+pub fn sget() -> ([u64; NSC], [u64; NSC]) {
+    (std::array::from_fn(|i| SN[i].load(Relaxed)), std::array::from_fn(|i| SNS[i].load(Relaxed)))
+}
+// Per-region overhead outside `adjacent` (nanoseconds): 0 index-first check at the pop (all pops), 1 setup before the facet loop, 2 facet loop wall time,
+// 3 `seen_claim` of the candidates, 4 enqueue block after the candidates, 5 index lookups of the facets the loop skipped (entry and index-first), 6 pops dropped by index-first (count)
+pub const NOV: usize = 8;
+static OV: [AtomicU64; NOV] = [Z; NOV];
+pub fn ovadd(slot: usize, v: u64) {
+    OV[slot].fetch_add(v, Relaxed);
+}
+pub fn ovget() -> [u64; NOV] {
+    std::array::from_fn(|i| OV[i].load(Relaxed))
+}
+thread_local! {
+    static EXIT: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+}
+/// How the last `adjacent` call ended: 1 no vanishing row, 2 known Case-1 toggle, 3 certificate skip, 4 rank-1 pm empty, 5 rank-1 all known, 6 rank-1 members empty, 7 rank-1 candidates, 8 refused rank-1 then walk, 9 fast Case-1 candidate
+pub fn set_exit(x: u8) {
+    EXIT.with(|c| c.set(x));
+}
+pub fn get_exit() -> u8 {
+    EXIT.with(|c| c.get())
 }
