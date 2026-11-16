@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=fp_build
+#SBATCH --job-name=fpf_build
 #SBATCH --dependency=singleton
 #SBATCH -A rkhir
 #SBATCH -p cpu
@@ -12,7 +12,7 @@ set -euo pipefail
 tag=$1; prof=$2; tests=${3:-}
 src=$HOME/rpopt/facetpair/src/$tag/ppopt_rs
 dst=$HOME/rpopt/facetpair/bins/$tag-$prof
-export CARGO_TARGET_DIR=/scratch/negishi/hsuhsing/facetpair/target
+export CARGO_TARGET_DIR=/scratch/negishi/hsuhsing/facetpair/target_fix
 cd "$src"
 find src examples tests -type f -exec touch {} +
 touch Cargo.toml Cargo.lock

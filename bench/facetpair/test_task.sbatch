@@ -10,5 +10,5 @@
 set -euo pipefail
 names=(mplcp_facet_pair mplcp_undecided mplcp_certificate mplcp_rows mplcp_tableau_law lp_status)
 t=${names[$SLURM_ARRAY_TASK_ID]}
-cd $HOME/rpopt/facetpair/src/new/ppopt_rs
+cd $HOME/rpopt/facetpair/src/${SRC:-new}/ppopt_rs
 $HOME/rpopt/facetpair/bins/$1/tests/$t --test-threads=1

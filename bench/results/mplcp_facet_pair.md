@@ -49,7 +49,7 @@ The five lost regions are regions the bound proves have radius at most 9.1e-9 un
 | proved infeasible | 9,395, 98.4% | 5,869, 93.4% | 0 / 0 |
 | undecided | 1,491 | 2,527 | 207 / 144 |
 
-No class is at 100%, and "warm optimum at most 1e-8, cold radius above 1e-8" occurs (13 and 4), so skipping would lose regions. `COLD_SKIP` (mask, default 0) reproduces the table (bit 7).
+No class is at 100%, and "warm optimum at most 1e-8, cold radius above 1e-8" occurs (13 and 4), so skipping would lose regions. The switch `COLD_SKIP` was removed after review (numbers from 0916cda).
 
 ## Paired serial timing, new / old (`solve_s`, one solve each per task, order shuffled, release profile)
 
