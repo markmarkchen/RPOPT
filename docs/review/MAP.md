@@ -105,7 +105,7 @@ the order of `z`, retries once in greedy order, then refuses (Lean has a 3-pair 
 | `PTOL` (448) | 1e-10 | absolute pivot / alpha-entry floor; union with the scale-free rule in `walk_rule` | 501-519, 774-942, 1789-1800, 2609-2694 |
 | `MEASURE_ZERO` (2381) | 1e-9 | pivot measure at or below: structural zero (rank-1 Case 2) | 517-519, 653, 1700, 2109-2117, 2618-2669, 2833 |
 | `MEASURE_NONZERO` (2382) | 1e-6 | pivot measure above: nonzero (Case 1); between the two: the band | 794-859, 1703, 2120, 2609-2681, 2843 |
-| `MEASURE_RHO_MAX` (~2400) | 1e-3 | `rank1_case2` asks `refined_dependency` for measures up to this (tableau noise of a structural zero seen to 1e-4 on masses4_N5); above: nonzero without asking. A cost cap, not a tolerance on the answer (rho of the rows is an upper bound of the true minimum). `adjacent` uses it on the branch `tve <= PTOL` (review F3) | `rank1_case2` gap test (~1716), `adjacent` `hi` (~2671) |
+| `MEASURE_RHO_MAX` (~2400) | 1e-3 | `rank1_case2` and `adjacent` (branch `tve <= PTOL`) ask `refined_dependency` for measures up to this (tableau noise of a structural zero seen to 1e-4 on masses4_N5); above: nonzero without asking. A cost cap, not a tolerance on the answer (rho of the rows is an upper bound of the true minimum). `adjacent` uses it on the branch `tve <= PTOL` (review F3) | `rank1_case2` gap test (~1716), `adjacent` `hi` (~2671) |
 | `RHO_ZERO` (2330) | 1e-19 | dependency residual at or below: exact dependency (zero pivot) | 1702-1758, 2104-2148, 2639-2646 |
 | `RHO_NONZERO` (2333) | 1e-18 | residual at or above: nonzero pivot; between: undecided | 2104-2149, 2639-2647 |
 | `MU_ZERO` (2379) | 1e-9 | multiplier `nu` (units `sqrt(M_cc/M_jj)`) at or below: zero | 1677-1850, 2180-2198 |
@@ -188,7 +188,7 @@ examples in `ppopt_rs/examples/` and turned into setter calls; the library itsel
 | `DAQP_ON` (3338) | `set_daqp_tests` | `MPLCP_NO_DAQP` | on | off: every sub-facet test goes to the LP |
 | `PIVDD_ON` (2354) | `set_pivot_dd` | `MPLCP_PIVDD=0` | on | off: gap-band pivots fall to the old rule (no `rho`) |
 | `RHO_CHECK` (2335) | `set_rho_check` | `MPLCP_RHOCHECK=0` | on | `rho` check on the rank-1 trigger band |
-| `RHO_WIDE` (~2365) | `set_rho_wide` | `MPLCP_RHO_WIDE=0` (region_hash, walk_scale) | on | rank-1 asks the rows only up to `MEASURE_NONZERO` (old) |
+| `RHO_WIDE` (~2365) | `set_rho_wide` | `MPLCP_RHO_WIDE=0` (region_hash, walk_scale) | on | rank-1 and the branch `tve <= PTOL` of `adjacent` ask the rows only up to `MEASURE_NONZERO` (old) |
 | `GAP_NONZERO` (2339) | `set_gap_nonzero` | `MPLCP_GAPNZ=0` | on | nonzero side of the band decision |
 | `TRIG_EXT` (2344) | `set_trigger_extension` | `MPLCP_TRIGEXT=1` | off | rank-1 trigger band starts at `ZERO_GUARD_MIN` instead of `MU_ZERO` |
 | `ZCOL_RELAX`, `BAND_REAL` (2334, 2345) | `set_rank1_relaxations` | `MPLCP_ZCOL`, `MPLCP_BANDREAL` | on, on | forced rank-1 call: z column bound 1e-5; refined band multiplier above `REFINED_ZERO` counts as real |

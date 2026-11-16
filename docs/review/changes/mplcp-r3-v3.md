@@ -45,16 +45,18 @@ Measured effect (serial, against main): masses4_N5 0.891, masses3_N6 0.918, the 
 ## 5. Gate results (Negishi, serial, `~/rpopt/mplcp-r3b/`)
 
 Builds: main `2b2412f` and this branch, `gate` profile (sets, census) and `release` (timing); md5 of the binaries differ as expected.
+Review C1 (commit after `ad94e05`): on the branch `tve <= PTOL` the release build now computes the full `pivot_measure` whenever the pivot part is at most `MEASURE_RHO_MAX`, as the census build always did, so E2 and E4 (census builds) describe the released code. E1, the suite and the timing of five problems were re-run on the C1 tree (`new3`); the other timings are from the tree before C1 (`new2`), whose behaviour differs only on facets with pivot part and full measure on different sides of 1e-3.
 
 | check | result |
 |---|---|
-| E1 sets, 157 problems, `region_hash mplcp` | 156 identical; masses4_N5 gains `[1,4,13,55,58]` (radius 1.1e-8, QP none, centre outside the feasible set by 8.9e-6: a stray); none lost; masses3_N6 contains [1,4,8,33,50] |
+| E1 sets, 157 problems, `region_hash mplcp` (re-run after C1: same result) | 156 identical; masses4_N5 gains `[1,4,13,55,58]` (radius 1.1e-8, QP none, centre outside the feasible set by 8.9e-6: a stray); none lost; masses3_N6 contains [1,4,8,33,50] |
 | v3 law retries main / branch | masses3_N6 897 / 705 (rescued 1 / 2); masses4_N5 12750 / 11742 (31 / 31); masses5_N4 13346 / 13281 (26 / 26) |
 | E2 census (before the F3 change), facets with `tve <= PTOL`, measure in (1e-6, 1e-3] | masses3_N6 2272, rho <= 1e-19: 48; masses4_N5 58906, 604; masses5_N4 73103, 45; no facet between 1e-19 and 1e-18. Of the 48 / 604 / 45, a dependent A+{c} was emitted for 46 / 604 / 43 and known for 2 / 0 / 2 |
 | after the F3 change | same sets; the groups go to rank-1 (masses4_N5: 59 reason-4 refusals on forced calls, was 8) |
 | E4 walk-scale gate, 50 variants (5 problems x 10), `MPLCP_RHO_WIDE=1` against `=0` | 0 sets gained, 0 lost; reason-4 refusals on forced calls: masses3_N6 base 22 of 22, row 0.1 x1e6 990 of 24623 |
-| paired timing (release, 1-CPU, new / main, median per problem, A/A) | masses4_N5 0.891 (1.001), masses3_N6 0.918 (0.997), masses5_N4 0.989 (1.000), masses3_N7 0.980, masses3_N5 0.992, masses4_N3 1.001, masses4_N4 1.000, masses5_N3 0.999, pop_005 1.010 (A/A range 0.969 to 1.024), pop_091 1.008 (A/A range 0.973 to 1.085); median of 10 medians 0.996, geometric mean 0.978 (A/A 1.000, 0.999) |
-| test suite (`ci_build.sh r3v3 full`) | 158 passed, 0 failed, 3 ignored (161 tests) |
+| paired timing after C1 (release, 1-CPU, new / main, median per problem, A/A) | masses4_N5 0.889 (1.001), masses3_N6 0.918 (0.999), masses5_N4 0.990 (1.000), masses3_N7 0.982 (0.998), pop_005 0.999 (1.000); geometric mean 0.955 (A/A 0.999) |
+| paired timing before C1 (`new2`) | masses4_N5 0.891, masses3_N6 0.918, masses5_N4 0.989, masses3_N7 0.980, masses3_N5 0.992, masses4_N3 1.001, masses4_N4 1.000, masses5_N3 0.999, pop_005 1.010 (A/A range 0.969 to 1.024), pop_091 1.008 (A/A range 0.973 to 1.085) |
+| test suite after C1 (`ci_build.sh r3v3c full`) | 158 passed, 0 failed, 3 ignored (161 tests) |
 
 Before the F3 change (change 1 + F4 only): masses4_N4 0.995 (r3-fix alone measured 1.012; F4 reuses rho), masses5_N4 0.969 with an A/A range of 0.775 to 1.008 (one slow node).
 
@@ -62,6 +64,7 @@ Before the F3 change (change 1 + F4 only): masses4_N4 0.995 (r3-fix alone measur
 
 | finding | resolution |
 |---|---|
+| C1, D1-D3 (review `reviews/mplcp-r3-v3.md`) | full measure in both builds; D1 to D3 in section 7, the README and the MAP; R1 and R2 are layer-1 follow-ups, no change here |
 | F1, F2, change 2 | dropped / already fixed on main; E1 passes without them |
 | F3 | E2 count nonzero (48, 604, 45); window applied in `adjacent`; gated (E1, E4, timing) |
 | F4 | `first_dep` reuse; masses4_N4 now 1.000 |
@@ -71,7 +74,8 @@ Before the F3 change (change 1 + F4 only): masses4_N4 0.995 (r3-fix alone measur
 
 ## 7. Risks and open questions
 
-- The stray `[1,4,13,55,58]` on masses4_N5 comes from the wider rank-1 decision; it is a kind main already emits (centre outside the feasible set); v3's margin test only covers retried and release-built regions.
+- The stray `[1,4,13,55,58]` on masses4_N5 is in the gained list of both rounds (`diff_sets`, the tree before the F3 change, and `diff_sets2`), so it comes from change 1 (the wider rank-1 decision) and not from F3; main already emits strays of this kind (centre outside the feasible set; task #89); v3's margin test only covers retried and release-built regions.
 - 604 facets of masses4_N5 had a structural zero sent as a toggle, yet sets are equal with and without the F3 change: other facets find the same regions. Whether a region was ever lost to this path is not shown.
-- Timing of pop_005 and pop_091 is within noise but its median is 1.01 on both; the extra rho calls (window facets with a genuine nonzero pivot) cost a little where there is no walk to save.
+- Timing: pop_005 measured 1.010 before C1 and 0.999 after (A/A ranges 0.97 to 1.02); pop_091 (1.008, A/A range up to 1.085) was not re-run. The extra rho calls on genuine nonzero pivots may cost about 1% where no walk is saved.
+- R1 (the absolute `tve <= PTOL` test) and R2 (the walk's P and leaf tests have no rho, so a refused forced call can reach the dependent A+{c} again) are open follow-ups.
 - Parallel parity not checked.

@@ -80,9 +80,9 @@ Paired timing (release `region_hash`, 1-CPU tasks, one per (problem, alternation
 | pop_005 | 7 | 1.010 | 0.976 to 1.041 | 0.996 |
 | pop_091 | 7 | 1.008 | 0.986 to 1.112 | 1.001 |
 
-Median of the 10 problem medians 0.996, geometric mean 0.978; A/A 1.000 and 0.999. The first version's masses4_N4 1.012 is gone (1.000 here; 0.995 before the F3 change). masses5_N4 gains little because its reason-3 facets are under 1% of its solve. Timing with the tree before the F3 change (change 1 and F4 only): masses4_N5 0.888, masses3_N6 0.920, masses5_N4 0.969 (A/A range 0.775 to 1.008), geometric mean 0.975.
+Median of the 10 problem medians 0.996, geometric mean 0.978; A/A 1.000 and 0.999 (tree before review C1). After C1 (full `pivot_measure` on the branch `tve <= PTOL` in the release build, as in the census build), re-run: masses4_N5 0.889 (A/A 1.001), masses3_N6 0.918 (0.999), masses5_N4 0.990 (1.000), masses3_N7 0.982 (0.998), pop_005 0.999 (1.000); geometric mean 0.955; sets on 157 problems unchanged (156 identical, the same stray gained, none lost). The first version's masses4_N4 1.012 is gone (1.000 here; 0.995 before the F3 change). masses5_N4 gains little because its reason-3 facets are under 1% of its solve. Timing with the tree before the F3 change (change 1 and F4 only): masses4_N5 0.888, masses3_N6 0.920, masses5_N4 0.969 (A/A range 0.775 to 1.008), geometric mean 0.975.
 
-Tests: `ci_build.sh r3v3 full`: 158 passed, 0 failed, 3 ignored (161 tests, task array 45980955).
+Tests (after C1, `ci_build.sh r3v3c full`): 158 passed, 0 failed, 3 ignored (161 tests, task array 45980955).
 
 Serial only: parallel runs were not made (deferred).
 

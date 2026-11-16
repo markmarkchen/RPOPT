@@ -16,8 +16,8 @@ Branch `mplcp-r3-v3` on main `2b2412f`; not merged. Review `docs/review/reviews/
 |---|---|
 | sets, 157 problems | 156 identical; masses4_N5 gains one stray `[1,4,13,55,58]`; none lost |
 | walk-scale, 50 variants, switch on against off | no set differs |
-| timing new / main | masses4_N5 0.891, masses3_N6 0.918, others 0.98 to 1.01; geometric mean 0.978 over 10 problems (A/A 0.999) |
-| tests (`ci_build.sh r3v3 full`) | 158 passed, 0 failed, 3 ignored |
+| timing new / main (after review C1) | masses4_N5 0.889, masses3_N6 0.918, masses5_N4 0.990, masses3_N7 0.982, pop_005 0.999; others measured before C1: 0.99 to 1.01 |
+| tests (`ci_build.sh r3v3c full`, after C1) | 158 passed, 0 failed, 3 ignored |
 
 ## Open for the reviewer
 
