@@ -1747,6 +1747,10 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
                 crate::census::bump_slot(crate::census::PG_BASE + 80, 1);
             }
             if tab.t[c * n + col].abs() > if forced && ZCOL_RELAX.load(std::sync::atomic::Ordering::Relaxed) { 1e-5 } else { 1e-8 } {
+                #[cfg(feature = "lp_census")]
+                if forced {
+                    crate::census::bump_slot(crate::census::PG_BASE + 88, 1);
+                }
                 { crate::census_reason!(4); return None; }
             }
         }
