@@ -180,6 +180,9 @@ fn main() {
         // solution, not the solution plus all records)
         let mut sol = sol;
         let regions = std::mem::take(&mut sol.critical_regions);
+        // RPOPT_ROWS_OUT=<file>: every region as "active set ; rows (E | f) in full precision", sorted by active set (for comparing two builds' rows)
+        let rows_out = std::env::var("RPOPT_ROWS_OUT").ok().map(|p| std::io::BufWriter::new(std::fs::File::create(p).unwrap()));
+        let mut rows_lines: Vec<(Vec<usize>, String)> = vec![];
         let mut recs: Vec<(Vec<usize>, Vec<i64>)> = regions
             .into_iter()
             .map(|r| {
@@ -189,6 +192,17 @@ fn main() {
                 };
                 a.sort_unstable();
                 a.dedup();
+                if rows_out.is_some() {
+                    let mut s = format!("{:?} ;", a);
+                    for k in 0..r.e.rows {
+                        s.push_str(" |");
+                        for x in r.e.row(k) {
+                            s.push_str(&format!(" {:e}", x));
+                        }
+                        s.push_str(&format!(" ; {:e}", r.f[k]));
+                    }
+                    rows_lines.push((a.clone(), s));
+                }
                 let mut v = vec![r.e.rows as i64];
                 for k in 0..r.e.rows {
                     v.extend(r.e.row(k).iter().map(|x| (x * scale).round() as i64));
@@ -198,6 +212,13 @@ fn main() {
             })
             .collect();
         recs.sort();
+        if let Some(mut w) = rows_out {
+            use std::io::Write;
+            rows_lines.sort();
+            for (_, s) in &rows_lines {
+                writeln!(w, "{s}").unwrap();
+            }
+        }
         if std::env::var("MPLCP_L1_REPORT").is_ok() {
             print!("{}", rpopt::algorithms::mplcp::layer1_report());
         }

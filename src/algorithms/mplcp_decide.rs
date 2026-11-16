@@ -31,8 +31,8 @@ static EMIN_BITS: AtomicU64 = AtomicU64::new(1e-10f64.to_bits());
 /// Smallest pivot measure the tableau may call nonzero on its own (review R1: the reason-3 noise reached 1e-4; `MEASURE_RHO_MAX` of the reason-3 fix).
 /// Local error below which a tableau's own law rows are used (the KKT law of the active set is solved only above it).
 static LAW_BITS: AtomicU64 = AtomicU64::new(1e-10f64.to_bits());
-/// Parts of the layer that are on (bit 0 Case 1 in `adjacent`, bit 1 the rank-1 gate, bit 2 the KKT facet law, bit 3 the z-column check of a forced call is kept: dropping it loses [1,4,8,33,50] on masses3_N6 row 0.1 x1e6): an ablation aid, all on by default.
-static PARTS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(15);
+/// Parts of the layer that are on (bit 0 Case 1 in `adjacent`, bit 1 the rank-1 gate, bit 2 the KKT facet law, bit 3 the z-column check of a forced call is kept: dropping it loses [1,4,8,33,50] on masses3_N6 row 0.1 x1e6): an ablation aid, bits 1 to 3 on by default; bit 0 (Case 1) is off, so `adjacent` is main's (review P1 of phase B: the layer decides only what main refuses).
+static PARTS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(14);
 static FLOOR_BITS: AtomicU64 = AtomicU64::new(1e-3f64.to_bits());
 
 /// Switch of the decision layer (default on; off restores the fixed bands of main, `MPLCP_LAYER1=0` in the examples).
@@ -85,7 +85,7 @@ pub(crate) fn law_trust() -> f64 {
     f64::from_bits(LAW_BITS.load(Relaxed))
 }
 
-fn nonzero_floor() -> f64 {
+pub(crate) fn nonzero_floor() -> f64 {
     f64::from_bits(FLOOR_BITS.load(Relaxed))
 }
 
@@ -359,6 +359,21 @@ static ERR_N: AtomicU64 = AtomicU64::new(0);
 static ERR_NS: AtomicU64 = AtomicU64::new(0);
 static LOCAL_N: AtomicU64 = AtomicU64::new(0);
 static MISALIGNED: AtomicU64 = AtomicU64::new(0);
+/// Rank-1 calls main refused that the layer decided again from the rows: [reason 3 tried, reason 3 decided, reason 5 tried, reason 5 decided].
+static FALLBACK: [AtomicU64; 4] = [ZERO; 4];
+
+/// Counts a fallback of the layer (`reason` 3 or 5 of main's refusal; `decided` when the rank-1 enumeration then went through).
+pub(crate) fn note_fallback(reason: usize, decided: bool) {
+    let b = if reason == 5 { 2 } else { 0 };
+    FALLBACK[b].fetch_add(1, Relaxed);
+    if decided {
+        FALLBACK[b + 1].fetch_add(1, Relaxed);
+    }
+}
+
+pub fn fallback_counts() -> [u64; 4] {
+    [FALLBACK[0].load(Relaxed), FALLBACK[1].load(Relaxed), FALLBACK[2].load(Relaxed), FALLBACK[3].load(Relaxed)]
+}
 
 /// A usable input: finite and either zero or normal (a subnormal is rounding debris, not a value).
 fn usable(x: f64) -> bool {
@@ -405,7 +420,7 @@ pub fn audit_counts() -> [u64; 4] {
 }
 
 pub fn reset_counts() {
-    for a in COUNT.iter().chain(NANOS.iter()).chain(AUDIT_N.iter()).chain(ERR_HIST.iter()).chain(AUD_N.iter()).chain(AUD_Z.iter()).chain(AUD_U.iter()).chain(RATIO_PIV.iter()).chain(RATIO_MULT.iter()).chain(S1.iter()).chain(CHEAP_CMP.iter()) {
+    for a in COUNT.iter().chain(NANOS.iter()).chain(AUDIT_N.iter()).chain(ERR_HIST.iter()).chain(AUD_N.iter()).chain(AUD_Z.iter()).chain(AUD_U.iter()).chain(RATIO_PIV.iter()).chain(RATIO_MULT.iter()).chain(S1.iter()).chain(CHEAP_CMP.iter()).chain(FALLBACK.iter()) {
         a.store(0, Relaxed);
     }
     ERR_N.store(0, Relaxed);
@@ -703,6 +718,8 @@ pub fn report() -> String {
             let _ = writeln!(o, "L1 decision {k} {p} count {n} ns {ns}");
         }
     }
+    let fb = fallback_counts();
+    let _ = writeln!(o, "L1 fallback reason3 tried {} decided {} reason5 tried {} decided {}", fb[0], fb[1], fb[2], fb[3]);
     let (ln, mis) = local_stats();
     let _ = writeln!(o, "L1 local_estimates {ln} misaligned {mis} nonfinite {}", nonfinite_count());
     let ch = cheap_counts();
