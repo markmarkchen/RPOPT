@@ -931,3 +931,38 @@ fn solve_in(s: &mut Scratch, c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize]
         }
     }
 }
+
+#[cfg(test)]
+mod farkas_tests {
+    use super::*;
+
+    // rows x <= 0 and -x <= -g (that is x >= g): infeasible by g; the ray y = (1, 1) has b.y = -g and A'y = 0
+    fn accept(g: f64, r: Option<f64>) -> bool {
+        let rows = [[1.0], [-1.0]];
+        let b = [0.0, -g];
+        let _bx = r.map(|r| farkas_box(vec![r]));
+        farkas_accept(1, &[0, 1], &[1.0, 1.0], &|_| false, &|i| &rows[i][..], &|i| b[i], "test")
+    }
+
+    #[test]
+    fn clear_margin_is_accepted() {
+        assert!(accept(1e-3, None));
+        assert!(accept(1e-3, Some(10.0)));
+    }
+
+    #[test]
+    fn margin_inside_the_primal_tolerance_is_refused() {
+        // infeasible by 1e-10: a point violating the rows by the primal tolerance (1e-9) exists
+        assert!(!accept(1e-10, None));
+        assert!(!accept(1e-10, Some(1.0)));
+    }
+
+    #[test]
+    fn residual_times_box_is_charged() {
+        // y = (1, 0.9) leaves the residual 0.1 per unit: b.y = -0.045 and the bound adds 0.1 R
+        let rows = [[1.0], [-1.0]];
+        let b = [0.0, -0.05];
+        let _bx = farkas_box(vec![10.0]);
+        assert!(!farkas_accept(1, &[0, 1], &[1.0, 0.9], &|_| false, &|i| &rows[i][..], &|i| b[i], "test"));
+    }
+}
