@@ -2403,7 +2403,7 @@ const MU_ZERO: f64 = 1e-9;
 const MU_NONZERO: f64 = 1e-6;
 const MEASURE_ZERO: f64 = 1e-9;
 const MEASURE_NONZERO: f64 = 1e-6;
-/// Above this measure rank-1 does not ask the rows: tableau noise of a structural zero was observed up to 1e-4 (masses4_N5, masses5_N4), a true pivot from 1.7e-5 (see `pivot_measure`), so rho is the judge in between.
+/// Above this measure rank-1 and the branch `tve <= PTOL` of `adjacent` do not ask the rows: tableau noise of a structural zero was observed up to 1e-4 (masses4_N5, masses5_N4), a true pivot from 1.7e-5 (see `pivot_measure`), so rho is the judge in between.
 const MEASURE_RHO_MAX: f64 = 1e-3;
 /// A row whose deviation from vanishing on a facet is above `ZTOL` of its scale and at most this fraction of it lies geometrically near the
 /// facet (a sliver region between): counted, and kept non-vanishing.
@@ -2646,13 +2646,15 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         // facet is a rank-1 Case 2 and not a Case-1 toggle (`demoted`).
         let single = zrows.len() == 1 && var < n && tve > 0.0;
         // the O(n) column loop is needed only when the decision is not already fixed by the pivot part: above
-        // MEASURE_ZERO a call with tve > PTOL cannot be demoted, above MEASURE_NONZERO a call with tve <= PTOL is
-        // nonzero; the census build always computes the full measure so that `PivotGap` counts exactly
+        // MEASURE_ZERO a call with tve > PTOL cannot be demoted, and a call with tve <= PTOL is nonzero above
+        // MEASURE_RHO_MAX (between MEASURE_NONZERO and that cap the rows decide, so the full measure is needed); the
+        // census build and the release build compute the same measure, and `PivotGap` counts exactly
         let m = if !single {
             f64::INFINITY
         } else {
             let pp = pivot_part(p, tab, v, kk);
-            let decided = if tve > PTOL { pp > MEASURE_ZERO } else { pp > MEASURE_NONZERO };
+            let cap = if RHO_WIDE.load(std::sync::atomic::Ordering::Relaxed) { MEASURE_RHO_MAX } else { MEASURE_NONZERO };
+            let decided = if tve > PTOL { pp > MEASURE_ZERO } else { pp > cap };
             if decided && !cfg!(feature = "lp_census") {
                 pp
             } else {
@@ -2664,7 +2666,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         }
         // a measure in the undecided band is decided by the dependency residual of the original rows (`refined_dependency`), on both branches:
         // a structural zero (rho <= RHO_ZERO) is a rank-1 Case 2 even when the tableau pivot is above PTOL, a clearly nonzero one (rho >= RHO_NONZERO)
-        // is a toggle even when the tableau pivot is at or below PTOL (the walk's leaf test is the same absolute PTOL and would never emit A + {c})
+        // is a toggle even when the tableau pivot is at or below PTOL (the walk's leaf test is the absolute PTOL united with a scale-free measure above MEASURE_NONZERO and has no rho, so a noise entry above that measure can still reach
+        // the dependent A + {c} there; review R2, not changed here)
         // review F3 (mplcp-r3-v3): on the branch tve <= PTOL the rows are asked for any measure up to MEASURE_RHO_MAX, as in `rank1_case2` (switch `RHO_WIDE`):
         // a structural zero whose tableau pivot is positive noise (measure 1e-6 to 1e-4) was a toggle to a dependent A + {c}, refused by the builder and claimed,
         // and the facet returned nothing (masses3_N6: 48 of 2272 facets in the window have rho <= 1e-19)
