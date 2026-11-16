@@ -28,7 +28,7 @@ fn main() {
     if let Some(m) = std::env::var("RPOPT_LEXRETRY").ok().and_then(|v| v.parse::<u8>().ok()) {
         rpopt::algorithms::mplp_lex::set_ball_retry(m);
     }
-    // task audit-lp: RPOPT_LEXA3=<mask> A3 switches of mplp_lex (default 45, 0 = ed5a1e9 behaviour)
+    // task audit-lp: RPOPT_LEXA3=<mask> A3 switches of mplp_lex (default 12, 0 = ed5a1e9 behaviour)
     if let Some(m) = std::env::var("RPOPT_LEXA3").ok().and_then(|v| v.parse::<u8>().ok()) {
         rpopt::algorithms::mplp_lex::set_a3(m);
     }
