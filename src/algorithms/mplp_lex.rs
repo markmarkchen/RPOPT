@@ -63,9 +63,10 @@ pub fn walk_undecided() -> [usize; 9] {
 ///   * 2: a facet whose Chebyshev radius is <= 1e-9 is not skipped: the lex solve runs at its centre anyway, and the builder (which tests full dimension
 ///     itself) decides whether the basis found is a region;
 ///   * 4: a basis whose build returned None while an LP of the build was undecided is removed from `seen`, so a later facet can try it again;
-///   * 16: diagnostic only (no effect on results): count Infeasible lex solves that an LP contradicts;
+///   * 16: diagnostic: count Infeasible lex solves that an LP contradicts;
+///   * 32: such a spurious Infeasible is solved again with the pivot threshold 1e-12 (needs the LP check of bit 16 or 32);
 ///   * 8: the direct crossing no longer reads "no row can leave" as a boundary when some pivot candidate lies in (1e-11, 1e-9]: the LP path decides (audit C4).
-pub static A3: AtomicU8 = AtomicU8::new(15);
+pub static A3: AtomicU8 = AtomicU8::new(47);
 
 pub fn set_a3(mask: u8) {
     A3.store(mask, AOrd::Relaxed);
@@ -74,11 +75,11 @@ pub fn set_a3(mask: u8) {
 /// Counters of the A3 paths (process-wide): [0 lex solves that ended Infeasible (the facet is a boundary of the feasible parameter set), 1 Unbounded,
 /// 2 Singular (final), 3 Stalled (final), 4 retries, 5 recovered by a retry, 6 region bases whose factorisation failed (all their facets skipped),
 /// 7 thin facets released, 8 of them that gave a region, 9 failed builds released from `seen`, 10 direct crossings sent to the LP path by the
-/// ambiguous-pivot rule, 11 facet balls certified empty (LP Infeasible), 12 facet balls with some other status, 13 and 14 (bit 16, diagnostic) lex solves that ended Infeasible although an LP finds the program feasible at the centre moved 1e-6 or 1e-4 (relative) beyond the facet].
-pub static LEXF: [AtomicUsize; 15] = [const { AtomicUsize::new(0) }; 15];
+/// ambiguous-pivot rule, 11 facet balls certified empty (LP Infeasible), 12 facet balls with some other status, 13 and 14 (bit 16, diagnostic) lex solves that ended Infeasible although an LP finds the program feasible at the centre moved 1e-6 or 1e-4 (relative) beyond the facet, 15 of them recovered by the 1e-12 pivot retry (bit 32)].
+pub static LEXF: [AtomicUsize; 16] = [const { AtomicUsize::new(0) }; 16];
 
-pub fn lex_fail_counts() -> [usize; 15] {
-    let mut o = [0; 15];
+pub fn lex_fail_counts() -> [usize; 16] {
+    let mut o = [0; 16];
     for (i, a) in LEXF.iter().enumerate() {
         o[i] = a.load(AOrd::Relaxed);
     }
@@ -208,6 +209,8 @@ struct Lex<'a> {
     neq: usize,
     m: usize,
     nx: usize,
+    /// smallest pivot entry the ratio tests accept (1e-9; the loose retry of a spurious Infeasible uses 1e-12)
+    piv: f64,
 }
 
 /// Working basis: the basis list (equality rows first), β = A_B^{-1} (nx x nx) and the tableau
@@ -255,7 +258,7 @@ const REFRESH: usize = 25;
 
 impl<'a> Lex<'a> {
     fn new(a: &'a Mat, neq: usize) -> Self {
-        Lex { a, neq, m: a.rows, nx: a.cols }
+        Lex { a, neq, m: a.rows, nx: a.cols, piv: 1e-9 }
     }
 
     /// β and T from scratch for the basis `b`.
@@ -440,7 +443,7 @@ impl<'a> Lex<'a> {
                 let mut pick: Option<(usize, f64)> = None;
                 for p in self.neq..nx {
                     let y = w.t[j * nx + p];
-                    if y > 1e-9 {
+                    if y > self.piv {
                         let mut l = 0.0;
                         for k in 0..nx {
                             l -= w.binv[k * nx + p] * cp[k];
@@ -479,7 +482,7 @@ impl<'a> Lex<'a> {
                     continue;
                 }
                 let aj = -w.t[j * nx + p];
-                if aj > 1e-9 {
+                if aj > self.piv {
                     if best.map_or(true, |(bj, bd)| self.slack_cmp(w, sc, j, aj, bj, bd) == Ordering::Less) {
                         best = Some((j, aj));
                     }
@@ -830,13 +833,26 @@ pub fn solve(program: &MpProgram, seed: u64) -> Result<Vec<CriticalRegion>, Stri
                 if tries > 0 && r.is_ok() {
                     LEXF[5].fetch_add(1, AOrd::Relaxed);
                 }
-                if a3 & 16 != 0 && matches!(r, Err(Fail::Infeasible)) {
+                if a3 & 48 != 0 && matches!(r, Err(Fail::Infeasible)) {
+                    let mut spurious = false;
                     // diagnostic: does an LP find the program feasible just beyond the facet (the Infeasible would then be spurious)?
                     for (slot, delta) in [(13usize, 1e-6), (14usize, 1e-4)] {
                         let th1: Vec<f64> = th0.iter().zip(nk).map(|(t, n)| t + delta * (1.0 + t.abs()) * n).collect();
                         let eqs: Vec<usize> = (0..neq).collect();
                         if crate::solver::lp::lp_feasible(&program.a, &rhs_at(program, &th1), &eqs) {
                             LEXF[slot].fetch_add(1, AOrd::Relaxed);
+                            spurious = true;
+                        }
+                    }
+                    // bit 32: the Infeasible is contradicted by an LP, so the absolute pivot threshold may have hidden a true small pivot: solve again with 1e-12
+                    if a3 & 32 != 0 && spurious {
+                        let loose = Lex { a: lex.a, neq: lex.neq, m: lex.m, nx: lex.nx, piv: 1e-12 };
+                        let q0 = rhs_at(program, &th0);
+                        let d0 = cost_at(program, &th0);
+                        wk.clone_from(&parent);
+                        r = loose.solve(&mut wk, &mut sc, &q0, &q1, &d0, &d1, &cp);
+                        if r.is_ok() {
+                            LEXF[15].fetch_add(1, AOrd::Relaxed);
                         }
                     }
                 }
