@@ -115,11 +115,12 @@ pub(super) fn facet_pair_on() -> bool {
     FACET_PAIR.load(std::sync::atomic::Ordering::Relaxed) != 0
 }
 
-/// The certificate fires when its bound is at most this fraction of THIN_RADIUS (default 0.1; the identity of the region sets at 0.1 is empirical: on the 161 problems and
-/// the 50 walk-scale variants, not a consequence of the margin, since a tableau-law call fires at any fraction and is only made safe by its retry). The LPs' own radius is only accurate to about 1e-9 to 1e-7 at the scales of
-/// the row-scaled and theta-scaled walk variants (it read 1.003e-8 where the bound proves at most 9.09e-9, and 1.4e-7 for balls that violate their rows by 2.7e-7), so a
-/// fraction of 1 loses 1 to 2 regions of masses5_N3 in 3 of the 50 variants (regions the bound proves thinner than 1e-8); 0.1 keeps all 50 identical.
-static FP_FRAC: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0x3FB999999999999A);
+/// The certificate fires when its bound is at most this fraction of THIN_RADIUS (default 0.85, that is 8.5e-9). The LPs' own radius is only accurate to about 1e-9 to 1e-7 at
+/// the scales of the row-scaled and theta-scaled walk variants (it read 1.003e-8 where the bound proves at most 9.09e-9). Two QP-confirmed slivers of exact radius 9.09e-9
+/// and 8.71e-9 (`masses5_N3` `row:0.1:1e6`, `row:0.4:1e6`) have bounds above 8.5e-9 and are kept; a fraction of 1 drops them (mplcp_thin_check.md part b), so keep the
+/// fraction below 0.87. At 0.85 the 161 problems are identical and the 50 walk variants differ only by the unconfirmed sliver [3,4,57] (exact radius 2.2e-9) of
+/// `masses5_N3` `theta:1e3` (bench/results/mplcp_facet_pair.md). A tableau-law call fires at any fraction and is only made safe by its retry.
+static FP_FRAC: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0x3FEB333333333333);
 
 pub(super) fn set_facet_pair_frac(x: f64) {
     FP_FRAC.store(x.to_bits(), std::sync::atomic::Ordering::Relaxed);

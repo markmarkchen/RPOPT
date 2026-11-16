@@ -83,3 +83,28 @@ Sources `git archive` of 67ee914 and of the branch, extracted with `tar -x -m`; 
 ## Rerun on the merged tree (facet-pair-fix, main ed5a1e9 merged, default on at 0.1)
 
 Gate profile, serial 1-CPU tasks, baseline = the same binary with `FACET_PAIR=0`. Sets: 161 of 161 identical (157 problems plus the 20 and 30 parameter set). Row- and theta-scaled walk variants: 49 of 50 identical; `masses5_N3` `theta:1e3` loses [18,37,51] (bound 0, cold LP radius 2.987e-8, row violation 9.572e-7). Check mode (`FACET_PAIR=2`) gives sets identical to mode 0 on all 50. Counter 5 over the 50 variants: 49, all in `masses5_N3` `theta:1e3` (`fix_variants_counters.txt`). Tests `mplcp_facet_pair`, `mplcp_undecided`, `mplcp_certificate`, `mplcp_rows`, `mplcp_tableau_law`, `lp_status`: all pass. No re-timing.
+
+## Fraction 0.85 against 0.1 (fp-frac, main 827fbfd, default moved to 0.85)
+
+Same binary, env `FACET_PAIR_FRAC` 0.85 against 0.1, Negishi serial 1-CPU tasks (`gate` profile for sets, `release` for timing; scripts `bench/facetpair/`, builds `ff_build`, fresh target directory, `tar -m`). Raw times: `mplcp_facet_pair_raw/times_frac085.txt`.
+
+Sets: 161 of 161 problems identical (157 + the 20 and 30 parameter set). 50 walk variants: 49 identical; `masses5_N3` `theta:1e3` loses [3,4,57] (7803 to 7802), none gained. [3,4,57] has certified exact radius 2.21e-9 and the QP at the builder's centre has another active set (`mplcp_thin_check.md` part b, `mplcp_thin_check_raw/masses5_N3.theta_1e3.*`), so it is an unconfirmed sliver. The QP-confirmed slivers [13,27,50] (9.09e-9) and [18,23,54] (8.71e-9), lost at fraction 1, are kept (bounds above 8.5e-9). So no QP-confirmed region is lost; fraction 1 and anything above 0.87 would lose them.
+
+Paired serial timing, 0.85 / 0.1 (`solve_s`, one task per problem and alternation, order shuffled, node loads 85 to 98 of 128):
+
+| problem | alternations | median (range) |
+|:--|--:|:--|
+| masses5_N4 | 3 | 0.780 (0.771 to 0.969) |
+| masses4_N5 | 3 | 0.906 (0.903 to 0.922) |
+| masses5_N3 | 5 | 0.870 (0.859 to 0.904) |
+| masses4_N4 | 5 | 0.916 (0.914 to 0.935) |
+| masses4_N3 | 5 | 0.945 (0.938 to 0.952) |
+| masses3_N7 | 5 | 0.983 (0.983 to 0.992) |
+| pop_021 | 5 | 1.000 (0.989 to 1.012) |
+| rand_t8_x5_m20_s1 | 5 | 0.999 (0.995 to 1.004) |
+| A/A masses4_N4 | 5 | 1.000 (0.993 to 1.009) |
+| A/A pop_021 | 5 | 1.000 (0.989 to 1.000) |
+
+Tests: see the last line of this section.
+
+Tests on the 0.85 build (Negishi, `gate` profile, one task each): `mplcp_facet_pair`, `mplcp_undecided`, `mplcp_certificate`, `mplcp_rows`, `mplcp_tableau_law`, `lp_status`: all pass. The first scratch-target builds of this run hung (rustc at near-zero CPU on Lustre); the test build used a node-local target directory.
