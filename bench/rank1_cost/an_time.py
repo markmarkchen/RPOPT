@@ -24,3 +24,11 @@ gm = lambda x: math.exp(sum(math.log(v) for v in x) / len(x))
 for v in variants:
     print(v, "median", round(st.median(allr[v]), 4), "geomean", round(gm(allr[v]), 4), "min", round(min(allr[v]), 3), "max", round(max(allr[v]), 3))
 print("A/A median", round(st.median(aa), 4), "min", round(min(aa), 3), "max", round(max(aa), 3))
+
+# the 6 non-losers of the ledger against the 26 losers
+NON = {"pop_049", "pop_053", "pop_056", "rand_t6_x5_m20_s0", "rand_t10_x6_m18_s0", "masses5_N2"}
+for v in variants:
+    for label, sel in (("losers", [n for n in sorted(by) if n not in NON]), ("non-losers", [n for n in sorted(by) if n in NON])):
+        if sel:
+            xs = [st.median([r[v]["ms"] / r[base]["ms"] for r in by[n]]) for n in sel]
+            print(v, label, len(xs), "median", round(st.median(xs), 4), "geomean", round(gm(xs), 4))

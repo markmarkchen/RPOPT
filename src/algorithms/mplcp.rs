@@ -1727,7 +1727,7 @@ pub fn set_rank1(on: bool) {
     RANK1.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// Cost switches of the rank-1 search (`MPLCP_R1COST` in the environment, a bit mask; default 0 = main's code path):
+/// Cost switches of the rank-1 search (`MPLCP_R1COST` in the environment, a bit mask; default `R1C_DEFAULT` = 14, bits 1 to 3; 0 = b7cdb35 code path):
 /// bit 0 skip a facet whose A + {c} and every A + {c} - {j} are already in Seen, before any multiplier is computed;
 /// bit 1 the member loop on flat buffers (lazy member sets, flat null basis and facet polytope, one work matrix, pair cuts shared between members);
 /// bit 2 a certified two-row emptiness test before DAQP; bit 3 pooled prologue vectors of `rank1_inner`. None changes a result.
@@ -1735,6 +1735,8 @@ pub const R1C_EARLY: u32 = 1;
 pub const R1C_MEMBERS: u32 = 2;
 pub const R1C_CHEAP: u32 = 4;
 pub const R1C_POOL: u32 = 8;
+/// Bit 0 (early all-known skip) is off: it fires on at most 7% of the facets that reach it and costs +1% (bench/results/mplcp_rank1_cost.md).
+pub const R1C_DEFAULT: u32 = R1C_MEMBERS | R1C_CHEAP | R1C_POOL;
 static R1COST: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
 
 pub fn set_r1cost(mask: u32) {
@@ -1747,7 +1749,7 @@ fn r1cost() -> u32 {
     if v != u32::MAX {
         return v;
     }
-    let m = std::env::var("MPLCP_R1COST").ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0) & 15;
+    let m = std::env::var("MPLCP_R1COST").ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(R1C_DEFAULT) & 15;
     R1COST.store(m, std::sync::atomic::Ordering::Relaxed);
     m
 }
