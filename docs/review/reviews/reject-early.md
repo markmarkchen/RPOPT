@@ -18,3 +18,14 @@ F4 (low): drop the DAQP test from main (about 200 lines, ~20 cfg blocks in build
 F5: if kept, the DAQP Empty is sound (tightened set inside the original; certificate checked; primal_tol only on DQ_WS_BUILD); caveats: absolute 1e-10 margin, history-dependent pause, hidden coupling to DAQP_ON.
 
 F6 (parallel, reading only): GUARD_SINGULAR_RELEASED and RJ counters are process-wide, never reset per solve.
+
+## Round 2 (re-review of 092b1b7): merge after named fixes
+
+Findings, as relayed by the coordinator, and their resolutions on `reject-early-2`:
+
+- F1 (pop_005 at 1.026): `GUARD_SINGULAR_RELEASED` counts releases only; a class-2 `Singular` that `active_rows_dependent` certifies stays final, uncounted, but paid for up to |A| `refined_dependency` calls (Gram, LU, 2 refinements each). pop_005 is the exact-zero problem, so that is the likely cost. Fix: one rank-revealing factorization of the active Gram matrix (pivoted Cholesky), then a single `refined_dependency` for the row with the smallest pivot against the independent rows; counters for test calls and certified-final outcomes (`guard_dependence_counts`); re-time pop_005, masses5_N3, masses4_N5, pop_007 against c71865f with A/A; sets unchanged on 157 problems and the walk-scale variants.
+- F2 (wording): rho <= RHO_ZERO certifies dependence to a relative residual of about 3e-10, not exact dependence. Fix the doc comment, change note section 3 and MAP.
+- F3: with two independent dependencies every leave-one-out Gram stays singular, so such sets were released instead of certified. Fixed by the same factorization (the independent rows are the first pivots).
+- F4: `active_rows_dependent(plcp, &c.aset)` passed original indices where `refined_dependency` expects pLCP positions. Fix: map through `plcp.pos`; an equality row (no position) certifies nothing.
+- F5 (docs): change note 1.002 against README and results 1.001; move the reject-early sentence in MAP I9 after condition (2); one clause in README and the switch row: with equality rows the refinement is inactive and the release is unrefined; make "my first probe" impersonal; state the layer-1 motivation in the README (a soundness fix, no measured gain on main, switchable).
+- Record the 3 walk-scale slivers under task #89 in the results file.

@@ -4314,7 +4314,7 @@ pub fn guard_dependence_counts() -> (usize, usize) {
 /// equilibrated to a unit diagonal) picks the independent rows first and the row with the smallest pivot next; if that pivot is below 1e-8 a single
 /// `refined_dependency` of that row against the independent rows decides, with rho at most `RHO_ZERO`, a relative residual of about 3e-10 of the
 /// original rows (dependence to rounding, not exact dependence; it includes duplicate and parallel rows). Two or more independent dependencies are
-/// handled (the independent rows are the first `t` pivots). `false` when nothing is certified: an equality row in the set (the refinement needs `arows`,
+/// handled (the independent rows are the first `t` pivots); when that single test fails despite a small pivot, a leave-one-out pass over the rows follows. `false` when nothing is certified: an equality row in the set (the refinement needs `arows`,
 /// filled only without equality rows, so the release is then unrefined), no small pivot, or a residual that cannot be formed.
 fn active_rows_dependent(plcp: &Plcp, aset: &[usize]) -> bool {
     DEP_TESTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -4353,7 +4353,14 @@ fn active_rows_dependent(plcp: &Plcp, aset: &[usize]) -> bool {
             }
             let cand = zj[perm[best]];
             let indep: Vec<usize> = perm[..t].iter().map(|&i| zj[i]).collect();
-            let ok = matches!(refined_dependency(plcp, &indep, cand), Some((_, rho)) if rho <= RHO_ZERO);
+            let mut ok = matches!(refined_dependency(plcp, &indep, cand), Some((_, rho)) if rho <= RHO_ZERO);
+            if !ok {
+                // a small pivot but no certificate from the greedy independent rows (pop_047: 2 of 15 sets): leave-one-out over the rows, as before
+                ok = (0..k).any(|i| {
+                    let others: Vec<usize> = (0..k).filter(|&j| j != i).map(|j| zj[j]).collect();
+                    matches!(refined_dependency(plcp, &others, zj[i]), Some((_, rho)) if rho <= RHO_ZERO)
+                });
+            }
             if ok {
                 DEP_CERTIFIED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             }
