@@ -353,6 +353,7 @@ fn box_study(e: &Mat, f: &[f64], center: &[f64], bx: &(Vec<f64>, Vec<f64>, Vec<V
         match r {
             None => add(s::TC_NONE, 1),
             Some((clo, chi, cpts)) => {
+                let cpts = crate::boxlp::unflatten(&cpts, n);
                 add(s::TC_STEPS, st.steps);
                 add(s::TC_FALLBACK, st.fallbacks);
                 add(s::TC_ENGINE_LPS, st.engine_lps);
@@ -439,6 +440,7 @@ fn box_study(e: &Mat, f: &[f64], center: &[f64], bx: &(Vec<f64>, Vec<f64>, Vec<V
             add(s::SH_SV_ENGLP, st.engine_lps);
             add(s::SH_SV_FB, st.fallbacks);
             if let Some((clo, chi, cpts)) = r {
+                let cpts = crate::boxlp::unflatten(&cpts, n);
                 let mut dv = 0;
                 for k in 0..n {
                     if (clo[k] - lo[k]).abs() > 1e-9 * (1.0 + lo[k].abs()) {

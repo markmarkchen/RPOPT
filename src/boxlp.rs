@@ -41,7 +41,14 @@ use crate::linalg::{dot, Lu, Mat};
 use std::cell::RefCell;
 
 /// The result in the engine's order: lo, hi and the 2n optimal points [min x0, max x0, min x1, ...].
-pub type BoxPts = (Vec<f64>, Vec<f64>, Vec<Vec<f64>>);
+/// (lo, hi, points): the points are the 2n points of the box flattened (n coordinates each); an objective the box cut left out has
+/// NaN coordinates.
+pub type BoxPts = (Vec<f64>, Vec<f64>, Vec<f64>);
+
+/// The flat points as one Vec per objective (empty for a NaN point), for the diagnostics.
+pub fn unflatten(pts: &[f64], n: usize) -> Vec<Vec<f64>> {
+    pts.chunks_exact(n.max(1)).map(|p| if p[0].is_nan() { vec![] } else { p.to_vec() }).collect()
+}
 
 const GZ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// Reporting only: certified gaps g of the objectives the chain solved, by floor(log10 g) from 1e-16 (bucket 0, also g = 0) to 1e-6 (bucket 10) and above.
@@ -218,6 +225,18 @@ struct Scr {
     valid: bool,
     s_stale: bool,
     since_refresh: usize,
+    // buffers of the LU of the basis rows and of the Gram-Schmidt of `init_state`
+    lu_a: Mat,
+    lu_buf: Vec<f64>,
+    lu_piv: Vec<usize>,
+    ei: Vec<f64>,
+    col: Vec<f64>,
+    gs: Vec<f64>,
+    gv: Vec<f64>,
+    // per-call buffers of `box_chain_cut`
+    order: Vec<usize>,
+    gaps: Vec<f64>,
+    got: Vec<bool>,
 }
 
 thread_local! {
@@ -401,63 +420,68 @@ fn fill_r(e: &Mat, w: &[f64], r: &mut Vec<f64>) {
     for j in 0..m {
         let a = e.row(j);
         let rj = &mut r[j * n..(j + 1) * n];
-        for q in 0..n {
-            let aq = a[q];
+        for (&aq, wq) in a.iter().zip(w.chunks_exact(n)) {
             if aq == 0.0 {
                 continue;
             }
-            let wq = &w[q * n..(q + 1) * n];
-            for i in 0..n {
-                rj[i] += aq * wq[i];
+            for (x, &wi) in rj.iter_mut().zip(wq) {
+                *x += aq * wi;
             }
         }
     }
 }
 
-/// W = (A_T)^-1 for the rows `t`; false when singular.
-fn fill_w(e: &Mat, t: &[usize], w: &mut Vec<f64>) -> bool {
+/// W = (A_T)^-1 for the rows `t`; false when singular. `Scr`'s LU and solve buffers are reused.
+fn fill_w(e: &Mat, sc: &mut Scr) -> bool {
     let n = e.cols;
-    let mut a = Mat::zeros(n, n);
-    for (i, &r) in t.iter().enumerate() {
-        a.row_mut(i).copy_from_slice(e.row(r));
+    let a = &mut sc.lu_a;
+    a.rows = n;
+    a.cols = n;
+    a.data.clear();
+    for &r in sc.t.iter() {
+        a.data.extend_from_slice(e.row(r));
     }
-    let Some(lu) = Lu::new(&a) else { return false };
-    w.clear();
-    w.resize(n * n, 0.0);
-    let mut ei = vec![0.0; n];
+    let Some(lu) = Lu::new_with(a, std::mem::take(&mut sc.lu_buf), std::mem::take(&mut sc.lu_piv)) else { return false };
+    sc.w.clear();
+    sc.w.resize(n * n, 0.0);
+    sc.ei.clear();
+    sc.ei.resize(n, 0.0);
     for i in 0..n {
-        ei[i] = 1.0;
-        let col = lu.solve(&ei);
-        ei[i] = 0.0;
+        sc.ei[i] = 1.0;
+        lu.solve_into(&sc.ei, &mut sc.col);
+        sc.ei[i] = 0.0;
         for q in 0..n {
-            w[q * n + i] = col[q];
+            sc.w[q * n + i] = sc.col[q];
         }
     }
+    (sc.lu_buf, sc.lu_piv) = lu.into_bufs();
     true
 }
 
 /// Sets the state from a vertex x: n independent tight rows (greedy Gram-Schmidt), W, R.
 fn init_state(e: &Mat, f: &[f64], x: &[f64], sc: &mut Scr) -> bool {
     let n = e.cols;
-    let mut q: Vec<Vec<f64>> = vec![];
+    sc.gs.clear();
     sc.t.clear();
     for r in 0..e.rows {
         if (dot(e.row(r), x) - f[r]).abs() > 1e-9 * (1.0 + f[r].abs()) {
             continue;
         }
-        let mut v = e.row(r).to_vec();
-        for u in &q {
-            let p = dot(&v, u);
-            for k in 0..n {
-                v[k] -= p * u[k];
+        sc.gv.clear();
+        sc.gv.extend_from_slice(e.row(r));
+        let v = &mut sc.gv[..];
+        for u in sc.gs.chunks_exact(n) {
+            let p = dot(v, u);
+            for (vk, uk) in v.iter_mut().zip(u) {
+                *vk -= p * uk;
             }
         }
-        let nv = crate::linalg::norm(&v);
+        let nv = crate::linalg::norm(v);
         if nv > 1e-6 {
-            for k in 0..n {
-                v[k] /= nv;
+            for vk in v.iter_mut() {
+                *vk /= nv;
             }
-            q.push(v);
+            sc.gs.extend_from_slice(v);
             sc.t.push(r);
             if sc.t.len() == n {
                 break;
@@ -468,9 +492,7 @@ fn init_state(e: &Mat, f: &[f64], x: &[f64], sc: &mut Scr) -> bool {
         sc.valid = false;
         return false;
     }
-    let t = std::mem::take(&mut sc.t);
-    let ok = fill_w(e, &t, &mut sc.w);
-    sc.t = t;
+    let ok = fill_w(e, sc);
     if !ok {
         sc.valid = false;
         return false;
@@ -488,9 +510,7 @@ fn init_state(e: &Mat, f: &[f64], x: &[f64], sc: &mut Scr) -> bool {
 /// infeasible (by more than the slack margin).
 fn rebuild_state(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64) -> bool {
     let (m, n) = (e.rows, e.cols);
-    let t = std::mem::take(&mut sc.t);
-    let ok = fill_w(e, &t, &mut sc.w);
-    sc.t = t;
+    let ok = fill_w(e, sc);
     if !ok {
         return false;
     }
@@ -567,9 +587,7 @@ fn optimise(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64, outer: (&[f64],
     let (m, n) = (e.rows, e.cols);
     if sc.since_refresh > 50 {
         // rebuild W and R from the basis rows
-        let t = std::mem::take(&mut sc.t);
-        let ok = fill_w(e, &t, &mut sc.w);
-        sc.t = t;
+        let ok = fill_w(e, sc);
         if !ok {
             return (None, false);
         }
@@ -616,16 +634,19 @@ fn optimise(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64, outer: (&[f64],
         // ratio test on the column li of R
         let mut best = usize::MAX;
         let mut bt = f64::INFINITY;
-        for j in 0..m {
-            let rjl = sc.r[j * n + li];
+        let mut tol = 1e-12 * (1.0 + bt.min(1e300));
+        for (j, (rj, &sj)) in sc.r.chunks_exact(n).zip(sc.s.iter()).enumerate() {
+            let rjl = rj[li];
             if rjl < -1e-11 {
-                let tt = sc.s[j].max(0.0) / -rjl;
-                if tt < bt - 1e-12 * (1.0 + bt.min(1e300)) {
+                let tt = sj.max(0.0) / -rjl;
+                if tt < bt - tol {
                     bt = tt;
                     best = j;
-                } else if bland && best != usize::MAX && tt <= bt + 1e-12 * (1.0 + bt.min(1e300)) && j < best {
+                    tol = 1e-12 * (1.0 + bt.min(1e300));
+                } else if bland && best != usize::MAX && tt <= bt + tol && j < best {
                     best = j;
                     bt = bt.min(tt);
+                    tol = 1e-12 * (1.0 + bt.min(1e300));
                 }
             }
         }
@@ -641,31 +662,28 @@ fn optimise(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64, outer: (&[f64],
         if ali.abs() < 1e-11 {
             return (None, false);
         }
-        for i in 0..n {
-            sc.alpha[i] = sc.r[best * n + i];
-        }
+        sc.alpha.copy_from_slice(&sc.r[best * n..(best + 1) * n]);
+        let alpha = &sc.alpha[..n];
         // slacks and R
-        for j in 0..m {
-            let rj = &mut sc.r[j * n..(j + 1) * n];
+        for (rj, sj) in sc.r.chunks_exact_mut(n).zip(sc.s.iter_mut()) {
             let rjl = rj[li];
-            sc.s[j] += bt * rjl;
+            *sj += bt * rjl;
             if rjl != 0.0 {
                 let c = rjl / ali;
-                for i in 0..n {
-                    rj[i] -= c * sc.alpha[i];
+                for (x, a) in rj.iter_mut().zip(alpha) {
+                    *x -= c * a;
                 }
                 rj[li] = c;
             }
         }
         sc.s[best] = 0.0;
         // W and y
-        for q in 0..n {
-            let wq = &mut sc.w[q * n..(q + 1) * n];
+        for wq in sc.w.chunks_exact_mut(n) {
             let wl = wq[li];
             if wl != 0.0 {
                 let c = wl / ali;
-                for i in 0..n {
-                    wq[i] -= c * sc.alpha[i];
+                for (x, a) in wq.iter_mut().zip(alpha) {
+                    *x -= c * a;
                 }
                 wq[li] = c;
             }
@@ -673,8 +691,8 @@ fn optimise(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64, outer: (&[f64],
         let yl = sc.y[li];
         if yl != 0.0 {
             let c = yl / ali;
-            for i in 0..n {
-                sc.y[i] -= c * sc.alpha[i];
+            for (x, a) in sc.y.iter_mut().zip(alpha) {
+                *x -= c * a;
             }
             sc.y[li] = c;
         }
@@ -719,17 +737,14 @@ pub fn box_chain_in(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, o
 }
 
 /// `box_chain_in` with the box cut: `parent` is the flattened 2n points of the parent's box (NaN for an objective it left out) and
-/// `entry` whether the child was reached across a shared facet. An objective left out has an empty point and the outer bound.
+/// `entry` whether the child was reached across a shared facet. An objective left out has NaN coordinates and the outer bound.
 pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, outer: Option<(&[f64], &[f64])>, parent: Option<(&[f64], bool)>, stats: &mut Stats) -> Option<BoxPts> {
     let n = e.cols;
     let chain = outer.map_or(false, |(lo, hi)| lo.iter().chain(hi).all(|v| v.is_finite()));
     stats.no_outer += (!chain) as u64;
     let ob = outer.unwrap_or((&[], &[]));
-    // order: all maxima, then all minima reversed (adjacent objectives are close)
-    let mut order: Vec<usize> = (0..n).map(|k| 2 * k + 1).collect();
-    order.extend((0..n).rev().map(|k| 2 * k));
-    let mut pts: Vec<Vec<f64>> = vec![vec![]; 2 * n];
-    let mut gaps = vec![0.0f64; 2 * n];
+    debug_assert!(n > 0, "box_chain_cut needs at least one parameter (chunks_exact(n))");
+    let mut pts: Vec<f64> = vec![f64::NAN; 2 * n * n];
     #[cfg(feature = "box118_diag")]
     let mut src = vec![0u8; 2 * n];
     let mode = match box_cut() {
@@ -743,9 +758,9 @@ pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, 
             _ => None,
         };
         sel.map(|est| {
-            let mut known: Vec<&[f64]> = vec![center];
-            known.extend(start);
-            plan(e, f, ob.0, ob.1, &known, est)
+            let both = [center, start.unwrap_or(&[])];
+            let known = if start.is_some() { &both[..] } else { &both[..1] };
+            plan(e, f, ob.0, ob.1, known, est)
         })
     } else {
         None
@@ -753,6 +768,17 @@ pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, 
     SCR.with(|cell| {
         let sc = &mut *cell.borrow_mut();
         sc.valid = false;
+        let mut order = std::mem::take(&mut sc.order);
+        let mut gaps = std::mem::take(&mut sc.gaps);
+        let mut got = std::mem::take(&mut sc.got);
+        // order: all maxima, then all minima reversed (adjacent objectives are close)
+        order.clear();
+        order.extend((0..n).map(|k| 2 * k + 1));
+        order.extend((0..n).rev().map(|k| 2 * k));
+        gaps.clear();
+        gaps.resize(2 * n, 0.0);
+        got.clear();
+        got.resize(2 * n, false);
         if let (true, Some(x0)) = (chain, start) {
             if !init_state(e, f, x0, sc) {
                 stats.init_failures += 1;
@@ -768,7 +794,8 @@ pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, 
             if sc.valid {
                 match optimise(e, f, sc, k, sg, ob, &mut stats.steps) {
                     (Some(g), resolved) => {
-                        pts[j] = sc.x.clone();
+                        pts[j * n..(j + 1) * n].copy_from_slice(&sc.x);
+                        got[j] = true;
                         #[cfg(feature = "box118_diag")]
                         {
                             src[j] = 1;
@@ -794,7 +821,8 @@ pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, 
                 if chain && !init_state(e, f, &x, sc) {
                     stats.init_failures += 1;
                 }
-                pts[j] = x;
+                pts[j * n..(j + 1) * n].copy_from_slice(&x);
+                got[j] = true;
                 gaps[j] = g;
                 #[cfg(feature = "box118_diag")]
                 {
@@ -804,15 +832,16 @@ pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, 
         }
         #[cfg(feature = "box118_diag")]
         if chain {
-            diag_call(e, f, center, &pts, &gaps, &src, ob);
+            diag_call(e, f, center, &unflatten(&pts, n), &gaps, &src, ob);
         }
         let mut lo = vec![0.0; n];
         let mut hi = vec![0.0; n];
         for k in 0..n {
-            lo[k] = if pts[2 * k].is_empty() { ob.0[k] } else { pts[2 * k][k] - gaps[2 * k] };
-            hi[k] = if pts[2 * k + 1].is_empty() { ob.1[k] } else { pts[2 * k + 1][k] + gaps[2 * k + 1] };
+            lo[k] = if !got[2 * k] { ob.0[k] } else { pts[2 * k * n + k] - gaps[2 * k] };
+            hi[k] = if !got[2 * k + 1] { ob.1[k] } else { pts[(2 * k + 1) * n + k] + gaps[2 * k + 1] };
         }
-        Some((lo, hi, std::mem::take(&mut pts)))
+        (sc.order, sc.gaps, sc.got) = (order, gaps, got);
+        Some((lo, hi, pts))
     })
 }
 

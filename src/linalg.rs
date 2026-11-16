@@ -378,10 +378,17 @@ pub struct Lu {
 
 impl Lu {
     pub fn new(m: &Mat) -> Option<Lu> {
+        Lu::new_with(m, Vec::new(), Vec::new())
+    }
+
+    /// `new` with caller-owned buffers for the factors and the pivots (get them back with `into_bufs`).
+    pub fn new_with(m: &Mat, mut lu: Vec<f64>, mut piv: Vec<usize>) -> Option<Lu> {
         assert_eq!(m.rows, m.cols, "LU needs a square matrix");
         let n = m.rows;
-        let mut lu = m.data.clone();
-        let mut piv: Vec<usize> = (0..n).collect();
+        lu.clear();
+        lu.extend_from_slice(&m.data);
+        piv.clear();
+        piv.extend(0..n);
         let scale = m.max_abs().max(1e-300);
         for k in 0..n {
             let mut p = k;
@@ -416,9 +423,21 @@ impl Lu {
         Some(Lu { n, lu, piv })
     }
 
+    pub fn into_bufs(self) -> (Vec<f64>, Vec<usize>) {
+        (self.lu, self.piv)
+    }
+
     pub fn solve(&self, b: &[f64]) -> Vec<f64> {
+        let mut x = Vec::new();
+        self.solve_into(b, &mut x);
+        x
+    }
+
+    /// `solve` into a caller-owned buffer.
+    pub fn solve_into(&self, b: &[f64], x: &mut Vec<f64>) {
         let n = self.n;
-        let mut x: Vec<f64> = self.piv.iter().map(|&p| b[p]).collect();
+        x.clear();
+        x.extend(self.piv.iter().map(|&p| b[p]));
         for i in 0..n {
             let mut s = x[i];
             for j in 0..i {
@@ -433,7 +452,6 @@ impl Lu {
             }
             x[i] = s / self.lu[i * n + i];
         }
-        x
     }
 
     /// Solves A X = B (all columns at once, in place on a copy of B).
