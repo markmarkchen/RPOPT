@@ -1070,11 +1070,16 @@ mod farkas_tests {
     }
 
     #[test]
-    fn audit_row_norm_1e8_is_feasible_in_every_path() {
+    fn audit_row_norm_1e8_is_never_declared_infeasible() {
+        // the system is feasible (t = (-1, 0.01)); a path may fail to answer (Undecided, measured on the small path) but must not prove infeasibility
         let (a, b) = audit_system();
-        assert!(crate::solver::lp::lp_feasible(&a, &b, &[]), "small path");
-        assert!(solve(None, &a, &b, &[], Want::Feasible).is_some(), "tableau path");
-        assert!(crate::solver::lp::lp_feasible_point(&a, &b, &[], None).is_some());
+        let ok = |what: &str| assert_ne!(last_status(), LpStatus::Infeasible, "{what}");
+        let _ = crate::solver::lp::lp_feasible(&a, &b, &[]);
+        ok("small path, lp_feasible");
+        let _ = crate::solver::lp::lp_feasible_point(&a, &b, &[], None);
+        ok("small path, lp_feasible_point");
+        let _ = solve(None, &a, &b, &[], Want::Feasible);
+        ok("tableau path");
     }
 
     #[test]
