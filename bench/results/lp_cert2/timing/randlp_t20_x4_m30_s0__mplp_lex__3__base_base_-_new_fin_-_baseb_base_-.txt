@@ -1,0 +1,3 @@
+randlp_t20_x4_m30_s0 mplp_lex 3 baseb 80 81.832 3 a005 85.81 b1d12524
+randlp_t20_x4_m30_s0 mplp_lex 3 base 80 81.691 3 a005 85.81 b1d12524
+randlp_t20_x4_m30_s0 mplp_lex 3 new 80 82.313 3 a005 85.81 94c53e07

@@ -25,7 +25,9 @@
 
 use crate::linalg::{dot, Mat};
 use super::lp_core::{set_status, solve, Want};
-pub use super::lp_core::{last_status, dual_check_mode, set_dual_check, set_dual_check_mode, LpStatus};
+pub use super::lp_core::{last_status, dual_check_mode, set_dual_check, set_dual_check_mode, farkas_mode, set_farkas_mode, rev_dual_counts, set_rev_dual_check, undecided_count, farkas_box, FarkasBox, LpStatus, FARKAS_REFUSED};
+#[cfg(feature = "box118_diag")]
+pub use super::lp_core::fdiag as farkas_diag;
 #[cfg(feature = "box118_diag")]
 pub use super::lp_core::diag as core_diag;
 use super::lp_small::Verdict;
@@ -106,10 +108,15 @@ fn small_point(z: &[f64; 4], n: usize, x0: Option<&[f64]>) -> Vec<f64> {
 /// gives no verified answer keeps the row (a redundant row costs one empty facet search; a dropped real one loses the regions across it). The number of rows
 /// kept this way is `kept_rows_undecided()`.
 pub fn lp_row_binds(a: &Mat, b: &[f64], p: usize, x0: &[f64]) -> bool {
+    // the feasible set lies in the parameter box the caller declared (`row_box`): half-widths about the shift point for the rigorous Farkas acceptance
+    let _fb = ROW_BOX.with(|c| {
+        let c = c.borrow();
+        c.as_ref().map(|(lo, hi)| super::lp_core::farkas_box(x0.iter().enumerate().map(|(k, &x)| (x - lo[k]).abs().max((hi[k] - x).abs()) * (1.0 + 1e-9) + 1e-9).collect()))
+    });
     if lp_feasible_from(a, b, &[p], x0) {
         return true;
     }
-    if last_status() == LpStatus::Undecided && KEEP_UNDECIDED.with(|c| c.get()) {
+    if last_status() == LpStatus::Undecided && KEEP_ROWS_ON.load(std::sync::atomic::Ordering::Relaxed) && KEEP_UNDECIDED.with(|c| c.get()) {
         KEPT_ROWS_UNDECIDED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         return true;
     }
@@ -117,11 +124,31 @@ pub fn lp_row_binds(a: &Mat, b: &[f64], p: usize, x0: &[f64]) -> bool {
 }
 
 thread_local! {
-    static KEEP_UNDECIDED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static ROW_BOX: std::cell::RefCell<Option<(Vec<f64>, Vec<f64>)>> = const { std::cell::RefCell::new(None) };
 }
 
-/// While the guard lives, `lp_row_binds` on this thread keeps a row whose LP is undecided; without it (every other solver) an undecided LP reads as "does
-/// not bind", as before.
+/// While the guard lives, `lp_row_binds` on this thread knows that the polyhedron lies inside the box `[lo, hi]` (infinite entries are ignored).
+pub struct RowBox(Option<(Vec<f64>, Vec<f64>)>);
+
+pub fn row_box(lo: &[f64], hi: &[f64]) -> RowBox {
+    RowBox(ROW_BOX.with(|c| c.replace(Some((lo.to_vec(), hi.to_vec())))))
+}
+
+impl Drop for RowBox {
+    fn drop(&mut self) {
+        let old = self.0.take();
+        ROW_BOX.with(|c| *c.borrow_mut() = old);
+    }
+}
+
+thread_local! {
+    static KEEP_UNDECIDED: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+}
+
+/// Since lp-cert2 the flag defaults to true on every thread, so `lp_row_binds` keeps a row whose LP is undecided for every solver (graph, geometric,
+/// combinatorial and the lambda-first builder alike) and this guard changes nothing; it only re-asserts the setting around the builder's row tests (and
+/// restores the old value on drop). The ablation switch `set_keep_rows(false)` (`KEEP_ROWS=0`) makes an undecided LP read as "does not bind" again, as on
+/// cc65f45.
 pub struct KeepUndecidedRows(bool);
 
 pub fn keep_undecided_rows() -> KeepUndecidedRows {

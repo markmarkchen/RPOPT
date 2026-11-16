@@ -1,0 +1,6 @@
+masses4_N3 mplcp 2 base 2953 1618.130 2 a048 9.75 b1d12524
+masses4_N3 mplcp 2 nofk 2954 1646.529 2 a048 9.75 e044d915
+masses4_N3 mplcp 2 new 2954 1693.115 2 a048 9.75 c8087133
+masses4_N3 mplcp 2 norev 2953 1679.539 2 a048 9.75 e044d915
+masses4_N3 mplcp 2 nokeep 2954 1677.931 2 a048 9.75 e044d915
+masses4_N3 mplcp 2 all0 2953 1635.222 2 a048 9.75 e044d915

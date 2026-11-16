@@ -1,0 +1,3 @@
+rand_t12_x5_m20_s0 mplcp 2 new 6143 1696.002 2 a135 25.35 94c53e07
+rand_t12_x5_m20_s0 mplcp 2 baseb 6143 1679.609 2 a135 25.35 b1d12524
+rand_t12_x5_m20_s0 mplcp 2 base 6143 1684.610 2 a135 25.35 b1d12524

@@ -1,0 +1,6 @@
+current mplcp: 4196 regions
+[11, 35, 38, 56, 76, 79]: lex_infeasible=false radius=1.746e-7 contained_in_current=[[11, 35, 38, 56, 76, 79]] qp_active_set_at_center=Some([11, 35, 38, 56, 75, 76, 79])
+[14, 27, 48, 62, 77, 78]: lex_infeasible=false radius=2.403e-6 contained_in_current=[[14, 27, 48, 62, 77, 78]] qp_active_set_at_center=Some([14, 27, 48, 57, 62, 77, 78])
+[14, 33, 47, 62, 76, 78]: lex_infeasible=false radius=1.960e-7 contained_in_current=[[14, 33, 47, 62, 76, 78]] qp_active_set_at_center=Some([14, 33, 47, 62, 71, 76, 78])
+[19, 27, 39, 74, 77, 78]: lex_infeasible=false radius=1.746e-7 contained_in_current=[[19, 27, 39, 74, 77, 78]] qp_active_set_at_center=Some([19, 27, 39, 57, 74, 77, 78])
+[19, 33, 37, 74, 76, 78]: lex_infeasible=false radius=1.509e-8 contained_in_current=[[19, 33, 37, 74, 76, 78]] qp_active_set_at_center=Some([19, 33, 37, 71, 74, 76, 78])

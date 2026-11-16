@@ -129,9 +129,21 @@ fn lambda_omega_feasible(program: &MpProgram, law: &crate::program::ControlLaw) 
                 return None;
             }
         }
-        Some(crate::solver::lp::lp_feasible(e, f, &[]))
+        // Task lp-cert2: this is a pre-filter (the Chebyshev test of `gen_cr_from_kkt` decides next), so an LP without a verified answer passes it. Read as
+        // "infeasible" it dropped the set for good (the caller claims it): 148 sets on masses15inf_N1 (30 parameters, `mplp_lex`) in an earlier build of lp-cert2. In
+        // the final build (marginal rays end `Undecided` at once, `take_marginal`) the counter `FILTER_UNDECIDED` is 0 there; the pass-through stays for the
+        // LPs that can still end undecided.
+        let ok = crate::solver::lp::lp_feasible(e, f, &[]);
+        if !ok && crate::solver::lp::last_status() == crate::solver::lp::LpStatus::Undecided {
+            FILTER_UNDECIDED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            return Some(true);
+        }
+        Some(ok)
     })
 }
+
+/// Candidate sets whose feasibility pre-filter LP was undecided and passed (process-wide).
+pub static FILTER_UNDECIDED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// Feasibility of the λ >= 0 rows and the parameter-space rows of the unreduced region, as the same
 /// raw rows (no filtering or scaling) that `MpProgram::region_rows` puts first and last. An
@@ -955,6 +967,7 @@ pub fn gen_cr_from_prepared(program: &MpProgram, active_set: &[usize], try_clip:
         None => (vec![f64::NEG_INFINITY; nt], vec![f64::INFINITY; nt]),
     };
     propagate_box(&e, &f, &mut blo, &mut bhi, 6);
+    let _rbox = crate::solver::lp::row_box(&blo, &bhi);
     crate::census_bump!(RedRowsIn, e.rows);
     let flags: Vec<bool> = {
         crate::census_purpose!(Redundancy);
@@ -1042,6 +1055,7 @@ fn row_flags(program: &MpProgram, e: &Mat, f: &[f64], center: &[f64]) -> Vec<boo
         None => (vec![f64::NEG_INFINITY; nt], vec![f64::INFINITY; nt]),
     };
     propagate_box(e, f, &mut blo, &mut bhi, 6);
+    let _rbox = crate::solver::lp::row_box(&blo, &bhi);
     let mut order: Vec<usize> = (0..e.rows).collect();
     let slack: Vec<f64> = (0..e.rows).map(|i| f[i] - crate::linalg::dot(e.row(i), center)).collect();
     order.sort_by(|&x, &y| slack[x].partial_cmp(&slack[y]).unwrap_or(std::cmp::Ordering::Equal));
@@ -1059,6 +1073,7 @@ fn row_flags(program: &MpProgram, e: &Mat, f: &[f64], center: &[f64]) -> Vec<boo
 
 /// Per-row "touches the region" flags by bounding-box screening and LPs (the general path).
 fn lp_flags(e: &Mat, f: &[f64], center: &[f64], blo: &[f64], bhi: &[f64]) -> Vec<bool> {
+    let _rbox = crate::solver::lp::row_box(blo, bhi);
     let reject_by = |a: &[f64], fp: f64, lo: &[f64], hi: &[f64]| -> bool { box_max(a, lo, hi) < fp - 1e-7 * (1.0 + fp.abs()) };
     let mut live_pos = vec![usize::MAX; e.rows];
     let mut live: Vec<usize> = vec![];
@@ -1109,7 +1124,31 @@ fn lp_flags(e: &Mat, f: &[f64], center: &[f64], blo: &[f64], bhi: &[f64]) -> Vec
             rec!(p, 3);
             return true;
         }
+        #[cfg(feature = "box118_diag")]
+        let _ = crate::solver::lp::farkas_diag::take();
         let v = crate::solver::lp::lp_row_binds(&el, &fl, lp_, center);
+        #[cfg(feature = "box118_diag")]
+        if let Some(l) = crate::solver::lp::farkas_diag::take() {
+            crate::boxlp::diag::PENDING.lock().unwrap().push((p, format!("stage lp_row_binds, row_binds {v}, status {:?}, path {}, by/ysum {:.3e}, max|s|/(ysum amax) {:.3e}, min mult/ysum {:.3e}, old accepted {}, rigorous accepted {}, rigorous lhs/ysum {:.3e}", crate::solver::lp::last_status(), l.path, l.by_rel, l.s_rel, l.min_mult_rel, l.old_ok, l.new_ok, l.lhs_rel)));
+        } else {
+            crate::boxlp::diag::PENDING.lock().unwrap().push((p, format!("stage lp_row_binds, row_binds {v}, status {:?}, no Farkas check ran", crate::solver::lp::last_status())));
+        }
+        #[cfg(feature = "box118_diag")]
+        if !v && crate::boxlp::diag::AUDIT.load(std::sync::atomic::Ordering::Relaxed) {
+            // what the row LP saw: the live rows without p, the exact maximum of the row over them, a cold feasibility run, the box
+            let others: Vec<usize> = (0..el.rows).filter(|&i| i != lp_).collect();
+            let eo = el.select_rows(&others);
+            let fo: Vec<f64> = others.iter().map(|&i| fl[i]).collect();
+            let neg: Vec<f64> = a.iter().map(|v| -v).collect();
+            let over_el = crate::solver::lp::solve_lp(Some(&neg), &eo, &fo, &[]).map_or(f64::NAN, |s| -s.obj - fp);
+            let cold = crate::solver::lp::lp_feasible(&el, &fl, &[lp_]);
+            let cst = crate::solver::lp::last_status();
+            let cs = crate::linalg::dot(a, center) - fp;
+            let txt = format!("; el rows {} of {}, over on el without p {:.3e}, cold lp_feasible {cold} ({cst:?}), centre slack of p {:.3e}, centre feasible in el {}", el.rows, e.rows, over_el, cs, (0..el.rows).all(|i| crate::linalg::dot(el.row(i), center) <= fl[i] + 1e-9));
+            if let Some(last) = crate::boxlp::diag::PENDING.lock().unwrap().last_mut() {
+                last.1.push_str(&txt);
+            }
+        }
         rec!(p, if v { 4 } else { 5 });
         v
     };

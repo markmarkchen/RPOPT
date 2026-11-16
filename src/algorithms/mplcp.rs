@@ -1578,6 +1578,54 @@ fn toggle_known(p: &Plcp, tab: &Tab, v: usize, sn: &Seen) -> Option<u128> {
     })
 }
 
+/// Are the neighbours across a facet with one vanishing slack row `c` (variable `var`, a row of the tableau) already in Seen? They are among
+/// A + {c} (Case 1) and A + {c} - {j}, j in A (Case 2), A the active set of the region. Returns 0 when some A + {c} - {j} is unknown, 1 when all of
+/// them are known and A + {c} is not, 2 when all of them and A + {c} are known (a released set is tombstoned and `find` does not return it). Stops at the
+/// first unknown set, so a facet with something to do costs few lookups.
+fn all_neighbours_known(p: &Plcp, tab: &Tab, var: usize, sn: &Seen) -> u8 {
+    let n = p.n;
+    R1_BUFS.with(|cell| {
+        let mut bufs = cell.borrow_mut();
+        let bits = &mut bufs.bits;
+        let words = (p.ineq.iter().chain(p.eq.iter()).copied().max().unwrap_or(0) >> 6) + 1;
+        bits.clear();
+        bits.resize(words, 0);
+        let mut key = sn.eq_key();
+        let mut alen = p.eq.len();
+        for &e in p.eq.iter() {
+            bits[e >> 6] |= 1u64 << (e & 63);
+        }
+        for &x in tab.row_var.iter() {
+            if x >= n && x < 2 * n {
+                let i = p.ineq[x - n];
+                key ^= sn.z(i);
+                bits[i >> 6] |= 1u64 << (i & 63);
+                alen += 1;
+            }
+        }
+        let ic = p.ineq[var];
+        let kc = key ^ sn.z(ic);
+        let bits_a = &*bits;
+        // A + {c} - {j}: |A| entries, inside A + {c} without j
+        for &x in tab.row_var.iter() {
+            if x >= n && x < 2 * n {
+                let ij = p.ineq[x - n];
+                let inside = |s: &[u32]| s.iter().all(|&y| y as usize != ij && (y as usize == ic || (bits_a[(y >> 6) as usize] >> (y & 63)) & 1 == 1));
+                if sn.find(kc ^ sn.z(ij), alen, inside).is_none() {
+                    return 0;
+                }
+            }
+        }
+        // A + {c}: the stored set has |A| + 1 entries, so lying inside A + {c} (bits of A and c) makes it equal
+        let inside_ac = |s: &[u32]| s.iter().all(|&x| x as usize == ic || (bits_a[(x >> 6) as usize] >> (x & 63)) & 1 == 1);
+        if sn.find(kc, alen + 1, inside_ac).is_none() {
+            1
+        } else {
+            2
+        }
+    })
+}
+
 /// z rows of the basis reached from `tab` by the pivot (row r, column c), without doing the pivot.
 fn z_after(tab: &Tab, n: usize, r: usize, c: usize) -> Vec<usize> {
     let mut v: Vec<usize> = tab
@@ -1677,6 +1725,36 @@ static RANK1: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new
 
 pub fn set_rank1(on: bool) {
     RANK1.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Cost switches of the rank-1 search (`MPLCP_R1COST` in the environment, a bit mask; default `R1C_DEFAULT` = 14, bits 1 to 3; 0 = b7cdb35 code path):
+/// bit 0 skip a facet whose A + {c} and every A + {c} - {j} are already in Seen, before any multiplier is computed;
+/// bit 1 the member loop on flat buffers (lazy member sets, flat null basis and facet polytope, one work matrix, pair cuts shared between members);
+/// bit 2 a certified two-row emptiness test before DAQP; bit 3 pooled prologue vectors of `rank1_inner`. None changes a region set on
+/// the gate, with two exceptions noted in `docs/review/changes/rank1-cost.md`: bit 2 also discards a member the LP would leave undecided
+/// (reason 10, walk), and a two-row hit shifts DAQP's adaptive pause window. Under the default mask the flat loop does not record the
+/// rank-1 phase timers (bprof slots 1-5, census laps); run diagnostics with `MPLCP_R1COST=0`.
+pub const R1C_EARLY: u32 = 1;
+pub const R1C_MEMBERS: u32 = 2;
+pub const R1C_CHEAP: u32 = 4;
+pub const R1C_POOL: u32 = 8;
+/// Bit 0 (early all-known skip) is off: it fires on at most 7% of the facets that reach it and costs +1% (bench/results/mplcp_rank1_cost.md).
+pub const R1C_DEFAULT: u32 = R1C_MEMBERS | R1C_CHEAP | R1C_POOL;
+static R1COST: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
+
+pub fn set_r1cost(mask: u32) {
+    R1COST.store(mask, std::sync::atomic::Ordering::Relaxed);
+}
+
+#[inline]
+fn r1cost() -> u32 {
+    let v = R1COST.load(std::sync::atomic::Ordering::Relaxed);
+    if v != u32::MAX {
+        return v;
+    }
+    let m = std::env::var("MPLCP_R1COST").ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(R1C_DEFAULT) & 15;
+    R1COST.store(m, std::sync::atomic::Ordering::Relaxed);
+    m
 }
 
 /// The facet polytope F = region ∩ Θ restricted to the hyperplane, in the coordinates θ = N θ_f - g b.
@@ -1814,18 +1892,33 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             }
         }
     }
-    let zrows_all: Vec<usize> = (0..n).filter(|&i| tab.row_var[i] >= n && tab.row_var[i] < 2 * n).collect();
+    // the scratch of this call (r1cost bit 3 keeps the small vectors between calls; off, they are allocated per call as before)
+    let r1c = r1cost();
+    let mut bufs = R1Hold(R1_BUFS.with(|c| std::mem::take(&mut *c.borrow_mut())));
+    let R1Bufs { bits, nbf, lam, zall, pmv, pmu, zpos, e2, f2, pc, pf, ps } = &mut bufs.0;
+    if r1c & R1C_POOL == 0 {
+        *zall = vec![];
+        *pmv = vec![];
+        *pmu = vec![];
+        *zpos = vec![];
+    }
+    zall.clear();
+    zall.extend((0..n).filter(|&i| tab.row_var[i] >= n && tab.row_var[i] < 2 * n));
+    let zrows_all: &Vec<usize> = zall;
     #[cfg(feature = "lp_census")]
     let mu_max = zrows_all.iter().fold(0.0f64, |m, &i| m.max(tab.t[i * n + kk].abs()));
     let mcc = p.m[var * n + var].max(1e-300);
     // a multiplier in the undecided band of the tableau is recomputed from the original data (`refined_multipliers`); the call goes on only
     // when every such entry comes out as zero (noise) or clearly nonzero
-    let mut pm: Vec<usize> = vec![];
-    let mut pm_mu: Vec<f64> = vec![];
-    let mut zeroed_pos: Vec<usize> = vec![];
+    pmv.clear();
+    pmu.clear();
+    zpos.clear();
+    let pm: &mut Vec<usize> = pmv;
+    let pm_mu: &mut Vec<f64> = pmu;
+    let zeroed_pos: &mut Vec<usize> = zpos;
     if let Some(d) = &l1_dep {
         // the multipliers of the dependency from the rows (same order as `zrows_all`), signs decided there
-        debug_assert_eq!(d.rows, zrows_all);
+        debug_assert_eq!(d.rows, *zrows_all);
         for (ai, &i) in zrows_all.iter().enumerate() {
             let m = &d.mult[ai];
             if decide::audit_on() {
@@ -1967,7 +2060,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             { crate::census_reason!(9); return Err(9); }
         }
     }
-    let mu: Vec<f64> = pm_mu;
+    let mu: &[f64] = &pm_mu[..];
     // layer 1: the facet law of the active rows from the KKT system (the tableau law is about 1e-7 off on ill-conditioned sets, which the old symmetry
     // test refused as reason 5); without it the tableau law is used only when the tableau is clean
     let kl: Option<Vec<Vec<f64>>> = if let Some(d) = &l1_dep {
@@ -1996,8 +2089,6 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         }
     };
     let law_gam = |i: usize, rr: &[f64]| -> f64 { if kl.is_some() { rr[1..].iter().zip(g).map(|(x, y)| x * y).sum::<f64>() } else { gam[i] } };
-    let mut bufs = R1Hold(R1_BUFS.with(|c| std::mem::take(&mut *c.borrow_mut())));
-    let R1Bufs { bits, nbf, lam } = &mut bufs.0;
     if pm.is_empty() {
         crate::census_bump!(R1Handled, 1);
         #[cfg(feature = "radius_split")]
@@ -2046,6 +2137,11 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             crate::bprof::r1add(12, 1);
             continue;
         }
+        if r1c & R1C_MEMBERS != 0 {
+            // the member's z rows are built when it is emitted
+            members.push((a, Vec::new()));
+            continue;
+        }
         let zc = zc.get_or_insert_with(|| z_rows(tab, n));
         let mut z: Vec<usize> = zc.iter().cloned().filter(|&x| x != zj).collect();
         z.push(var);
@@ -2092,6 +2188,12 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         #[cfg(feature = "radius_split")]
         crate::bprof::set_exit(5);
         return Ok(vec![]);
+    }
+    if r1c & R1C_MEMBERS != 0 {
+        if pm.len() < 2 {
+            null_basis_into(g, nbf);
+        }
+        return rank1_members_flat(p, tab, g, b, e_all, f_all, pm, mu, lam, nbf, e2, f2, pc, pf, ps, &members, region_centre, var, r1c & R1C_CHEAP != 0);
     }
     let nb = null_basis(g);
     let lam: Vec<Vec<f64>> = pm
@@ -2259,6 +2361,233 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         }
     }
     Ok(out)
+}
+
+/// The member loop of `rank1_inner` on flat buffers (r1cost bit 1), with the arithmetic of the loop it replaces: the facet polytope is built once into
+/// one matrix, a member's cuts are appended to it and removed again, the cut of a pair of members is computed once and used with its sign by the two
+/// members (`d(b, a) = -d(a, b)` exactly, so the normalised row and offset are the exact negatives), and a member's z rows are built when it is emitted.
+/// `cheap` (bit 2) adds a certified two-row emptiness test before DAQP, see `two_row_empty`.
+#[allow(clippy::too_many_arguments)]
+fn rank1_members_flat(p: &Plcp, tab: &Tab, g: &[f64], b: f64, e_all: &Mat, f_all: &[f64], pm: &[usize], mu: &[f64], lam: &[f64], nbf: &[f64], e2: &mut Mat, f2: &mut Vec<f64>, pc: &mut Vec<f64>, pf: &mut Vec<[f64; 3]>, ps: &mut Vec<u8>, members: &[(usize, Vec<usize>)], region_centre: Option<&[f64]>, var: usize, cheap: bool) -> Result<Vec<Nbr>, u8> {
+    let (n, nt) = (p.n, p.nt);
+    let d1 = nt - 1;
+    let w = 1 + d1;
+    let m = pm.len();
+    // the facet polytope: the rows of the region restricted to the hyperplane, in the coordinates theta = N theta_f - g b
+    e2.rows = 0;
+    e2.cols = d1;
+    e2.data.clear();
+    f2.clear();
+    for i in 0..e_all.rows {
+        let r = e_all.row(i);
+        let base = e2.data.len();
+        e2.data.resize(base + d1, 0.0);
+        for q in 0..d1 {
+            e2.data[base + q] = r.iter().zip(&nbf[q * nt..(q + 1) * nt]).map(|(a, b)| a * b).sum();
+        }
+        let nr = e2.data[base..].iter().map(|v| v * v).sum::<f64>().sqrt();
+        if nr < 1e-12 {
+            e2.data.truncate(base);
+            continue;
+        }
+        let eg: f64 = r.iter().zip(g).map(|(a, b)| a * b).sum();
+        for v in e2.data[base..].iter_mut() {
+            *v /= nr;
+        }
+        e2.rows += 1;
+        f2.push((f_all[i] + b * eg) / nr);
+    }
+    let base_rows = e2.rows;
+    let to_theta = |cf: &[f64]| -> Vec<f64> { (0..nt).map(|k| (0..d1).map(|q| nbf[q * nt + k] * cf[q]).sum::<f64>() - g[k] * b).collect() };
+    // witnesses in facet coordinates, flat (stride d1): the region centre projected onto the facet first
+    let mut wit: Vec<f64> = vec![];
+    if let Some(c) = region_centre {
+        let sft = -(g.iter().zip(c).map(|(x, y)| x * y).sum::<f64>() + b);
+        let h: Vec<f64> = c.iter().zip(g).map(|(ci, gi)| ci + sft * gi).collect();
+        for q in 0..d1 {
+            wit.push(h.iter().zip(&nbf[q * nt..(q + 1) * nt]).map(|(a, b)| a * b).sum());
+        }
+    }
+    if m >= 2 {
+        ps.clear();
+        ps.resize(m * m, 0);
+        pc.resize(m * m * d1, 0.0);
+        pf.resize(m * m, [0.0; 3]);
+    }
+    let mut zc: Option<Vec<usize>> = None;
+    let mut out = vec![];
+    for &(a, _) in members {
+        #[cfg(feature = "radius_split")]
+        crate::bprof::r1add(6, 1);
+        e2.data.truncate(base_rows * d1);
+        e2.rows = base_rows;
+        f2.truncate(base_rows);
+        let mut empty = false;
+        for bb in 0..m {
+            if bb == a {
+                continue;
+            }
+            // lambda_j / mu_j <= lambda_k / mu_k  <=>  mu_k lambda_j - mu_j lambda_k <= 0, computed for (lo, hi) and signed for the other member
+            let (lo, hi, sg) = if a < bb { (a, bb, 1.0) } else { (bb, a, -1.0) };
+            let s = lo * m + hi;
+            if ps[s] == 0 {
+                let (la, lb) = (&lam[lo * w..(lo + 1) * w], &lam[hi * w..(hi + 1) * w]);
+                let dk = |k: usize| mu[hi] * la[k] - mu[lo] * lb[k];
+                let nrm = (1..w).map(|k| dk(k) * dk(k)).sum::<f64>().sqrt();
+                let sc = 1.0 + (0..w).fold(0.0f64, |mx, k| mx.max((mu[hi] * la[k]).abs()).max((mu[lo] * lb[k]).abs()));
+                let d0 = dk(0);
+                if nrm <= ZTOL * sc {
+                    ps[s] = 2;
+                    pf[s] = [0.0, d0, ZTOL * sc];
+                } else {
+                    ps[s] = 1;
+                    for k in 1..w {
+                        pc[s * d1 + k - 1] = dk(k) / nrm;
+                    }
+                    pf[s] = [-d0 / nrm, d0, ZTOL * sc];
+                }
+            }
+            let [f0, d0, thr] = pf[s];
+            if ps[s] == 2 {
+                let d0 = sg * d0;
+                if d0 > thr {
+                    empty = true;
+                    break;
+                } else if d0 >= -thr {
+                    { crate::census_reason!(8); return Err(8); } // a tie as a constant: the walk decides
+                }
+                continue;
+            }
+            for q in 0..d1 {
+                e2.data.push(sg * pc[s * d1 + q]);
+            }
+            e2.rows += 1;
+            f2.push(sg * f0);
+        }
+        let zof = |zc: &mut Option<Vec<usize>>| -> Vec<usize> {
+            let zc = zc.get_or_insert_with(|| z_rows(tab, n));
+            let zj = tab.row_var[pm[a]] - n;
+            let mut z: Vec<usize> = zc.iter().cloned().filter(|&x| x != zj).collect();
+            z.push(var);
+            z.sort_unstable();
+            z.dedup();
+            z
+        };
+        if empty {
+            #[cfg(feature = "radius_split")]
+            crate::bprof::r1add(7, 1);
+            crate::census_bump!(R1EmptyMember, 1);
+            #[cfg(feature = "lp_census")]
+            crate::census::tested(&zof(&mut zc), true);
+            continue;
+        }
+        let rows = e2.rows;
+        let clears = |pt: &[f64]| (0..rows).all(|i| f2[i] - e2.row(i).iter().zip(pt).map(|(x, y)| x * y).sum::<f64>() >= WITNESS_MARGIN);
+        let wfound = wit.chunks_exact(d1).find(|pt| clears(pt));
+        if let Some(pt) = wfound {
+            #[cfg(feature = "radius_split")]
+            crate::bprof::r1add(10, 1);
+            crate::census_bump!(R1WitnessAcc, 1);
+            crate::census_bump!(R1Emitted, 1);
+            let z = zof(&mut zc);
+            #[cfg(feature = "lp_census")]
+            crate::census::tested(&z, false);
+            out.push(Nbr::Z(z, Some(to_theta(pt))));
+            continue;
+        }
+        #[cfg(feature = "radius_split")]
+        if !(p.coord_bound >= 0.0) {
+            crate::bprof::r1add(20, 1);
+        }
+        if cheap && p.coord_bound >= 0.0 {
+            #[cfg(feature = "radius_split")]
+            crate::bprof::r1add(15, 1);
+            if two_row_empty(e2, f2, base_rows, p.coord_bound) {
+                #[cfg(feature = "radius_split")]
+                crate::bprof::r1add(16, 1);
+                crate::census_bump!(R1EmptyMember, 1);
+                #[cfg(feature = "lp_census")]
+                crate::census::tested(&zof(&mut zc), true);
+                continue;
+            }
+        }
+        let dq = daqp_certainly_empty(e2, f2, d1, p.coord_bound);
+        if dq {
+            #[cfg(feature = "radius_split")]
+            crate::bprof::r1add(8, 1);
+            crate::census_bump!(R1EmptyMember, 1);
+            crate::census_bump!(PfChebEmpty, 1);
+            #[cfg(feature = "lp_census")]
+            crate::census::tested(&zof(&mut zc), true);
+            continue;
+        }
+        crate::census_bump!(R1LpRun, 1);
+        crate::census_bump!(PfCheb, 1);
+        let (ball, lp_status) = {
+            crate::census_purpose!(Neighbour);
+            crate::utils::chebyshev_ball_status(e2, f2, &[])
+        };
+        if ball.is_none() && lp_status != crate::solver::lp::LpStatus::Infeasible {
+            crate::census_bump!(R1LpUndecided, 1);
+            { crate::census_reason!(10); return Err(10); }
+        }
+        match ball {
+            Some(s) if s.x[d1] > 1e-9 => {
+                #[cfg(feature = "radius_split")]
+                crate::bprof::r1add(11, 1);
+                let cf = &s.x[..d1];
+                crate::census_bump!(R1Emitted, 1);
+                let z = zof(&mut zc);
+                #[cfg(feature = "lp_census")]
+                crate::census::tested(&z, false);
+                out.push(Nbr::Z(z, Some(to_theta(cf))));
+                wit.extend_from_slice(cf);
+            }
+            _ => {
+                #[cfg(feature = "radius_split")]
+                {
+                    crate::bprof::r1add(9, 1);
+                    crate::bprof::r1add(if ball.is_none() { 18 } else { 19 }, 1);
+                }
+                crate::census_bump!(R1EmptyMember, 1);
+                crate::census_bump!(PfChebEmpty, 1);
+                #[cfg(feature = "lp_census")]
+                crate::census::tested(&zof(&mut zc), true);
+            }
+        }
+    }
+    #[cfg(feature = "radius_split")]
+    crate::bprof::set_exit(if out.is_empty() { 6 } else { 7 });
+    Ok(out)
+}
+
+/// A certified proof that a member's polytope has no Chebyshev ball of radius above 1e-9 (the LP would call it empty: it returns infeasible or a radius at
+/// most 1e-9), from one or two of its rows (unit rows `e`, offsets `f`, row i: e_i x <= f_i), on the box |x|_inf <= bound that holds the facet.
+/// A ball (x, r) in the polytope has e_i x + r <= f_i and e_i x >= -|e_i|_1 bound, so r <= f_i + |e_i|_1 bound; for two rows e_i x + e_j x + 2r <= f_i + f_j and
+/// (e_i + e_j) x >= -|e_i + e_j|_1 bound, so 2r <= f_i + f_j + |e_i + e_j|_1 bound. A bound of 5e-10 on r (half the radius the LP calls empty) is certified;
+/// strictly infeasible polytopes are included (r bound negative). Tests every cut row (index >= `base`) alone and against every earlier row.
+fn two_row_empty(e: &Mat, f: &[f64], base: usize, bound: f64) -> bool {
+    let d = e.cols;
+    const R: f64 = 5e-10;
+    for i in base..e.rows {
+        let ri = e.row(i);
+        let l1: f64 = ri.iter().map(|v| v.abs()).sum();
+        if f[i] + l1 * bound < R {
+            return true;
+        }
+        for j in 0..i {
+            let gap = f[i] + f[j];
+            if gap >= 2.0 * R {
+                continue; // gap + |.|_1 bound >= 2R: no proof from this pair
+            }
+            let rj = e.row(j);
+            let res: f64 = (0..d).map(|t| (ri[t] + rj[t]).abs()).sum();
+            if gap + res * bound < 2.0 * R {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// Scale-free size of the pivot of exchanging the vanishing slack row `c` with its complement (column `kk`):
@@ -2796,6 +3125,18 @@ struct R1Bufs {
     bits: Vec<u64>,
     nbf: Vec<f64>,
     lam: Vec<f64>,
+    /// pooled vectors of `rank1_inner` (r1cost bit 3)
+    zall: Vec<usize>,
+    pmv: Vec<usize>,
+    pmu: Vec<f64>,
+    zpos: Vec<usize>,
+    /// the member polytope (r1cost bit 1): rows and offsets, the base rows of the facet first
+    e2: crate::linalg::Mat,
+    f2: Vec<f64>,
+    /// cuts of the pairs of members, normalised, for the pair (a, b) with a < b; `pf` stores [offset, raw constant, threshold]
+    pc: Vec<f64>,
+    pf: Vec<[f64; 3]>,
+    ps: Vec<u8>,
 }
 
 /// Neighbouring z-row sets across the facet {e_k θ = f_k} of the region with tableau `tab`.
@@ -2871,6 +3212,30 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     // the neighbour is the principal pivot (toggle) of v. Only column entries are needed.
     pv.clear();
     pv.extend(zrows.iter().cloned().filter(|&i| walk_rule(FIX_WALK_GAM, gam[i] < -PTOL, || gam[i] < -MEASURE_NONZERO * gn[tab.row_var[i]])));
+    // r1cost bit 0: one vanishing slack row with a decreasing rate: every neighbour is A + {c} or A + {c} - {j}; all known means nothing to do, and no
+    // pivot measure, dependency or multiplier is computed
+    if pv.len() == 1 && zrows.len() == 1 && !audit && d1 > 0 && r1cost() & R1C_EARLY != 0 {
+        if let Some(sn) = seen {
+            let var = tab.row_var[zrows[0]];
+            if var < n {
+                #[cfg(feature = "radius_split")]
+                crate::bprof::r1add(13, 1);
+                let k = all_neighbours_known(p, tab, var, sn);
+                #[cfg(feature = "radius_split")]
+                if k >= 1 {
+                    crate::bprof::r1add(17, 1);
+                }
+                if k == 2 {
+                    #[cfg(feature = "radius_split")]
+                    {
+                        crate::bprof::r1add(14, 1);
+                        crate::bprof::set_exit(5);
+                    }
+                    return (vec![], None);
+                }
+            }
+        }
+    }
     if pv.len() == 1 {
         let v = pv[0];
         let var = tab.row_var[v];
@@ -3045,6 +3410,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         #[cfg(feature = "radius_split")]
         radius_split::add_walk(if _rs_r1_res.is_some() { 0 } else { 1 }, _rs_r1.elapsed().as_nanos() as u64);
         if let Some(nbrs) = _rs_r1_res {
+            #[cfg(feature = "radius_split")]
+            radius_split::r1_members(nbrs.len());
             crate::census_bump!(AdjCase2, 1);
             crate::census_bump!(AdjCase2Nanos, _cen_t.elapsed().as_nanos());
             #[cfg(feature = "lp_census")]
@@ -4298,6 +4665,8 @@ struct Cand {
 }
 
 /// The facet k of `cur` as (unit normal, offset), for the facet-pair certificate of `build::build_region`; None while the certificate is off.
+/// Allocates one vector per candidate; the builder reads only the normal (the offset is kept for diagnostics), and `across_fallback` passes None. A leaner form
+/// (borrowed normal) is possible and unmeasured.
 fn facet_row(cur: &CriticalRegion, k: usize) -> Option<(Vec<f64>, f64)> {
     if !build::facet_pair_on() {
         return None;
@@ -4310,25 +4679,19 @@ fn facet_row(cur: &CriticalRegion, k: usize) -> Option<(Vec<f64>, f64)> {
     Some((a.iter().map(|v| v / nrm).collect(), cur.f[k] / nrm))
 }
 
-/// Facet-pair certificate of the region builder: 0 off (default), 1 on, 2 check (computed and compared with the LPs, nothing skipped), 3 check with every antiparallel pair of rows.
+/// Facet-pair certificate of the region builder: 0 off, 1 on (default), 2 check (computed and compared with the LPs, nothing skipped), 3 check with every antiparallel pair of rows.
 pub fn set_facet_pair(mode: u8) {
     build::set_facet_pair(mode);
 }
 
-/// The facet-pair certificate fires when its bound is at most this fraction of the builder's thinness constant (default 1).
+/// The facet-pair certificate fires when its bound is at most this fraction of the builder's thinness constant (default 0.1; the identity of the region sets at 0.1 is empirical, see docs/review/changes/facet-pair.md section 3).
 pub fn set_facet_pair_frac(x: f64) {
     build::set_facet_pair_frac(x);
 }
 
-/// Cold Chebyshev LP skip: bit 7 records the (warm, cold) class table, bits 0 to 3 name the warm classes whose verdict replaces the cold LP (0 below 1e-12, 1 in [1e-12, 1e-9),
-/// 2 in [1e-9, 1e-8], 3 proved infeasible). Default 0.
-pub fn set_cold_skip(mask: u8) {
-    build::set_cold_skip(mask);
-}
-
-/// Counters of the facet-pair certificate (see `build::FP_COUNT`) and the (warm class, cold class) table of the cold LP.
-pub fn facet_pair_stats() -> ([u64; 10], [[u64; 6]; 5]) {
-    (build::facet_pair_counts(), build::cold_table())
+/// Counters of the facet-pair certificate (see `build::FP_COUNT`); they count in the check modes 2 and 3 only, mode 1 touches no counter.
+pub fn facet_pair_stats() -> [u64; 10] {
+    build::facet_pair_counts()
 }
 
 // ---------------------------------------------------------------------------- facet certificate
@@ -6046,7 +6409,11 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
                 let _rs_t = std::time::Instant::now();
                 let cands = crate::census_timed!(MplcpNbrNanos, expand_candidates(plcp, cur, center.as_ref(), &tab, depth, entry.as_ref(), cx.as_ref(), seen_arg(&seen), program, &mut ws));
                 #[cfg(feature = "radius_split")]
-                radius_split::add(0, cur.cheb_radius, _rs_t.elapsed().as_nanos() as u64);
+                {
+                    radius_split::add(0, cur.cheb_radius, _rs_t.elapsed().as_nanos() as u64);
+                    let fresh = cands.iter().filter(|c| !seen.contains_key(&c.aset)).count();
+                    radius_split::log_search(&cur.active_set, cur.cheb_radius, depth as usize, _rs_t.elapsed().as_nanos() as u64, cands.len(), fresh);
+                }
                 #[cfg(feature = "lp_census")]
                 {
                     let nb_ns = _tnb.elapsed().as_nanos() as f64;
@@ -6143,6 +6510,8 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
                     }
                 }
             }
+            #[cfg(feature = "radius_split")]
+            radius_split::log_build(&c.aset, built.is_ok() && _rs_over == 0, built.as_ref().ok().and_then(|x| x.0.cheb_radius), t_bc.elapsed().as_nanos() as u64);
             #[cfg(feature = "radius_split")]
             radius_split::add_build(was_undecided, built.is_ok(), _rs_over, t_bc.elapsed().as_nanos() as u64);
             #[cfg(feature = "radius_split")]
@@ -7132,6 +7501,57 @@ pub mod radius_split {
     pub fn add_walk(kind: usize, ns: u64) {
         WN[kind].fetch_add(1, Relaxed);
         WNS[kind].fetch_add(ns, Relaxed);
+        ACC.with(|a| {
+            let mut v = a.get();
+            v[kind] += 1;
+            v[3 + kind] += ns;
+            a.set(v);
+        });
+    }
+    // per-region log (serial path): one record per neighbour search and one per build attempt
+    thread_local! {
+        /// [rank-1 answered n, refused n, walk n, answered ns, refused ns, walk ns, members of answered rank-1 facets]
+        static ACC: std::cell::Cell<[u64; 7]> = const { std::cell::Cell::new([0; 7]) };
+        static SLOG: std::cell::RefCell<Vec<SearchRec>> = const { std::cell::RefCell::new(Vec::new()) };
+        static BLOG: std::cell::RefCell<Vec<BuildRec>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+    pub fn r1_members(n: usize) {
+        ACC.with(|a| {
+            let mut v = a.get();
+            v[6] += n as u64;
+            a.set(v);
+        });
+    }
+    #[derive(Clone, Debug)]
+    pub struct SearchRec {
+        pub aset: Vec<usize>,
+        pub radius: Option<f64>,
+        pub depth: usize,
+        pub ns: u64,
+        pub cands: usize,
+        pub fresh: usize,
+        pub acc: [u64; 7],
+    }
+    #[derive(Clone, Debug)]
+    pub struct BuildRec {
+        pub aset: Vec<usize>,
+        pub ok: bool,
+        pub radius: Option<f64>,
+        pub ns: u64,
+        pub code: u8,
+        pub retried: bool,
+        pub retry_ns: u64,
+    }
+    pub fn log_search(aset: &[usize], radius: Option<f64>, depth: usize, ns: u64, cands: usize, fresh: usize) {
+        let acc = ACC.with(|a| a.replace([0; 7]));
+        SLOG.with(|l| l.borrow_mut().push(SearchRec { aset: aset.to_vec(), radius, depth, ns, cands, fresh, acc }));
+    }
+    pub fn log_build(aset: &[usize], ok: bool, radius: Option<f64>, ns: u64) {
+        let (code, retried, _c, retry_ns) = LAST.with(|l| l.get());
+        BLOG.with(|l| l.borrow_mut().push(BuildRec { aset: aset.to_vec(), ok, radius, ns, code, retried, retry_ns }));
+    }
+    pub fn take_logs() -> (Vec<SearchRec>, Vec<BuildRec>) {
+        (SLOG.with(|l| std::mem::take(&mut *l.borrow_mut())), BLOG.with(|l| std::mem::take(&mut *l.borrow_mut())))
     }
     pub fn get_walk() -> ([u64; 3], [u64; 3]) {
         (std::array::from_fn(|i| WN[i].load(Relaxed)), std::array::from_fn(|i| WNS[i].load(Relaxed)))

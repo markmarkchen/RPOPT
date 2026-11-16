@@ -38,9 +38,6 @@ fn main() {
     if let Some(x) = std::env::var("FACET_PAIR_FRAC").ok().and_then(|v| v.parse::<f64>().ok()) {
         rpopt::algorithms::mplcp::set_facet_pair_frac(x);
     }
-    if let Some(m) = std::env::var("COLD_SKIP").ok().and_then(|v| v.parse::<u8>().ok()) {
-        rpopt::algorithms::mplcp::set_cold_skip(m);
-    }
     if let Ok(v) = std::env::var("MPLCP_RHO_WIDE") {
         rpopt::algorithms::mplcp::set_rho_wide(v != "0");
     }
@@ -125,8 +122,8 @@ fn main() {
         println!("R1REASONS {:?}", (1..=10).map(|k| g(48 + k)).collect::<Vec<u64>>());
     }
     {
-        let (fp, tab) = rpopt::algorithms::mplcp::facet_pair_stats();
-        eprintln!("facet_pair calls {} fired {} fired_and_built {} fired_warm_above_thin {} fired_lp_refused {} fired_lp_undecided {} cold_table {tab:?}", fp[0], fp[2], fp[5], fp[8], fp[6], fp[7]);
+        let fp = rpopt::algorithms::mplcp::facet_pair_stats();
+        eprintln!("facet_pair calls {} fired {} fired_and_built {} fired_warm_above_thin {} fired_lp_refused {} fired_lp_undecided {}", fp[0], fp[2], fp[5], fp[8], fp[6], fp[7]);
     }
     println!(
         "RESULT {} {} regions {} empty_exit {} budget {} cycle {} probe_fail {} probe_capped {} facet_lp_fail {} lemke_none {} tab_refused {} lex_infeas {} tab_refuse {} tab_rescued {} gap_entry {} band_probe {} vanish_gap {} cycle_carried {} lp_none {} lexcmp_diff {} resolve_fallbacks {} lex_infeasible {} lex_infeasible_rel {} solve_s {dt:.2}",

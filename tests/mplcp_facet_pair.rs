@@ -22,20 +22,20 @@ fn certificate_matches_the_lps() {
         let path = format!("bench/problems/{name}.json");
         let path = if std::path::Path::new(&path).exists() { path } else { format!("bench/problems_large/{name}.json") };
         let prog = MpProgram::from_json_file(std::path::Path::new(&path)).unwrap();
-        set_facet_pair(0);
+        set_facet_pair(0); // the base is mode 0 (certificate off), set explicitly: the default is 1
         let base = sets(&prog);
         set_facet_pair(1);
         let on = sets(&prog);
         assert_eq!(on, base, "{name}: mode 1 changed the region set");
         for mode in [2u8, 3] {
-            let (before, _) = facet_pair_stats();
+            let before = facet_pair_stats();
             set_facet_pair(mode);
             let chk = sets(&prog);
-            let (after, _) = facet_pair_stats();
+            let after = facet_pair_stats();
             assert_eq!(chk, base, "{name}: mode {mode} changed the region set");
             assert_eq!(after[5] - before[5], 0, "{name} mode {mode}: a certified call built a region");
             assert_eq!(after[8] - before[8], 0, "{name} mode {mode}: a certified call had a warm radius above the thinness constant");
         }
-        set_facet_pair(0);
+        set_facet_pair(1);
     }
 }

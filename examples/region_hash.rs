@@ -49,6 +49,17 @@ fn main() {
     if std::env::var("RELEASE_SKIP").map_or(false, |v| v == "1") {
         rpopt::algorithms::mplcp::set_release_skip(true);
     }
+    // task lp-cert2: RPOPT_FARKAS=0 the old Farkas acceptance; RPOPT_REVDUAL=0 no multiplier check at the revised path's optimal exit
+    if let Some(m) = std::env::var("RPOPT_FARKAS").ok().and_then(|v| v.parse::<u8>().ok()) {
+        rpopt::solver::lp::set_farkas_mode(m);
+    }
+    // task lp-cert2-fix: RPOPT_LEXRETRY=0|1|2 retry level of mplp_lex's undecided Chebyshev balls (default 0, see `BALL_RETRY`)
+    if let Some(m) = std::env::var("RPOPT_LEXRETRY").ok().and_then(|v| v.parse::<u8>().ok()) {
+        rpopt::algorithms::mplp_lex::set_ball_retry(m);
+    }
+    if std::env::var("RPOPT_REVDUAL").map_or(false, |v| v == "0") {
+        rpopt::solver::lp::set_rev_dual_check(false);
+    }
     // KEEP_ROWS=0: an undecided row LP reads as "does not bind" (as on main)
     if std::env::var("KEEP_ROWS").map_or(false, |v| v == "0") {
         rpopt::solver::lp::set_keep_rows(false);
@@ -90,15 +101,12 @@ fn main() {
         rpopt::algorithms::mplcp::set_pivot_dd(v != "0");
     }
     rpopt::algorithms::mplcp::layer1_env_init();
-    // FACET_PAIR=<0|1|2|3>: facet-pair certificate of the region builder; COLD_SKIP=<mask>: cold Chebyshev LP skip (bit 7 records the class table)
+    // FACET_PAIR=<0|1|2|3>: facet-pair certificate of the region builder
     if let Some(m) = std::env::var("FACET_PAIR").ok().and_then(|v| v.parse::<u8>().ok()) {
         rpopt::algorithms::mplcp::set_facet_pair(m);
     }
     if let Some(x) = std::env::var("FACET_PAIR_FRAC").ok().and_then(|v| v.parse::<f64>().ok()) {
         rpopt::algorithms::mplcp::set_facet_pair_frac(x);
-    }
-    if let Some(m) = std::env::var("COLD_SKIP").ok().and_then(|v| v.parse::<u8>().ok()) {
-        rpopt::algorithms::mplcp::set_cold_skip(m);
     }
     if let Ok(v) = std::env::var("MPLCP_RHO_WIDE") {
         rpopt::algorithms::mplcp::set_rho_wide(v != "0");
@@ -304,6 +312,7 @@ fn main() {
         let l: Vec<String> = rpopt::algorithms::mplcp::rescue_log().iter().map(|(c, s)| format!("{c} {s:?}")).collect();
         std::fs::write(p, l.join("\n") + "\n").unwrap();
     }
+    println!("lpcert2 farkas_refused {} rows_kept_undecided {} rev_dual (checked, refused) {:?} walk_undecided {:?} filter_undecided {}", rpopt::solver::lp::FARKAS_REFUSED.load(std::sync::atomic::Ordering::Relaxed), rpopt::solver::lp::kept_rows_undecided(), rpopt::solver::lp::rev_dual_counts(), rpopt::algorithms::mplp_lex::walk_undecided(), rpopt::mpqp_utils::FILTER_UNDECIDED.load(std::sync::atomic::Ordering::Relaxed));
     // the law retry and the undecided sets of mplcp (stacked builder fix)
     {
         let (fired, rescued) = rpopt::algorithms::mplcp::law_retries();
@@ -312,9 +321,8 @@ fn main() {
         let (labels, counts) = (rpopt::algorithms::mplcp::undecided_source_labels(), rpopt::algorithms::mplcp::undecided_sources());
         let src: Vec<String> = labels.iter().zip(counts).map(|(l, c)| format!("{}={c}", l.replace(' ', "_"))).collect();
         println!("mplcp_v3_sources {}", src.join(" "));
-        let (fp, tab) = rpopt::algorithms::mplcp::facet_pair_stats();
+        let fp = rpopt::algorithms::mplcp::facet_pair_stats();
         println!("facet_pair calls {} with_facet {} fired {} fired_active_law {} fired_tableau_law {} fired_and_built {} fired_lp_refused {} fired_lp_undecided {} fired_warm_above_thin {}", fp[0], fp[1], fp[2], fp[3], fp[4], fp[5], fp[6], fp[7], fp[8]);
-        println!("cold_table warm_class(0 <1e-12, 1 <1e-9, 2 <=1e-8, 3 infeasible, 4 undecided) x cold_class(.., 5 built) {tab:?}");
         println!("mplcp_reject guard_singular_released={} dep_tests_certified={:?}", rpopt::algorithms::mplcp::guard_singular_released(), rpopt::algorithms::mplcp::guard_dependence_counts());
     }
 }

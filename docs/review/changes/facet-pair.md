@@ -2,6 +2,8 @@
 
 Branch `facet-pair` from main `67ee914`. Evidence: `bench/results/mplcp_failed_builds.md` (builds without a region take 33.5% and 45.3% of the serial solve on `masses4_N5` and `masses5_N4`, 96% of it in the warm and cold Chebyshev LPs; 70% and 85% of the refused calls carry the parent facet row and its exact opposite). Results: `bench/results/mplcp_facet_pair.md`. MAP rows touched: 6, 3c, switches. Serial only.
 
+**Status after review (branch `facet-pair-fix`):** the certificate is on by default at fraction 0.1 (review: `docs/review/reviews/facet-pair.md`); `COLD_SKIP` is removed; the counters count in the check modes 2 and 3 only. The sections below describe the branch as measured (switch off by default at 0916cda; timings set the switch through the environment).
+
 ## What changed
 
 | file | item | what |
@@ -9,11 +11,10 @@ Branch `facet-pair` from main `67ee914`. Evidence: `bench/results/mplcp_failed_b
 | `mplcp_build.rs` | `THIN_RADIUS` | the builder's thinness constant (1e-8), now named; the warm filter and the cold test use it (same values) |
 | | `pair_bound`, `build_region` | after the start point and before the warm LP: for the parent facet normal a, the rows near +a and near -a are paired; bound `b` below; `b <= THIN_RADIUS * FP_FRAC` skips both LPs |
 | | outcome of a certified call | active-set law: `Empty` (as the LP rule). Tableau law: `Thin`, retry class 3 (`flat_or_infeasible`), so the v3 retry with the active-set law decides (finding 29 kept) |
-| | `FACET_PAIR` (u8) | 0 off (default), 1 on, 2 check (certificate computed, LPs run, outcomes counted), 3 check with every near-opposite pair (O(rows^2), diagnostic) |
+| | `FACET_PAIR` (u8) | 0 off, 1 on (default since facet-pair-fix), 2 check (certificate computed, LPs run, outcomes counted), 3 check with every near-opposite pair (O(rows^2), diagnostic) |
 | | `FP_FRAC` | fires at `b <= 0.1 * THIN_RADIUS` (default 0.1; see "Why 0.1") |
-| | `COLD_SKIP` | (b): bit 7 records the (warm class, cold class) table, bits 0 to 3 name warm classes whose verdict replaces the cold LP. Default 0, **not recommended** (measured below 100%, section 4) |
-| `mplcp.rs` | `Cand.facet`, `facet_row` | the parent's facet (unit normal, offset) for every candidate that crosses a facet; filled only while `FACET_PAIR != 0`. Setters `set_facet_pair`, `set_facet_pair_frac`, `set_cold_skip`, `facet_pair_stats` |
-| examples | `region_hash`, `walk_scale` | env `FACET_PAIR`, `FACET_PAIR_FRAC`, `COLD_SKIP`; counter lines |
+| `mplcp.rs` | `Cand.facet`, `facet_row` | the parent's facet (unit normal, offset) for every candidate that crosses a facet; filled only while `FACET_PAIR != 0`. Setters `set_facet_pair`, `set_facet_pair_frac`, `facet_pair_stats` |
+| examples | `region_hash`, `walk_scale` | env `FACET_PAIR`, `FACET_PAIR_FRAC`; counter lines |
 | tests | `tests/mplcp_facet_pair.rs` | modes 1, 2, 3 give the sets of mode 0 on three small problems; no certified call builds a region |
 
 Not touched: `adjacent`, `rank1_case2`, `facet_polytope`, `null_basis`, `lp_core`, `lp_rev`, `mplp_lex`, `program.rs`.
@@ -43,11 +44,11 @@ A final refusal must reject only non-regions. Under the active-set law the LP ru
 
 At `b <= THIN_RADIUS` the certificate agreed with the LP rule on 161 of 161 problems (sets and `region_hash` floats equal), but on the 50 walk-scale variants (5 problems x 10) 3 differed: `masses5_N3` `row:0.1:1e6` (2 regions fewer, [13,27,50] and [18,23,54]), `row:0.4:1e6` ([13,27,50]) and `theta:1e3` ([3,4,57]), none gained. The check mode shows why:
 the LP's ball is not inside its own rows there. `[13,27,50]`: bound 9.09e-9, warm LP radius 1.003e-8; `[18,23,54]`: bound 8.71e-9, LP radius 1.026e-8 with row violation 4.6e-9; `theta:1e3`: bound 6.1e-11 to 6e-9, LP radius 1.4e-7 to 1.6e-7 with row violation 2.7e-7 to 3.3e-7 (violation about twice the radius), the centre inside the box in every case.
-So the bound holds and the LP's radius reading is the noise (1e-9 to 1e-7 at those scales); the lost regions are ones whose radius under the builder's own rows is at most 9.1e-9, not regions in the exact sense, but the gate asks for identical sets, so the certificate keeps out of the band: `FP_FRAC` = 0.1 fires at `b <= 1e-9`. With it 161 of 161 and 50 of 50 are identical. It fires on about half as many calls (9.7% and 21.9% of the calls against 18.7% and 35.5%) and still gives most of the time gain.
+So the bound holds and the LP's radius reading is the noise (1e-9 to 1e-7 at those scales); the lost regions are ones whose radius under the builder's own rows is at most 9.1e-9, not regions in the exact sense, but the gate asks for identical sets, so the certificate fires only at `FP_FRAC` = 0.1, that is `b <= 1e-9`. With it 161 of 161 and 50 of 50 are identical. This identity is empirical, not a consequence of the margin: in the raw file `scaled_variants_check.txt` (line 2) a call with bound 0 has cold radius 2.194e-8 and row violation 7.3e-8, and under a tableau law it fires at any fraction while the LP rule would pass the radius test; the identity holds there because tableau-law fires are retried (class 3, `RETRY_MASK` bit 3), not because of the margin. The per-region lines for the three lost regions above ([13,27,50], [18,23,54], [3,4,57]; the `FPWARM`/`FPNEAR` lines) were read on the cluster and are not kept in the committed raw files. It fires on about half as many calls (9.7% and 21.9% of the calls against 18.7% and 35.5%) and still gives most of the time gain.
 
 ## 4. (b) skip of the cold LP: measured, not implemented as a default
 
-(warm class, cold class) from the check run, share of calls with the same class: warm optimum below 1e-12: 46.6% (`masses4_N5`) and 52.0% (`masses5_N4`); in [1e-12, 1e-9): 90.1% and 85.3%; in [1e-9, 1e-8]: 97.6% and 97.2% (13 and 4 calls the cold LP builds); warm proved infeasible: 98.4% and 93.4%. No class reaches 100%, so by the brief nothing is skipped. The switch `COLD_SKIP` exists (default 0) so the numbers can be reproduced; it should be deleted if nobody takes (b) further.
+(warm class, cold class) from the check run, share of calls with the same class: warm optimum below 1e-12: 46.6% (`masses4_N5`) and 52.0% (`masses5_N4`); in [1e-12, 1e-9): 90.1% and 85.3%; in [1e-9, 1e-8]: 97.6% and 97.2% (13 and 4 calls the cold LP builds); warm proved infeasible: 98.4% and 93.4%. No class reaches 100%, so by the brief nothing is skipped. The switch `COLD_SKIP` was removed after review (numbers from 0916cda).
 
 ## 5. Results (Negishi, serial; details in `bench/results/mplcp_facet_pair.md`)
 

@@ -202,7 +202,8 @@ pub fn get_exit() -> u8 {
 // Phases inside `rank1_case2` of one facet (scratch, taken by `expand_candidates` and added to the table of the facet's class):
 // 0 ns from entry to the member list (gates, multipliers, member lookups), 1 ns facet polytope setup, 2 ns cuts, 3 ns witness test, 4 ns DAQP, 5 ns LP,
 // 6 members tested (unknown), 7 empty by a constant cut, 8 empty by DAQP, 9 empty by LP, 10 emitted by witness, 11 emitted by LP, 12 members known and skipped
-pub const NR1: usize = 13;
+// 13 facets that reached the early all-known check (r1cost bit 0), 14 of them skipped, 15 members given the two-row emptiness test (bit 2), 16 of them proved empty, 17 facets with every A + {c} - {j} known (whatever A + {c} is), 18 LP empties with no feasible point, 19 LP empties with radius at most 1e-9, 20 members at the DAQP stage with no coordinate bound
+pub const NR1: usize = 21;
 thread_local! {
     static R1S: std::cell::RefCell<[u64; NR1]> = const { std::cell::RefCell::new([0; NR1]) };
 }

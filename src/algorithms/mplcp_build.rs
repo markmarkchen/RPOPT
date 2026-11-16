@@ -103,11 +103,9 @@ pub(super) fn take_refusal() -> Refusal {
 /// The builder's thinness constant: a region whose Chebyshev radius is at most this is refused (the warm LP's radius must exceed it, the cold LP's must not be at or below it).
 const THIN_RADIUS: f64 = 1e-8;
 
-/// Facet-pair certificate (docs/review/changes/facet-pair.md). 0 off (default), 1 on (a certified call skips both Chebyshev LPs), 2 check (computed, nothing skipped; the LP outcome
+/// Facet-pair certificate (docs/review/changes/facet-pair.md). 0 off, 1 on (default; a certified call skips both Chebyshev LPs), 2 check (computed, nothing skipped; the LP outcome
 /// of every certified call is recorded), 3 check with every antiparallel pair of rows, not only the facet pair (diagnostic, O(rows^2)).
-static FACET_PAIR: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
-/// Cold-LP skip (b). Bit 7: record the (warm class, cold class) table. Bits 0 to 3: warm classes (see `radius_class`, 3 = proved infeasible) whose verdict replaces the cold LP.
-static COLD_SKIP: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+static FACET_PAIR: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(1);
 
 pub(super) fn set_facet_pair(m: u8) {
     FACET_PAIR.store(m, std::sync::atomic::Ordering::Relaxed);
@@ -117,17 +115,14 @@ pub(super) fn facet_pair_on() -> bool {
     FACET_PAIR.load(std::sync::atomic::Ordering::Relaxed) != 0
 }
 
-/// The certificate fires when its bound is at most this fraction of THIN_RADIUS (default 0.1). The LPs' own radius is only accurate to about 1e-9 to 1e-7 at the scales of
+/// The certificate fires when its bound is at most this fraction of THIN_RADIUS (default 0.1; the identity of the region sets at 0.1 is empirical: on the 161 problems and
+/// the 50 walk-scale variants, not a consequence of the margin, since a tableau-law call fires at any fraction and is only made safe by its retry). The LPs' own radius is only accurate to about 1e-9 to 1e-7 at the scales of
 /// the row-scaled and theta-scaled walk variants (it read 1.003e-8 where the bound proves at most 9.09e-9, and 1.4e-7 for balls that violate their rows by 2.7e-7), so a
 /// fraction of 1 loses 1 to 2 regions of masses5_N3 in 3 of the 50 variants (regions the bound proves thinner than 1e-8); 0.1 keeps all 50 identical.
 static FP_FRAC: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0x3FB999999999999A);
 
 pub(super) fn set_facet_pair_frac(x: f64) {
     FP_FRAC.store(x.to_bits(), std::sync::atomic::Ordering::Relaxed);
-}
-
-pub(super) fn set_cold_skip(m: u8) {
-    COLD_SKIP.store(m, std::sync::atomic::Ordering::Relaxed);
 }
 
 /// Counters: 0 calls that reached the certificate, 1 with a facet to test, 2 certified (bound <= THIN_RADIUS), 3 certified under the active-set law, 4 certified under a tableau law (class 3),
@@ -141,27 +136,6 @@ fn fpc(i: usize) {
 
 pub(super) fn facet_pair_counts() -> [u64; 10] {
     std::array::from_fn(|i| FP_COUNT[i].load(std::sync::atomic::Ordering::Relaxed))
-}
-
-/// Table of (warm class, cold class) of the calls where the warm LP gave no radius above THIN_RADIUS and the cold LP ran. Warm class: the radius class of a verified optimum,
-/// 3 proved infeasible, 4 undecided. Cold class: the same, 5 above THIN_RADIUS.
-static COLD_TAB: [std::sync::atomic::AtomicU64; 30] = [const { std::sync::atomic::AtomicU64::new(0) }; 30];
-
-pub(super) fn cold_table() -> [[u64; 6]; 5] {
-    std::array::from_fn(|w| std::array::from_fn(|c| COLD_TAB[w * 6 + c].load(std::sync::atomic::Ordering::Relaxed)))
-}
-
-/// 0 below 1e-12, 1 in [1e-12, 1e-9), 2 in [1e-9, THIN_RADIUS], 5 above THIN_RADIUS: the classes the refusal rules below tell apart.
-fn radius_class(r: f64) -> usize {
-    if r > THIN_RADIUS {
-        5
-    } else if r >= 1e-9 {
-        2
-    } else if r >= 1e-12 {
-        1
-    } else {
-        0
-    }
 }
 
 /// Smallest upper bound on the Chebyshev radius of {e x <= f} (rows of unit norm) that a pair of opposite rows gives inside the parameter box `bx`.
@@ -184,6 +158,9 @@ fn pair_bound(e: &Mat, f: &[f64], facet: Option<&[f64]>, bx: Option<&(Vec<f64>, 
             }
             // the LPs that produced the box are accurate to about 1e-9 of its coordinates: pad both sides
             let (l, h) = (lo[k] - 1e-9 * (1.0 + lo[k].abs()), hi[k] + 1e-9 * (1.0 + hi[k].abs()));
+            if l.is_nan() || h.is_nan() {
+                return f64::INFINITY;
+            }
             let t = (-sk * l).max(-sk * h);
             if !t.is_finite() {
                 return f64::INFINITY;
@@ -230,7 +207,8 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     COLD_RADIUS.with(|c| c.set(f64::NAN));
     // a flag left by an earlier build on this thread must not be read as this build's (F2a of the v3 review)
     COLD_UND.with(|x| x.set(false));
-    // the row tests of this build keep a row whose LP is undecided (see `lp_row_binds`); the other solvers that share the tests do not
+    // the row tests of this build keep a row whose LP is undecided (see `lp_row_binds`); this is the default for every solver now, so the guard is a no-op
+    // unless the ablation `KEEP_ROWS=0` is set
     let _keep_rows = crate::solver::lp::keep_undecided_rows();
     // a law handed in comes from a tableau (a pivot of the parent's, or a fresh factorization) and carries its rounding noise; `None` is the law
     // formed from the active set
@@ -337,21 +315,30 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     // below THIN_RADIUS proves the refusal the LPs below would give, so they are skipped (mode 1) or only observed (modes 2 and 3).
     let fp_mode = FACET_PAIR.load(std::sync::atomic::Ordering::Relaxed);
     let mut fp_bound = f64::INFINITY;
+    // the counters are process-global atomics: only the check modes touch them, so mode 1 (the default) adds no shared cache line to the hot path
+    let fp_count = fp_mode >= 2;
     if fp_mode != 0 {
-        fpc(0);
+        if fp_count {
+            fpc(0);
+        }
         if fp_mode == 3 {
             fp_bound = pair_bound(&e, &f, None, program.theta_bbox());
         } else if let Some((a, _)) = facet {
-            fpc(1);
+            if fp_count {
+                fpc(1);
+            }
             fp_bound = pair_bound(&e, &f, Some(a), program.theta_bbox());
         }
     }
     let fp_fired = fp_bound <= THIN_RADIUS * f64::from_bits(FP_FRAC.load(std::sync::atomic::Ordering::Relaxed));
     if fp_fired {
-        fpc(2);
-        fpc(if tableau_law { 4 } else { 3 });
+        if fp_count {
+            fpc(2);
+            fpc(if tableau_law { 4 } else { 3 });
+        }
         if fp_mode == 1 {
-            // an active-set-law refusal is final; a tableau-law one may be rounding noise, so the retry with the active-set law decides (class 3)
+            // an active-set-law refusal is final; a tableau-law one may be rounding noise, so the retry with the active-set law decides (class 3). The safety of the
+            // tableau-law branch depends on bit 3 of RETRY_MASK (0x4f) being set: class 3 must be retried, otherwise a certified tableau-law call would be a final refusal
             refuse(if tableau_law { flat_or_infeasible() } else { Refusal::Empty });
             return None;
         }
@@ -364,38 +351,11 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let warm_raw = cheb_from(&e, &f, &start_r);
     #[cfg(feature = "mplcp_trace")]
     super::trace::note(&format!("warm Chebyshev radius {}", warm_raw.as_ref().map_or("none (LP failed)".to_string(), |s| format!("{:.3e}", s.x[nt]))));
-    let warm_class = match &warm_raw {
-        Some(s) => radius_class(s.x[nt]),
-        None => {
-            if crate::solver::lp::last_status() == crate::solver::lp::LpStatus::Infeasible {
-                3
-            } else {
-                4
-            }
-        }
-    };
     if fp_fired && warm_raw.as_ref().is_some_and(|s| s.x[nt] > THIN_RADIUS) {
         fpc(8);
         eprintln!("FPWARM bound {fp_bound:.3e} warm_radius {:.3e} tableau_law {tableau_law} aset {:?}", warm_raw.as_ref().map_or(0.0, |s| s.x[nt]), active_set);
     }
     let warm = warm_raw.filter(|s| s.x[nt] > THIN_RADIUS);
-    let cs = COLD_SKIP.load(std::sync::atomic::Ordering::Relaxed);
-    // (b) the warm LP's verdict stands for the cold LP's in the classes the mask names: the refusal is the one the cold LP gives for the same class
-    if warm.is_none() && warm_class <= 3 && cs & (1 << warm_class) != 0 {
-        refuse(if !tableau_law {
-            Refusal::Empty
-        } else {
-            match warm_class {
-                0 | 3 => flat_or_infeasible(),
-                1 => Refusal::Empty,
-                _ => {
-                    class(5);
-                    Refusal::Thin
-                }
-            }
-        });
-        return None;
-    }
     let s = match warm {
         Some(s) => s,
         None => {
@@ -421,19 +381,6 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
                     None if cold_status == crate::solver::lp::LpStatus::Infeasible => fpc(6),
                     None => fpc(7),
                 }
-            }
-            if cs & 0x80 != 0 {
-                let cc = match &cold {
-                    Some(s) => radius_class(s.x[nt]),
-                    None => {
-                        if cold_status == crate::solver::lp::LpStatus::Infeasible {
-                            3
-                        } else {
-                            4
-                        }
-                    }
-                };
-                COLD_TAB[warm_class * 6 + cc].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             }
             #[cfg(feature = "mplcp_trace")]
             super::trace::note(&format!("cold Chebyshev radius {}", cold.as_ref().map_or("none (LP failed)".to_string(), |s| format!("{:.3e}", s.x[nt]))));
@@ -503,6 +450,7 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let _tclip = crate::census_diag::t0();
     #[cfg(feature = "radius_split")]
     let (_bp_cl, _bp_cllp) = (crate::bprof::now(), crate::bprof::lp_mark());
+    let _rbox = crate::solver::lp::row_box(&blo, &bhi);
     let clip_res = clip_flags(&e, &f, &order, &blo, &bhi, want_verts);
     #[cfg(feature = "lp_census")]
     {
@@ -732,6 +680,7 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
         None => (vec![f64::NEG_INFINITY; nt], vec![f64::INFINITY; nt]),
     };
     crate::mpqp_utils::propagate_box_pub(&e, &f, &mut blo, &mut bhi, 6);
+    let _rbox = crate::solver::lp::row_box(&blo, &bhi);
     crate::census_bump!(RedRowsIn, e.rows);
     let mut boxflat: Option<Vec<f64>> = None;
     let flags: Vec<bool> = {

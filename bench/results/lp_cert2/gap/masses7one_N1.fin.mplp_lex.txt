@@ -1,0 +1,4 @@
+masses7one_N1 mplp_lex 14 131021 167058.324 solved
+masses7one_N1 lpcert2 farkas_refused 38 rows_kept_undecided 73 rev_dual (checked, refused) (4448940, 18703) walk_undecided [816, 235, 581, 0, 29, 4, 25, 157830, 1568] filter_undecided 0
+masses7one_N1 mplp_lex 14 131021 167058.324 checked 675 0
+masses7one_N1 mplp_lex 14 131021 hitandrun 4000 0

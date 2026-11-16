@@ -16,6 +16,10 @@ use std::time::Instant;
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() {
+    // task lp-cert2-fix: RPOPT_LEXRETRY=0|1|2 retry level of mplp_lex's undecided Chebyshev balls (default 0, see `BALL_RETRY`)
+    if let Some(m) = std::env::var("RPOPT_LEXRETRY").ok().and_then(|v| v.parse::<u8>().ok()) {
+        rpopt::algorithms::mplp_lex::set_ball_retry(m);
+    }
     let a: Vec<String> = std::env::args().collect();
     let alg = MpqpAlgorithm::from_name(&a[1]).expect("algorithm");
     let ns: usize = a[2].parse().unwrap();
@@ -28,6 +32,8 @@ fn main() {
         let name = std::path::Path::new(f).file_stem().unwrap().to_string_lossy().to_string();
         // print the timing first: the coverage check below can take longer than the solve
         println!("{name} {} {nt} {} {ms:.3} solved", a[1], sol.critical_regions.len());
+        // task lp-cert2: refusals of the certified LP paths during the solve
+        println!("{name} lpcert2 farkas_refused {} rows_kept_undecided {} rev_dual (checked, refused) {:?} walk_undecided {:?} filter_undecided {}", rpopt::solver::lp::FARKAS_REFUSED.load(std::sync::atomic::Ordering::Relaxed), rpopt::solver::lp::kept_rows_undecided(), rpopt::solver::lp::rev_dual_counts(), rpopt::algorithms::mplp_lex::walk_undecided(), rpopt::mpqp_utils::FILTER_UNDECIDED.load(std::sync::atomic::Ordering::Relaxed));
         if alg == MpqpAlgorithm::Mplcp {
             let (rec, rel, built, left) = rpopt::algorithms::mplcp::undecided_sets();
             println!("{name} mplcp_stats undecided_recorded {rec} released {rel} built_after_release {built} undecided_left {left} resolve_fallbacks {}", rpopt::algorithms::mplcp::resolve_fallbacks());

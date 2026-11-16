@@ -1,0 +1,3 @@
+masses7one_N1 mplp_lex 14 131012 168941.832 solved
+masses7one_N1 mplp_lex 14 131012 168941.832 checked 675 0
+masses7one_N1 mplp_lex 14 131012 hitandrun 4000 0
