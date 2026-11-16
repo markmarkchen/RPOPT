@@ -1736,7 +1736,7 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     let mut first_dep: Option<(Vec<f64>, f64)> = None;
     // layer 1 (`decide`): the pivot, the multipliers and their signs come from one decision on the scale-free measure and the error of this tableau
     // (a structural zero is always decided from the original rows); the old bands below run only with the layer off, with equality rows, or in the twin audit
-    let l1_dep: Option<decide::Dep> = if decide::layer1() && refine && p.arows.rows > 0 && PIVDD_ON.load(std::sync::atomic::Ordering::Relaxed) { Some(decide::dependency(p, tab, c, kk)) } else { None };
+    let l1_dep: Option<decide::Dep> = if decide::layer1() && decide::part(1) && refine && p.arows.rows > 0 && PIVDD_ON.load(std::sync::atomic::Ordering::Relaxed) { Some(decide::dependency(p, tab, c, kk)) } else { None };
     if let Some(d) = &l1_dep {
         if d.class != PivotClass::Zero {
             { crate::census_reason!(3); return None; }
@@ -1947,7 +1947,7 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     // layer 1: the facet law of the active rows from the KKT system (the tableau law is about 1e-7 off on ill-conditioned sets, which the old symmetry
     // test refused as reason 5); without it the tableau law is used only when the tableau is clean
     let kl: Option<Vec<Vec<f64>>> = if let Some(d) = &l1_dep {
-        if pm.is_empty() {
+        if pm.is_empty() || !decide::part(2) {
             None
         } else {
             if (if d.err.is_nan() { decide::local_error(p, tab, c) } else { d.err }) <= decide::law_trust() {
@@ -2848,7 +2848,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         // facet is a rank-1 Case 2 and not a Case-1 toggle (`demoted`).
         let single = zrows.len() == 1 && var < n && tve > 0.0;
         // layer 1: the toggle decision is one `dependency` call on the scale-free measure (never an absolute test of tve; review S1 of mplcp-r3-v3)
-        let l1_dep: Option<decide::Dep> = if single && decide::layer1() && p.arows.rows > 0 { Some(decide::dependency(p, tab, v, kk)) } else { None };
+        let l1_dep: Option<decide::Dep> = if single && decide::layer1() && decide::part(0) && p.arows.rows > 0 { Some(decide::dependency(p, tab, v, kk)) } else { None };
         // the O(n) column loop is needed only when the decision is not already fixed by the pivot part: above
         // MEASURE_ZERO a call with tve > PTOL cannot be demoted, and a call with tve <= PTOL is nonzero above
         // MEASURE_RHO_MAX (between MEASURE_NONZERO and that cap the rows decide, so the full measure is needed); the
