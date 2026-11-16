@@ -367,6 +367,7 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     };
     if fp_fired && warm_raw.as_ref().is_some_and(|s| s.x[nt] > THIN_RADIUS) {
         fpc(8);
+        eprintln!("FPWARM bound {fp_bound:.3e} warm_radius {:.3e} tableau_law {tableau_law} aset {:?}", warm_raw.as_ref().map_or(0.0, |s| s.x[nt]), active_set);
     }
     let warm = warm_raw.filter(|s| s.x[nt] > THIN_RADIUS);
     let cs = COLD_SKIP.load(std::sync::atomic::Ordering::Relaxed);
@@ -395,6 +396,12 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
             let cold = crate::utils::chebyshev_ball(&e, &f, &[]);
             let cold_status = crate::solver::lp::last_status();
             if fp_fired {
+                if let Some(s) = &cold {
+                    // diagnostic: the bound and the LP radius should be far apart; print the calls where they are not
+                    if s.x[nt] > 0.1 * fp_bound.max(0.0) && s.x[nt] > 1e-10 {
+                        eprintln!("FPNEAR bound {fp_bound:.3e} cold_radius {:.3e} tableau_law {tableau_law} aset {:?}", s.x[nt], active_set);
+                    }
+                }
                 match &cold {
                     Some(s) if s.x[nt] > THIN_RADIUS => fpc(5),
                     Some(_) => fpc(6),
