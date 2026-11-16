@@ -1709,7 +1709,9 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     if pivot_part(p, tab, c, kk) > MEASURE_ZERO || pivot_measure(p, tab, c, kk) > MEASURE_ZERO {
         // a measure in the undecided band (the tableau pivot, a difference of Gram entries, only resolves 1e-9) is decided by the dependency
         // residual of the original rows (`refined_dependency`): zero when rho is at most RHO_ZERO
-        let gap = pivot_measure(p, tab, c, kk) <= MEASURE_NONZERO && p.arows.rows > 0;
+        // The band's upper edge is MEASURE_NONZERO, but the tableau of a structural zero carries pivot and column noise above it as well (masses4_N5: 723
+        // facets with measure 1e-6 to 1e-4 and rho <= 1e-19, tableau pivot negative, all sent to the walk, 13 s): up to MEASURE_RHO_MAX the rows are asked too.
+        let gap = pivot_measure(p, tab, c, kk) <= if RHO_WIDE.load(std::sync::atomic::Ordering::Relaxed) { MEASURE_RHO_MAX } else { MEASURE_NONZERO } && p.arows.rows > 0;
         let mut zero = false;
         if gap {
             let zj: Vec<usize> = (0..n).filter(|&i| tab.row_var[i] >= n && tab.row_var[i] < 2 * n).map(|i| tab.row_var[i] - n).collect();
@@ -2360,6 +2362,11 @@ pub fn set_rank1_relaxations(zcol: bool, band_real: bool) {
     ZCOL_RELAX.store(zcol, std::sync::atomic::Ordering::Relaxed);
     BAND_REAL.store(band_real, std::sync::atomic::Ordering::Relaxed);
 }
+static RHO_WIDE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+/// Switch for asking the dependency residual of rank-1 for measures up to `MEASURE_RHO_MAX`, not only up to `MEASURE_NONZERO` (`MPLCP_RHO_WIDE=0` in the examples turns it off).
+pub fn set_rho_wide(on: bool) {
+    RHO_WIDE.store(on, std::sync::atomic::Ordering::Relaxed);
+}
 static PIVDD_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 /// Switch for the exact decision of pivots in the undecided band (`MPLCP_PIVDD=0` in the examples turns it off).
 pub fn set_pivot_dd(on: bool) {
@@ -2389,6 +2396,8 @@ const MU_ZERO: f64 = 1e-9;
 const MU_NONZERO: f64 = 1e-6;
 const MEASURE_ZERO: f64 = 1e-9;
 const MEASURE_NONZERO: f64 = 1e-6;
+/// Above this measure rank-1 does not ask the rows: tableau noise of a structural zero was observed up to 1e-4 (masses4_N5, masses5_N4), a true pivot from 1.7e-5 (see `pivot_measure`), so rho is the judge in between.
+const MEASURE_RHO_MAX: f64 = 1e-3;
 /// A row whose deviation from vanishing on a facet is above `ZTOL` of its scale and at most this fraction of it lies geometrically near the
 /// facet (a sliver region between): counted, and kept non-vanishing.
 const VANISH_GAP_HI: f64 = 1e-6;
