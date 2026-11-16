@@ -1,0 +1,2 @@
+masses10_N2 mplcp 3 base0 405 2313.511 2 a014 80.10 e7a36940
+masses10_N2 mplcp 3 fin0 405 2268.377 2 a014 80.10 49372f31

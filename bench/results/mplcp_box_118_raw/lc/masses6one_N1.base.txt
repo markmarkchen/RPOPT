@@ -1,0 +1,2 @@
+masses6one_N1 regions 32767 lex_infeasible 0 feasible_samples 4336 overlaps 0 gaps 0 hash 116c975f7c28d6df sets 5646d3dcede0c9fb facet_rows 1079497 solve_s 28.738
+/home/hsuhsing/rpopt/box118/src-new/ppopt_rs/bench/problems_lp_highdim/masses6one_N1.json regions 0 with overlapping center, 1 with radius < 1e-7

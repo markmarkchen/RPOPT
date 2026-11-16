@@ -1,0 +1,2 @@
+rand_t16_x5_m15_s0 mplcp 1 base0b 1876 688.606 2 a014 89.19 e7a36940
+rand_t16_x5_m15_s0 mplcp 1 base0 1876 695.641 2 a014 89.19 e7a36940

@@ -1,0 +1,2 @@
+masses15_N2 mplcp 0 base0 411 10861.763 2 a008 93.11 e7a36940
+masses15_N2 mplcp 0 base0b 411 11381.587 2 a008 93.11 e7a36940

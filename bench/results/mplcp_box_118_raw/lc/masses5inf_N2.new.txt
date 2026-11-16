@@ -1,0 +1,4 @@
+masses5inf_N2 regions 4191 lex_infeasible 0 feasible_samples 2848 overlaps 0 gaps 0 hash d03f7f743d625c6d sets 056cc9a5aa9be947 facet_rows 234313 solve_s 16.369
+region 1941 radius 1.599e-14 center also in 2 other regions
+region 2026 radius 1.173e-13 center also in 5 other regions
+/home/hsuhsing/rpopt/box118/src-new/ppopt_rs/bench/problems_lp_highdim/masses5inf_N2.json regions 5 with overlapping center, 1627 with radius < 1e-7

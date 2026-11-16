@@ -1,0 +1,3 @@
+sample 13660: held by no region
+sample 13660: gap point, nearest region 97514 [16, 19, 21, 22, 24, 26, 28, 31, 32, 34, 37, 38, 41, 43, 44, 45] violated by 2.387e-1 (largest row violation); 131057 regions
+131057 regions, 1 gaps in 20000 samples

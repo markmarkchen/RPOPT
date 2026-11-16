@@ -1,0 +1,2 @@
+rand_t12_x5_m20_s0 mplcp 1 base0 6143 1889.796 2 a014 86.25 e7a36940
+rand_t12_x5_m20_s0 mplcp 1 base0b 6143 1900.010 2 a014 86.25 e7a36940
