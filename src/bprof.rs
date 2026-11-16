@@ -127,6 +127,11 @@ pub fn reset() {
     for e in SN.iter().chain(SNS.iter()).chain(OV.iter()) {
         e.store(0, Relaxed);
     }
+    for r in R1G.iter() {
+        for e in r.iter() {
+            e.store(0, Relaxed);
+        }
+    }
     clear();
 }
 /// (count, ns per phase, LPs per phase, counters, total ns) of one outcome
@@ -191,4 +196,33 @@ pub fn set_exit(x: u8) {
 }
 pub fn get_exit() -> u8 {
     EXIT.with(|c| c.get())
+}
+
+// Phases inside `rank1_case2` of one facet (scratch, taken by `expand_candidates` and added to the table of the facet's class):
+// 0 ns from entry to the member list (gates, multipliers, member lookups), 1 ns facet polytope setup, 2 ns cuts, 3 ns witness test, 4 ns DAQP, 5 ns LP,
+// 6 members tested (unknown), 7 empty by a constant cut, 8 empty by DAQP, 9 empty by LP, 10 emitted by witness, 11 emitted by LP, 12 members known and skipped
+pub const NR1: usize = 13;
+thread_local! {
+    static R1S: std::cell::RefCell<[u64; NR1]> = const { std::cell::RefCell::new([0; NR1]) };
+}
+#[allow(clippy::declare_interior_mutable_const)]
+const ZR1: [AtomicU64; NR1] = [Z; NR1];
+static R1G: [[AtomicU64; NR1]; NSC] = [ZR1; NSC];
+pub fn r1add(slot: usize, v: u64) {
+    R1S.with(|s| s.borrow_mut()[slot] += v);
+}
+pub fn r1clear() {
+    R1S.with(|s| *s.borrow_mut() = [0; NR1]);
+}
+pub fn r1commit(class: usize) {
+    R1S.with(|s| {
+        let mut s = s.borrow_mut();
+        for i in 0..NR1 {
+            R1G[class][i].fetch_add(s[i], Relaxed);
+        }
+        *s = [0; NR1];
+    });
+}
+pub fn r1get() -> Vec<Vec<u64>> {
+    (0..NSC).map(|c| (0..NR1).map(|i| R1G[c][i].load(Relaxed)).collect()).collect()
 }

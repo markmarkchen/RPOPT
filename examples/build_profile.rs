@@ -38,6 +38,8 @@ fn main() {
         out += &format!(",\"x\":[{}]", arr(&bprof::xget()));
         let (sn, sns) = bprof::sget();
         out += &format!(",\"sc_n\":[{}],\"sc_ns\":[{}],\"ov_ns\":[{}]", arr(&sn), arr(&sns), arr(&bprof::ovget()));
+        let r1: Vec<String> = bprof::r1get().iter().map(|r| format!("[{}]", arr(r))).collect();
+        out += &format!(",\"r1\":[{}]", r1.join(","));
         let (_, _, tab_ns) = rpopt::algorithms::mplcp::radius_split::get();
         out += &format!(",\"tab_ns\":{tab_ns}");
         out += "}";
