@@ -153,6 +153,17 @@ impl Drop for FarkasBox {
     }
 }
 
+thread_local! {
+    static MARGINAL: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Did the last `farkas_accept` of this thread refuse a ray that the old tolerances accept (the bound is inside the margin)? Reading clears it. Such a
+/// ray is a numerically good one that cannot prove infeasibility; rebuilding the tableau or solving afresh would find it again, so the caller ends the
+/// solve `Undecided` at once (the first version of this change retried and cost graph +16% on `masses4_N3`).
+pub(crate) fn take_marginal() -> bool {
+    MARGINAL.with(|c| c.replace(false))
+}
+
 /// Farkas rays that the old acceptance would have taken and the rigorous bound refused (process-wide).
 pub static FARKAS_REFUSED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
@@ -264,6 +275,7 @@ pub(crate) fn farkas_accept<'a>(
     let _ = path;
     if old_ok && !new_ok && mode != 0 {
         FARKAS_REFUSED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        MARGINAL.with(|c| c.set(true));
     }
     if mode == 0 {
         old_ok
@@ -874,9 +886,14 @@ fn solve_in(s: &mut Scratch, c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize]
                 return None;
             }
             Outcome::Unbounded(e) => {
+                let _ = take_marginal();
                 if data.certificate_holds(&tab, e, y) {
                     set_status(LpStatus::Infeasible);
                     return None; // primal infeasible, proved by the Farkas ray
+                }
+                if take_marginal() {
+                    set_status(LpStatus::Undecided);
+                    return None; // a good ray whose bound is inside the margin: a rebuild finds it again
                 }
                 if round + 1 == REFACTOR_ROUNDS || !data.refactor(&mut tab) {
                     set_status(LpStatus::Undecided);

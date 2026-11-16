@@ -570,8 +570,13 @@ fn run<const N: usize>(rs: &mut RevScratch, c: Option<&[f64]>, a: &Mat, b: &[f64
     match out {
         Out::IterLimit => Rev::Undecided,
         Out::Unbounded { e, oe, u } => {
+            let _ = super::take_marginal();
             if certificate::<N>(&st, rows, bs, flags, e, oe, &u) {
                 super::set_status(super::LpStatus::Infeasible);
+                Rev::Done(None)
+            } else if super::take_marginal() {
+                // a good ray whose bound is inside the margin (see `take_marginal`): the tableau would find it again
+                super::set_status(super::LpStatus::Undecided);
                 Rev::Done(None)
             } else {
                 Rev::Undecided
