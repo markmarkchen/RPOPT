@@ -503,30 +503,7 @@ fn certificate<const N: usize>(st: &St<N>, rows: &[f64], bs: &[f64], flags: &[u8
         val[cnt] = o * v;
         cnt += 1;
     }
-    let ysum: f64 = val[..cnt].iter().map(|v| v.abs()).sum::<f64>().max(1e-300);
-    let mut amax: f64 = 0.0;
-    for q in 0..cnt {
-        let i = idx[q];
-        if flags[i] & F_EQ == 0 && val[q] < -1e-9 * ysum {
-            return false;
-        }
-        amax = amax.max(rows[i * N..(i + 1) * N].iter().fold(0.0f64, |s, v| s.max(v.abs())));
-    }
-    let amax = amax.max(1e-300);
-    let mut by = 0.0;
-    for q in 0..cnt {
-        by += bs[idx[q]] * val[q];
-    }
-    for k in 0..N {
-        let mut s = 0.0;
-        for q in 0..cnt {
-            s += rows[idx[q] * N + k] * val[q];
-        }
-        if s.abs() > 1e-9 * ysum * amax {
-            return false;
-        }
-    }
-    by < -1e-12 * ysum
+    super::farkas_accept(N, &idx[..cnt], &val[..cnt], &|i| flags[i] & F_EQ != 0, &|i| &rows[i * N..(i + 1) * N], &|i| bs[i], "rev")
 }
 
 #[inline(never)]

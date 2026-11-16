@@ -50,6 +50,13 @@ fn main() {
         rpopt::boxlp::set_box_cut(m);
     }
     rpopt::boxlp::set_engine_cert(env("RPOPT_ENGCERT").unwrap_or(1));
+    // task lp-cert2: RPOPT_FARKAS=0 the old Farkas acceptance (default 1: rigorous), RPOPT_KEEP=0 an undecided row LP reads as "does not bind" (default 1: kept)
+    if let Some(m) = env("RPOPT_FARKAS") {
+        rpopt::solver::lp::set_farkas_mode(m as u8);
+    }
+    if env("RPOPT_KEEP") == Some(0) {
+        rpopt::solver::lp::set_keep_rows(false);
+    }
     if let Some(m) = env("RPOPT_LPDUAL") {
         rpopt::solver::lp::set_dual_check_mode(m as u8);
     }
@@ -67,6 +74,16 @@ fn main() {
     if env("AUDIT").unwrap_or(0) == 1 {
         let ld = |i: usize| rpopt::boxlp::diag::AUD[i].iter().map(|a| a.load(std::sync::atomic::Ordering::Relaxed)).collect::<Vec<_>>();
         println!("exact LP-per-row audit [rows checked, flagged out although binding by over 1e-7, flagged out within 1e-9..1e-7 of binding, kept although not binding]: chain builder {:?} (chain run only {:?}), shared builder {:?}", ld(0), aud_on, ld(1));
+    }
+    #[cfg(feature = "box118_diag")]
+    if env("AUDIT").unwrap_or(0) == 1 {
+        for l in rpopt::boxlp::diag::LOG.lock().unwrap().drain(..) {
+            println!("{l}");
+        }
+        println!("farkas refused by the rigorous bound (old would accept): {}, rows kept undecided: {}", rpopt::solver::lp::FARKAS_REFUSED.load(std::sync::atomic::Ordering::Relaxed), rpopt::solver::lp::kept_rows_undecided());
+        if env("AUDIT_ONLY").unwrap_or(0) == 1 {
+            return;
+        }
     }
     let map_on: HashMap<Vec<usize>, &CriticalRegion> = on.critical_regions.iter().map(|r| (key(r), r)).collect();
     let (mut compared, mut dropped, mut dropped_real, mut extra, mut extra_real, mut only_off) = (0, 0, 0, 0, 0, 0);

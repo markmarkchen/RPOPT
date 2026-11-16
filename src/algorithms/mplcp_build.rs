@@ -298,6 +298,7 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let _tclip = crate::census_diag::t0();
     #[cfg(feature = "radius_split")]
     let (_bp_cl, _bp_cllp) = (crate::bprof::now(), crate::bprof::lp_mark());
+    let _rbox = crate::solver::lp::row_box(&blo, &bhi);
     let clip_res = clip_flags(&e, &f, &order, &blo, &bhi, want_verts);
     #[cfg(feature = "lp_census")]
     {
@@ -527,6 +528,7 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
         None => (vec![f64::NEG_INFINITY; nt], vec![f64::INFINITY; nt]),
     };
     crate::mpqp_utils::propagate_box_pub(&e, &f, &mut blo, &mut bhi, 6);
+    let _rbox = crate::solver::lp::row_box(&blo, &bhi);
     crate::census_bump!(RedRowsIn, e.rows);
     let mut boxflat: Option<Vec<f64>> = None;
     let flags: Vec<bool> = {

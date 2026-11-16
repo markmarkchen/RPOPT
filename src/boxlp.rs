@@ -294,6 +294,8 @@ pub mod diag {
     /// rows (unit normal, offset) of the region under study
     pub static TARGETS: Mutex<Vec<(Vec<f64>, f64)>> = Mutex::new(Vec::new());
     pub static LOG: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    /// per-row detail of the last `lp_flags` call (row, text), for the audit
+    pub static PENDING: Mutex<Vec<(usize, String)>> = Mutex::new(Vec::new());
     /// calls, objectives solved by the chain / by the engine, of them refuted (a known point beats the bound by more than 1e-7)
     pub static CALLS: AtomicU64 = AtomicU64::new(0);
     pub static CH_N: AtomicU64 = AtomicU64::new(0);
@@ -311,6 +313,7 @@ pub mod diag {
     pub static AUDIT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     pub static AUD: [[AtomicU64; 4]; 2] = [[AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)], [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)]];
     pub fn audit(e: &crate::linalg::Mat, f: &[f64], flags: &[bool], shared: bool) {
+        let pending: Vec<(usize, String)> = std::mem::take(&mut *PENDING.lock().unwrap());
         if !AUDIT.load(Relaxed) {
             return;
         }
@@ -327,6 +330,12 @@ pub mod diag {
             AUD[s][0].fetch_add(1, Relaxed);
             if !flags[p] && over > 1e-7 * scale {
                 AUD[s][1].fetch_add(1, Relaxed);
+                for (q, t) in pending.iter().filter(|(q, _)| *q == p) {
+                    log(format!("GENUINE DROP row {q} of {m} (over {over:.3e}): {t}"));
+                }
+                if !pending.iter().any(|(q, _)| *q == p) {
+                    log(format!("GENUINE DROP row {p} of {m} (over {over:.3e}): decided before lp_row_binds (box or point shortcut)"));
+                }
             } else if !flags[p] && over > 1e-9 * scale {
                 AUD[s][2].fetch_add(1, Relaxed);
             } else if flags[p] && over <= -1e-9 * scale {

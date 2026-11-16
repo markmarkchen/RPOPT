@@ -89,6 +89,162 @@ pub fn dual_check_mode() -> u8 {
     DUAL_CHECK.load(Ordering::Relaxed)
 }
 
+/// Farkas acceptance (task lp-cert2). A ray y (y_I >= 0) that the simplex reports for an infeasible system is accepted only when it proves
+/// infeasibility on the original data with a rigorous bound. For y clamped to y_I >= 0 and any z with |z_k| <= R_k (z the variable of the LP, a
+/// shift of x by the start point) that satisfies A z <= b: 0 <= y.(b - A z) = b.y - s.z <= b.y + sum_k |s_k| R_k, s = A'y. So
+/// `b.y + sum_k |s_k| R_k + rounding allowance < 0` proves that no such z exists. The old acceptance took residuals |s_k| up to 1e-9 ysum amax and
+/// multipliers down to -1e-9 ysum and then `b.y < -1e-12 ysum`: three orders of slack, so a tiny feasible facet could be declared infeasible
+/// (masses5_N3: 4 binding rows dropped by the shared builder). R is the half-width of the box around the shift point that holds the feasible set
+/// when the caller knows one (`farkas_box`, set by the row-redundancy tests from the parameter box), else `FARKAS_R_DEFAULT`. Mode 0 is the old
+/// acceptance, mode 1 (default) requires the old checks and the bound.
+static FARKAS_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(1);
+
+pub fn set_farkas_mode(mode: u8) {
+    FARKAS_MODE.store(mode, Ordering::Relaxed);
+}
+
+pub fn farkas_mode() -> u8 {
+    FARKAS_MODE.load(Ordering::Relaxed)
+}
+
+/// Half-width of the box about the shift point used when no caller supplied one (a feasible z beyond it is outside the assumption of the bound).
+pub const FARKAS_R_DEFAULT: f64 = 1e4;
+
+thread_local! {
+    static FARKAS_R: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
+}
+
+/// While the guard lives, Farkas acceptances on this thread use the half-widths `r` (one per variable; a non-finite entry means the default).
+pub struct FarkasBox(Vec<f64>);
+
+pub fn farkas_box(r: Vec<f64>) -> FarkasBox {
+    FarkasBox(FARKAS_R.with(|c| c.replace(r)))
+}
+
+impl Drop for FarkasBox {
+    fn drop(&mut self) {
+        let old = std::mem::take(&mut self.0);
+        FARKAS_R.with(|c| *c.borrow_mut() = old);
+    }
+}
+
+/// Farkas rays that the old acceptance would have taken and the rigorous bound refused (process-wide).
+pub static FARKAS_REFUSED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+#[cfg(feature = "box118_diag")]
+pub mod fdiag {
+    use std::cell::RefCell;
+    /// (by / ysum, max |s_k| / (ysum amax), min multiplier / ysum, path, old accepted, rigorous accepted) of the last Farkas check of this thread
+    #[derive(Clone, Debug, Default)]
+    pub struct Last {
+        pub by_rel: f64,
+        pub s_rel: f64,
+        pub min_mult_rel: f64,
+        pub path: &'static str,
+        pub old_ok: bool,
+        pub new_ok: bool,
+        pub lhs_rel: f64,
+    }
+    thread_local! {
+        pub static LAST: RefCell<Option<Last>> = const { RefCell::new(None) };
+    }
+    pub fn take() -> Option<Last> {
+        LAST.with(|c| c.borrow_mut().take())
+    }
+}
+
+/// The Farkas acceptance on the nonzero multipliers `val` of the rows `idx` (the rows and `b` are those of the LP as solved, that is shifted).
+pub(crate) fn farkas_accept<'a>(
+    n: usize,
+    idx: &[usize],
+    val: &[f64],
+    is_eq: &dyn Fn(usize) -> bool,
+    row: &dyn Fn(usize) -> &'a [f64],
+    b: &dyn Fn(usize) -> f64,
+    path: &'static str,
+) -> bool {
+    let cnt = idx.len();
+    let ysum: f64 = val.iter().map(|v| v.abs()).sum::<f64>().max(1e-300);
+    let mut amax: f64 = 0.0;
+    let mut min_mult = f64::INFINITY;
+    for q in 0..cnt {
+        let i = idx[q];
+        if !is_eq(i) {
+            min_mult = min_mult.min(val[q]);
+        }
+        amax = amax.max(row(i).iter().fold(0.0f64, |s, v| s.max(v.abs())));
+    }
+    let amax = amax.max(1e-300);
+    let mut by = 0.0;
+    for q in 0..cnt {
+        by += b(idx[q]) * val[q];
+    }
+    let mut s_max: f64 = 0.0;
+    for k in 0..n {
+        let mut s = 0.0;
+        for q in 0..cnt {
+            s += row(idx[q])[k] * val[q];
+        }
+        s_max = s_max.max(s.abs());
+    }
+    let old_ok = !(min_mult < -1e-9 * ysum) && !(s_max > 1e-9 * ysum * amax) && by < -1e-12 * ysum;
+    let mode = FARKAS_MODE.load(Ordering::Relaxed);
+    if mode == 0 && cfg!(not(feature = "box118_diag")) {
+        return old_ok;
+    }
+    // rigorous bound on the clamped multipliers
+    let gamma = 1e-15 * (cnt as f64 + 4.0);
+    let mut byc = 0.0;
+    let mut absb = 0.0;
+    let mut allow = 0.0;
+    let mut ycs = 0.0;
+    for q in 0..cnt {
+        let i = idx[q];
+        let y = if is_eq(i) { val[q] } else { val[q].max(0.0) };
+        ycs += y.abs();
+        byc += b(i) * y;
+        absb += (b(i) * y).abs();
+        // allowance for the rounding of b - A x0 in the shifted right-hand side
+        allow += y.abs() * 1e-13 * (1.0 + b(i).abs());
+    }
+    let mut lhs = byc;
+    let mut abs_terms = absb;
+    FARKAS_R.with(|c| {
+        let c = c.borrow();
+        for k in 0..n {
+            let rk = match c.get(k) {
+                Some(&r) if c.len() == n && r.is_finite() => r,
+                _ => FARKAS_R_DEFAULT,
+            };
+            let mut s = 0.0;
+            let mut sa = 0.0;
+            for q in 0..cnt {
+                let i = idx[q];
+                let y = if is_eq(i) { val[q] } else { val[q].max(0.0) };
+                let t = row(i)[k] * y;
+                s += t;
+                sa += t.abs();
+            }
+            lhs += s.abs() * rk;
+            abs_terms += sa * rk;
+        }
+    });
+    let new_ok = ycs > 0.0 && lhs + gamma * abs_terms + allow < 0.0;
+    #[cfg(feature = "box118_diag")]
+    fdiag::LAST.with(|c| {
+        *c.borrow_mut() = Some(fdiag::Last { by_rel: by / ysum, s_rel: s_max / (ysum * amax), min_mult_rel: min_mult / ysum, path, old_ok, new_ok, lhs_rel: lhs / ysum });
+    });
+    let _ = path;
+    if old_ok && !new_ok && mode != 0 {
+        FARKAS_REFUSED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+    if mode == 0 {
+        old_ok
+    } else {
+        old_ok && new_ok
+    }
+}
+
 /// `true` = mode 1, `false` = mode 0.
 pub fn set_dual_check(on: bool) {
     set_dual_check_mode(on as u8);
@@ -443,30 +599,8 @@ impl Data<'_> {
                 return self.certificate_dense(tab, e);
             }
         }
-        let ysum: f64 = val[..cnt].iter().map(|v| v.abs()).sum::<f64>().max(1e-300);
-        let mut amax: f64 = 0.0;
-        for q in 0..cnt {
-            let i = idx[q] as usize;
-            if !self.is_eq[i] && val[q] < -1e-9 * ysum {
-                return false;
-            }
-            amax = amax.max(self.a.row(i).iter().fold(0.0f64, |s, v| s.max(v.abs())));
-        }
-        let amax = amax.max(1e-300);
-        let mut by = 0.0;
-        for q in 0..cnt {
-            by += self.b[idx[q] as usize] * val[q];
-        }
-        for k in 0..n {
-            let mut s = 0.0;
-            for q in 0..cnt {
-                s += self.a[(idx[q] as usize, k)] * val[q];
-            }
-            if s.abs() > 1e-9 * ysum * amax {
-                return false;
-            }
-        }
-        by < -1e-12 * ysum
+        let ix: Vec<usize> = idx[..cnt].iter().map(|&i| i as usize).collect();
+        farkas_accept(n, &ix, &val[..cnt], &|i| self.is_eq[i], &|i| self.a.row(i), &|i| self.b[i], "tableau")
     }
 
     /// Dense fallback of `certificate_holds` (n > 64).
@@ -490,29 +624,9 @@ impl Data<'_> {
             let ci = self.cols[bj];
             y[ci.con as usize] += ci.sign * v;
         }
-        let ysum: f64 = y.iter().map(|v| v.abs()).sum::<f64>().max(1e-300);
-        let mut amax: f64 = 0.0;
-        for i in 0..m {
-            if y[i] != 0.0 {
-                if !self.is_eq[i] && y[i] < -1e-9 * ysum {
-                    return false;
-                }
-                amax = amax.max(self.a.row(i).iter().fold(0.0f64, |s, v| s.max(v.abs())));
-            }
-        }
-        let amax = amax.max(1e-300);
-        for k in 0..n {
-            let mut s = 0.0;
-            for i in 0..m {
-                if y[i] != 0.0 {
-                    s += self.a[(i, k)] * y[i];
-                }
-            }
-            if s.abs() > 1e-9 * ysum * amax {
-                return false;
-            }
-        }
-        dot(self.b, &y) < -1e-12 * ysum
+        let ix: Vec<usize> = (0..m).filter(|&i| y[i] != 0.0).collect();
+        let vv: Vec<f64> = ix.iter().map(|&i| y[i]).collect();
+        farkas_accept(n, &ix, &vv, &|i| self.is_eq[i], &|i| self.a.row(i), &|i| self.b[i], "tableau_dense")
     }
 
     /// x = pi read from the tableau satisfies every original row (= dual reduced costs >= 0).
