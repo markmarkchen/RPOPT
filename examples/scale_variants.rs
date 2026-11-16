@@ -2,7 +2,7 @@
 //! compares with the stored base solve.
 //!
 //!   scale_variants <problem.json> base <base_out>
-//!   scale_variants <problem.json> <variant> <diff_out> <base_out>
+//!   scale_variants <problem.json> <variant> <diff_out> <base_out>   (variant `same`: the unscaled problem, to compare two builds)
 //!
 //! Variants (each leaves the partition unchanged as a set of active sets):
 //!   `obj:<s>`      objective (Q, c, H, and the theta-only terms) times s
@@ -41,7 +41,7 @@ fn main() {
     };
     let sv = |v: &[f64], k: f64| v.iter().map(|x| x * k).collect::<Vec<f64>>();
     let q = match parts[0] {
-        "base" => mk(p.a.clone(), p.b.clone(), p.c.clone(), p.h.clone(), p.q.clone(), p.a_t.clone(), p.f.clone(), p.c_c, p.c_t.clone(), p.q_t.clone()),
+        "base" | "same" => mk(p.a.clone(), p.b.clone(), p.c.clone(), p.h.clone(), p.q.clone(), p.a_t.clone(), p.f.clone(), p.c_c, p.c_t.clone(), p.q_t.clone()),
         "obj" => {
             let s: f64 = parts[1].parse().unwrap();
             mk(p.a.clone(), p.b.clone(), sv(&p.c, s), scaled(&p.h, s), p.q.as_ref().map(|q| scaled(q, s)), p.a_t.clone(), p.f.clone(), p.c_c * s, sv(&p.c_t, s), scaled(&p.q_t, s))
@@ -96,8 +96,8 @@ fn main() {
     let name = std::path::Path::new(&args[1]).file_stem().unwrap().to_string_lossy().to_string();
     let ws = rpopt::algorithms::mplcp::walk_stats();
     let wsstr = format!(
-        "empty_exit {} budget {} cycle {} probe_fail {} probe_capped {} facet_lp_fail {} lemke_none {} tab_refused {} lex_infeas {} tab_refuse {} tab_rescued {} gap_entry {} band_probe {} vanish_gap {} cycle_carried {} lp_none {} lexcmp_diff {} resolve_fallbacks {}",
-        ws[0], ws[1], ws[2], ws[3], ws[4], ws[5], ws[6], ws[7], ws[8], ws[9], ws[10], ws[11], ws[12], ws[13], ws[14], ws[15], ws[16], rpopt::algorithms::mplcp::resolve_fallbacks()
+        "empty_exit {} budget {} cycle {} probe_fail {} probe_capped {} facet_lp_fail {} lemke_none {} tab_refused {} lex_infeas {} tab_refuse {} tab_rescued {} gap_entry {} band_probe {} vanish_gap {} cycle_carried {} lp_none {} lexcmp_diff {} resolve_fallbacks {} prov_forced {} prov_probe {} prov_new {}",
+        ws[0], ws[1], ws[2], ws[3], ws[4], ws[5], ws[6], ws[7], ws[8], ws[9], ws[10], ws[11], ws[12], ws[13], ws[14], ws[15], ws[16], rpopt::algorithms::mplcp::resolve_fallbacks(), ws[17], ws[18], ws[19]
     );
     if is_base {
         let mut out = String::new();
