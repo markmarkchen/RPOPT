@@ -8,7 +8,7 @@ stable anchor. Files (all under `ppopt_rs/src/`):
 | `mplcp.rs` | `algorithms/mplcp.rs` (pLCP, tableau, neighbour search, solve loops) | 5575 |
 | `build` | `algorithms/mplcp_build.rs` (region builder, included as `mod build`) | 699 |
 | `seen` | `algorithms/seen_set.rs` (Zobrist flat set) | 191 |
-| `boxlp.rs` | `boxlp.rs` (chained bounding-box LPs, certified gap) | ~500 |
+| `boxlp.rs` | `boxlp.rs` (chained bounding-box LPs, certified gap, box cut `plan`) | ~640 |
 | `lex` | `algorithms/mplp_lex.rs` (mpLP solver) | 1143 |
 | helpers | `utils.rs` (`chebyshev_ball`, `chebyshev_ball_status`, `unique_hyperplane_flags`), `solver/lp.rs` (`lp_feasible_from`), `algorithms/pdaqp.rs` (`daqp::Daqp`), `mpqp_utils.rs` (`gen_cr_from_*`, `kkt_region_from_law`) | |
 
@@ -38,7 +38,7 @@ Exploration is breadth first over facets; `Seen` is the set of active sets claim
 | 5 | Seen lookup | `seen_claim` 3664, `SeenSet::find/insert/contains_key` (seen_set.rs) | `aset` -> fresh or not | a candidate already claimed (built or rejected) is dropped; claimed sets become `Rejected` until built; a set whose build was undecided is removed again (`SeenSet::remove`, tombstone) and released on a later arrival, at most `UNDECIDED_TRIES` (3) builds in all, so 2 rebuilds (builder v3) |
 | 6 | Children | `build_cand` 4594, `candidate_law` 4446, `tableau_law` 4409, `build::build_region` (build 18), `tight_residual` 4539, `qp_agrees` 4523 | `Cand` -> `(CriticalRegion, centre, own tab, verts, boxpts)` or `None` | law read from the tableau (no KKT solve); region built by the builder; build result is three-valued (`build::Refusal`: Empty, Thin, Undecided, Singular; `build_checked`); a tableau-law refusal that rounding can cause (Thin, Undecided) is retried once with the law formed from the active set (law retry, `RETRY_MASK`, per-set `memo_skip`); the tightness guard asks the QP first; a retried or release-built region must pass the margin test (`margin_check`, `release_margin_refuses`: centre not outside the feasible set by more than 1e-9, at the builder centre and the Chebyshev centre of the final rows); a set refused for good stays claimed, an undecided one is released (row 5) |
 | 6a | Enqueue | `pivot_solve` after `build_cand` | `pending` -> `regions`, `Seen` `Built(i)`, queue | child tableau is `Lazy` (parent shared by `Arc`, one pivot at pop) while `depth + 1 < REFACTOR` (32) and live parents fit `TAB_BUDGET`; `Ready` for an owned tableau that fits; else `None` (rebuilt at pop) |
-| 7 | Box chain (region builder) | `build::build_region` 18, `clip_flags` 441, `lp_path` 283, `boxlp::box_chain_in` 436, `boxlp::shared_start` 414, `ChainGuard` build 213 | rows -> redundancy flags, centre, region box points | nt 2..5 and at most 128 rows: vertex clip (`clip_n`, budget `CLIP_BUDGET`); nt >= 6 and guard on: LP path with chained bounding-box LPs, box widened by the certified gap `g`; any failure goes to the engine LP, never to a wrong flag |
+| 7 | Box chain (region builder) | `build::build_region` 18, `clip_flags` 441, `lp_path` 283, `boxlp::box_chain_in` 436, `boxlp::shared_start` 414, `ChainGuard` build 213 | rows -> redundancy flags, centre, region box points | nt 2..5 and at most 128 rows: vertex clip (`clip_n`, budget `CLIP_BUDGET`); nt >= 6 and guard on: LP path with chained bounding-box LPs, box widened by the certified gap `g`; any failure goes to the engine LP, never to a wrong flag. Box cut (`CUT` mode 3, default off): `boxlp::plan` picks the objectives to solve from the parent's box points (`boxflat`, NaN for an objective left out); a left-out objective keeps the outer bound and has no point (`test` skips it, `shared_start` skips NaN); see `docs/review/changes/box-cut.md` |
 | 8 | Parallel variant | `pivot_solve_par` 4813 | same (parity of release with serial, review F4, is not checked: parallel work is deferred) | wave by wave: expand a wave (rayon when `ns_expand * n >= PAR_NS`), claim candidates in the sequential order, build (rayon likewise), push in order. Differences from serial: no index-first region skip, no tableau budget, no `parent_box` (box chain starts cold), `Seen` is read-only during a wave, `undecided_done` and the release margin test run serially after the parallel builds, `Some(&seen)` always (ignores `RPOPT_CONN`), a Case-1 child's tableau is pivoted eagerly |
 | 9 | Finish | `guard.publish()`, `SEEN_LEN`, `SEEN_BYTES` | regions | the region list is the explored set; `unreduce_regions` renumbers when deduped |
 
@@ -158,6 +158,7 @@ the order of `z`, retries once in greedy order, then refuses (Lean has a 3-pair 
 | `boxlp::certify` / `rebuild_state` | slack `-1e-8 (1+|b|)`, gap `1e-6 (1+|c.x|)` | accepted box optimum |
 | `boxlp::optimise` | multiplier `-1e-10`, ratio `1e-11/1e-12` | simplex stopping and Bland switch |
 | `boxlp::init_state` / `shared_start` | `1e-9 (1+|f|)` | tight-row test at a start vertex |
+| `boxlp::plan` | `1e-7 (1+|f|)` | deficit of a row against the outer box (same tolerance as `reject_by`); decides only which objectives are solved, no bound depends on it |
 
 ### 3d. mplp_lex.rs
 
@@ -204,6 +205,7 @@ examples in `ppopt_rs/examples/` and turned into setter calls; the library itsel
 | `TAB_BUDGET` (3531) | `set_tab_budget` | `MPLCP_TAB_BUDGET` | 512 MiB | tableau byte budget of the serial loop |
 | `CLIP_BUDGET` (build 483) | `set_clip_budget` | `RPOPT_CLIP_BUDGET` | 2^18 | vertex clip work budget |
 | `CHAIN` (build 196) | `set_box_chain` | `RPOPT_BOXCHAIN=0` | on | off: shared builder for all regions (nt >= 6) |
+| `CUT` (boxlp) | `boxlp::set_box_cut` | `RPOPT_BOXCUT` (region_hash, alg_time, build_profile, box_cut_rows_diff) | 0 | box cut of the chain: 1 plan from the certified potentials, 2 from the parent's box with an entry facet, 3 from the parent's box for any child with one (3 is the measured mode) |
 | `GUARD_INIT` (build 204) | `set_guard_count_init` | | on | chain starts that fail count toward the 20% guard |
 | `LAW_RETRY` (mplcp ~4294) | `set_law_retry` | `LAW_RETRY=0` (region_hash) | on | off: a refused tableau-law candidate is not retried (before builder v3) |
 | `RETRY_MASK` (mplcp 4119) | `set_retry_mask` | `RETRY_MASK` | 0x4f | bit i: retry class i (`build::RETRY_CLASSES`) is retried; class 5 (radius 1e-9..1e-8) is off |
