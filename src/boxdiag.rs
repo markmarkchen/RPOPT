@@ -5,7 +5,7 @@
 use crate::linalg::{dot, Mat};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
-pub const NC: usize = 36;
+pub const NC: usize = 34;
 pub const NAMES: [&str; NC] = [
     "regions",      // 0 regions analysed
     "obj",          // 1 2n objectives
@@ -40,9 +40,7 @@ pub const NAMES: [&str; NC] = [
     "st_init",      // 30 failed starts
     "start_shared", // 31 chains that began at a shared vertex
     "tot_rows",     // 32 rows entering the redundancy step
-    "pad0",
-    "pad1",
-    "pad2",
+    "lost_rej", // 33 point-kept rows that fall to the LP if only the rejection set is solved
 ];
 #[allow(clippy::declare_interior_mutable_const)]
 const Z: AtomicU64 = AtomicU64::new(0);
@@ -163,21 +161,32 @@ pub fn analyze(el: &Mat, fl: &[f64], blo: &[f64], bhi: &[f64], bbox: &(Vec<f64>,
     let tight_at = |p: usize, j: usize| (dot(el.row(p), &pts[j]) - fl[p]).abs() <= 1e-9 * (1.0 + fl[p].abs());
     let mut pt_rows = 0;
     let mut only1 = 0;
-    let mut in_a = in_s.clone();
     let mut kept_pt = vec![false; m];
+    let mut tl: Vec<Vec<usize>> = vec![vec![]; m];
     for p in 0..m {
         if rej[p] {
             continue;
         }
-        let ts: Vec<usize> = (0..no).filter(|&j| tight_at(p, j)).collect();
-        if !ts.is_empty() {
+        tl[p] = (0..no).filter(|&j| tight_at(p, j)).collect();
+        if !tl[p].is_empty() {
             pt_rows += 1;
             kept_pt[p] = true;
-            if ts.len() == 1 {
+            if tl[p].len() == 1 {
                 only1 += 1;
-                in_a[ts[0]] = true;
             }
         }
+    }
+    // rows that would fall to the LP if only the rejection set is solved
+    let lost_rej = (0..m).filter(|&p| kept_pt[p] && !tl[p].iter().any(|&j| in_s[j])).count();
+    // greedy hitting set on top of the rejection set: every kept-by-point row keeps one tight point
+    let mut in_a = in_s.clone();
+    loop {
+        let open: Vec<usize> = (0..m).filter(|&p| kept_pt[p] && !tl[p].iter().any(|&j| in_a[j])).collect();
+        if open.is_empty() {
+            break;
+        }
+        let best = (0..no).filter(|&j| !in_a[j]).max_by_key(|&j| open.iter().filter(|&&p| tl[p].contains(&j)).count()).unwrap();
+        in_a[best] = true;
     }
     // chain-order prefix lengths
     let mut order: Vec<usize> = (0..n).map(|k| 2 * k + 1).collect();
@@ -217,6 +226,7 @@ pub fn analyze(el: &Mat, fl: &[f64], blo: &[f64], bhi: &[f64], bbox: &(Vec<f64>,
     bump(11, pre_rej.min(no) as u64);
     bump(12, pre_all.min(no) as u64);
     bump(13, only1 as u64);
+    bump(33, lost_rej as u64);
     if let Some(pb) = parent {
         if !entry {
             bump(26, 1);
