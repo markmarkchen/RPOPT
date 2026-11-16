@@ -90,6 +90,13 @@ fn main() {
         rpopt::algorithms::mplcp::set_pivot_dd(v != "0");
     }
     rpopt::algorithms::mplcp::layer1_env_init();
+    // FACET_PAIR=<0|1|2|3>: facet-pair certificate of the region builder; COLD_SKIP=<mask>: cold Chebyshev LP skip (bit 7 records the class table)
+    if let Some(m) = std::env::var("FACET_PAIR").ok().and_then(|v| v.parse::<u8>().ok()) {
+        rpopt::algorithms::mplcp::set_facet_pair(m);
+    }
+    if let Some(m) = std::env::var("COLD_SKIP").ok().and_then(|v| v.parse::<u8>().ok()) {
+        rpopt::algorithms::mplcp::set_cold_skip(m);
+    }
     if let Ok(v) = std::env::var("MPLCP_RHO_WIDE") {
         rpopt::algorithms::mplcp::set_rho_wide(v != "0");
     }
@@ -302,6 +309,9 @@ fn main() {
         let (labels, counts) = (rpopt::algorithms::mplcp::undecided_source_labels(), rpopt::algorithms::mplcp::undecided_sources());
         let src: Vec<String> = labels.iter().zip(counts).map(|(l, c)| format!("{}={c}", l.replace(' ', "_"))).collect();
         println!("mplcp_v3_sources {}", src.join(" "));
+        let (fp, tab) = rpopt::algorithms::mplcp::facet_pair_stats();
+        println!("facet_pair calls {} with_facet {} fired {} fired_active_law {} fired_tableau_law {} fired_and_built {} fired_lp_refused {} fired_lp_undecided {} fired_warm_above_thin {}", fp[0], fp[1], fp[2], fp[3], fp[4], fp[5], fp[6], fp[7], fp[8]);
+        println!("cold_table warm_class(0 <1e-12, 1 <1e-9, 2 <=1e-8, 3 infeasible, 4 undecided) x cold_class(.., 5 built) {tab:?}");
         println!("mplcp_reject guard_singular_released={} dep_tests_certified={:?}", rpopt::algorithms::mplcp::guard_singular_released(), rpopt::algorithms::mplcp::guard_dependence_counts());
     }
 }

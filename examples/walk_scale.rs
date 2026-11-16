@@ -32,6 +32,12 @@ fn main() {
         rpopt::algorithms::mplcp::set_walk_noise(v);
     }
     rpopt::algorithms::mplcp::layer1_env_init();
+    if let Some(m) = std::env::var("FACET_PAIR").ok().and_then(|v| v.parse::<u8>().ok()) {
+        rpopt::algorithms::mplcp::set_facet_pair(m);
+    }
+    if let Some(m) = std::env::var("COLD_SKIP").ok().and_then(|v| v.parse::<u8>().ok()) {
+        rpopt::algorithms::mplcp::set_cold_skip(m);
+    }
     if let Ok(v) = std::env::var("MPLCP_RHO_WIDE") {
         rpopt::algorithms::mplcp::set_rho_wide(v != "0");
     }
