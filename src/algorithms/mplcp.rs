@@ -4315,6 +4315,11 @@ pub fn set_facet_pair(mode: u8) {
     build::set_facet_pair(mode);
 }
 
+/// The facet-pair certificate fires when its bound is at most this fraction of the builder's thinness constant (default 1).
+pub fn set_facet_pair_frac(x: f64) {
+    build::set_facet_pair_frac(x);
+}
+
 /// Cold Chebyshev LP skip: bit 7 records the (warm, cold) class table, bits 0 to 3 name the warm classes whose verdict replaces the cold LP (0 below 1e-12, 1 in [1e-12, 1e-9),
 /// 2 in [1e-9, 1e-8], 3 proved infeasible). Default 0.
 pub fn set_cold_skip(mask: u8) {

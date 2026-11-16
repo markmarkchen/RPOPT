@@ -35,6 +35,9 @@ fn main() {
     if let Some(m) = std::env::var("FACET_PAIR").ok().and_then(|v| v.parse::<u8>().ok()) {
         rpopt::algorithms::mplcp::set_facet_pair(m);
     }
+    if let Some(x) = std::env::var("FACET_PAIR_FRAC").ok().and_then(|v| v.parse::<f64>().ok()) {
+        rpopt::algorithms::mplcp::set_facet_pair_frac(x);
+    }
     if let Some(m) = std::env::var("COLD_SKIP").ok().and_then(|v| v.parse::<u8>().ok()) {
         rpopt::algorithms::mplcp::set_cold_skip(m);
     }

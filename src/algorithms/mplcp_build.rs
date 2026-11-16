@@ -117,6 +117,14 @@ pub(super) fn facet_pair_on() -> bool {
     FACET_PAIR.load(std::sync::atomic::Ordering::Relaxed) != 0
 }
 
+/// The certificate fires when its bound is at most this fraction of THIN_RADIUS (default 1). The LPs' own radius is only accurate to about 1e-9 at the scales of
+/// the row-scaled walk variants (it read 1.003e-8 where the bound proves at most 9.09e-9), so a fraction below 1 keeps the certificate out of that band.
+static FP_FRAC: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0x3FF0000000000000);
+
+pub(super) fn set_facet_pair_frac(x: f64) {
+    FP_FRAC.store(x.to_bits(), std::sync::atomic::Ordering::Relaxed);
+}
+
 pub(super) fn set_cold_skip(m: u8) {
     COLD_SKIP.store(m, std::sync::atomic::Ordering::Relaxed);
 }
@@ -337,7 +345,7 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
             fp_bound = pair_bound(&e, &f, Some(a), program.theta_bbox());
         }
     }
-    let fp_fired = fp_bound <= THIN_RADIUS;
+    let fp_fired = fp_bound <= THIN_RADIUS * f64::from_bits(FP_FRAC.load(std::sync::atomic::Ordering::Relaxed));
     if fp_fired {
         fpc(2);
         fpc(if tableau_law { 4 } else { 3 });
