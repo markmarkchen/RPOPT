@@ -83,7 +83,7 @@ fn child(path: &str, alg: &str) {
     let (dt, regions, s) = &runs[runs.len() / 2];
     println!(
         "{}",
-        json!({"conn": rpopt::census_diag::conn_report(*regions).into_iter().map(|(k, v)| (k.to_string(), json!(v))).collect::<serde_json::Map<String, Value>>(), "regions": regions, "solve_s": dt, "runs": runs.len(), "calls": s.calls, "infeasible": s.infeasible, "nanos": s.nanos, "counters": s.counters.to_vec(), "profile": profile(alg, s, *dt)})
+        json!({"conn": rpopt::census_diag::conn_report(*regions).into_iter().map(|(k, v)| (k.to_string(), json!(v))).collect::<serde_json::Map<String, Value>>(), "regions": regions, "solve_s": dt, "runs": runs.len(), "calls": s.calls, "infeasible": s.infeasible, "nanos": s.nanos, "counters": s.counters.to_vec(), "pg": s.counters[census::PG_BASE..census::PG_BASE + 96].to_vec(), "profile": profile(alg, s, *dt)})
     );
 }
 
