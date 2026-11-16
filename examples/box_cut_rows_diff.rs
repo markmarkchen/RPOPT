@@ -28,7 +28,7 @@ fn main() {
             a
         };
         let map: HashMap<Vec<usize>, &CriticalRegion> = on.critical_regions.iter().map(|r| (key(r), r)).collect();
-        let (mut both, mut only_off_regions, mut dropped, mut extra, mut real) = (0usize, 0usize, 0usize, 0usize, 0usize);
+        let (mut both, mut only_off_regions, mut dropped, mut extra, mut real, mut real_extra) = (0usize, 0usize, 0usize, 0usize, 0usize, 0usize);
         for r in off.critical_regions.iter() {
             match map.get(&key(r)) {
                 None => only_off_regions += 1,
@@ -49,6 +49,13 @@ fn main() {
                     for k in 0..c.e.rows {
                         if !has(r, c.e.row(k), c.f[k]) {
                             extra += 1;
+                            // how far the uncut run's region reaches beyond this row (positive: the uncut run lacks a row that bounds its region)
+                            let neg: Vec<f64> = c.e.row(k).iter().map(|v| -v).collect();
+                            if let Some(sol) = rpopt::solver::lp::solve_lp(Some(&neg), &r.e, &r.f, &[]) {
+                                let over = -sol.obj - c.f[k];
+                                eprintln!("row only in the cut run: region {:?} row {k}: the uncut region reaches {over:.3e} beyond it; the row touches the uncut region within 1e-9: {}", key(c), over.abs() <= 1e-9);
+                                real_extra += (over > 1e-9) as usize;
+                            }
                         }
                     }
                 }
@@ -56,7 +63,7 @@ fn main() {
         }
         let name = std::path::Path::new(f).file_stem().unwrap().to_string_lossy().to_string();
         println!(
-            "{name} regions on {} off {} compared {both} only_in_off_run {only_off_regions} rows_dropped_by_cut {dropped} rows_only_in_cut {extra} dropped_rows_cutting_the_chain_region_by_over_1e-9 {real}",
+            "{name} regions on {} off {} compared {both} only_in_off_run {only_off_regions} rows_dropped_by_cut {dropped} rows_only_in_cut {extra} dropped_rows_cutting_the_chain_region_by_over_1e-9 {real} extra_rows_missing_from_the_uncut_region_by_over_1e-9 {real_extra}",
             on.critical_regions.len(),
             off.critical_regions.len()
         );

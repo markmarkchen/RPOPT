@@ -75,8 +75,12 @@ pub fn gap_summary() -> (u64, f64, f64, f64) {
     (tot, med, above(8), above(10))
 }
 
-static CUT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-/// Box cut (default 0 = off): leave out the chain objectives whose bound the planned row rejections do not need (see `plan`).
+/// Parameter count from which the box cut (mode 3) is on unless `set_box_cut` says otherwise: the five problems measured at 10 to 16
+/// parameters all gain (0.6% to 11%), at 6 to 8 the effect is 0% to 3% and some problems lose (`bench/results/mplcp_box_cut.md`).
+pub const BOX_CUT_MIN_NT: usize = 10;
+const CUT_DEFAULT: u32 = u32::MAX;
+static CUT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(CUT_DEFAULT);
+/// Box cut (default: mode 3 from `BOX_CUT_MIN_NT` parameters, off below; `set_box_cut` overrides, 0 = off): leave out the chain objectives whose bound the planned row rejections do not need (see `plan`).
 /// Mode 1: plan from the certified potentials only; 2: from the parent's box where the child has an entry facet; 3: from the parent's box
 /// for any child with a parent box (children without one solve every objective).
 pub fn set_box_cut(mode: u32) {
@@ -558,7 +562,10 @@ pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, 
     order.extend((0..n).rev().map(|k| 2 * k));
     let mut pts: Vec<Vec<f64>> = vec![vec![]; 2 * n];
     let mut gaps = vec![0.0f64; 2 * n];
-    let mode = box_cut();
+    let mode = match box_cut() {
+        CUT_DEFAULT => if n >= BOX_CUT_MIN_NT { 3 } else { 0 },
+        m => m,
+    };
     let need: Option<Vec<bool>> = if chain && mode > 0 {
         let sel: Option<Option<&[f64]>> = match (mode % 10, parent) {
             (2, Some((pb, true))) | (3, Some((pb, _))) => Some(Some(pb)),
