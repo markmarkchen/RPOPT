@@ -10,15 +10,15 @@ A cell is `=` (identical) or `-lost/+gained`. For each lost or gained set, `LOST
 at the region centre (taken in base theta units): `qp_equal` (the QP's active set equals the set: a genuine region), `qp_other`,
 `qp_none`. Problems: mplcp on masses3_N6, masses4_N3, masses4_N4, pop_005, pop_047, rand_t8_x5_m20_s0, rand_t12_x5_m20_s0, sys3x2_N5;
 mplp_lex (routed from `Mplcp`) on diinf_N4 (2 parameters), sys3x2inf_N3 (3), masses2inf_N2 (4), masses4one_N1 (8). Degeneracy of the
-four mpLPs was not measured. Two all-rows-1e6 cells (masses3_N6, masses4_N4) timed out at 40 minutes and are rerun with 3 hours.
+four mpLPs was not measured. Two all-rows-1e6 cells (masses3_N6, masses4_N4) did not finish: over 40 min, then cancelled after about 30 min of a 3 h rerun (a normal solve takes about 15 s); attributed to B3 (large b). The #129 fix reruns them.
 
 | problem | allrows_1e6 | obj_1e-3 | obj_1e-6 | obj_1e-9 | obj_1e3 | obj_1e6 | row_0.1_1e-6 | row_0.1_1e6 | row_0.4_1e-6 | row_0.4_1e6 | row_0.7_1e-6 | row_0.7_1e6 | theta_1e-3 | theta_1e3 | xs_1e-3 | xs_1e3 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | diinf_N4 | = | = | = | -39/+3 | = | = | = | = | = | = | = | = | = | = | = | = |
 | masses2inf_N2 | = | = | = | -202/+0 | = | = | = | = | = | = | = | = | = | = | = | = |
-| masses3_N6 | rerun pending | -3/+7 | -25/+6 | -3125/+2268 | -6/+6 | -9/+8 | -1/+3 | -2/+2 | -2/+2 | -3/+1 | = | = | -6758/+0 | -7/+1746 | -7/+7 | -6/+4 |
+| masses3_N6 | did not finish | -3/+7 | -25/+6 | -3125/+2268 | -6/+6 | -9/+8 | -1/+3 | -2/+2 | -2/+2 | -3/+1 | = | = | -6758/+0 | -7/+1746 | -7/+7 | -6/+4 |
 | masses4_N3 | = | = | -0/+1 | -67/+38 | = | = | = | = | = | = | = | = | -1464/+0 | -0/+733 | = | = |
-| masses4_N4 | rerun pending | -2/+6 | -16/+8 | -453/+331 | -4/+3 | -8/+3 | -0/+1 | -3/+2 | -0/+1 | -2/+2 | = | = | -8707/+0 | -2/+5122 | -4/+6 | -3/+7 |
+| masses4_N4 | did not finish | -2/+6 | -16/+8 | -453/+331 | -4/+3 | -8/+3 | -0/+1 | -3/+2 | -0/+1 | -2/+2 | = | = | -8707/+0 | -2/+5122 | -4/+6 | -3/+7 |
 | masses4one_N1 | = | = | = | -192/+192 | = | = | = | = | = | = | = | = | -512/+0 | = | = | = |
 | pop_005 | -10/+0 | = | -9/+0 | -10289/+0 | = | = | = | = | = | = | = | = | -41/+0 | = | = | = |
 | pop_047 | -89/+0 | -1/+0 | -70/+0 | -48144/+0 | = | = | = | = | = | = | = | -1/+0 | -2123/+0 | -0/+75 | = | = |
