@@ -407,7 +407,11 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
                 if let Some(s) = &cold {
                     // diagnostic: the bound and the LP radius should be far apart; print the calls where they are not
                     if s.x[nt] > 0.1 * fp_bound.max(0.0) && s.x[nt] > 1e-10 {
-                        eprintln!("FPNEAR bound {fp_bound:.3e} cold_radius {:.3e} tableau_law {tableau_law} aset {:?}", s.x[nt], active_set);
+                        // how far the LP's ball is from satisfying the rows it was computed for, and how far its centre is outside the box
+                        let r = s.x[nt];
+                        let viol = (0..e.rows).map(|i| crate::linalg::dot(e.row(i), &s.x[..nt]) + r - f[i]).fold(f64::NEG_INFINITY, f64::max);
+                        let bviol = program.theta_bbox().map_or(f64::NAN, |(lo, hi)| (0..nt).map(|k| (lo[k] - s.x[k]).max(s.x[k] - hi[k])).fold(f64::NEG_INFINITY, f64::max));
+                        eprintln!("FPNEAR bound {fp_bound:.3e} cold_radius {r:.3e} row_violation {viol:.3e} box_violation {bviol:.3e} tableau_law {tableau_law} aset {:?}", active_set);
                     }
                 }
                 match &cold {
