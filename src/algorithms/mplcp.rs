@@ -5674,6 +5674,7 @@ fn pivot_solve_par(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalR
             wave.push(Item { idx: regions.len() - 1, center, tab: tab.into(), depth, entry, verts, boxpts: None });
         }
     }
+    UNDECIDED_LEFT.store(undecided.len(), std::sync::atomic::Ordering::Relaxed);
     guard.publish();
     regions
 }
