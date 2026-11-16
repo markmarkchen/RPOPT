@@ -20,6 +20,16 @@ fn main() {
     if let Some(m) = std::env::var("RPOPT_LPDUAL").ok().and_then(|v| v.parse().ok()) {
         rpopt::solver::lp::set_dual_check_mode(m);
     }
+    // task lp-cert2 ablations: RPOPT_FARKAS=0 old Farkas acceptance, RPOPT_REVDUAL=0 no multiplier check in lp_rev, KEEP_ROWS=0 undecided row LP drops the row
+    if let Some(m) = std::env::var("RPOPT_FARKAS").ok().and_then(|v| v.parse::<u8>().ok()) {
+        rpopt::solver::lp::set_farkas_mode(m);
+    }
+    if std::env::var("RPOPT_REVDUAL").map_or(false, |v| v == "0") {
+        rpopt::solver::lp::set_rev_dual_check(false);
+    }
+    if std::env::var("KEEP_ROWS").map_or(false, |v| v == "0") {
+        rpopt::solver::lp::set_keep_rows(false);
+    }
     let alg = MpqpAlgorithm::from_name(&args[1]).expect("algorithm");
     let reps: usize = args[2].parse().unwrap();
     for f in &args[3..] {
