@@ -1,6 +1,7 @@
 # mplcp-layer1: decision layer from the data, one error estimate per tableau
 
-Branch `mplcp-layer1`, base main 9bc883d. Status: phase A (module, error estimate, unit tests; switch off, nothing wired). Phase B (wiring, gate) follows.
+Branch `mplcp-layer1`, base main 9bc883d. Status: phase A (module, error estimate, unit tests; switch off, nothing wired), with the review's R1, R2 and R5 applied (d1949f7, 4854278).
+Phase B (wiring, gate) follows. Review: `docs/review/reviews/mplcp-layer1.md`.
 Proposal: `docs/tableau-numerics.md` (layers 1 and 2). Layer 3 (QR of the active rows) is out of scope.
 
 ## 1. Purpose
@@ -39,13 +40,16 @@ The Across probe (`Nbr::Across`, `across_fallback`) picks points from `PROBE_STE
 
 | function | input | answer |
 |:--|:--|:--|
-| `tab_error(p, tab, mode)` | a flushed region tableau | scale-free sign-symmetry error; `ErrMode::Full` or `Sampled(k)` |
-| `cached_error` / `cache_reset` | thread-local, one value per tableau | computed on the first decision, reset when the tableau changes |
+| `measure_and_error(p, tab, c, kk)` | vanishing slack row `c` | `(pivot_measure, local_error(c))` in one pass; the measure is bit for bit `pivot_measure` |
+| `local_error(p, tab, r)` | a flushed region tableau | asymmetry of row r against its partner column, O(n): the error of the entries a decision on row r reads |
+| `pair_error(p, tab, r, s)` | one entry | asymmetry of T[r,s] against its partner, O(1) |
+| `tab_error(p, tab, mode)` | a flushed region tableau | whole-tableau estimate (every active row plus about 16 others), audit and diagnostics only |
 | `threshold(err)`, `clears(measure, err)` | scale-free size | `measure > K max(err, E_MIN)`; false when the threshold is 1/2 or more or `err` is not finite |
-| `dependency(p, tab, c, kk, err)` | vanishing slack row `c` | `Dep { class Zero/Nonzero/Undecided, path, rho, rows, mult[(sign, mu, nu, band)] }` |
+| `dependency(p, tab, c, kk)` (`dependency_m` with a given measure and error) | vanishing slack row `c` | `Dep { class Zero/Nonzero/Undecided, path, rho, rows, mult[(sign, mu, nu, band)] }` |
 | `entry_sign(value, measure, err)` | an entry only a tableau can answer | `Some(sign)`, or `None` (caller declines; the facet goes to rank-1 or the walk) |
 
-`dependency` covers rows 2, 4 to 8. The pivot measure clearing the threshold is `Nonzero` by the tableau. Otherwise one `refined_dependency` gives rho (zero at
+`dependency` covers rows 2, 4 to 8. The pivot measure is `Nonzero` by the tableau only when it clears both the threshold and the floor `NONZERO_FLOOR`
+(1e-3, `set_layer1_floor`; review R1). Otherwise one `refined_dependency` gives rho (zero at
 `RHO_ZERO`, nonzero at `RHO_NONZERO`, else undecided) and, for a structural zero, every multiplier (zero at `REFINED_ZERO`, band flag below `MU_NONZERO`).
 Without a data route (equality rows) the legacy `classify_pivot` answers. NaN, infinite and subnormal inputs never give a sign: the pivot measure goes to the rows,
 `entry_sign` returns `None`, `nonfinite_count()` counts them. Counters: `layer1_decision_counts()` by kind (pivot_zero, mult_sign, entry_trust) and path (tableau,
@@ -56,13 +60,26 @@ data, undecided) with the nanoseconds of the recomputation; `layer1_error_stats(
 
 Sign symmetry of the principal pivot transform of a symmetric M: `T[r,s] = sigma T[comp(s), comp(r)]`, sigma = -1 for two slacks or two multipliers, +1 for a
 slack and a multiplier (first pivot: `T[w_a,w_c] = M_ac/M_cc = -T[z_c,z_a]`; the reason-5 test is this identity at one pair). Units are the walk's
-(`Plcp::unit_vec`); the error of a pair is `|T[r,s] - sigma T[partner]| (u_s/u_r) / (1 + nu)`, `nu` the larger scaled magnitude, as in the 1e-8 test. The estimate is the
-maximum over every active row (O(|A| n)) plus 16 evenly spaced other rows (the Schur block, where the pivots live): O((|A|+16) n) against O(n^2) for one pivot;
-measured cost in the hand-off note.
-Other candidates, not chosen now: element growth (max entry over the fresh tableau's) needs an O(n^2) scan or a field in `Tab` updated by each pivot; smallest pivot on the
-path (DAQP's `min_D`) is free inside `tableau_for` but needs a `Tab` field, and a pivoted child inherits the parent's value. Both need a `Tab` field, which phase B
-adds once `adjacent` is free to edit (its work tableau builds `Tab` by hand); they can be folded into the estimate by taking the maximum with a scaled `eps * growth * 1/min_pivot`.
-Limits: a symmetric error is invisible; the floor `E_MIN` = 1e-10 and the audit counters guard that. Defaults K = 64, E_MIN = 1e-10 (`set_layer1_params`).
+(`Plcp::unit_vec`); the error of a pair is `|T[r,s] - sigma T[partner]| (u_s/u_r) / (1 + nu)`, `nu` the larger scaled magnitude, as in the 1e-8 test.
+
+Region tableaux are aligned: row i and column i hold complementary variables, since every pivot is principal (`pivoted(v, col_of(comp(row_var[v])))` with that
+column equal to v). The partner of T[r,s] is then T[s,r], and no index map is needed. The decision estimate is local: row c against column c, which are the
+entries the decision reads (the column part of `pivot_measure` is column c). `measure_and_error` evaluates it in the same loop as the measure. A misaligned
+tableau falls back to a searched path (counted by `local_stats`). There is no cache, so an estimate can never belong to another tableau (review R2).
+
+Cost (Negishi a423, release, 1 CPU, job 45982101; random mpQPs from `generate_mpqp`):
+
+| n, active | whole tableau (old) | local | one pair | pivot measure | measure and local | one pivot |
+|---|---:|---:|---:|---:|---:|---:|
+| 30, 4 | 1.84 us | 0.10 us | 9 ns | 0.11 us | 0.17 us | 0.57 us |
+| 42, 6 | 2.74 us | 0.14 us | 9 ns | 0.17 us | 0.23 us | 0.82 us |
+| 71, 8 | 5.97 us | 0.23 us | 9 ns | 0.30 us | 0.38 us | 2.00 us |
+
+The estimate adds 0.06 to 0.09 us to a measure the decision computes anyway, 26 to 65 times less than the whole-tableau scan, so it can run on every
+decision, and `pair_error` on every single-entry test.
+Limits: neither estimate sees the error of a diagonal entry (its own partner) or rounding that came out mirrored; the floor 1e-3 on tableau "nonzero" pivot
+verdicts and the audit cover that (review R1). Element growth and the smallest pivot on the path remain options (they need a `Tab` field). Defaults K = 64,
+E_MIN = 1e-10 (`set_layer1_params`), floor 1e-3 (`set_layer1_floor`).
 
 ## 5. Why it is sound (completed in phase B)
 
@@ -77,7 +94,7 @@ before and after.
 
 ## 7. Risks and open questions
 
-- A tableau-final nonzero below the old 1e-6 edge (threshold 6.4e-9 on a clean tableau) is a behaviour change; the audit counters show whether the rows ever disagree.
+- A tableau-final nonzero needs the floor 1e-3 (review R1). Lowering it needs zero audit disagreements on masses4_N5, masses5_N4, masses3_N6, masses3_N7 and pop_005.
 - Rank-1 calls with any zero multiplier go to the rows (one LU of the active rows each): cost measured in phase B.
 - `vanish_row` (ZTOL 1e-9) and the ratio ties read law rows that are 1e-7 off on ill-conditioned sets; not in this milestone.
 - Equality-row programs keep the legacy bands.
