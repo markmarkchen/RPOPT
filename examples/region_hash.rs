@@ -24,6 +24,12 @@ fn main() {
     if let Ok(v) = std::env::var("MPLP_LEX_MODE") {
         rpopt::algorithms::mplp_lex::set_mode(v.parse().unwrap());
     }
+    if let Some(v) = std::env::var("RPOPT_FIX_OFF").ok().and_then(|v| v.parse::<u32>().ok()) {
+        rpopt::algorithms::mplcp::set_fix_off(v);
+    }
+    if let Some(v) = std::env::var("RPOPT_WALK_NOISE").ok().and_then(|v| v.parse::<f64>().ok()) {
+        rpopt::algorithms::mplcp::set_walk_noise(v);
+    }
     let alg = MpqpAlgorithm::from_name(&args[1]).expect("algorithm");
     // RPOPT_INDEX_FIRST=0|1|2: index-first lookup off, on (default), audit
     if let Ok(m) = std::env::var("RPOPT_INDEX_FIRST") {
@@ -147,6 +153,16 @@ fn main() {
         if let Ok(path) = std::env::var("RPOPT_SETS_OUT") {
             let text: String = recs.iter().map(|r| format!("{:?}\n", r.0)).collect();
             std::fs::write(path, text).unwrap();
+        }
+        {
+            let (na, no, smin) = rpopt::algorithms::mplcp::added_rows_split();
+            println!("ADDEDSPLIT alpha_rows {na} other_rows {no} other_smallest_scaled_ratio {smin:.3e}");
+            let (hr, hs) = rpopt::algorithms::mplcp::added_rows_hist();
+            println!("ADDEDHIST raw {:?} scaled {:?} joint {:?}", hr, hs, rpopt::algorithms::mplcp::added_rows_joint());
+        }
+        {
+            let (raw, ratio, cnt) = rpopt::algorithms::mplcp::added_rows_stats();
+            println!("{} added_rows {cnt} smallest_raw {raw:.3e} smallest_ratio_to_row_max {ratio:.3e} walk_stats {:?}", std::path::Path::new(f).file_stem().unwrap().to_string_lossy(), rpopt::algorithms::mplcp::walk_stats());
         }
         let rows: usize = recs.iter().map(|r| r.1[0] as usize).sum();
         let mut h = std::collections::hash_map::DefaultHasher::new();
