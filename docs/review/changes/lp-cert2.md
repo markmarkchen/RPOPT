@@ -47,4 +47,9 @@ Not merged. Follow-up of the Fable review of box-118 (`docs/review/reviews/box-1
 2. **#112 is open.** After the retries 180 facet balls, 160 builds and 199 lex solves still fail on masses15inf_N1; whether the 137 uncovered points sit behind them is not shown.
 3. **mplcp slivers.** The rev check changes pivot paths, so a few edge slivers (Chebyshev radius 1e-8 to 5e-8) are lost and others gained (results, section 5). The same class as main's; not explained beyond that.
 4. `FARKAS_R_DEFAULT` = 1e4 is an assumption for LPs without a declared box (Chebyshev and feasibility LPs outside the row tests).
-5. The fallback `theta_bbox` (parameters after the x columns) is still the engine's point.
+5. `theta_bbox` is certified only on one path. These cases are **not** certified (the engine's point is the bound, as before lp-cert2):
+   - (a) the xtheta fallback (`own` is `None`: no `A_t` rows, or one of the cases below), parameters after the x columns (`off = num_x`);
+   - (b) its equality branch (`program.rs:314-326`, `equality_indices` not empty);
+   - (c) a bounded `A_t` with no plain bounds (rows of one nonzero entry) on some variable: `plain_box` returns `None`, and with `off == 0` the LP points are the bound;
+   - (d) `boxlp::engine_bound` returning `None` for any bound: the `?` at `program.rs:292` and `:294` leaves `bbox` with `None`, and `own.or_else` drops to (a) or (b).
+   Only a finite `plain_box` with all `2 n` engine bounds certified gives a proved outer box.

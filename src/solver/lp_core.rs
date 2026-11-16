@@ -275,11 +275,11 @@ pub(crate) fn farkas_accept<'a>(
     let _ = path;
     if old_ok && !new_ok && mode != 0 {
         FARKAS_REFUSED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        // marginal = the bound would have accepted the ray without the primal-tolerance allowance (lp-cert2 review, low item): a ray refused by the
-        // residual-times-R term alone (R = 1e4 by default) is not inside the tolerance band and is not worth an Undecided end
-        if lhs + gamma * abs_terms < 0.0 {
-            MARGINAL.with(|c| c.set(true));
-        }
+        // Every ray the old checks accept and the bound refuses ends the solve Undecided (`take_marginal`). The review (low item) asked to do so only when
+        // `lhs + gamma * abs_terms < 0` and the allowance alone refuses; tried in lp-cert2-fix and rejected: graph on masses4_N3 went from 1.025 to 1.085 of
+        // cc65f45 (4 paired alternations, `bench/results/lp_cert2.md` section 9), because a ray refused by the residual-times-R term then goes through the
+        // refactor rounds, which cost +16% when every refused ray did.
+        MARGINAL.with(|c| c.set(true));
     }
     if mode == 0 {
         old_ok
