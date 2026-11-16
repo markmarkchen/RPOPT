@@ -18,10 +18,12 @@ pub(super) type Built = (CriticalRegion, Vec<f64>, Option<Vec<f64>>, Option<Vec<
 /// Why `build_region` returned `None`. A region is built, or the active set is certified to have none, or the builder could not tell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Refusal {
-    /// no region: a zero row that is clearly violated, or a Chebyshev LP proved infeasible, or a radius of at most 1e-8, all under the law formed from the active set
+    /// no region: a zero row that is clearly violated, or a Chebyshev LP proved infeasible, or a radius of at most 1e-8, all under the law formed from the active set.
+    /// Under a tableau law one case is also `Empty` without a retry: a cold radius in [1e-12, 1e-9) (the retry would see the same radius within noise).
     Empty,
     /// the law given by a tableau led to a refusal that its rounding noise (1e-12 to 1e-8 relative) can have caused: a violated zero row, an LP proved
-    /// infeasible, a radius of at most 1e-8. Not final: the same set is built again with the law formed from the active set.
+    /// infeasible, a radius of at most 1e-8. Not final: the same set is built again with the law formed from the active set. Exception: a cold radius in
+    /// [1e-9, 1e-8] (retry class 5) is `Thin` but not retried (`RETRY_MASK` bit 5 is off), so that refusal is final.
     Thin,
     /// no verified answer: an LP gave up (iteration limit, a Farkas ray that did not verify), or there was no feasible point to start from
     Undecided,

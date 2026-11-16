@@ -498,7 +498,7 @@ time of `graph` (119 problems solved).
 
 A candidate region that the builder refused on a rounding-sized problem (a violated zero row, an LP without a verified
 answer, a radius near 1e-8) used to stay claimed in the `Seen` table, so no later facet tried it again. v3 retries such a
-candidate once with the law formed from the active set, releases a set whose build was undecided (up to 3 more tries),
+candidate once with the law formed from the active set, releases a set whose build was undecided (up to 3 builds in all, so at most 2 rebuilds),
 checks tightness with the QP first, and refuses a retried or release-built region whose centre lies more than 1e-9
 outside the feasible set. Measured on Negishi against main `1e32363` (serial; 1-CPU paired tasks, A/A median 0.997 to
 1.002; `bench/results/mplcp_builder_v3.md`).

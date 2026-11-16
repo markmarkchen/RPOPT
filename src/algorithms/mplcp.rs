@@ -3689,7 +3689,7 @@ type Undecided = crate::fxhash::FxHashMap<Vec<usize>, u8>;
 
 static UNDECIDED_TRIES_A: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(3);
 
-/// Later arrivals of an undecided set that may build it again (default 3).
+/// Builds of an undecided set in all, the first and the rebuilds on later arrivals (default 3: two rebuilds).
 pub fn set_undecided_limit(k: usize) {
     UNDECIDED_TRIES_A.store(k.min(255) as u8, std::sync::atomic::Ordering::Relaxed);
 }
