@@ -86,7 +86,7 @@ Ratios layer / main, median over the alternations; A/A is main2 / main in the sa
 Median of the problem medians 1.000, geometric mean 0.950; A/A median 1.000, geometric mean 0.998. pop_081 ran in the manifest (milliseconds, 7 alternations x 20 repeats) but is not tabulated: its solve is below the 1 ms print resolution.
 The clean problems that cost 1.04 to 1.19 with the replacement design are back at the A/A band (0.98 to 1.006).
 
-## 7. Decision counters (census build, base problem; layer off | layer on)
+## 7. Decision counters (census build, base problem)
 
 | | masses4_N5 | masses5_N4 | masses3_N7 |
 |---|---:|---:|---:|
@@ -94,8 +94,8 @@ The clean problems that cost 1.04 to 1.19 with the replacement design are back a
 | decisions from the rows (fallback) | 6,382 | 3,681 | 454 |
 | fallback reason 5, tried / decided | 6,382 / 6,382 | 3,681 / 3,677 | 454 / 454 |
 | fallback reason 3, tried / decided | 0 / 0 | 0 / 0 | 0 / 0 |
-| reason-5 refusals (off | on) | 6,381 | 0 | 3,682 | 0 | 454 | 0 |
-| empty-exit walks (off | on) | 3,376 | 28 | 1,434 | 0 | 331 | 17 |
-| solve_s, census build (off | on) | 156.6 | 109.6 | 187.7 | 148.0 | 27.2 | 20.9 |
+| reason-5 refusals, off / on | 6,381 / 0 | 3,682 / 0 | 454 / 0 |
+| empty-exit walks, off / on | 3,376 / 28 | 1,434 / 0 | 331 / 17 |
+| solve_s, census build, off / on | 156.6 / 109.6 | 187.7 / 148.0 | 27.2 / 20.9 |
 
 Reason 3 never fires as a fallback on these three problems.
