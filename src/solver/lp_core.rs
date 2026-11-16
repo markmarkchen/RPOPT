@@ -70,17 +70,21 @@ pub(crate) fn bland_after(n: usize, m: usize) -> usize {
 }
 const REFACTOR_ROUNDS: usize = 4;
 
-/// Optimality exit check of the dense path (task #118): an optimum is accepted only when the basis of the dual tableau is feasible too, that is
-/// every multiplier (right-hand side of a structural row) is >= -tol and every basic artificial is within tol of 0. `primal_ok` alone checks the
-/// primal point, and a tableau rebuilt from a drifted basis (`refactor`) can pass it while a multiplier is negative: a feasible point that is not
-/// optimal (a bound too tight). Modes: 0 the old exit (a rebuilt tableau accepted on `primal_ok` alone); 1 (default) a rebuilt tableau must pass
-/// the multiplier check, and goes back to `iterate` when it fails, while a tableau that passes `primal_ok` at the first exit is accepted as before;
-/// 2 the multiplier check at every exit. Mode 2 was measured to change the region sets (`bench/results/mplcp_box_118.md`: a region of
-/// `masses7one_N1` lost by `mplp_lex`), so it is a switch and not the default.
-static DUAL_CHECK: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(1);
+/// Optimality exit check of the dense path (task #118). `primal_ok` checks the primal point, and a tableau rebuilt from a drifted basis (`refactor`)
+/// can pass it while a multiplier (right-hand side of a structural row of the dual tableau) is negative: a feasible point that is not proved
+/// optimal. Measured on `masses15_N2`: 621 of 29,498 such acceptances had a negative multiplier, down to -7e6. Modes: 0 (default) the old exit, a
+/// rebuilt tableau accepted on `primal_ok` alone; 1 a rebuilt tableau must also have multipliers >= -tol and basic artificials within tol of 0,
+/// and goes back to `iterate` when it fails; 2 the same check at every exit. **Modes 1 and 2 are off by default: they change the region sets**
+/// (`bench/results/mplcp_box_118.md`: `mplp_lex` on `masses7one_N1` loses a region that the old exit finds, mplcp loses 1 to 2 edge slivers on
+/// two problems), and the box bounds no longer depend on the engine's optimality (`boxlp::engine_bound`).
+static DUAL_CHECK: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
 pub fn set_dual_check_mode(mode: u8) {
     DUAL_CHECK.store(mode, Ordering::Relaxed);
+}
+
+pub fn dual_check_mode() -> u8 {
+    DUAL_CHECK.load(Ordering::Relaxed)
 }
 
 /// `true` = mode 1, `false` = mode 0.

@@ -25,7 +25,7 @@
 
 use crate::linalg::{dot, Mat};
 use super::lp_core::{set_status, solve, Want};
-pub use super::lp_core::{last_status, set_dual_check, set_dual_check_mode, LpStatus};
+pub use super::lp_core::{last_status, dual_check_mode, set_dual_check, set_dual_check_mode, LpStatus};
 #[cfg(feature = "box118_diag")]
 pub use super::lp_core::diag as core_diag;
 use super::lp_small::Verdict;

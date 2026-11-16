@@ -50,7 +50,9 @@ fn main() {
         rpopt::boxlp::set_box_cut(m);
     }
     rpopt::boxlp::set_engine_cert(env("RPOPT_ENGCERT").unwrap_or(1));
-    rpopt::solver::lp::set_dual_check_mode(env("RPOPT_LPDUAL").unwrap_or(1) as u8);
+    if let Some(m) = env("RPOPT_LPDUAL") {
+        rpopt::solver::lp::set_dual_check_mode(m as u8);
+    }
     let detail = env("DETAIL").unwrap_or(0) == 1;
     let f = &args[1];
     let p = Arc::new(MpProgram::from_json_file(std::path::Path::new(f)).unwrap());
@@ -95,7 +97,7 @@ fn main() {
         "{name} cut {} engine_cert {} dual_check {} regions on {} off {} compared {compared} only_off {only_off} rows_dropped_by_chain {dropped} (genuine {dropped_real}) rows_only_in_chain {extra} (genuine rows the shared builder dropped {extra_real})",
         rpopt::boxlp::box_cut(),
         rpopt::boxlp::engine_cert(),
-        env("RPOPT_LPDUAL").unwrap_or(1),
+        rpopt::solver::lp::dual_check_mode(),
         on.critical_regions.len(),
         off.critical_regions.len()
     );
