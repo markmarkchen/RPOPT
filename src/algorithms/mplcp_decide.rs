@@ -1075,7 +1075,7 @@ mod tests {
             });
             let piv = time(&|| tab.pivoted(0, 0).t[0]);
             // the cheap decision: a clear Case-1 pivot (pivot part above the floor), a column-decided pivot, a structural zero (rows)
-            let cheap_clear = time(&|| cheap_path(&p, std::hint::black_box(&tab), c, kk, f64::INFINITY, f64::INFINITY).map_or(0.0, |d| d.measure));
+            let cheap_clear = time(&|| cheap_path(&p, std::hint::black_box(&tab), c, kk, 1.0, 0.0).map_or(0.0, |d| d.measure));
             let cheap_col = time(&|| cheap_path(&p, std::hint::black_box(&tab), c, kk, 0.0, 0.0).map_or(0.0, |d| d.measure));
             let cheap_zero = time(&|| cheap_path(&p, std::hint::black_box(&tab), c, kk, 0.0, f64::INFINITY).map_or(0.0, |d| d.measure));
             println!("  cheap path: pivot part above floor (probe only) {cheap_clear:.4} us, column-decided (argmax + one pair) {cheap_col:.4} us, below floor (argmax only, then rows) {cheap_zero:.4} us");
