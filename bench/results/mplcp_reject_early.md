@@ -1,6 +1,6 @@
 # mplcp: rejecting non-regions before the full build (reject-early)
 
-Branch `reject-early` on main `0514f04`. Negishi, serial, 1-CPU array tasks. Scripts: `bench/reject_early/`. Probe: `--features reject_probe` (one `RJ` line per `build_region` call on stderr; off by default).
+Branch `reject-early` (tag `reject-early-daqp`) on main `0514f04`; final merged version `reject-early-2` on `c71865f`. Negishi, serial, 1-CPU array tasks. Scripts: `bench/reject_early/`. Probe: `--features reject_probe` exists only on the tag (one `RJ` line per `build_region` call on stderr).
 
 ## 1. Where a refused build spends its time (probe, gate profile)
 
@@ -34,20 +34,21 @@ A refused build is the two LPs (about 97% of its time). Nearly all Empty ones (2
 
 "Net" = time saved by skipping the rest of a certified build minus the DAQP time on all candidates, as a share of the solve (model from the probe, `bench/reject_early/agg.py`). The lever is below 5% of masses5_N3 and about 1% on masses4_N4.
 
-## 3. What was implemented
+## 3. What is merged
 
-- `RPOPT_REJECT_DAQP=1` / `mplcp::set_reject_daqp(true)` (default **off**): the 1e-8 test before the LPs, paused when fewer than 3% of a 256-call window certify. Active-set law: `Empty` (final). Tableau law: `Thin` class 3, so the active-set law decides.
-- Task #113: a `Singular` refusal that follows a tightness-guard refusal of a tableau law that had built a region is released (`Undecided`), not final (`RPOPT_GUARD_SINGULAR_RELEASE=0` restores).
+The DAQP test (`RPOPT_REJECT_DAQP`), the `reject_probe` feature and the probe that produced section 1 are **not** in main: they stay on the tag `reject-early-daqp` (commit `5fbf588`), together with their gate (sets identical on 157 of 157 with the test on; masses5_N3 timing 0.958, range 0.81 to 1.00, A/A 0.986; masses4_N4 0.996; masses4_N3 0.999). Sections 1 and 2 are the measurement behind that decision.
 
-## 4. Gate
+Merged: task #113, refined. A `Singular` refusal that follows a tightness-guard refusal of a tableau law that had built a region is released (`Undecided`, 3 builds in all) unless the active rows certify their own dependence (duplicate or parallel rows, or the refined dependency residual rho at most `RHO_ZERO` for one active row against the others); then it stays final. `RPOPT_GUARD_SINGULAR_RELEASE=0` makes every such `Singular` final (the state of `c71865f`).
+
+## 4. Gate (final tree `reject-early-2` against `c71865f`, Negishi, serial, 1-CPU tasks; `~/rpopt/rejectfix/`)
 
 | gate | result |
 |---|---|
-| 1. sets, 157 problems against `0514f04` | default (release rule on, DAQP off): 157 identical. DAQP on: 157 identical. No gains, so no QP check was needed |
-| 2. walk-scale gate, 50 variants (6 problems) | no set lost against `0514f04` in any variant. Gains: masses3_N6 row 0.4 x1e-6 +2 (the base run lost 4 against the unscaled sets, this run 2), masses5_N3 theta x1e3 +1. masses3_N6 row 0.1 x1e6 and row 0.4 x1e6 contain [1,4,8,33,50] and [1,3,4,33,38,83] |
-| 3. suite `ci_build.sh reject full` | 158 passed, 0 failed, 3 ignored |
-| 4. paired serial timing (release, 5 to 7 alternations, A/A) | default: median of problem medians new/old 1.000 (A/A 0.996). masses5_N3 0.992, masses4_N4 0.985, masses4_N3 0.988, masses5_N2 1.010, masses4_N5 0.991, masses5_N4 1.006, pop_007 1.019, pop_021 1.000, pop_049 1.003, pop_097 1.000, rand_t10_x5_m20_s1 1.007, rand_t6_x5_m20_s0 0.994. DAQP on: masses5_N3 0.958 (range 0.81 to 1.00, A/A 0.986), masses4_N4 0.996, masses4_N3 0.999: not resolvable from noise |
-| 5. `undecided_sets()` left | unchanged on 152 of 157. Rises with the release rule on pop_007 0 to 23, pop_047 0 to 14, pop_032 0 to 2, masses4_N5 213 to 228, masses5_N4 558 to 560 (the sets were final `Singular` before and not counted) |
+| 1. sets, 157 problems | identical |
+| 2. `left` (`undecided_sets().3`) | equal on 155 of 157, and 0 again on pop_007, pop_047, pop_032 (the unrefined rule gave 23, 14, 2: exactly parallel active rows, now final). Differs on masses4_N5 213 to 228 (30 sets released) and masses5_N4 558 to 560 (9 released): no region gained |
+| 3. walk-scale gate, 50 variants | none lost. Gained: masses3_N6 row 0.4 x1e-6 +2 ([1,4,8,33,50,83], [1,4,33,45,50,83]), masses5_N3 theta x1e3 +1 ([0,25,52]). Release off (`RPOPT_GUARD_SINGULAR_RELEASE=0`): both variants equal `c71865f`, so the gains are the release rule. QP at the Chebyshev centre (`extra_regions_sol`): all three have radius 6.4e-8, 6.3e-8, 1.25e-6 and the QP returns no solution; the centre is outside the feasible set by 5.6e-10, 3.3e-10, 9.8e-10 (the last also outside the parameter set by 2.8e-9). They are slivers at the 1e-9 edge, not QP-confirmed regions. masses3_N6 row 0.1 x1e6 and row 0.4 x1e6 are as on `c71865f` (the layer-1 tree is not main; on it the unrefined rule recovered row 0.1 x1e6 [1,4,8,33,50]) |
+| 4. suite `ci_build.sh rejectfix2 full` (`git archive` of the final source) | 158 passed, 0 failed, 3 ignored |
+| 5. paired serial timing (release, new/old, per-problem median over 5 to 7 alternations, A/A) | masses5_N3 1.002 (A/A 1.001), masses4_N4 1.000 (0.999), pop_007 1.001 (1.001), pop_005 1.026 (0.997; 7 of 7 alternations above 1.007; the rule fires 0 times on pop_005, so this is code layout, not the rule), median of the four 1.001. di_doc_N3 and sys3x2_N3 solve in 1 to 2 ms against a 1 ms timer: not resolvable |
 
 ## 5. Task #113 on the layer-1 tree (commit 379e371 + probe, `MPLCP_L1_PARTS=7`, masses3_N6 x1e6)
 

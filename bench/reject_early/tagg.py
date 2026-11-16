@@ -12,9 +12,9 @@ for f in glob.glob(d + '/*.time'):
         if l.strip():
             k, s = l.split()
             v[k] = float(s)
-    if 'new' in v and 'old' in v:
+    if v.get('old', 0) > 0 and 'new' in v:
         ab[name].append(v['new'] / v['old'])
-    if 'old2' in v and 'old' in v:
+    if v.get('old', 0) > 0 and 'old2' in v:
         aa[name].append(v['old2'] / v['old'])
 print('| problem | n AB | median new/old | min..max | n AA | median old2/old | min..max | old s (last) |')
 print('|---|---:|---:|---|---:|---:|---|---:|')

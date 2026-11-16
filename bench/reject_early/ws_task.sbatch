@@ -15,7 +15,7 @@ out=$3
 line=$(sed -n "$((SLURM_ARRAY_TASK_ID + 1))p" "$man")
 set -- $line
 prob=$1; var=$2; shift 2
-tag=$(echo "$var $*" | tr ': =' '___')
+tag=$(echo "$var $*" | tr ': =/' '____')
 name=$(basename "$prob" .json)
 mkdir -p "$out"
 res="$out/$name.$tag"
