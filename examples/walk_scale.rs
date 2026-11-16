@@ -31,6 +31,7 @@ fn main() {
     if let Some(v) = std::env::var("RPOPT_WALK_NOISE").ok().and_then(|v| v.parse::<f64>().ok()) {
         rpopt::algorithms::mplcp::set_walk_noise(v);
     }
+    rpopt::algorithms::mplcp::layer1_env_init();
     if let Ok(v) = std::env::var("MPLCP_RHO_WIDE") {
         rpopt::algorithms::mplcp::set_rho_wide(v != "0");
     }
@@ -93,6 +94,9 @@ fn main() {
         sol.save_streaming(path).unwrap();
     }
     println!("REJECT guard_singular_released={} dep_tests_certified={:?}", rpopt::algorithms::mplcp::guard_singular_released(), rpopt::algorithms::mplcp::guard_dependence_counts());
+    if std::env::var("MPLCP_L1_REPORT").is_ok() {
+        print!("{}", rpopt::algorithms::mplcp::layer1_report());
+    }
     let ws = rpopt::algorithms::mplcp::walk_stats();
     let lex = rpopt::algorithms::mplcp::count_lex_infeasible(&q, &sol.critical_regions);
     let lexr = rpopt::algorithms::mplcp::count_lex_infeasible_rel(&q, &sol.critical_regions);

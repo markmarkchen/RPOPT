@@ -89,6 +89,7 @@ fn main() {
     if let Ok(v) = std::env::var("MPLCP_PIVDD") {
         rpopt::algorithms::mplcp::set_pivot_dd(v != "0");
     }
+    rpopt::algorithms::mplcp::layer1_env_init();
     if let Ok(v) = std::env::var("MPLCP_RHO_WIDE") {
         rpopt::algorithms::mplcp::set_rho_wide(v != "0");
     }
@@ -141,6 +142,7 @@ fn main() {
             None
         };
         rpopt::boxlp::reset_gap_hist();
+        rpopt::algorithms::mplcp::layer1_reset_counts();
         let t0 = std::time::Instant::now();
         let sol = solve_mpqp(&p, alg);
         let dt = t0.elapsed().as_secs_f64();
@@ -196,6 +198,9 @@ fn main() {
             })
             .collect();
         recs.sort();
+        if std::env::var("MPLCP_L1_REPORT").is_ok() {
+            print!("{}", rpopt::algorithms::mplcp::layer1_report());
+        }
         if let Ok(path) = std::env::var("RPOPT_SETS_OUT") {
             let text: String = recs.iter().map(|r| format!("{:?}\n", r.0)).collect();
             std::fs::write(path, text).unwrap();

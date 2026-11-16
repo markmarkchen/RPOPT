@@ -385,7 +385,7 @@ pub fn audit_counts() -> [u64; 4] {
 }
 
 pub fn reset_counts() {
-    for a in COUNT.iter().chain(NANOS.iter()).chain(AUDIT_N.iter()).chain(ERR_HIST.iter()) {
+    for a in COUNT.iter().chain(NANOS.iter()).chain(AUDIT_N.iter()).chain(ERR_HIST.iter()).chain(AUD_N.iter()).chain(AUD_Z.iter()).chain(AUD_U.iter()).chain(RATIO_PIV.iter()).chain(RATIO_MULT.iter()).chain(S1.iter()) {
         a.store(0, Relaxed);
     }
     ERR_N.store(0, Relaxed);
@@ -423,6 +423,9 @@ pub(crate) struct Dep {
     /// tableau rows of the active multipliers, and their multipliers (only for a structural zero decided from the rows)
     pub rows: Vec<usize>,
     pub mult: Vec<Mult>,
+    /// the scale-free pivot measure and the local error it was judged against
+    pub measure: f64,
+    pub err: f64,
 }
 
 /// Is the pivot of exchanging row `c` zero, and if so what are the multipliers of the dependency? The one decision for Case 1 (toggle or not, which
@@ -444,11 +447,11 @@ pub(crate) fn dependency_m(p: &Plcp, tab: &Tab, c: usize, kk: usize, m: f64, err
     let var = tab.row_var[c];
     // a non-finite or subnormal measure decides nothing: it goes to the rows like a value inside the band
     let m = if usable(m) { m } else { NONFINITE.fetch_add(1, Relaxed); 0.0 };
-    let none = |class, path, rho| Dep { class, path, rho, rows: vec![], mult: vec![] };
+    let none = |class, path, rho| Dep { class, path, rho, rows: vec![], mult: vec![], measure: m, err };
     if m > nonzero_floor() && clears(m, err) {
         note(Kind::PivotZero, Path::Tableau, 0);
         if AUDIT.load(Relaxed) {
-            audit_pivot(p, tab, c);
+            audit_pivot(p, tab, c, m, err);
         }
         return none(PivotClass::Nonzero, Path::Tableau, None);
     }
@@ -473,6 +476,10 @@ pub(crate) fn dependency_m(p: &Plcp, tab: &Tab, c: usize, kk: usize, m: f64, err
         PivotClass::Undecided
     };
     let path = if class == PivotClass::Undecided { Path::Undecided } else { Path::Data };
+    // the tableau would have called this pivot nonzero (it clears its error) but sits below the floor: what do the rows say? (review R1 audit)
+    if clears(m, err) {
+        audit_cell(m, err, class);
+    }
     if class != PivotClass::Zero {
         note(Kind::PivotZero, path, t0.elapsed().as_nanos() as u64);
         return none(class, path, Some(rho));
@@ -496,7 +503,7 @@ pub(crate) fn dependency_m(p: &Plcp, tab: &Tab, c: usize, kk: usize, m: f64, err
     let ns = t0.elapsed().as_nanos() as u64;
     note(Kind::PivotZero, Path::Data, ns);
     note(Kind::MultSign, Path::Data, 0);
-    Dep { class, path, rho: Some(rho), rows, mult }
+    Dep { class, path, rho: Some(rho), rows, mult, measure: m, err }
 }
 
 /// Is the tableau entry `value`, of scale-free size `measure`, trusted? The primitive for a test that only a tableau can answer (the blocking rate in
@@ -519,9 +526,11 @@ pub(crate) fn entry_sign(value: f64, measure: f64, err: f64) -> Option<Sign> {
 }
 
 /// Audit of a tableau answer "nonzero pivot" against the rows.
-fn audit_pivot(p: &Plcp, tab: &Tab, c: usize) {
+fn audit_pivot(p: &Plcp, tab: &Tab, c: usize, m: f64, err: f64) {
     AUDIT_N[0].fetch_add(1, Relaxed);
-    match classify_gap(p, tab, c) {
+    let cl = classify_gap(p, tab, c);
+    audit_cell(m, err, cl);
+    match cl {
         PivotClass::Zero => {
             AUDIT_N[1].fetch_add(1, Relaxed);
         }
@@ -530,6 +539,126 @@ fn audit_pivot(p: &Plcp, tab: &Tab, c: usize) {
         }
         PivotClass::Nonzero => {}
     }
+}
+
+/// Reads the switches of the layer from the environment (for the examples): `MPLCP_LAYER1=0|1`, `MPLCP_L1_AUDIT=1`, `MPLCP_L1_FLOOR=<x>`,
+/// `MPLCP_L1_K=<x>`, `MPLCP_L1_EMIN=<x>`.
+pub fn env_init() {
+    if let Ok(v) = std::env::var("MPLCP_LAYER1") {
+        set_layer1(v != "0");
+    }
+    if std::env::var("MPLCP_L1_AUDIT").map_or(false, |v| v != "0") {
+        set_layer1_audit(true);
+    }
+    if let Some(x) = std::env::var("MPLCP_L1_FLOOR").ok().and_then(|v| v.parse().ok()) {
+        set_layer1_floor(x);
+    }
+    let kk = std::env::var("MPLCP_L1_K").ok().and_then(|v| v.parse().ok()).unwrap_or_else(k);
+    let em = std::env::var("MPLCP_L1_EMIN").ok().and_then(|v| v.parse().ok()).unwrap_or_else(e_min);
+    set_layer1_params(kk, em);
+}
+
+/// Text report of the counters (decisions by kind and path, local estimates, nonfinite, S1, audit table and ratios), one item per line, prefixed `L1`.
+pub fn report() -> String {
+    use std::fmt::Write;
+    let mut o = String::new();
+    let _ = writeln!(o, "L1 layer1={} audit={}", layer1(), AUDIT.load(Relaxed));
+    for (k, p, n, ns) in decision_counts() {
+        if n > 0 {
+            let _ = writeln!(o, "L1 decision {k} {p} count {n} ns {ns}");
+        }
+    }
+    let (ln, mis) = local_stats();
+    let _ = writeln!(o, "L1 local_estimates {ln} misaligned {mis} nonfinite {}", nonfinite_count());
+    let s1 = s1_counts();
+    let _ = writeln!(o, "L1 s1 toggles_checked {} into_dependent {}", s1[0], s1[1]);
+    let a = audit_counts();
+    let _ = writeln!(o, "L1 audit pivots_checked {} rows_zero {} rows_undecided {} mult_contradicted {}", a[0], a[1], a[2], a[3]);
+    for (dm, de, n, z, u) in audit_table() {
+        let _ = writeln!(o, "L1 audit_cell measure_decade {dm} err_decade {de} calls {n} rows_zero {z} rows_undecided {u}");
+    }
+    let (rp, rm) = audit_ratios();
+    let _ = writeln!(o, "L1 ratio_pivot {rp:?}");
+    let _ = writeln!(o, "L1 ratio_mult {rm:?}");
+    o
+}
+
+// ---- audit tables (review R1, R4) ----
+const DM: usize = 10;
+const DE: usize = 16;
+const NR: usize = 16;
+static AUD_N: [AtomicU64; DM * DE] = [ZERO; DM * DE];
+static AUD_Z: [AtomicU64; DM * DE] = [ZERO; DM * DE];
+static AUD_U: [AtomicU64; DM * DE] = [ZERO; DM * DE];
+static RATIO_PIV: [AtomicU64; NR] = [ZERO; NR];
+static RATIO_MULT: [AtomicU64; NR] = [ZERO; NR];
+static S1: [AtomicU64; 4] = [ZERO; 4];
+
+fn decade(x: f64, cap: usize) -> usize {
+    if x > 0.0 && x.is_finite() { ((-x.log10()).floor().max(0.0) as usize).min(cap) } else { cap }
+}
+
+/// One audited pivot call: the tableau would say nonzero (measure `m` clearing error `err`); `class` is the row verdict.
+fn audit_cell(m: f64, err: f64, class: PivotClass) {
+    let i = decade(m, DM - 1) * DE + decade(err, DE - 1);
+    AUD_N[i].fetch_add(1, Relaxed);
+    match class {
+        PivotClass::Zero => {
+            AUD_Z[i].fetch_add(1, Relaxed);
+            // ratio |tableau value - row value| / err with the row value 0
+            let r = m / err.max(1e-17);
+            let b = ((r.max(1e-3).log10().floor() + 3.0).max(0.0) as usize).min(NR - 1);
+            RATIO_PIV[b].fetch_add(1, Relaxed);
+        }
+        PivotClass::Undecided => {
+            AUD_U[i].fetch_add(1, Relaxed);
+        }
+        PivotClass::Nonzero => {}
+    }
+}
+
+/// Audit of a multiplier: tableau value against the value from the rows, in units of `ujj` and the local error.
+pub(crate) fn audit_mult(tab_value: f64, row_value: f64, ujj: f64, err: f64) {
+    let r = (tab_value - row_value).abs() / (ujj * err.max(1e-17));
+    let b = ((r.max(1e-3).log10().floor() + 3.0).max(0.0) as usize).min(NR - 1);
+    RATIO_MULT[b].fetch_add(1, Relaxed);
+}
+
+/// Audit cells with at least one call: (measure decade d: 10^-(d+1)..10^-d, error decade, calls, rows say structural zero, rows undecided).
+pub fn audit_table() -> Vec<(usize, usize, u64, u64, u64)> {
+    let mut v = vec![];
+    for dm in 0..DM {
+        for de in 0..DE {
+            let i = dm * DE + de;
+            let n = AUD_N[i].load(Relaxed);
+            if n > 0 {
+                v.push((dm, de, n, AUD_Z[i].load(Relaxed), AUD_U[i].load(Relaxed)));
+            }
+        }
+    }
+    v
+}
+
+/// Histograms of |tableau - rows| / err by decade (bucket b: 10^(b-3) .. 10^(b-2)): pivot noise (rows say zero) and multipliers.
+pub fn audit_ratios() -> (Vec<u64>, Vec<u64>) {
+    (RATIO_PIV.iter().map(|a| a.load(Relaxed)).collect(), RATIO_MULT.iter().map(|a| a.load(Relaxed)).collect())
+}
+
+/// Is the audit on? (the callers compute row verdicts of tableau answers only then)
+pub(crate) fn audit_on() -> bool {
+    AUDIT.load(Relaxed)
+}
+
+/// S1 audit (review of mplcp-r3-v3, R1): Case-1 toggles emitted [checked against the rows, into a dependent set]. Counted only with the audit on.
+pub(crate) fn s1_note(dependent: bool) {
+    S1[0].fetch_add(1, Relaxed);
+    if dependent {
+        S1[1].fetch_add(1, Relaxed);
+    }
+}
+
+pub fn s1_counts() -> [u64; 2] {
+    [S1[0].load(Relaxed), S1[1].load(Relaxed)]
 }
 
 #[cfg(test)]

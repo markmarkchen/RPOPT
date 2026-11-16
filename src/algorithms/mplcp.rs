@@ -35,7 +35,7 @@ mod build;
 
 #[path = "mplcp_decide.rs"]
 mod decide;
-pub use decide::{audit_counts as layer1_audit_counts, decision_counts as layer1_decision_counts, error_stats as layer1_error_stats, layer1, reset_counts as layer1_reset_counts, set_layer1, set_layer1_audit, set_layer1_params};
+pub use decide::{env_init as layer1_env_init, report as layer1_report, audit_ratios as layer1_audit_ratios, audit_table as layer1_audit_table, s1_counts as layer1_s1_counts, local_stats as layer1_local_stats, nonfinite_count as layer1_nonfinite, audit_counts as layer1_audit_counts, decision_counts as layer1_decision_counts, error_stats as layer1_error_stats, layer1, reset_counts as layer1_reset_counts, set_layer1, set_layer1_audit, set_layer1_params};
 
 #[cfg(feature = "mplcp_trace")]
 #[path = "mplcp_trace.rs"]
@@ -67,6 +67,13 @@ struct Plcp {
     /// that `refined_multipliers` recomputes a dependency from
     arows: Mat,
     aqi: Mat,
+    /// QP data of the inequality rows for the KKT system of an active set (`kkt_lambda`): Q (n_x x n_x), c, H (n_x x n_t), b and F of the pLCP rows;
+    /// empty with equality rows or an mpLP
+    kq: Mat,
+    kc: Vec<f64>,
+    kh: Mat,
+    kb: Vec<f64>,
+    kf: Mat,
     /// diagonal of M before the equality rows are eliminated (the scale of the rounding left in the reduced diagonal)
     m_diag_unreduced: Vec<f64>,
     /// variable units of the walk (see `WalkScale`), computed on first use
@@ -208,7 +215,20 @@ impl Plcp {
             }
         }
         let m_diag_unreduced: Vec<f64> = ineq.iter().map(|&i| kc.m[(i, i)].abs()).collect();
-        Some(Plcp { n, nt, m, q, r, ineq, eq, pos, xe, coord_bound, twin: Default::default(), arows, aqi, m_diag_unreduced, unit: Default::default(), gfloor: Default::default() })
+        let (mut kq, mut kcv, mut kh, mut kb, mut kf) = (Mat::zeros(0, 0), vec![], Mat::zeros(0, 0), vec![], Mat::zeros(0, 0));
+        if eq.is_empty() {
+            if let Some(qm) = program.q.as_ref() {
+                kq = qm.clone();
+                kcv = program.c.clone();
+                kh = program.h.clone();
+                kb = ineq.iter().map(|&i| program.b[i]).collect();
+                kf = Mat::zeros(n, nt);
+                for (a, &i) in ineq.iter().enumerate() {
+                    kf.row_mut(a).copy_from_slice(program.f.row(i));
+                }
+            }
+        }
+        Some(Plcp { n, nt, m, q, r, ineq, eq, pos, xe, coord_bound, twin: Default::default(), arows, aqi, kq, kc: kcv, kh, kb, kf, m_diag_unreduced, unit: Default::default(), gfloor: Default::default() })
     }
 
     /// Full active set (equalities first) of the z-basic rows.
@@ -1714,7 +1734,15 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     let mut forced = false;
     // (mu, rho) of the gap decision below, reused by the multiplier step of a forced call (same active set, same rows)
     let mut first_dep: Option<(Vec<f64>, f64)> = None;
-    if pivot_part(p, tab, c, kk) > MEASURE_ZERO || pivot_measure(p, tab, c, kk) > MEASURE_ZERO {
+    // layer 1 (`decide`): the pivot, the multipliers and their signs come from one decision on the scale-free measure and the error of this tableau
+    // (a structural zero is always decided from the original rows); the old bands below run only with the layer off, with equality rows, or in the twin audit
+    let l1_dep: Option<decide::Dep> = if decide::layer1() && refine && p.arows.rows > 0 && PIVDD_ON.load(std::sync::atomic::Ordering::Relaxed) { Some(decide::dependency(p, tab, c, kk)) } else { None };
+    if let Some(d) = &l1_dep {
+        if d.class != PivotClass::Zero {
+            { crate::census_reason!(3); return None; }
+        }
+        forced = true;
+    } else if pivot_part(p, tab, c, kk) > MEASURE_ZERO || pivot_measure(p, tab, c, kk) > MEASURE_ZERO {
         // a measure in the undecided band (the tableau pivot, a difference of Gram entries, only resolves 1e-9) is decided by the dependency
         // residual of the original rows (`refined_dependency`): zero when rho is at most RHO_ZERO
         // The band's upper edge is MEASURE_NONZERO, but the tableau of a structural zero carries pivot and column noise above it as well (masses4_N5: 723
@@ -1744,8 +1772,9 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     // Hypotheses of the rank-1 lemma (Lean DependentFacet): row c of the tableau is w_c = rho_c + sum_j mu_j w_j with
     // no z column, and column kk is -mu_j on the active rows and 0 elsewhere (checked above for the slack rows).
     // Row c: zero on every nonbasic z column, and mu_j on the nonbasic w_j column of every active row j.
+    // (layer 1: a pivot decided zero from the rows does not need the check, review S2 of mplcp-r3-v3)
     for (col, &cv) in tab.col_var.iter().enumerate().take(n) {
-        if cv >= n && cv < 2 * n {
+        if l1_dep.is_none() && cv >= n && cv < 2 * n {
             // after a structural zero was decided from the original rows the entries of row c on the z columns are rounding of the tableau (up to
             // 1e-6 on masses4_N5), not a different structure
             #[cfg(feature = "lp_census")]
@@ -1767,8 +1796,29 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     let mcc = p.m[var * n + var].max(1e-300);
     // a multiplier in the undecided band of the tableau is recomputed from the original data (`refined_multipliers`); the call goes on only
     // when every such entry comes out as zero (noise) or clearly nonzero
+    let mut pm: Vec<usize> = vec![];
+    let mut pm_mu: Vec<f64> = vec![];
+    let mut zeroed_pos: Vec<usize> = vec![];
+    if let Some(d) = &l1_dep {
+        // the multipliers of the dependency from the rows (same order as `zrows_all`), signs decided there
+        debug_assert_eq!(d.rows, zrows_all);
+        for (ai, &i) in zrows_all.iter().enumerate() {
+            let m = &d.mult[ai];
+            if decide::audit_on() {
+                let j = tab.row_var[i] - n;
+                decide::audit_mult(-tab.t[i * n + kk], m.mu, (mcc / p.m[j * n + j].max(1e-300)).sqrt(), d.err);
+            }
+            if m.band && !BAND_REAL.load(std::sync::atomic::Ordering::Relaxed) {
+                { crate::census_reason!(6); return None; }
+            }
+            if m.sign == decide::Sign::Pos {
+                pm.push(i);
+                pm_mu.push(m.mu);
+            }
+        }
+    }
     let mut mu_ref: Option<Vec<f64>> = None;
-    if refine {
+    if l1_dep.is_none() && refine {
         let in_band = |i: usize| {
             let j = tab.row_var[i] - n;
             let nu = tab.t[i * n + kk].abs() / (mcc / p.m[j * n + j].max(1e-300)).sqrt();
@@ -1795,10 +1845,10 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     // a call with a multiplier in the undecided band has a noisy tableau altogether (pop_005: a band entry of 7e-9 next to an entry of 1.1e-6 whose
     // recomputed value is 1e-22), so every multiplier of the call is then taken from the original data
     let all_ref = mu_ref.is_some();
-    let mut pm: Vec<usize> = vec![];
-    let mut pm_mu: Vec<f64> = vec![];
-    let mut zeroed_pos: Vec<usize> = vec![];
     for (ai, &i) in zrows_all.iter().enumerate() {
+        if l1_dep.is_some() {
+            break;
+        }
         let mut mi = -tab.t[i * n + kk];
         let colw = tab.col_of(tab.row_var[i] - n);
         let j = tab.row_var[i] - n;
@@ -1894,6 +1944,31 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         }
     }
     let mu: Vec<f64> = pm_mu;
+    // layer 1: the facet law of the active rows from the KKT system (the tableau law is about 1e-7 off on ill-conditioned sets, which the old symmetry
+    // test refused as reason 5); without it the tableau law is used only when the tableau is clean
+    let kl: Option<Vec<Vec<f64>>> = if let Some(d) = &l1_dep {
+        if pm.is_empty() {
+            None
+        } else {
+            let zj: Vec<usize> = zrows_all.iter().map(|&i| tab.row_var[i] - n).collect();
+            match kkt_lambda(p, &zj) {
+                Some((l, worst)) if worst <= 1e-12 => Some(l),
+                _ if d.err <= LAW_TRUST => None,
+                _ => {
+                    { crate::census_reason!(5); return None; }
+                }
+            }
+        }
+    } else {
+        None
+    };
+    let law_row = |i: usize| -> &[f64] {
+        match &kl {
+            Some(l) => &l[zrows_all.iter().position(|&r| r == i).unwrap()],
+            None => &tab.rho[i * tab.w..(i + 1) * tab.w],
+        }
+    };
+    let law_gam = |i: usize, rr: &[f64]| -> f64 { if kl.is_some() { rr[1..].iter().zip(g).map(|(x, y)| x * y).sum::<f64>() } else { gam[i] } };
     let mut bufs = R1Hold(R1_BUFS.with(|c| std::mem::take(&mut *c.borrow_mut())));
     let R1Bufs { bits, nbf, lam } = &mut bufs.0;
     if pm.is_empty() {
@@ -1959,8 +2034,8 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         null_basis_into(g, nbf);
         lam.clear();
         for &i in pm.iter() {
-            let rr = &tab.rho[i * tab.w..(i + 1) * tab.w];
-            lam.push(rr[0] - b * gam[i]);
+            let rr = law_row(i);
+            lam.push(rr[0] - b * law_gam(i, rr));
             for vv in nbf.chunks_exact(nt) {
                 lam.push((0..nt).map(|k| rr[1 + k] * vv[k]).sum());
             }
@@ -1995,8 +2070,8 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     let lam: Vec<Vec<f64>> = pm
         .iter()
         .map(|&i| {
-            let rr = &tab.rho[i * tab.w..(i + 1) * tab.w];
-            let mut v = vec![rr[0] - b * gam[i]];
+            let rr = law_row(i);
+            let mut v = vec![rr[0] - b * law_gam(i, rr)];
             for vv in nb.iter() {
                 v.push((0..nt).map(|k| rr[1 + k] * vv[k]).sum());
             }
@@ -2225,6 +2300,70 @@ pub(crate) fn classify_gap_rows(p: &Plcp, zj: &[usize], var: usize) -> PivotClas
     }
 }
 
+/// The facet law of the active rows `zj` (pLCP indices) from the KKT system of the active set, [Q A_Z'; A_Z 0] [x; lambda] = [-(c + H theta); b_Z + F_Z theta]
+/// for the 1 + nt columns of theta, with the rows of A scaled to unit norm, one LU and iterative refinement whose residual is formed from the data blocks
+/// (never from the stored Gram matrix M). Returns the law rows (1 + nt coefficients per active row, the layout of `Tab::rho` for those rows) and the worst ratio
+/// |residual_i| / (sum_j |K_ij z_j| + |rhs_i|) over all rows and columns. `None` without the QP data or when singular. Ported from branch big-cost (8321756):
+/// the tableau law is about 1e-7 relative off this law on ill-conditioned active sets (reason 5 of the walk census).
+fn kkt_lambda(p: &Plcp, zj: &[usize]) -> Option<(Vec<Vec<f64>>, f64)> {
+    let (k, nx, nt) = (zj.len(), p.kq.rows, p.nt);
+    if k == 0 || nx == 0 || p.arows.rows == 0 {
+        return None;
+    }
+    let nn = nx + k;
+    let sc: Vec<f64> = zj.iter().map(|&j| p.arows.row(j).iter().map(|v| v * v).sum::<f64>().sqrt().max(1e-300)).collect();
+    let mut km = Mat::zeros(nn, nn);
+    for i in 0..nx {
+        for j in 0..nx {
+            km[(i, j)] = p.kq[(i, j)];
+        }
+    }
+    for (a, &j) in zj.iter().enumerate() {
+        for i in 0..nx {
+            let v = p.arows[(j, i)] / sc[a];
+            km[(nx + a, i)] = v;
+            km[(i, nx + a)] = v;
+        }
+    }
+    let lu = crate::linalg::Lu::new(&km)?;
+    let w = 1 + nt;
+    let mut out = vec![vec![0.0; w]; k];
+    let mut worst = 0.0f64;
+    for col in 0..w {
+        let mut rhs = vec![0.0; nn];
+        for i in 0..nx {
+            rhs[i] = if col == 0 { -p.kc[i] } else { -p.kh[(i, col - 1)] };
+        }
+        for (a, &j) in zj.iter().enumerate() {
+            rhs[nx + a] = if col == 0 { p.kb[j] } else { p.kf[(j, col - 1)] } / sc[a];
+        }
+        let mut z = lu.solve(&rhs);
+        for _ in 0..3 {
+            let res: Vec<f64> = (0..nn).map(|i| rhs[i] - (0..nn).map(|j| km[(i, j)] * z[j]).sum::<f64>()).collect();
+            let d = lu.solve(&res);
+            for (zv, dv) in z.iter_mut().zip(&d) {
+                *zv += dv;
+            }
+        }
+        // residual of each row against the terms that formed it, floored at 1e-12 of the largest row scale of the column
+        let dens: Vec<f64> = (0..nn).map(|i| (0..nn).map(|j| (km[(i, j)] * z[j]).abs()).sum::<f64>() + rhs[i].abs()).collect();
+        let floor = 1e-12 * dens.iter().cloned().fold(0.0f64, f64::max);
+        for i in 0..nn {
+            let r = rhs[i] - (0..nn).map(|j| km[(i, j)] * z[j]).sum::<f64>();
+            if dens[i] + floor > 0.0 {
+                worst = worst.max(r.abs() / (dens[i] + floor));
+            }
+        }
+        if z.iter().any(|v| !v.is_finite()) {
+            return None;
+        }
+        for a in 0..k {
+            out[a][col] = z[nx + a] / sc[a];
+        }
+    }
+    Some((out, worst))
+}
+
 /// The pivot part |T[c,kk]| / M_cc of `pivot_measure`, O(1). The measure is the maximum of this and the column part, so
 /// a pivot part above a threshold already puts the measure above it and the O(n) column loop can be skipped.
 fn pivot_part(p: &Plcp, tab: &Tab, c: usize, kk: usize) -> f64 {
@@ -2398,6 +2537,8 @@ fn dependent_set(p: &Plcp, aset: &[usize]) -> bool {
 /// zero there, and a member basis with such a pivot would not pass the relative pivot floor of `tableau_for` anyway, so the empty-P- safeguard ignores it.
 const ZERO_GUARD_MIN: f64 = 1e-12;
 const REFINE_STEPS: usize = 2;
+/// Local error of a tableau below which its law rows are used when the KKT law is refused (layer 1).
+const LAW_TRUST: f64 = 1e-9;
 /// The pivot of a gap-band exchange is zero when the dependency residual rho (`refined_dependency`) is at most this (a relative residual of about 3e-10, not exact dependence).
 /// Both thresholds (this and `RHO_NONZERO`) were measured on the masses problems and pop_005 only (census table 3v keeps the decade histogram, so another
 /// family can be checked before the thresholds are trusted there).
@@ -2705,11 +2846,13 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         // pivot above PTOL is rounding of an exact dependence when the measure is at most MEASURE_ZERO: that
         // facet is a rank-1 Case 2 and not a Case-1 toggle (`demoted`).
         let single = zrows.len() == 1 && var < n && tve > 0.0;
+        // layer 1: the toggle decision is one `dependency` call on the scale-free measure (never an absolute test of tve; review S1 of mplcp-r3-v3)
+        let l1_dep: Option<decide::Dep> = if single && decide::layer1() && p.arows.rows > 0 { Some(decide::dependency(p, tab, v, kk)) } else { None };
         // the O(n) column loop is needed only when the decision is not already fixed by the pivot part: above
         // MEASURE_ZERO a call with tve > PTOL cannot be demoted, and a call with tve <= PTOL is nonzero above
         // MEASURE_RHO_MAX (between MEASURE_NONZERO and that cap the rows decide, so the full measure is needed); the
         // census build and the release build compute the same measure, and `PivotGap` counts exactly
-        let m = if !single {
+        let m = if !single || l1_dep.is_some() {
             f64::INFINITY
         } else {
             let pp = pivot_part(p, tab, v, kk);
@@ -2721,7 +2864,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
                 pivot_measure(p, tab, v, kk)
             }
         };
-        if single && m > MEASURE_ZERO && m <= MEASURE_NONZERO {
+        if single && l1_dep.is_none() && m > MEASURE_ZERO && m <= MEASURE_NONZERO {
             crate::census_bump!(PivotGap, 1);
         }
         // a measure in the undecided band is decided by the dependency residual of the original rows (`refined_dependency`), on both branches:
@@ -2774,13 +2917,36 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         if demoted {
             crate::census_bump!(FastDemoted, 1);
         }
-        if (tve > PTOL && !demoted) || nonzero_rel {
+        let go = match &l1_dep {
+            Some(d) => d.class == PivotClass::Nonzero,
+            None => (tve > PTOL && !demoted) || nonzero_rel,
+        };
+        if go {
             // (a pivot in the undecided band that the dependency residual calls nonzero is mostly rounding in the tableau: the child is factored
             // from its basis, never pivoted, whatever the size of tve)
             // the rate of row i along the entering variable, judged in the units of the row and the column (scale-free)
             let ucol = |v: usize| if v < n { (p.m[v * n + v].max(1e-300)).sqrt() } else if v < 2 * n { 1.0 / (p.m[(v - n) * n + (v - n)].max(1e-300)).sqrt() } else { 1.0 };
-            let blocked = zrows.iter().any(|&i| i != v && walk_rule(FIX_WALK_BLOCK, -(tab.t[i * n + kk] + gam[i] * tve) > PTOL, || -(tab.t[i * n + kk] + gam[i] * tve) * ucol(tab.col_var[kk]) / ucol(tab.row_var[i]) > MEASURE_NONZERO));
+            let blocked = if let Some(d) = &l1_dep {
+                // the rate of another vanishing row, a negative entry beyond the error of this tableau blocks; one inside the error but not at rounding level is not trusted
+                zrows.iter().any(|&i| {
+                    if i == v {
+                        return false;
+                    }
+                    let val = tab.t[i * n + kk] + gam[i] * tve;
+                    let meas = val.abs() * ucol(tab.col_var[kk]) / ucol(tab.row_var[i]);
+                    match decide::entry_sign(val, meas, d.err) {
+                        Some(decide::Sign::Neg) => true,
+                        Some(_) => false,
+                        None => val < 0.0 && meas > MEASURE_ZERO,
+                    }
+                })
+            } else {
+                zrows.iter().any(|&i| i != v && walk_rule(FIX_WALK_BLOCK, -(tab.t[i * n + kk] + gam[i] * tve) > PTOL, || -(tab.t[i * n + kk] + gam[i] * tve) * ucol(tab.col_var[kk]) / ucol(tab.row_var[i]) > MEASURE_NONZERO))
+            };
             if !blocked {
+                if decide::audit_on() {
+                    decide::s1_note(classify_gap(p, tab, v) == PivotClass::Zero);
+                }
                 crate::census_bump!(AdjFast, 1);
                 crate::census_bump!(AdjFastNanos, _cen_t.elapsed().as_nanos());
                 // a neighbour that is already known would be dropped by the caller: skip building it
@@ -2793,7 +2959,10 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
                         return (vec![], None);
                     }
                 }
-                if nonzero_rel || gap_nonzero {
+                if match &l1_dep {
+                    Some(d) => d.path != decide::Path::Tableau || tve <= PTOL,
+                    None => nonzero_rel || gap_nonzero,
+                } {
                     // a pivot below PTOL leaves a badly scaled child tableau and an entry hyperplane that
                     // the pivot step cannot be trusted with: hand over the basis only, so the child is
                     // factored from its active set (measured on masses8_N2: keeping the pivoted tableau
@@ -6135,7 +6304,7 @@ fn lp_plcp(program: &MpProgram) -> Plcp {
         }
     }
     let m_diag_unreduced: Vec<f64> = (0..n).map(|i| m[i * n + i].abs()).collect();
-    Plcp { n, nt, m, q, r, ineq: vec![], eq: vec![], pos: vec![], xe: Mat::zeros(0, 0), coord_bound: -1.0, twin: Default::default(), arows: Mat::zeros(0, 0), aqi: Mat::zeros(0, 0), m_diag_unreduced, unit: Default::default(), gfloor: Default::default() }
+    Plcp { n, nt, m, q, r, ineq: vec![], eq: vec![], pos: vec![], xe: Mat::zeros(0, 0), coord_bound: -1.0, twin: Default::default(), arows: Mat::zeros(0, 0), aqi: Mat::zeros(0, 0), kq: Mat::zeros(0, 0), kc: vec![], kh: Mat::zeros(0, 0), kb: vec![], kf: Mat::zeros(0, 0), m_diag_unreduced, unit: Default::default(), gfloor: Default::default() }
 }
 
 /// State of the depth-first form of Algorithm 1 (pairs are decided one by one; `choice[j]` is
@@ -6314,7 +6483,7 @@ fn permuted(p: &Plcp, perm: &[usize]) -> Plcp {
             m[a * n + b] = p.m[i * n + j];
         }
     }
-    Plcp { n, nt, m, q, r, ineq: p.ineq.clone(), eq: p.eq.clone(), pos: p.pos.clone(), xe: p.xe.clone(), coord_bound: p.coord_bound, twin: Default::default(), arows: Mat::zeros(0, 0), aqi: Mat::zeros(0, 0), m_diag_unreduced: perm.iter().map(|&i| p.m_diag_unreduced[i]).collect(), unit: Default::default(), gfloor: Default::default() }
+    Plcp { n, nt, m, q, r, ineq: p.ineq.clone(), eq: p.eq.clone(), pos: p.pos.clone(), xe: p.xe.clone(), coord_bound: p.coord_bound, twin: Default::default(), arows: Mat::zeros(0, 0), aqi: Mat::zeros(0, 0), kq: Mat::zeros(0, 0), kc: vec![], kh: Mat::zeros(0, 0), kb: vec![], kf: Mat::zeros(0, 0), m_diag_unreduced: perm.iter().map(|&i| p.m_diag_unreduced[i]).collect(), unit: Default::default(), gfloor: Default::default() }
 }
 
 /// Herceg et al. (2015) Algorithm 1: enumerates the feasible complementary bases of the pLCP and
