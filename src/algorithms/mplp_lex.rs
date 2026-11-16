@@ -63,6 +63,7 @@ pub fn walk_undecided() -> [usize; 9] {
 ///   * 2: a facet whose Chebyshev radius is <= 1e-9 is not skipped: the lex solve runs at its centre anyway, and the builder (which tests full dimension
 ///     itself) decides whether the basis found is a region;
 ///   * 4: a basis whose build returned None while an LP of the build was undecided is removed from `seen`, so a later facet can try it again;
+///   * 16: diagnostic only (no effect on results): count Infeasible lex solves that an LP contradicts;
 ///   * 8: the direct crossing no longer reads "no row can leave" as a boundary when some pivot candidate lies in (1e-11, 1e-9]: the LP path decides (audit C4).
 pub static A3: AtomicU8 = AtomicU8::new(15);
 
@@ -73,11 +74,11 @@ pub fn set_a3(mask: u8) {
 /// Counters of the A3 paths (process-wide): [0 lex solves that ended Infeasible (the facet is a boundary of the feasible parameter set), 1 Unbounded,
 /// 2 Singular (final), 3 Stalled (final), 4 retries, 5 recovered by a retry, 6 region bases whose factorisation failed (all their facets skipped),
 /// 7 thin facets released, 8 of them that gave a region, 9 failed builds released from `seen`, 10 direct crossings sent to the LP path by the
-/// ambiguous-pivot rule, 11 facet balls certified empty (LP Infeasible), 12 facet balls with some other status].
-pub static LEXF: [AtomicUsize; 13] = [const { AtomicUsize::new(0) }; 13];
+/// ambiguous-pivot rule, 11 facet balls certified empty (LP Infeasible), 12 facet balls with some other status, 13 and 14 (bit 16, diagnostic) lex solves that ended Infeasible although an LP finds the program feasible at the centre moved 1e-6 or 1e-4 (relative) beyond the facet].
+pub static LEXF: [AtomicUsize; 15] = [const { AtomicUsize::new(0) }; 15];
 
-pub fn lex_fail_counts() -> [usize; 13] {
-    let mut o = [0; 13];
+pub fn lex_fail_counts() -> [usize; 15] {
+    let mut o = [0; 15];
     for (i, a) in LEXF.iter().enumerate() {
         o[i] = a.load(AOrd::Relaxed);
     }
@@ -791,27 +792,51 @@ pub fn solve(program: &MpProgram, seed: u64) -> Result<Vec<CriticalRegion>, Stri
                     }
                     ball_x = ball.x;
                 }
-                let th0 = &ball_x[..nt];
                 // lex data: value at θ0 and coefficient of γ along the outward normal
-                let q0 = rhs_at(program, th0);
+                let rad = ball_x.get(nt).copied().unwrap_or(0.0);
+                let mut th0: Vec<f64> = ball_x[..nt].to_vec();
                 let q1 = program.f.matvec(nk);
-                let d0 = cost_at(program, th0);
                 let d1 = program.h.matvec(nk);
-                let cp = artificial(&mut rng, &basis);
-                wk.clone_from(&parent);
-                let mut r = lex.solve(&mut wk, &mut sc, &q0, &q1, &d0, &d1, &cp);
-                if a3 & 1 != 0 {
-                    // Singular and Stalled mean "no answer", not "no neighbour": retry from a fresh factorisation with another artificial cost
-                    for _ in 0..2 {
-                        if !matches!(r, Err(Fail::Singular | Fail::Stalled)) || lex.fresh(&basis, &mut parent).is_err() {
-                            break;
+                let mut cp = artificial(&mut rng, &basis);
+                let mut tries = 0;
+                let mut r;
+                loop {
+                    let q0 = rhs_at(program, &th0);
+                    let d0 = cost_at(program, &th0);
+                    wk.clone_from(&parent);
+                    r = lex.solve(&mut wk, &mut sc, &q0, &q1, &d0, &d1, &cp);
+                    // Singular and Stalled mean "no answer", not "no neighbour": retry from a fresh factorisation with another artificial cost and,
+                    // when the facet has room, another point of its relative interior (a stall is a degeneracy of θ0)
+                    if a3 & 1 == 0 || tries >= 2 || !matches!(r, Err(Fail::Singular | Fail::Stalled)) || lex.fresh(&basis, &mut parent).is_err() {
+                        break;
+                    }
+                    tries += 1;
+                    LEXF[4].fetch_add(1, AOrd::Relaxed);
+                    cp = artificial(&mut rng, &basis);
+                    if rad > 1e-9 {
+                        let mut u: Vec<f64> = (0..nt).map(|_| rng.gen_range(-1.0..1.0)).collect();
+                        let dp: f64 = u.iter().zip(nk).map(|(a, b)| a * b).sum();
+                        for (a, b) in u.iter_mut().zip(nk) {
+                            *a -= dp * b;
                         }
-                        LEXF[4].fetch_add(1, AOrd::Relaxed);
-                        wk.clone_from(&parent);
-                        let cp2 = artificial(&mut rng, &basis);
-                        r = lex.solve(&mut wk, &mut sc, &q0, &q1, &d0, &d1, &cp2);
-                        if r.is_ok() {
-                            LEXF[5].fetch_add(1, AOrd::Relaxed);
+                        let nu = norm(&u);
+                        if nu > 1e-12 {
+                            for t in 0..nt {
+                                th0[t] = ball_x[t] + 0.5 * rad * u[t] / nu;
+                            }
+                        }
+                    }
+                }
+                if tries > 0 && r.is_ok() {
+                    LEXF[5].fetch_add(1, AOrd::Relaxed);
+                }
+                if a3 & 16 != 0 && matches!(r, Err(Fail::Infeasible)) {
+                    // diagnostic: does an LP find the program feasible just beyond the facet (the Infeasible would then be spurious)?
+                    for (slot, delta) in [(13usize, 1e-6), (14usize, 1e-4)] {
+                        let th1: Vec<f64> = th0.iter().zip(nk).map(|(t, n)| t + delta * (1.0 + t.abs()) * n).collect();
+                        let eqs: Vec<usize> = (0..neq).collect();
+                        if crate::solver::lp::lp_feasible(&program.a, &rhs_at(program, &th1), &eqs) {
+                            LEXF[slot].fetch_add(1, AOrd::Relaxed);
                         }
                     }
                 }
