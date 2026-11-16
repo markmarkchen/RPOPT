@@ -839,7 +839,9 @@ pub fn solve(program: &MpProgram, seed: u64) -> Result<Vec<CriticalRegion>, Stri
                     for (slot, delta) in [(13usize, 1e-6), (14usize, 1e-4)] {
                         let th1: Vec<f64> = th0.iter().zip(nk).map(|(t, n)| t + delta * (1.0 + t.abs()) * n).collect();
                         let eqs: Vec<usize> = (0..neq).collect();
-                        if crate::solver::lp::lp_feasible(&program.a, &rhs_at(program, &th1), &eqs) {
+                        // beyond the facet but inside Θ (a facet on the boundary of Θ whose row was not recognised is not a miss)
+                        let in_theta = (0..program.a_t.rows).all(|i| program.a_t.row(i).iter().zip(&th1).map(|(a, b)| a * b).sum::<f64>() <= program.b_t[i] + 1e-9 * (1.0 + program.b_t[i].abs()));
+                        if in_theta && crate::solver::lp::lp_feasible(&program.a, &rhs_at(program, &th1), &eqs) {
                             LEXF[slot].fetch_add(1, AOrd::Relaxed);
                             spurious = true;
                         }
