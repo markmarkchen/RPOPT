@@ -208,3 +208,14 @@ import RpoptProofs
 #print axioms Rpopt.release_retried
 #print axioms Rpopt.release_not_rescued
 #print axioms Rpopt.DepFacet.tie_both_on_facet
+-- Round 28: the reason-3 fix, pivots decided from the rows up to MEASURE_RHO_MAX (05e7aee)
+#print axioms Rpopt.pivot_eq_rho_tableau
+#print axioms Rpopt.gram_eq_column
+#print axioms Rpopt.rho_eq_pivot
+#print axioms Rpopt.pivot_pos_iff_rho_pos
+#print axioms Rpopt.toggle_tableau_iff_rho_pos
+#print axioms Rpopt.dependent_toggle_no_tableau
+#print axioms Rpopt.dependent_toggle_cols
+#print axioms Rpopt.dependent_toggle_flat
+#print axioms Rpopt.single_row_route
+#print axioms Rpopt.route_cover_ray

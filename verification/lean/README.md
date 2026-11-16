@@ -9,12 +9,12 @@ Lean 4 and Mathlib proofs of the mathematics behind two RPOPT solvers:
 
 The proofs are at the model level, in exact real arithmetic. They justify the steps the Rust code
 takes, not its floating point execution. Every result listed as proved has no `sorry`, and
-`Audit.lean` prints the axioms of all 176 main theorems: each uses at most `propext`,
+`Audit.lean` prints the axioms of all 186 main theorems: each uses at most `propext`,
 `Classical.choice` and `Quot.sound` (eight use none, five only `propext` and `Quot.sound`, one only
 `propext`). Modelling assumptions are explicit hypotheses, never axioms.
 
 Rust line numbers refer to main at commit `1e32363`, except in findings 29 to 31 and their rows,
-which use `2b2412f`.
+which use `2b2412f`, and in findings 32 to 35 and their rows, which use `05e7aee`.
 
 ## Build
 
@@ -63,6 +63,7 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | `Optimizations/MultiRowFacet.lean` | a basis valid at a relative-interior facet point differs from `A` inside the vanishing set on the slack side, and on the multiplier side when the multipliers agree (parked question) |
 | `Optimizations/ReverseCrossing.lean` | reverse crossing of a Case-1 facet: the pivot keeps the zero rows, the second toggle returns the first region, and the skip keeps the explored set (planned in `mplcp-order`) |
 | `Optimizations/Release.lean` | release of undecided candidates (builder v3): the explored set relative to the undecided sets, the loop with claim, build and release as a transition system, and the release gap |
+| `Optimizations/RhoRouting.lean` | the reason-3 fix: `rho` is the pivot, the toggle at `rho = 0` is no region, and the routing of a single-row facet covers the walk |
 | `MplpLex/Certificate.lean` | LP weak duality and the basis certificate |
 | `MplpLex/Pivot.lean` | ratio tests, rank-1 basis update, dual and primal simplex steps |
 | `MplpLex/LexUnique.lean` | uniqueness of the lexico-optimal basis |
@@ -148,6 +149,10 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | Release | `no_new_arrival`, `release_retried` | an expanded parent never offers a set again; a set released while a neighbour is still queued is built again or decided | proved |
 | Release | `release_not_rescued` | every region next to a released region is reached later | **false**: a run on a path of three regions |
 | Dep. facet | `tie_both_on_facet` | at a tie both members are valid on the facet, so (a) and (b) need the strict argmin | proved |
+| Rho routing | `pivot_eq_rho_tableau`, `gram_eq_column`, `rho_eq_pivot` | `T c c = r' Q⁻¹ r` with the tableau column as multipliers; with independent active rows the Gram solution of `refined_dependency` is that column, so `rho · M_cc = T c c` | proved |
+| Rho routing | `pivot_pos_iff_rho_pos`, `toggle_tableau_iff_rho_pos` | a facet with one vanishing slack row is Case 1 (positive pivot, a toggle with a tableau) exactly when `rho > 0` | proved |
+| Rho routing | `dependent_toggle_no_tableau`, `dependent_toggle_cols`, `dependent_toggle_flat` | at `rho = 0` the toggle `A + {c}` has no tableau and a singular KKT system, and its rows are all tight only on the facet hyperplane | proved |
+| Rho routing | `single_row_route`, `route_cover_ray` | near a relative-interior facet point every lexico-feasible basis across is the toggle (`rho > 0`) or the member of the strict argmin (`rho = 0`), also on a ray: the `hcover` of `reach_mixed_facets` | proved (ties excluded) |
 | B1 | `lp_certificate`, `basis_certificate`, `lp_weak_duality` | primal and dual feasibility (with complementarity) imply optimality | proved |
 | B2 | `rank1_inverse`, `rank1_tableau` | `Lex::pivot` keeps `β = A_B⁻¹` and `T = Aβ` | proved |
 | B2 | `dual_pivot` | phase 1: the ratio test keeps the multipliers dual feasible and drives the leaving one to 0 | proved |
@@ -245,6 +250,9 @@ rather than returns.
 | `LoopStep`, `LoopInv`, `release_complete`, `built_eq_reach_iff` | at `2b2412f`: `seen_claim` (3731-3744; claim as rejected without a build at `UNDECIDED_TRIES_A` 3695), `undecided_done` (3747-3769; release by `seen.remove`, seen_set.rs 172), serial loop (5448-5511; `release_margin_refuses` 5485-5491, `Built` slot 5537), parallel waves (claims 5648-5654, ends 5671-5685); `undecided_sets().3` is `UNDECIDED_LEFT` (5564, 5700) | the built set is the regions reachable without entering an undecided set; a zero count proves completeness only together with sound final refusals (finding 29) |
 | `no_new_arrival`, `release_retried`, `release_not_rescued` | the same loops: a parent's candidates are generated once, when it is popped | a release is used only by neighbours still queued, and can stay unused (finding 30) |
 | `tie_both_on_facet`, `argmin_only_on_facet` | at `2b2412f`: `rank1_case2` tie test on the facet hyperplane (1937-1958, census reason 7) and a tie as a constant (2008-2014, reason 8) | a tie on the whole facet goes to the walk, where the rank-1 lemmas say nothing (finding 31) |
+| `rho_eq_pivot`, `gram_eq_column`, `pivot_eq_rho_tableau` | at `05e7aee`: `refined_dependency` (2238-2284: Gram system 2245-2254, refinement 2266-2273, `rho` 2282), asked by `rank1_case2` for a measure up to `MEASURE_RHO_MAX` (1716; constant 2407, switch `RHO_WIDE` 2372) and by `adjacent` on the branch `tve <= PTOL` (2674-2681) | `rho` and the pivot part of the measure are one number in exact arithmetic, so the cap changes no exact decision (finding 32) |
+| `dependent_toggle_no_tableau`, `dependent_toggle_cols`, `dependent_toggle_flat` | at `05e7aee`: `gap_zero` removes `nonzero_rel` (2709), so no toggle `Nbr::Z` (2741) is emitted at `rho ≤ RHO_ZERO` | the old toggle was no region and could only be refused; its facet returned nothing (finding 33) |
+| `single_row_route`, `route_cover_ray`, `reach_mixed_facets` | at `05e7aee`: Case 1 (2717-2745), then `rank1_case2` (call 2772; forced 1736, `first_dep` reuse 1710-1773, relaxed `z`-column test 1749, reason 4 at 1754), then the walk | on a single-row facet without a tie the routing returns every neighbour the walk would (finding 34) |
 | `affine_vanish_prop`, `toggle_pivot_pos`, `Case1.of_single_row`, `index_first_unique_neighbour`, `reach_skip` | index-first skip: `idx_settled` (4137-4161) with the builder's `facet_single` flags (utils.rs `unique_hyperplane_flags`, 102-127), whole-region skip `idx_region_settled` (4164-4168, used at 4680) | the skipped facet is Case 1 with `Z = {v}` and its only neighbour is the known toggle; a Θ row has nothing across (finding 22) |
 | `zobrist_toggle`, `verified_lookup_iff` | seen_set.rs (`key_of` 89-91, `find` 104-129); keys of `A xor {i}` in `idx_settled` (4147, 4155) with set-verifying closures | the key only chooses where to look; the stored-set comparison makes the lookup exact (finding 22) |
 | `weakly_active_same_rows`, `weakly_active_same_region` | algorithms/mod.rs `drop_weakly_active_duplicates` (162-202): drop `A \ {i}` when `A` has `λ_i ≡ 0` and the same law | both labels have the same rows, region and law, so dropping one loses nothing (finding 23) |
@@ -1447,6 +1455,91 @@ All of these appear as explicit hypotheses of the theorems that need them.
     - Example 4 of "Two completeness arguments" (`ex:counter`, the fourth example in section order) is the tie
       case: on `s = 2t`, `λ_1 / μ_1 = λ_2 / μ_2 = 10 - t` on the whole facet, `hmin` fails everywhere, and both
       members are flat. Findings 13 and 14 and the Status row "proved (ties excluded)" say the same.
+
+32. **The reason-3 fix: `rho` asked up to `MEASURE_RHO_MAX` (merged at 05e7aee; lines at 05e7aee;
+    `Optimizations/RhoRouting.lean`).**
+    - *The change.* Two places now ask `refined_dependency` (mplcp.rs 2238-2284) for any pivot measure up to
+      `MEASURE_RHO_MAX` = 1e-3 (2407, switch `RHO_WIDE` 2372), not only inside the band `(1e-9, 1e-6]`:
+      - `rank1_case2` (1708-1737): `rho ≤ RHO_ZERO` makes the call forced (1736), and the `(μ, rho)` of that
+        decision is reused by the multiplier step (`first_dep`, 1710, 1722, 1773);
+      - `adjacent`, branch `tve <= PTOL` (2674-2709): `gap_zero` removes `nonzero_rel` (2709), so the facet is
+        no longer toggled to `A + {c}` (`Nbr::Z`, 2741). It goes to `rank1_case2` (2772), and to the walk if
+        rank-1 refuses.
+    - *`rho` is the pivot.* Finding 25 stated `rho = T c c / M_cc` in prose. It is now proved.
+      - `pivot_eq_rho_tableau`: for a slack row `c ∉ A`, `T c c = r' Q⁻¹ r` with `r = a_c - Σ_{j ∈ A} μ_j a_j`
+        and the tableau's own multipliers `μ_j = -T j c`. The proof reads `T c c` as `dz' M dz`
+        (`tableau_bilin`), with `dz` the change of the multipliers along `z_c`, and splits `M = A Q⁻¹ Aᵀ`.
+      - `gram_eq_column`: with independent active rows, the solution of the Gram system `M_ZZ μ = M_Zc`
+        (2245-2254) is that column. Hence `rho_eq_pivot`: `r' Q⁻¹ r = T c c`.
+      - The refinement steps (2266-2273) leave the exact solution unchanged: its residual is
+        `Q⁻¹`-orthogonal to the active rows, so each correction is 0 (argued).
+    - *Consequence.* In exact arithmetic the measure's pivot part and `rho` are two readings of one number.
+      Asking `rho` for measures up to 1e-3, or up to any other cap, changes no exact decision. The cap bounds
+      cost only, as the change note (section 3) and review Q1 say. The gain is numerical and not modelled:
+      `rho` is formed from the residual vector, the tableau pivot from a difference of Gram entries.
+    - The reuse of `(μ, rho)` (review F4) is exact: the same active set and rows give the same Gram solution.
+33. **Q1: the old toggle of a structural zero could only be refused** (`Optimizations/RhoRouting.lean`). At
+    `rho = 0`, for any `μ`, the rows satisfy `a_c = Σ_{j ∈ A} μ_j a_j` exactly (`residual_zero_of_rho`), and:
+    - `dependent_toggle_no_tableau`: `A + {c}` has no tableau at any parameter (`depFacet_of_rho_zero` gives
+      `T c c = 0` from `row_c`, then `no_toggle_tableau_of_zero_pivot`);
+    - `dependent_toggle_cols`: `e_c - μ_A` is a nonzero vector on `A + {c}` with `M u = 0`, so the KKT system
+      of `A + {c}` is singular, which the builder refuses as `Singular`;
+    - `dependent_toggle_flat`: a solution of `w = r + M z` with every slack of `A + {c}` zero exists only where
+      `D = 0`, on the facet hyperplane (`DepFacet.identity`). So `A + {c}` has no full-dimensional region.
+
+    *In the terms of finding 29.* Refusing that candidate for good is sound (`LoopStep.refused` needs only
+    that it is no region), and claiming it hides no region. What failed on those facets was the search
+    hypothesis of `LoopStep.pop`: the facet returned nothing, while its neighbours are the members
+    `A + {c} - {j}`, `j ∈ P⁻`. The run stayed complete only where other facets reached those members. The
+    census fits: 46, 604 and 43 such candidates were emitted on masses3_N6, masses4_N5 and masses5_N4 (2, 0
+    and 2 already known), and the F3 change altered no set, so no lost region is shown.
+34. **Q2: the routing of a single-row facet is complete, and fits `reach_mixed_facets` with no new
+    assumption** (`Optimizations/RhoRouting.lean`).
+    - *Exact routing.* With every threshold 0, `single` needs `tve > 0` (2647) and `tve = T c c / (-γ_c)`.
+      So a facet with one vanishing slack row goes to Case 1 exactly when `T c c > 0`, and otherwise to
+      `rank1_case2` with a zero measure. `pivot_pos_iff_rho_pos` and `toggle_tableau_iff_rho_pos` say the
+      same in terms of the rows: Case 1, and a toggle with a tableau, exactly when `rho > 0`. At `rho = 0`
+      rank-1 runs, and a tie on the whole facet goes to the walk (finding 31).
+    - *The cover.* `single_row_route`: near a relative-interior point `θ₀` of a facet with `Z = {c}`, every
+      basis lexico-feasible at a point across is in `routeCand`:
+      - `rho > 0`: the toggle (`Case1` with `Z = {c}` and `entry_facet_unique_neighbour`; the β row of a slack
+        row is a unit vector, so `hβv` holds);
+      - `rho = 0`, `P⁻` nonempty, `j` the strict argmin at `θ₀`: the member `A + {c} - {j}`
+        (`returned_mem_S`, with `hinj` from `hinj_of_dependency`);
+      - `rho = 0`, `P⁻` empty: no basis at all (`no_solution_of_empty`).
+
+      `route_cover_ray` gives the same for a basis that is lexico-feasible on a ray leaving `θ₀` across the
+      facet, which is what the walk returns (`walk_sound`, `ray_lexFeasible`, through the work-tableau link).
+    - *The fit.* Take `choose x F` as "`F` has one vanishing slack row, and `rho > 0`, or `rho = 0` without a
+      tie on the whole facet", and `cand x F` as Case 1 or rank-1. Then `route_cover_ray` is the `hcover`
+      hypothesis of `reach_mixed_facets` on those facets, and `hCG` is the claim of finding 26 (a toggle's
+      region is full-dimensional across the facet by `Case1.across`; a rank-1 member has a witness in its
+      piece). The hypotheses are all old: `Q⁻¹` positive definite, independent active rows (already in
+      `depFacet_of_rho_zero`), the code's Gram system as the definition of `μ`, `A` lexico-feasible somewhere
+      (as in the skip theorems), a relative-interior point, and the strict argmin (finding 31).
+    - *Argued, not formalized.*
+      - A basis the walk returns on a rank-1 facet comes from a ray at a strict-argmin relative-interior
+        point, since the relative interior of a full-dimensional piece consists of such points (finding 31).
+        It is then a member with a full-dimensional piece, which rank-1's piece test keeps; `routeCand` lists
+        all of `P⁻`.
+      - The work-tableau link (Status).
+      - A multiplier row (`var ≥ n`) never asks `rho`; its pivot is nonzero (finding 26).
+    - *Departures.*
+      - `RHO_ZERO` = 1e-19 and `RHO_NONZERO` = 1e-18 are 0 and "positive" in the model. A `rho` between them is
+        undecided and the facet keeps the walk, that is (F).
+      - `refined_dependency` returns `None` without rows or with a singular Gram matrix (2239-2240, 2252), and
+        the measure then decides. In the model independent active rows make the Gram matrix nonsingular.
+      - On a forced call the `z`-column test of row `c` is relaxed to `1e-5` (1749), and a failure is a
+        reason-4 refusal (1754; 59 on masses4_N5). In exact arithmetic `DepFacet.row_c` makes those entries 0,
+        so reason 4 never fires on a forced call. A refusal sends the facet to the walk.
+      - `RHO_WIDE = 0` restores the cut at 1e-6, with the same exact routing.
+35. **Review R1 and R2: where the exact model is silent.**
+    - *R1, the absolute gate `tve <= PTOL`.* In the model `tve = T c c / (-γ_c)` is exactly 0 at `rho = 0` for
+      every row scale and the branch `0 < tve <= PTOL` is empty, so the model cannot see a scaled noise pivot
+      that passes `tve > PTOL`, where `rho` is asked only inside the band (2674) and the facet still toggles.
+    - *R2, no `rho` in the walk's `P` and leaf tests.* The walk lemmas take the exact `P = {i : T_ie < 0}` and
+      exact zero tests, and by finding 33 no exact walk can return the dependent `A + {c}`, so a noise entry
+      above 1e-6 that passes those tests is a false positive the model cannot express (finding 27 (2)).
 
 The measurements in findings 3 to 5 come from an uncommitted debug build run on the laptop (runs of 4
 to 30 s). They are diagnostics, not timings.
