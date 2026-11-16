@@ -9,7 +9,6 @@
 use crate::critical_region::CriticalRegion;
 use crate::linalg::Mat;
 use crate::program::MpProgram;
-use std::cmp::Ordering;
 
 /// The region, its Chebyshev center, and (only when the fast clip succeeded) the vertices of the
 /// region polytope, flattened (nt coordinates each).

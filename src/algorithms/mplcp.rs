@@ -3393,7 +3393,7 @@ enum Prov {
 }
 
 thread_local! {
-    /// how the last `adjacent` call used its provenance: 0 not at all, 1 the facet's own row was made to vanish, 2 sent to the Across probe
+    /// how the last `adjacent` call used its provenance: 0 not at all, 2 sent to the Across probe, 3 skipped (toggle known)
     static PROV_PATH: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
 }
 
@@ -3451,15 +3451,18 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     IDX_PATH.with(|c| c.set(0));
     #[cfg(feature = "radius_split")]
     crate::bprof::set_exit(0);
-    // no row passes the vanishing test, yet the facet is a row of the region's own system: the builder's law and the tableau differ by rounding
-    // (6e-9 to 1e-7), so the facet's own row (by provenance, as `idx_settled`) is made to vanish; a row of Theta has no neighbour, and a facet
-    // whose row is not in the tableau goes to the Across probe at the region centre projected onto the facet
+    // no row passes the vanishing test, yet the facet is a row of the region's own system (a lambda row or an inactive-constraint row, by the
+    // builder's record, as `idx_settled`): the builder's law and the tableau differ by rounding (6e-9 to 1e-7), so the test missed the facet's
+    // own row. Its Case-1 toggle A xor {i} is looked up: known means nothing across to find; unknown (or the row is not in the tableau)
+    // sends the facet to the Across probe at the region centre projected onto the facet, instead of returning nothing as a boundary of Theta.
+    // (The row is not made to vanish inside the Case-1/Case-2 decisions: tried first, 4 of 157 problems lost genuine regions, the rounding
+    // that made the test miss also corrupts those decisions.) A row of Theta has no neighbour.
     if zrows.is_empty() {
         if let Prov::Var(var) = prov {
-            if let Some(i) = (0..n).find(|&i| tab.row_var[i] == var) {
-                zrows.push(i);
-                PROV_PATH.with(|c| c.set(1));
-                walk_stat_bump(WALK_PROV_FORCED);
+            let toggle = (0..n).find(|&i| tab.row_var[i] == var).map(|i| z_toggle(tab, n, i));
+            if toggle.as_ref().map_or(false, |z| seen.map_or(false, |sn| sn.contains_key(&p.active_set(z.iter().copied())))) {
+                walk_stat_bump(WALK_PROV_KNOWN);
+                PROV_PATH.with(|c| c.set(3));
             } else if let Some(c) = region_centre.filter(|c| c.len() == nt) {
                 let s = -b - g.iter().zip(c).map(|(x, y)| x * y).sum::<f64>();
                 let on: Vec<f64> = c.iter().zip(g.iter()).map(|(ci, gk)| ci + s * gk).collect();
@@ -4482,9 +4485,9 @@ const WALK_CYCLE_CARRIED: usize = 14;
 const WALK_LP_NONE: usize = 15;
 #[allow(dead_code)]
 const WALK_LEXCMP_DIFF: usize = 16;
-/// facets whose own row was made to vanish by provenance (A2), facets sent to the Across probe because that row is not in the tableau, and
-/// neighbours of those facets not yet in Seen when found
-const WALK_PROV_FORCED: usize = 17;
+/// A2 (provenance facets, no row passes the vanishing test): facets whose Case-1 toggle is already in Seen (skipped), facets sent to the
+/// Across probe, and candidates of those facets not yet in Seen when found
+const WALK_PROV_KNOWN: usize = 17;
 const WALK_PROV_PROBE: usize = 18;
 const WALK_PROV_NEW: usize = 19;
 static WALK_STATS: [std::sync::atomic::AtomicUsize; 20] = [const { std::sync::atomic::AtomicUsize::new(0) }; 20];
