@@ -145,8 +145,10 @@ thread_local! {
     static KEEP_UNDECIDED: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
 }
 
-/// While the guard lives, `lp_row_binds` on this thread keeps a row whose LP is undecided; without it (every other solver) an undecided LP reads as "does
-/// not bind", as before.
+/// Since lp-cert2 the flag defaults to true on every thread, so `lp_row_binds` keeps a row whose LP is undecided for every solver (graph, geometric,
+/// combinatorial and the lambda-first builder alike) and this guard changes nothing; it only re-asserts the setting around the builder's row tests (and
+/// restores the old value on drop). The ablation switch `set_keep_rows(false)` (`KEEP_ROWS=0`) makes an undecided LP read as "does not bind" again, as on
+/// cc65f45.
 pub struct KeepUndecidedRows(bool);
 
 pub fn keep_undecided_rows() -> KeepUndecidedRows {

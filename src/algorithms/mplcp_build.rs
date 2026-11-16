@@ -107,7 +107,8 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     COLD_RADIUS.with(|c| c.set(f64::NAN));
     // a flag left by an earlier build on this thread must not be read as this build's (F2a of the v3 review)
     COLD_UND.with(|x| x.set(false));
-    // the row tests of this build keep a row whose LP is undecided (see `lp_row_binds`); the other solvers that share the tests do not
+    // the row tests of this build keep a row whose LP is undecided (see `lp_row_binds`); this is the default for every solver now, so the guard is a no-op
+    // unless the ablation `KEEP_ROWS=0` is set
     let _keep_rows = crate::solver::lp::keep_undecided_rows();
     // a law handed in comes from a tableau (a pivot of the parent's, or a fresh factorization) and carries its rounding noise; `None` is the law
     // formed from the active set

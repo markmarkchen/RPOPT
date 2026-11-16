@@ -130,7 +130,9 @@ fn lambda_omega_feasible(program: &MpProgram, law: &crate::program::ControlLaw) 
             }
         }
         // Task lp-cert2: this is a pre-filter (the Chebyshev test of `gen_cr_from_kkt` decides next), so an LP without a verified answer passes it. Read as
-        // "infeasible" it dropped the set for good (the caller claims it): 148 sets on masses15inf_N1 (30 parameters, `mplp_lex`).
+        // "infeasible" it dropped the set for good (the caller claims it): 148 sets on masses15inf_N1 (30 parameters, `mplp_lex`) in an earlier build of lp-cert2. In
+        // the final build (marginal rays end `Undecided` at once, `take_marginal`) the counter `FILTER_UNDECIDED` is 0 there; the pass-through stays for the
+        // LPs that can still end undecided.
         let ok = crate::solver::lp::lp_feasible(e, f, &[]);
         if !ok && crate::solver::lp::last_status() == crate::solver::lp::LpStatus::Undecided {
             FILTER_UNDECIDED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

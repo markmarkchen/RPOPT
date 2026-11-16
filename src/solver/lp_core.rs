@@ -275,7 +275,11 @@ pub(crate) fn farkas_accept<'a>(
     let _ = path;
     if old_ok && !new_ok && mode != 0 {
         FARKAS_REFUSED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        MARGINAL.with(|c| c.set(true));
+        // marginal = the bound would have accepted the ray without the primal-tolerance allowance (lp-cert2 review, low item): a ray refused by the
+        // residual-times-R term alone (R = 1e4 by default) is not inside the tolerance band and is not worth an Undecided end
+        if lhs + gamma * abs_terms < 0.0 {
+            MARGINAL.with(|c| c.set(true));
+        }
     }
     if mode == 0 {
         old_ok
