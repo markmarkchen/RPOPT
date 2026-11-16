@@ -113,6 +113,7 @@ fn main() {
         let st = rpopt::census::snapshot();
         let g = |k: usize| st.counters[rpopt::census::PG_BASE + k];
         println!("R1CENSUS reason3 {} reason4 {} reason4_forced {} forced_zcol_over_1e-8 {}", g(48 + 3), g(48 + 4), g(88), g(80));
+        println!("R1REASONS {:?}", (1..=10).map(|k| g(48 + k)).collect::<Vec<u64>>());
     }
     println!(
         "RESULT {} {} regions {} empty_exit {} budget {} cycle {} probe_fail {} probe_capped {} facet_lp_fail {} lemke_none {} tab_refused {} lex_infeas {} tab_refuse {} tab_rescued {} gap_entry {} band_probe {} vanish_gap {} cycle_carried {} lp_none {} lexcmp_diff {} resolve_fallbacks {} lex_infeasible {} lex_infeasible_rel {} solve_s {dt:.2}",

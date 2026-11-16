@@ -29,6 +29,8 @@ static AUDIT: AtomicBool = AtomicBool::new(false);
 static K_BITS: AtomicU64 = AtomicU64::new(64.0f64.to_bits());
 static EMIN_BITS: AtomicU64 = AtomicU64::new(1e-10f64.to_bits());
 /// Smallest pivot measure the tableau may call nonzero on its own (review R1: the reason-3 noise reached 1e-4; `MEASURE_RHO_MAX` of the reason-3 fix).
+/// Local error below which a tableau's own law rows are used (the KKT law of the active set is solved only above it).
+static LAW_BITS: AtomicU64 = AtomicU64::new(1e-10f64.to_bits());
 static FLOOR_BITS: AtomicU64 = AtomicU64::new(1e-3f64.to_bits());
 
 /// Switch of the decision layer (default off: the search keeps its fixed bands).
@@ -63,6 +65,14 @@ fn e_min() -> f64 {
 /// Floor of a tableau verdict "nonzero pivot" (default 1e-3). Lower it only on audit evidence (zero disagreements with the rows).
 pub fn set_layer1_floor(floor: f64) {
     FLOOR_BITS.store(floor.to_bits(), Relaxed);
+}
+
+pub fn set_layer1_law_trust(x: f64) {
+    LAW_BITS.store(x.to_bits(), Relaxed);
+}
+
+pub(crate) fn law_trust() -> f64 {
+    f64::from_bits(LAW_BITS.load(Relaxed))
 }
 
 fn nonzero_floor() -> f64 {
@@ -552,6 +562,9 @@ pub fn env_init() {
     }
     if let Some(x) = std::env::var("MPLCP_L1_FLOOR").ok().and_then(|v| v.parse().ok()) {
         set_layer1_floor(x);
+    }
+    if let Some(x) = std::env::var("MPLCP_L1_LAWTRUST").ok().and_then(|v| v.parse().ok()) {
+        set_layer1_law_trust(x);
     }
     let kk = std::env::var("MPLCP_L1_K").ok().and_then(|v| v.parse().ok()).unwrap_or_else(k);
     let em = std::env::var("MPLCP_L1_EMIN").ok().and_then(|v| v.parse().ok()).unwrap_or_else(e_min);

@@ -1950,12 +1950,15 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         if pm.is_empty() {
             None
         } else {
-            let zj: Vec<usize> = zrows_all.iter().map(|&i| tab.row_var[i] - n).collect();
-            match kkt_lambda(p, &zj) {
-                Some((l, worst)) if worst <= 1e-12 => Some(l),
-                _ if d.err <= LAW_TRUST => None,
-                _ => {
-                    { crate::census_reason!(5); return None; }
+            if d.err <= decide::law_trust() {
+                None
+            } else {
+                let zj: Vec<usize> = zrows_all.iter().map(|&i| tab.row_var[i] - n).collect();
+                match kkt_lambda(p, &zj) {
+                    Some((l, worst)) if worst <= 1e-12 => Some(l),
+                    _ => {
+                        { crate::census_reason!(5); return None; }
+                    }
                 }
             }
         }
@@ -2537,8 +2540,6 @@ fn dependent_set(p: &Plcp, aset: &[usize]) -> bool {
 /// zero there, and a member basis with such a pivot would not pass the relative pivot floor of `tableau_for` anyway, so the empty-P- safeguard ignores it.
 const ZERO_GUARD_MIN: f64 = 1e-12;
 const REFINE_STEPS: usize = 2;
-/// Local error of a tableau below which its law rows are used when the KKT law is refused (layer 1).
-const LAW_TRUST: f64 = 1e-9;
 /// The pivot of a gap-band exchange is zero when the dependency residual rho (`refined_dependency`) is at most this (a relative residual of about 3e-10, not exact dependence).
 /// Both thresholds (this and `RHO_NONZERO`) were measured on the masses problems and pop_005 only (census table 3v keeps the decade histogram, so another
 /// family can be checked before the thresholds are trusted there).
