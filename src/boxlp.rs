@@ -218,11 +218,139 @@ thread_local! {
     static SCR: RefCell<Scr> = RefCell::new(Scr::default());
 }
 
-fn engine_lp(e: &Mat, f: &[f64], x0: &[f64], j: usize) -> Option<Vec<f64>> {
+/// How the bound of an objective solved by the engine is formed (task #118). The engine verifies its point (primal feasibility) and not its
+/// optimality: a rebuilt tableau can hand back a feasible point that is far from the optimum, and a box built from it would be too tight.
+/// 0: the point is the bound (the old behaviour, wrong when the engine's point is not optimal); 1 (default): the bound is certified from the
+/// engine's multipliers, exactly as the chain certifies its own (`engine_bound`); 2: the outer bound (the point is kept for the tests that
+/// need a point of the polytope).
+static ENG_CERT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+
+pub fn set_engine_cert(mode: u32) {
+    ENG_CERT.store(mode, std::sync::atomic::Ordering::Relaxed);
+}
+pub fn engine_cert() -> u32 {
+    ENG_CERT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The engine's optimum of min (j even) / max (j odd) x_{j/2} over {E x <= f} from `x0`, with its certified gap g >= 0: every point x' of the
+/// polytope has sg x'_k <= sg x_k + g (sg = +1 for a maximum, -1 for a minimum). `outer` is a box that contains the polytope. With the
+/// multipliers y >= 0 of the engine and r = c + E'y (c the minimised objective), c.x' = -y.E x' + r.x' >= -y.f + r.x - sum_q |r_q| D_q for
+/// every x' of the polytope, D_q = max(x_q - lo_q, hi_q - x_q); this holds for any y >= 0, so it does not rely on the engine's optimality. g is
+/// then capped by the outer bound. Without a finite outer box the point is the bound (g = 0), as before, which no certificate can support.
+pub fn engine_bound(e: &Mat, f: &[f64], x0: &[f64], j: usize, outer: Option<(&[f64], &[f64])>) -> Option<(Vec<f64>, f64)> {
     let n = e.cols;
+    let (k, sg) = (j / 2, if j % 2 == 1 { 1.0 } else { -1.0 });
     let mut obj = vec![0.0; n];
-    obj[j / 2] = if j % 2 == 0 { 1.0 } else { -1.0 };
-    crate::solver::lp::lp_point_from(Some(&obj), e, f, &[], x0)
+    obj[k] = -sg;
+    let mode = engine_cert();
+    if mode == 0 {
+        return crate::solver::lp::lp_point_from(Some(&obj), e, f, &[], x0).map(|x| (x, 0.0));
+    }
+    let (x, y) = crate::solver::lp::lp_point_dual_from(Some(&obj), e, f, x0)?;
+    let Some((lo, hi)) = outer.filter(|(lo, hi)| lo.iter().chain(hi.iter()).all(|v| v.is_finite())) else { return Some((x, 0.0)) };
+    let outer_g = if sg > 0.0 { hi[k] - x[k] } else { x[k] - lo[k] }.max(0.0);
+    if mode == 2 {
+        return Some((x, outer_g));
+    }
+    // L = -y.f + r.x - sum |r_q| D_q, r = c + E'y, y clamped at 0
+    let mut r = obj.clone();
+    let mut yf = 0.0;
+    for (i, &yi) in y.iter().enumerate() {
+        let yi = yi.max(0.0);
+        if yi == 0.0 {
+            continue;
+        }
+        yf += yi * f[i];
+        for (rq, a) in r.iter_mut().zip(e.row(i)) {
+            *rq += yi * a;
+        }
+    }
+    let mut l = -yf;
+    for q in 0..n {
+        l += r[q] * x[q] - r[q].abs() * (x[q] - lo[q]).max(hi[q] - x[q]).max(0.0);
+    }
+    // sg x'_k <= -L; the gap over the point's own value
+    let g = (-l - sg * x[k]).max(0.0);
+    let g = if g.is_finite() { g.min(outer_g) } else { outer_g };
+    Some((x, g))
+}
+
+/// Measurements for task #118 (feature `box118_diag`): per call of the chain, whether the bound of an objective is beaten by a known
+/// point of the polytope (the other chain points and the centre), by the source of the bound; detail of the calls whose rows contain the targets.
+#[cfg(feature = "box118_diag")]
+pub mod diag {
+    use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+    use std::sync::Mutex;
+    /// rows (unit normal, offset) of the region under study
+    pub static TARGETS: Mutex<Vec<(Vec<f64>, f64)>> = Mutex::new(Vec::new());
+    pub static LOG: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    /// calls, objectives solved by the chain / by the engine, of them refuted (a known point beats the bound by more than 1e-7)
+    pub static CALLS: AtomicU64 = AtomicU64::new(0);
+    pub static CH_N: AtomicU64 = AtomicU64::new(0);
+    pub static CH_REF: AtomicU64 = AtomicU64::new(0);
+    pub static ENG_N: AtomicU64 = AtomicU64::new(0);
+    pub static ENG_REF: AtomicU64 = AtomicU64::new(0);
+    /// calls of `region_bbox_pts` (shared builder): total, returning None, with a refuted engine bound
+    pub static SH_CALLS: AtomicU64 = AtomicU64::new(0);
+    pub static SH_NONE: AtomicU64 = AtomicU64::new(0);
+    pub static SH_REF: AtomicU64 = AtomicU64::new(0);
+
+    pub fn contains_targets(e: &crate::linalg::Mat, f: &[f64]) -> usize {
+        let t = TARGETS.lock().unwrap();
+        t.iter()
+            .filter(|(a, fa)| (0..e.rows).any(|i| (f[i] - fa).abs() <= 1e-7 * (1.0 + fa.abs()) && e.row(i).iter().zip(a).all(|(u, v)| (u - v).abs() <= 1e-7)))
+            .count()
+    }
+    pub fn log(s: String) {
+        LOG.lock().unwrap().push(s);
+    }
+    pub fn bump(a: &AtomicU64, by: u64) {
+        a.fetch_add(by, Relaxed);
+    }
+}
+
+#[cfg(feature = "box118_diag")]
+fn diag_call(e: &Mat, f: &[f64], center: &[f64], pts: &[Vec<f64>], gaps: &[f64], src: &[u8], outer: (&[f64], &[f64])) {
+    use diag::*;
+    let n = e.cols;
+    bump(&CALLS, 1);
+    let ntar = contains_targets(e, f);
+    let mut lines = vec![];
+    for j in 0..2 * n {
+        if src[j] == 0 {
+            continue;
+        }
+        let (k, sg) = (j / 2, if j % 2 == 1 { 1.0 } else { -1.0 });
+        let claimed = sg * pts[j][k] + gaps[j];
+        // best sg x_k over the centre and the other points
+        let mut best = sg * center[k];
+        for (i, p) in pts.iter().enumerate() {
+            if i != j && !p.is_empty() {
+                best = best.max(sg * p[k]);
+            }
+        }
+        let refuted = best > claimed + 1e-7;
+        let (cnt, refc) = if src[j] == 1 { (&CH_N, &CH_REF) } else { (&ENG_N, &ENG_REF) };
+        bump(cnt, 1);
+        bump(refc, refuted as u64);
+        if ntar > 0 {
+            let ob = if sg > 0.0 { outer.1[k] } else { -outer.0[k] };
+            lines.push(format!(
+                "  obj {j} ({} x{k}) source {} point {:.9} gap {:.3e} claimed {:.9} outer {:.9} best_other {:.9} refuted_by {:.3e}",
+                if sg > 0.0 { "max" } else { "min" },
+                if src[j] == 1 { "chain" } else { "engine" },
+                sg * pts[j][k],
+                gaps[j],
+                claimed,
+                ob,
+                best,
+                (best - claimed).max(0.0)
+            ));
+        }
+    }
+    if ntar > 0 {
+        log(format!("call rows {} contains {ntar} of the target rows (cut mode {}, engine_cert {}):\n{}", e.rows, box_cut(), engine_cert(), lines.join("\n")));
+    }
 }
 
 /// R = A W (row-major m x n).
@@ -562,6 +690,8 @@ pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, 
     order.extend((0..n).rev().map(|k| 2 * k));
     let mut pts: Vec<Vec<f64>> = vec![vec![]; 2 * n];
     let mut gaps = vec![0.0f64; 2 * n];
+    #[cfg(feature = "box118_diag")]
+    let mut src = vec![0u8; 2 * n];
     let mode = match box_cut() {
         CUT_DEFAULT => if n >= BOX_CUT_MIN_NT { 3 } else { 0 },
         m => m,
@@ -599,6 +729,10 @@ pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, 
                 match optimise(e, f, sc, k, sg, ob, &mut stats.steps) {
                     (Some(g), resolved) => {
                         pts[j] = sc.x.clone();
+                        #[cfg(feature = "box118_diag")]
+                        {
+                            src[j] = 1;
+                        }
                         gaps[j] = g;
                         note_gap(g);
                         stats.rebuilt += resolved as u64;
@@ -614,14 +748,23 @@ pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, 
                 stats.engine_lps += 1;
                 #[cfg(feature = "radius_split")]
                 let _bp_eng = crate::bprof::now();
-                let x = engine_lp(e, f, center, j)?;
+                let (x, g) = engine_bound(e, f, center, j, outer)?;
                 #[cfg(feature = "radius_split")]
                 crate::bprof::add(crate::bprof::BOX_FB, _bp_eng);
                 if chain && !init_state(e, f, &x, sc) {
                     stats.init_failures += 1;
                 }
                 pts[j] = x;
+                gaps[j] = g;
+                #[cfg(feature = "box118_diag")]
+                {
+                    src[j] = 2;
+                }
             }
+        }
+        #[cfg(feature = "box118_diag")]
+        if chain {
+            diag_call(e, f, center, &pts, &gaps, &src, ob);
         }
         let mut lo = vec![0.0; n];
         let mut hi = vec![0.0; n];

@@ -607,31 +607,57 @@ fn propagate_box(e: &Mat, f: &[f64], lo: &mut [f64], hi: &mut [f64], rounds: usi
 }
 
 /// `region_bbox` that also returns the 2n optimal vertices.
-fn region_bbox_pts(e: &Mat, f: &[f64], c: &[f64]) -> Option<(Vec<f64>, Vec<f64>, Vec<Vec<f64>>)> {
+fn region_bbox_pts(e: &Mat, f: &[f64], c: &[f64], outer: (&[f64], &[f64])) -> Option<(Vec<f64>, Vec<f64>, Vec<Vec<f64>>)> {
     crate::census_purpose!(Bbox);
     let n = e.cols;
     let mut lo = vec![0.0; n];
     let mut hi = vec![0.0; n];
     let mut pts = Vec::with_capacity(2 * n);
-    let mut obj = vec![0.0; n];
+    // Each bound is the engine's point widened by its certified gap (`boxlp::engine_bound`, task #118): the engine verifies the feasibility of
+    // its point and not its optimality, so a bare point is not a bound the screening can trust.
+    #[cfg(feature = "box118_diag")]
+    crate::boxlp::diag::bump(&crate::boxlp::diag::SH_CALLS, 1);
     for k in 0..n {
-        obj[k] = 1.0;
-        #[cfg(feature = "lp_census")]
-        let _m = crate::census_diag::eng_begin();
-        let x = crate::solver::lp::lp_point_from(Some(&obj), e, f, &[], c)?;
-        #[cfg(feature = "lp_census")]
-        crate::census_diag::eng_end(_m);
-        lo[k] = x[k];
-        pts.push(x);
-        obj[k] = -1.0;
-        #[cfg(feature = "lp_census")]
-        let _m = crate::census_diag::eng_begin();
-        let x = crate::solver::lp::lp_point_from(Some(&obj), e, f, &[], c)?;
-        #[cfg(feature = "lp_census")]
-        crate::census_diag::eng_end(_m);
-        hi[k] = x[k];
-        pts.push(x);
-        obj[k] = 0.0;
+        for j in [2 * k, 2 * k + 1] {
+            #[cfg(feature = "lp_census")]
+            let _m = crate::census_diag::eng_begin();
+            let Some((x, g)) = crate::boxlp::engine_bound(e, f, c, j, Some(outer)) else {
+                #[cfg(feature = "box118_diag")]
+                {
+                    crate::boxlp::diag::bump(&crate::boxlp::diag::SH_NONE, 1);
+                    let nt = crate::boxlp::diag::contains_targets(e, f);
+                    if nt > 0 {
+                        crate::boxlp::diag::log(format!("region_bbox_pts: None at objective {j} for a call with {} rows containing {nt} target rows", e.rows));
+                    }
+                }
+                return None;
+            };
+            #[cfg(feature = "lp_census")]
+            crate::census_diag::eng_end(_m);
+            if j % 2 == 0 {
+                lo[k] = x[k] - g;
+            } else {
+                hi[k] = x[k] + g;
+            }
+            pts.push(x);
+        }
+    }
+    #[cfg(feature = "box118_diag")]
+    {
+        let mut refuted = 0u64;
+        for j in 0..2 * n {
+            let (k, sg) = (j / 2, if j % 2 == 1 { 1.0 } else { -1.0 });
+            let claimed = if sg > 0.0 { hi[k] } else { -lo[k] };
+            let best = pts.iter().enumerate().filter(|(i, _)| *i != j).fold(sg * c[k], |b: f64, (_, p)| b.max(sg * p[k]));
+            if best > claimed + 1e-7 {
+                refuted += 1;
+            }
+        }
+        crate::boxlp::diag::bump(&crate::boxlp::diag::SH_REF, refuted);
+        let nt = crate::boxlp::diag::contains_targets(e, f);
+        if nt > 0 {
+            crate::boxlp::diag::log(format!("region_bbox_pts: {} rows, {nt} target rows, bounds refuted by another point {refuted}, engine_cert {}", e.rows, crate::boxlp::engine_cert()));
+        }
     }
     Some((lo, hi, pts))
 }
@@ -1044,7 +1070,7 @@ fn lp_flags(e: &Mat, f: &[f64], center: &[f64], blo: &[f64], bhi: &[f64]) -> Vec
     }
     let el = e.select_rows(&live);
     let fl: Vec<f64> = live.iter().map(|&p| f[p]).collect();
-    let bbox = region_bbox_pts(&el, &fl, center);
+    let bbox = region_bbox_pts(&el, &fl, center, (blo, bhi));
     #[cfg(feature = "lp_census")]
     let classes = std::cell::RefCell::new(vec![0u8; e.rows]);
     #[cfg(feature = "lp_census")]

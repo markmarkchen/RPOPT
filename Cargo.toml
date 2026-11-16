@@ -24,6 +24,8 @@ slow_tests = []
 mplcp_trace = []
 # Low-overhead phase split of mplcp by region radius (examples/profile_split.rs); off in the release timing build.
 radius_split = []
+# Measurements for task #118 (engine bounds taken as exact, lp_core refactor path): examples/box118_diag.rs
+box118_diag = []
 
 [[example]]
 name = "mplcp_trace"
