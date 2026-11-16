@@ -89,6 +89,11 @@ At 10 to 30 parameters all ten problems measured gain (section 7). The parallel 
 * **The rows kept only by the cut run, `masses3_N5` and `masses4_N4`:** one row each, in regions [3,4,21,44,67] and [7,10,53,58]. The uncut region lies 1.5e-8 and 3.1e-7 inside the row (the row is
   not binding, and not tight to 1e-9). The uncut chain rejected it with its tighter box; the cut run has the outer bound for some objective, so the row reaches the exact stages, and `lp_row_binds`
   keeps a row whose slack is below its tolerance. These are near-redundant rows (a slack of 1e-8 to 3e-7), not facets. The 15 other only-in-cut rows of the six large problems were not listed one by one; the check counts those that the uncut region reaches beyond by over 1e-9 (`extra_rows_missing_from_the_uncut_region_by_over_1e-9`) and finds 0 on all eight problems other than `masses15_N2`.
+> Note (box-118, 2026-11-16): the shared builder used as the reference here was not exact. Its bounding-box LPs took the engine's point as the
+> bound without a certificate (the engine verifies feasibility, not optimality), and its per-row Farkas test accepts rays with a 1e-9 slack;
+> an exact LP-per-row audit found 41 genuine rows dropped by it on masses15_N2. Since box-118 the box bounds are certified
+> (`boxlp::engine_bound`); see `bench/results/mplcp_box_118.md`.
+
 * **`masses15_N2` is different and is a defect of c71865f.** `box_rows_diff` (chain against the shared exact builder, `RPOPT_BOXCUT=0`) reports 5 rows that the uncut chain dropped and the shared builder kept, 4 of them real
   (region [17]: rows 90, 123, 134, 166 are reached by the chain's region 15 to 30 beyond the row; so the uncut chain returns regions that are too large there). With the cut (mode 3) the same comparison reports 0 dropped rows. The cut run keeps 9
   rows the uncut run lacks, 7 of which cut the uncut region by 4 to 30 (they are genuine facets). So the cut run agrees with the exact builder where the uncut chain does not. The cause is not found: a

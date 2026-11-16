@@ -278,9 +278,10 @@ fn engine_bound_mode(mode: u32, e: &Mat, f: &[f64], x0: &[f64], j: usize, outer:
     for q in 0..n {
         l += r[q] * x[q] - r[q].abs() * (x[q] - lo[q]).max(hi[q] - x[q]).max(0.0);
     }
-    // sg x'_k <= -L; the gap over the point's own value
-    let g = (-l - sg * x[k]).max(0.0);
-    let g = if g.is_finite() { g.min(outer_g) } else { outer_g };
+    // sg x'_k <= -L; the gap over the point's own value. A non-finite L (an infinite multiplier times a zero entry gives NaN)
+    // must not reach `max`, which drops a NaN and would return 0: it falls back to the outer bound. The cancellation error of L
+    // is about 1e-16 times sum |y_i f_i| (about 1e-10 absolute at |y| ~ 1e6); the row screen's 1e-7 (1 + |f|) margin absorbs it.
+    let g = if l.is_finite() && x[k].is_finite() { (-l - sg * x[k]).max(0.0).min(outer_g) } else { outer_g };
     Some((x, g))
 }
 

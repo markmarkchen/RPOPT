@@ -74,7 +74,9 @@ const REFACTOR_ROUNDS: usize = 4;
 /// can pass it while a multiplier (right-hand side of a structural row of the dual tableau) is negative: a feasible point that is not proved
 /// optimal. Measured on `masses15_N2`: 621 of 29,498 such acceptances had a negative multiplier, down to -7e6. Modes: 0 (default) the old exit, a
 /// rebuilt tableau accepted on `primal_ok` alone; 1 a rebuilt tableau must also have multipliers >= -tol and basic artificials within tol of 0,
-/// and goes back to `iterate` when it fails; 2 the same check at every exit. **Modes 1 and 2 are off by default: they change the region sets**
+/// and goes back to `iterate` when it fails, which cannot repair it (the primal simplex on the dual tableau reads a negative multiplier as 0 in
+/// its ratio test), so after `REFACTOR_ROUNDS` the solve ends unverified (None, Undecided) where mode 0 returned a feasible point; 2 the same
+/// check at every exit. A repair needs a dual simplex phase or a cold restart (follow-up task). **Modes 1 and 2 are off by default: they change the region sets**
 /// (`bench/results/mplcp_box_118.md`: `mplp_lex` on `masses7one_N1` loses a region that the old exit finds, mplcp loses 1 to 2 edge slivers on
 /// two problems), and the box bounds no longer depend on the engine's optimality (`boxlp::engine_bound`).
 static DUAL_CHECK: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);

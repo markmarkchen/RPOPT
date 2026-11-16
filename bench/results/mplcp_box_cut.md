@@ -218,6 +218,11 @@ Rows checked on the other differing problems (`box_cut_rows_diff`, mode 3 explic
 The two rows kept only by the cut run on `masses3_N5` (region [3,4,21,44,67], row 0) and `masses4_N4` ([7,10,53,58], row 5): the uncut region lies 1.5e-8 and 3.1e-7 inside the row; near-redundant rows that the
 exact stages keep (slack below the LP tolerance) once the box no longer rejects them.
 
+> Note (box-118, 2026-11-16): the shared builder used as the reference here was not exact. Its bounding-box LPs took the engine's point as the
+> bound without a certificate (the engine verifies feasibility, not optimality), and its per-row Farkas test accepts rays with a 1e-9 slack;
+> an exact LP-per-row audit found 41 genuine rows dropped by it on masses15_N2. Since box-118 the box bounds are certified
+> (`boxlp::engine_bound`); see `bench/results/mplcp_box_118.md`.
+
 **`masses15_N2`: a defect of c71865f's chain.** `box_rows_diff` (chain against the shared exact builder; `rows/brd_masses15_N2_0.*` with the cut off, `_3` with mode 3):
 
 | run | regions compared | rows the chain dropped that the shared builder kept | of those, cutting the chain's region by over 1e-9 | rows only in the chain run |
