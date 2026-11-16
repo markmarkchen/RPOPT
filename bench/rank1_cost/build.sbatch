@@ -9,6 +9,7 @@
 #SBATCH --output=/home/hsuhsing/rpopt/rank1cost/logs/%x_%j.out
 # usage: sbatch build.sbatch <tag> <gate|release>   sources in ~/rpopt/rank1cost/src/<tag>, binaries to ~/rpopt/rank1cost/bins/<tag>-<mode>
 #   gate:    region_hash, walk_scale, and (tag new) the mplcp / rank-1 / layer-1 test binaries
+#   count:   gap_ledger only (counters)
 #   release: r1c_pair and gap_ledger (feature radius_split, counters), tag new only
 set -euo pipefail
 tag=$1
@@ -27,6 +28,9 @@ if [ "$mode" = gate ]; then
     cargo test --profile gate --no-run --lib --test mplcp_certificate --test mplcp_rows --test mplcp_tableau_law --test mplcp_undecided --test mplp_lex_enum --message-format=json 2>/dev/null | grep -o '"executable":"[^"]*"' | cut -d'"' -f4 > "$dst/exes.txt"
     while read -r e; do cp "$e" "$dst/test_$(basename "$e" | sed 's/-[0-9a-f]*$//')"; done < "$dst/exes.txt"
   fi
+elif [ "$mode" = count ]; then
+  cargo build --release --features radius_split --example gap_ledger
+  cp "$CARGO_TARGET_DIR/release/examples/gap_ledger" "$dst/"
 else
   cargo build --release --example r1c_pair
   cp "$CARGO_TARGET_DIR/release/examples/r1c_pair" "$dst/"

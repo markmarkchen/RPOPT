@@ -2490,6 +2490,10 @@ fn rank1_members_flat(p: &Plcp, tab: &Tab, g: &[f64], b: f64, e_all: &Mat, f_all
             out.push(Nbr::Z(z, Some(to_theta(pt))));
             continue;
         }
+        #[cfg(feature = "radius_split")]
+        if !(p.coord_bound >= 0.0) {
+            crate::bprof::r1add(20, 1);
+        }
         if cheap && p.coord_bound >= 0.0 {
             #[cfg(feature = "radius_split")]
             crate::bprof::r1add(15, 1);
@@ -2536,7 +2540,10 @@ fn rank1_members_flat(p: &Plcp, tab: &Tab, g: &[f64], b: f64, e_all: &Mat, f_all
             }
             _ => {
                 #[cfg(feature = "radius_split")]
-                crate::bprof::r1add(9, 1);
+                {
+                    crate::bprof::r1add(9, 1);
+                    crate::bprof::r1add(if ball.is_none() { 18 } else { 19 }, 1);
+                }
                 crate::census_bump!(R1EmptyMember, 1);
                 crate::census_bump!(PfChebEmpty, 1);
                 #[cfg(feature = "lp_census")]
