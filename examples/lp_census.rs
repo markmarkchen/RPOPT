@@ -83,7 +83,7 @@ fn child(path: &str, alg: &str) {
     let (dt, regions, s) = &runs[runs.len() / 2];
     println!(
         "{}",
-        json!({"conn": rpopt::census_diag::conn_report(*regions).into_iter().map(|(k, v)| (k.to_string(), json!(v))).collect::<serde_json::Map<String, Value>>(), "regions": regions, "solve_s": dt, "runs": runs.len(), "calls": s.calls, "infeasible": s.infeasible, "nanos": s.nanos, "counters": s.counters.to_vec(), "profile": profile(alg, s, *dt)})
+        json!({"conn": rpopt::census_diag::conn_report(*regions).into_iter().map(|(k, v)| (k.to_string(), json!(v))).collect::<serde_json::Map<String, Value>>(), "regions": regions, "solve_s": dt, "runs": runs.len(), "calls": s.calls, "infeasible": s.infeasible, "nanos": s.nanos, "counters": s.counters.to_vec(), "pg": s.counters[census::PG_BASE..census::PG_BASE + 96].to_vec(), "profile": profile(alg, s, *dt)})
     );
 }
 
@@ -752,6 +752,13 @@ fn highdim_tables(rows: &[Row], skipped: &[(String, String)]) {
     println!("|---|---:|---:|");
     for r in rows.iter().filter(|r| r.alg == "mplcp" && c(r, Counter::AdjCase2) > 0.0) {
         println!("| {} | {} | {} |", r.problem, c(r, Counter::R1LpUndecided), r.s.counters[census::PG_BASE + 80]);
+    }
+    println!("\n### High-dimension 3z: facets of `adjacent` with a single vanishing row and a measure in (1e-6, 1e-3] on the branch tve <= PTOL, asked of the rows (`refined_dependency`), by the answer\n");
+    println!("| problem | facets asked | rho <= 1e-19 (to Case 2) | rho >= 1e-18 (toggle) | between (toggle) |");
+    println!("|---|---:|---:|---:|---:|");
+    for r in rows.iter().filter(|r| r.alg == "mplcp") {
+        let g = |k: usize| r.s.counters[census::PG_BASE + 82 + k];
+        println!("| {} | {} | {} | {} | {} |", r.problem, g(0), g(1), g(2), g(3));
     }
     println!("\n### High-dimension 3x: refined multipliers left in the band (nu between 1e-12 and 1e-6), by decade of nu\n");
     println!("| problem | 6 | 7 | 8 | 9 | 10 | 11 | 12 | below |");

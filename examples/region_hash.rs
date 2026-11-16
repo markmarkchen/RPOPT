@@ -74,6 +74,9 @@ fn main() {
     if let Ok(v) = std::env::var("MPLCP_PIVDD") {
         rpopt::algorithms::mplcp::set_pivot_dd(v != "0");
     }
+    if let Ok(v) = std::env::var("MPLCP_RHO_WIDE") {
+        rpopt::algorithms::mplcp::set_rho_wide(v != "0");
+    }
     rpopt::algorithms::mplcp::set_rank1_relaxations(std::env::var("MPLCP_ZCOL").map_or(true, |v| v != "0"), std::env::var("MPLCP_BANDREAL").map_or(true, |v| v != "0"));
     rpopt::algorithms::mplcp::set_trigger_extension(std::env::var("MPLCP_TRIGEXT").map_or(false, |v| v == "1"));
     rpopt::algorithms::mplcp::set_gap_nonzero(std::env::var("MPLCP_GAPNZ").map_or(true, |v| v != "0"));

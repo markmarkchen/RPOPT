@@ -1706,15 +1706,20 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     // a pivot decided zero by the dependency residual: the tableau of that call carries rounding of up to 1e-6 in its multipliers (pop_005: a tableau
     // multiplier of 1.1e-6 whose recomputed value is 1e-22), so every multiplier is taken from the original data
     let mut forced = false;
+    // (mu, rho) of the gap decision below, reused by the multiplier step of a forced call (same active set, same rows)
+    let mut first_dep: Option<(Vec<f64>, f64)> = None;
     if pivot_part(p, tab, c, kk) > MEASURE_ZERO || pivot_measure(p, tab, c, kk) > MEASURE_ZERO {
         // a measure in the undecided band (the tableau pivot, a difference of Gram entries, only resolves 1e-9) is decided by the dependency
         // residual of the original rows (`refined_dependency`): zero when rho is at most RHO_ZERO
-        let gap = pivot_measure(p, tab, c, kk) <= MEASURE_NONZERO && p.arows.rows > 0;
+        // The band's upper edge is MEASURE_NONZERO, but the tableau of a structural zero carries pivot and column noise above it as well (masses4_N5: 723
+        // facets with measure 1e-6 to 1e-4 and rho <= 1e-19, tableau pivot negative, all sent to the walk, 13 s): up to MEASURE_RHO_MAX the rows are asked too.
+        let gap = pivot_measure(p, tab, c, kk) <= if RHO_WIDE.load(std::sync::atomic::Ordering::Relaxed) { MEASURE_RHO_MAX } else { MEASURE_NONZERO } && p.arows.rows > 0;
         let mut zero = false;
         if gap {
             let zj: Vec<usize> = (0..n).filter(|&i| tab.row_var[i] >= n && tab.row_var[i] < 2 * n).map(|i| tab.row_var[i] - n).collect();
-            if let Some((_, rho)) = refined_dependency(p, &zj, var) {
+            if let Some((mu, rho)) = refined_dependency(p, &zj, var) {
                 zero = rho <= RHO_ZERO;
+                first_dep = Some((mu, rho));
                 #[cfg(feature = "lp_census")]
                 if refine != MU_AUDIT.load(std::sync::atomic::Ordering::Relaxed) {
                     use crate::census::{bump_slot, PG_BASE};
@@ -1742,6 +1747,10 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
                 crate::census::bump_slot(crate::census::PG_BASE + 80, 1);
             }
             if tab.t[c * n + col].abs() > if forced && ZCOL_RELAX.load(std::sync::atomic::Ordering::Relaxed) { 1e-5 } else { 1e-8 } {
+                #[cfg(feature = "lp_census")]
+                if forced {
+                    crate::census::bump_slot(crate::census::PG_BASE + 88, 1);
+                }
                 { crate::census_reason!(4); return None; }
             }
         }
@@ -1761,7 +1770,7 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         };
         if forced || zrows_all.iter().any(|&i| in_band(i)) {
             let zj: Vec<usize> = zrows_all.iter().map(|&i| tab.row_var[i] - n).collect();
-            match refined_dependency(p, &zj, var) {
+            match if forced { first_dep.take() } else { refined_dependency(p, &zj, var) } {
                 Some((mu, rho)) => {
                     // a call trusted on the tableau measure alone (not decided from the rows) must still verify the dependency: the rows decide, not the tableau
                     if !forced && rho > RHO_ZERO && RHO_CHECK.load(std::sync::atomic::Ordering::Relaxed) {
@@ -2360,6 +2369,11 @@ pub fn set_rank1_relaxations(zcol: bool, band_real: bool) {
     ZCOL_RELAX.store(zcol, std::sync::atomic::Ordering::Relaxed);
     BAND_REAL.store(band_real, std::sync::atomic::Ordering::Relaxed);
 }
+static RHO_WIDE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+/// Switch for asking the dependency residual of rank-1 for measures up to `MEASURE_RHO_MAX`, not only up to `MEASURE_NONZERO` (`MPLCP_RHO_WIDE=0` in the examples turns it off).
+pub fn set_rho_wide(on: bool) {
+    RHO_WIDE.store(on, std::sync::atomic::Ordering::Relaxed);
+}
 static PIVDD_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 /// Switch for the exact decision of pivots in the undecided band (`MPLCP_PIVDD=0` in the examples turns it off).
 pub fn set_pivot_dd(on: bool) {
@@ -2389,6 +2403,8 @@ const MU_ZERO: f64 = 1e-9;
 const MU_NONZERO: f64 = 1e-6;
 const MEASURE_ZERO: f64 = 1e-9;
 const MEASURE_NONZERO: f64 = 1e-6;
+/// Above this measure rank-1 and the branch `tve <= PTOL` of `adjacent` do not ask the rows: tableau noise of a structural zero was observed up to 1e-4 (masses4_N5, masses5_N4), a true pivot from 1.7e-5 (see `pivot_measure`), so rho is the judge in between.
+const MEASURE_RHO_MAX: f64 = 1e-3;
 /// A row whose deviation from vanishing on a facet is above `ZTOL` of its scale and at most this fraction of it lies geometrically near the
 /// facet (a sliver region between): counted, and kept non-vanishing.
 const VANISH_GAP_HI: f64 = 1e-6;
@@ -2630,13 +2646,15 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         // facet is a rank-1 Case 2 and not a Case-1 toggle (`demoted`).
         let single = zrows.len() == 1 && var < n && tve > 0.0;
         // the O(n) column loop is needed only when the decision is not already fixed by the pivot part: above
-        // MEASURE_ZERO a call with tve > PTOL cannot be demoted, above MEASURE_NONZERO a call with tve <= PTOL is
-        // nonzero; the census build always computes the full measure so that `PivotGap` counts exactly
+        // MEASURE_ZERO a call with tve > PTOL cannot be demoted, and a call with tve <= PTOL is nonzero above
+        // MEASURE_RHO_MAX (between MEASURE_NONZERO and that cap the rows decide, so the full measure is needed); the
+        // census build and the release build compute the same measure, and `PivotGap` counts exactly
         let m = if !single {
             f64::INFINITY
         } else {
             let pp = pivot_part(p, tab, v, kk);
-            let decided = if tve > PTOL { pp > MEASURE_ZERO } else { pp > MEASURE_NONZERO };
+            let cap = if RHO_WIDE.load(std::sync::atomic::Ordering::Relaxed) { MEASURE_RHO_MAX } else { MEASURE_NONZERO };
+            let decided = if tve > PTOL { pp > MEASURE_ZERO } else { pp > cap };
             if decided && !cfg!(feature = "lp_census") {
                 pp
             } else {
@@ -2648,16 +2666,28 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         }
         // a measure in the undecided band is decided by the dependency residual of the original rows (`refined_dependency`), on both branches:
         // a structural zero (rho <= RHO_ZERO) is a rank-1 Case 2 even when the tableau pivot is above PTOL, a clearly nonzero one (rho >= RHO_NONZERO)
-        // is a toggle even when the tableau pivot is at or below PTOL (the walk's leaf test is the same absolute PTOL and would never emit A + {c})
+        // is a toggle even when the tableau pivot is at or below PTOL (the walk's leaf test is the absolute PTOL united with a scale-free measure above MEASURE_NONZERO and has no rho, so a noise entry above that measure can still reach
+        // the dependent A + {c} there; review R2, not changed here)
+        // review F3 (mplcp-r3-v3): on the branch tve <= PTOL the rows are asked for any measure up to MEASURE_RHO_MAX, as in `rank1_case2` (switch `RHO_WIDE`):
+        // a structural zero whose tableau pivot is positive noise (measure 1e-6 to 1e-4) was a toggle to a dependent A + {c}, refused by the builder and claimed,
+        // and the facet returned nothing (masses3_N6: 48 of 2272 facets in the window have rho <= 1e-19)
+        let hi = if tve <= PTOL && RHO_WIDE.load(std::sync::atomic::Ordering::Relaxed) { MEASURE_RHO_MAX } else { MEASURE_NONZERO };
         let mut gap_zero = false;
         let mut gap_nonzero = false;
-        if single && m > MEASURE_ZERO && m <= MEASURE_NONZERO && p.arows.rows > 0 {
+        if single && m > MEASURE_ZERO && m <= hi && p.arows.rows > 0 {
             let zj: Vec<usize> = (0..n).filter(|&i| tab.row_var[i] >= n && tab.row_var[i] < 2 * n).map(|i| tab.row_var[i] - n).collect();
             if let Some((_, rho)) = refined_dependency(p, &zj, var) {
                 gap_zero = rho <= RHO_ZERO;
                 gap_nonzero = rho >= RHO_NONZERO && GAP_NONZERO.load(std::sync::atomic::Ordering::Relaxed);
                 #[cfg(feature = "lp_census")]
-                {
+                if m > MEASURE_NONZERO {
+                    // the window above the band (census 3z): facets asked, by the rows' answer
+                    use crate::census::{bump_slot, PG_BASE};
+                    bump_slot(PG_BASE + 82, 1);
+                    bump_slot(PG_BASE + if rho <= RHO_ZERO { 83 } else if rho >= RHO_NONZERO { 84 } else { 85 }, 1);
+                }
+                #[cfg(feature = "lp_census")]
+                if m <= MEASURE_NONZERO {
                     use crate::census::{bump_slot, PG_BASE};
                     if tve > PTOL {
                         bump_slot(PG_BASE + 44, 1);
@@ -2676,7 +2706,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
             gap_zero = false;
             gap_nonzero = false;
         }
-        let nonzero_rel = single && tve <= PTOL && (m > MEASURE_NONZERO || gap_nonzero);
+        let nonzero_rel = single && tve <= PTOL && !gap_zero && (m > MEASURE_NONZERO || gap_nonzero);
         let demoted = single && tve > PTOL && (m <= MEASURE_ZERO || gap_zero);
         if nonzero_rel {
             crate::census_bump!(FastRel, 1);
