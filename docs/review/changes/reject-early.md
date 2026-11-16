@@ -16,7 +16,7 @@ Result, stated plainly:
 | file | item | what |
 |---|---|---|
 | `mplcp.rs` | `build_cand`, `Err` arm, `Singular` | `undecided = tableau_law && retry_class == 2 && GUARD_SINGULAR_RELEASE && !active_rows_dependent(plcp, &c.aset)`; counter `GUARD_SINGULAR_RELEASED` |
-| | `active_rows_dependent` | for each active row a, `refined_dependency(plcp, others, a)` with rho at most `RHO_ZERO`: exact dependence, which covers duplicate and parallel active rows. `false` when the residual cannot be formed (equality rows, singular Gram matrix of the others): nothing is certified |
+| | `active_rows_dependent` | for each active row a, `refined_dependency(plcp, others, a)` with rho at most `RHO_ZERO`: dependence to a relative residual of about 3e-10 (not exact), which covers duplicate and parallel active rows. `false` when the residual cannot be formed (equality rows, singular Gram matrix of the others): nothing is certified |
 | | `set_guard_singular_release`, `guard_singular_released` | switch and counter |
 | `examples/region_hash.rs`, `walk_scale.rs` | `RPOPT_GUARD_SINGULAR_RELEASE=0`, counter line; `walk_scale`: `RPOPT_SOL_OUT=<path>` saves the solution (for `extra_regions_sol`) | |
 
@@ -24,7 +24,7 @@ No change to `mplcp_build.rs`, `pdaqp.rs`, `Cargo.toml`.
 
 ## 3. Why it is sound
 
-- **Release.** `Singular` after a guard refusal means: a tableau law built a region with a positive Chebyshev ball, the QP disagreed at the centres, and the active-set Schur form is singular. Neither law decides when the rows are independent to rounding (the active-set law then fails on an ill-conditioned Schur complement), so the set is `Undecided`: built again on a later arrival, 3 builds in all (I9). When the original rows themselves are dependent (rho at most `RHO_ZERO` = 1e-19 for one active row against the others, which includes duplicate and parallel rows) the refusal is a property of the rows and stays final, as before.
+- **Release.** `Singular` after a guard refusal means: a tableau law built a region with a positive Chebyshev ball, the QP disagreed at the centres, and the active-set Schur form is singular. Neither law decides when the rows are independent to rounding (the active-set law then fails on an ill-conditioned Schur complement), so the set is `Undecided`: built again on a later arrival, 3 builds in all (I9). When the original rows themselves are dependent (rho at most `RHO_ZERO` = 1e-19, a relative residual of about 3e-10, for one active row against the others, which includes duplicate and parallel rows; this is dependence to rounding, not exact dependence) the refusal is a property of the rows and stays final, as before.
 - Lean: unchanged. `built_eq_reach_iff` needs final refusals to reject only non-regions; this change only makes one class of refusal non-final.
 - Counters are process-wide and never reset per solve (review F6): read them as a difference around one solve.
 
@@ -46,7 +46,7 @@ Final tree `reject-early-2` against `c71865f`, binaries built from `git archive`
 - `left` (undecided at the end): equal on 155 of 157; pop_007, pop_047, pop_032 are 0 as on `c71865f`. Differs on masses4_N5 (213 to 228) and masses5_N4 (558 to 560): the rows there are not certified dependent, so the sets are released; no region gained.
 - Walk-scale gate, 50 variants: none lost; gained masses3_N6 row 0.4 x1e-6 (+2) and masses5_N3 theta x1e3 (+1), both due to the release rule (off: equal to `c71865f`). Neither is QP-confirmed (section 4 of the results file). On the layer-1 tree the unrefined rule recovered masses3_N6 row 0.1 x1e6 [1,4,8,33,50]; that tree is not main.
 - Suite `ci_build.sh rejectfix2 full`: 158 passed, 0 failed, 3 ignored.
-- Paired serial timing: see the results file; medians of problem medians 1.002, A/A 1.000.
+- Paired serial timing: see the results file; median of the four timed problems 1.001, A/A 1.000.
 
 ## 6. Hand-off
 

@@ -518,7 +518,7 @@ sets on `masses4_N4`). The DAQP test is not in main; it is on the tag `reject-ea
 
 What is in main (task #113): a `Singular` refusal after a tightness-guard refusal of a tableau-law region is released (built again on a later arrival, 3 builds in
 all) unless the active rows certify their own dependence (duplicate or parallel rows, or the refined residual at most `RHO_ZERO`), in which case it stays final;
-`RPOPT_GUARD_SINGULAR_RELEASE=0` makes every such refusal final. Against `c71865f`: region sets identical on 157 of 157; `left` equal on 155 (pop_007, pop_047, pop_032
+`RPOPT_GUARD_SINGULAR_RELEASE=0` makes every such refusal final; with equality rows the refinement is inactive and the release is unrefined. The rule is a soundness fix motivated by the layer-1 tree (it recovered `masses3_N6` row 0.1 x1e6 there); on main it has no measured gain and is switchable. Against `c71865f`: region sets identical on 157 of 157; `left` equal on 155 (pop_007, pop_047, pop_032
 stay 0; the unrefined rule gave 23, 14, 2), 213 to 228 on `masses4_N5` and 558 to 560 on `masses5_N4` with no region gained; the walk-scale gate lost none and gained
 3 sliver sets (radius 6e-8 to 1e-6, no QP solution at the centre) on two variants. Timing neutral (median 1.001, A/A 1.000). Change note: `docs/review/changes/reject-early.md`.
 

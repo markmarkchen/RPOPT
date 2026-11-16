@@ -2342,7 +2342,7 @@ fn dependent_set(p: &Plcp, aset: &[usize]) -> bool {
 /// zero there, and a member basis with such a pivot would not pass the relative pivot floor of `tableau_for` anyway, so the empty-P- safeguard ignores it.
 const ZERO_GUARD_MIN: f64 = 1e-12;
 const REFINE_STEPS: usize = 2;
-/// The pivot of a gap-band exchange is zero when the dependency residual rho (`refined_dependency`) is at most this (a relative residual of 3e-10).
+/// The pivot of a gap-band exchange is zero when the dependency residual rho (`refined_dependency`) is at most this (a relative residual of about 3e-10, not exact dependence).
 /// Both thresholds (this and `RHO_NONZERO`) were measured on the masses problems and pop_005 only (census table 3v keeps the decade histogram, so another
 /// family can be checked before the thresholds are trusted there).
 const RHO_ZERO: f64 = 1e-19;
@@ -4301,17 +4301,82 @@ pub fn guard_singular_released() -> usize {
     GUARD_SINGULAR_RELEASED.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// Whether the rows of the active set certify their own dependence: some active row `a` lies in the span of the others, with the dependency residual
-/// of the original data (`refined_dependency`) at most `RHO_ZERO` (an exact dependence, which includes duplicate and parallel rows). `false` when it
-/// cannot be formed (equality rows, a singular Gram matrix of the others): then nothing is certified.
+/// Calls of `active_rows_dependent` and the ones that certified dependence (the refusal then stays final); process-wide, read as differences.
+static DEP_TESTS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static DEP_CERTIFIED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// (tests, certified-final) of the release rule
+pub fn guard_dependence_counts() -> (usize, usize) {
+    (DEP_TESTS.load(std::sync::atomic::Ordering::Relaxed), DEP_CERTIFIED.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// Whether the rows of the active set certify their own dependence: one rank-revealing factorization (pivoted Cholesky of the Gram matrix `M_AA`,
+/// equilibrated to a unit diagonal) picks the independent rows first and the row with the smallest pivot next; if that pivot is below 1e-8 a single
+/// `refined_dependency` of that row against the independent rows decides, with rho at most `RHO_ZERO`, a relative residual of about 3e-10 of the
+/// original rows (dependence to rounding, not exact dependence; it includes duplicate and parallel rows). Two or more independent dependencies are
+/// handled (the independent rows are the first `t` pivots). `false` when nothing is certified: an equality row in the set (the refinement needs `arows`,
+/// filled only without equality rows, so the release is then unrefined), no small pivot, or a residual that cannot be formed.
 fn active_rows_dependent(plcp: &Plcp, aset: &[usize]) -> bool {
-    if aset.len() < 2 {
+    DEP_TESTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    if aset.len() < 2 || plcp.arows.rows == 0 {
         return false;
     }
-    aset.iter().enumerate().any(|(i, &a)| {
-        let others: Vec<usize> = aset.iter().enumerate().filter(|&(j, _)| j != i).map(|(_, &v)| v).collect();
-        matches!(refined_dependency(plcp, &others, a), Some((_, rho)) if rho <= RHO_ZERO)
-    })
+    // original constraint index -> pLCP position (`refined_dependency` indexes the pLCP); an equality row has none
+    let mut zj: Vec<usize> = Vec::with_capacity(aset.len());
+    for &o in aset {
+        match plcp.pos.get(o) {
+            Some(&r) if r != usize::MAX => zj.push(r),
+            _ => return false,
+        }
+    }
+    let (n, k) = (plcp.n, zj.len());
+    let sc: Vec<f64> = zj.iter().map(|&j| plcp.m[j * n + j].max(1e-300).sqrt()).collect();
+    let mut g: Vec<f64> = vec![0.0; k * k];
+    for a in 0..k {
+        for b in 0..k {
+            g[a * k + b] = plcp.m[zj[a] * n + zj[b]] / (sc[a] * sc[b]);
+        }
+    }
+    let mut perm: Vec<usize> = (0..k).collect();
+    for t in 0..k {
+        // largest remaining diagonal
+        let (mut best, mut bd) = (t, g[t * k + t]);
+        for i in t + 1..k {
+            if g[i * k + i] > bd {
+                best = i;
+                bd = g[i * k + i];
+            }
+        }
+        if bd < 1e-8 {
+            if t == 0 {
+                return false;
+            }
+            let cand = zj[perm[best]];
+            let indep: Vec<usize> = perm[..t].iter().map(|&i| zj[i]).collect();
+            let ok = matches!(refined_dependency(plcp, &indep, cand), Some((_, rho)) if rho <= RHO_ZERO);
+            if ok {
+                DEP_CERTIFIED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            return ok;
+        }
+        if best != t {
+            perm.swap(t, best);
+            for c in 0..k {
+                g.swap(t * k + c, best * k + c);
+            }
+            for r in 0..k {
+                g.swap(r * k + t, r * k + best);
+            }
+        }
+        let d = g[t * k + t];
+        for i in t + 1..k {
+            let f = g[i * k + t] / d;
+            for j in t + 1..k {
+                g[i * k + j] -= f * g[t * k + j];
+            }
+        }
+    }
+    false
 }
 
 pub fn set_retry_mask(mask: u32) {

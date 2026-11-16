@@ -265,6 +265,6 @@ fn main() {
         let (labels, counts) = (rpopt::algorithms::mplcp::undecided_source_labels(), rpopt::algorithms::mplcp::undecided_sources());
         let src: Vec<String> = labels.iter().zip(counts).map(|(l, c)| format!("{}={c}", l.replace(' ', "_"))).collect();
         println!("mplcp_v3_sources {}", src.join(" "));
-        println!("mplcp_reject guard_singular_released={}", rpopt::algorithms::mplcp::guard_singular_released());
+        println!("mplcp_reject guard_singular_released={} dep_tests_certified={:?}", rpopt::algorithms::mplcp::guard_singular_released(), rpopt::algorithms::mplcp::guard_dependence_counts());
     }
 }

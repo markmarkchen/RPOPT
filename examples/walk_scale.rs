@@ -92,7 +92,7 @@ fn main() {
     if let Ok(path) = std::env::var("RPOPT_SOL_OUT") {
         sol.save_streaming(path).unwrap();
     }
-    println!("REJECT guard_singular_released={}", rpopt::algorithms::mplcp::guard_singular_released());
+    println!("REJECT guard_singular_released={} dep_tests_certified={:?}", rpopt::algorithms::mplcp::guard_singular_released(), rpopt::algorithms::mplcp::guard_dependence_counts());
     let ws = rpopt::algorithms::mplcp::walk_stats();
     let lex = rpopt::algorithms::mplcp::count_lex_infeasible(&q, &sol.critical_regions);
     let lexr = rpopt::algorithms::mplcp::count_lex_infeasible_rel(&q, &sol.critical_regions);
