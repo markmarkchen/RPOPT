@@ -15,7 +15,7 @@
 //! original rows (`refined_dependency`). Nothing else decides a zero or a sign here. With equality rows the data route does not exist
 //! (`Plcp::arows` is empty) and the legacy fixed bands answer.
 //!
-//! Everything is behind `set_layer1` (default off). The functions do not touch `rank1_case2` or `adjacent`; they are the API those two will call.
+//! Everything is behind `set_layer1` (default on; off restores main's fixed bands). `adjacent` (Case 1) and `rank1_case2` call `dependency` and `entry_sign`.
 //! There is no cache: the local estimate is recomputed with each decision, so it can never belong to another tableau (review R2).
 
 #![allow(dead_code)]
@@ -24,7 +24,7 @@ use super::{classify_gap, classify_pivot, comp, pivot_measure, pivot_part, refin
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::time::Instant;
 
-static ON: AtomicBool = AtomicBool::new(false);
+static ON: AtomicBool = AtomicBool::new(true);
 static AUDIT: AtomicBool = AtomicBool::new(false);
 static K_BITS: AtomicU64 = AtomicU64::new(64.0f64.to_bits());
 static EMIN_BITS: AtomicU64 = AtomicU64::new(1e-10f64.to_bits());
@@ -35,7 +35,7 @@ static LAW_BITS: AtomicU64 = AtomicU64::new(1e-10f64.to_bits());
 static PARTS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(15);
 static FLOOR_BITS: AtomicU64 = AtomicU64::new(1e-3f64.to_bits());
 
-/// Switch of the decision layer (default off: the search keeps its fixed bands).
+/// Switch of the decision layer (default on; off restores the fixed bands of main, `MPLCP_LAYER1=0` in the examples).
 pub fn set_layer1(on: bool) {
     ON.store(on, Relaxed);
 }
