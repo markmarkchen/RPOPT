@@ -14,7 +14,7 @@ pub fn margin_probe(program: &MpProgram, aset: &[usize]) -> String {
     let nt = program.num_t();
     let nx = program.num_x();
     let guard = super::build::ChainGuard::new();
-    let Some((cr, ce, _, _)) = super::build::build_region(program, aset, None, None, false, None, None, &guard) else {
+    let Some((cr, ce, _, _)) = super::build::build_region(program, aset, None, None, false, None, None, None, &guard) else {
         return format!("{aset:?}: the builder refused ({:?})\n", super::build::take_refusal());
     };
     let mfmt = |m: Margin| match m {

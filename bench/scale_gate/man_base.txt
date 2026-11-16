@@ -1,0 +1,12 @@
+/scratch/negishi/hsuhsing/num-scale/problems/masses3_N6.json base
+/scratch/negishi/hsuhsing/num-scale/problems/masses4_N3.json base
+/scratch/negishi/hsuhsing/num-scale/problems/masses4_N4.json base
+/scratch/negishi/hsuhsing/num-scale/problems/pop_005.json base
+/scratch/negishi/hsuhsing/num-scale/problems/pop_047.json base
+/scratch/negishi/hsuhsing/num-scale/problems/rand_t8_x5_m20_s0.json base
+/scratch/negishi/hsuhsing/num-scale/problems/sys3x2_N5.json base
+/scratch/negishi/hsuhsing/num-scale/problems/rand_t12_x5_m20_s0.json base
+/scratch/negishi/hsuhsing/num-scale/problems/diinf_N4.json base
+/scratch/negishi/hsuhsing/num-scale/problems/sys3x2inf_N3.json base
+/scratch/negishi/hsuhsing/num-scale/problems/masses2inf_N2.json base
+/scratch/negishi/hsuhsing/num-scale/problems/masses4one_N1.json base

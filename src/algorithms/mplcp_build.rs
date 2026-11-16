@@ -100,7 +100,107 @@ pub(super) fn take_refusal() -> Refusal {
     REFUSAL.with(|c| c.replace(Refusal::Undecided))
 }
 
-pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Option<&[f64]>, law: Option<crate::program::ControlLaw>, want_verts: bool, parent_box: Option<&[f64]>, entry: Option<&(Vec<f64>, f64)>, guard: &ChainGuard) -> Option<Built> {
+/// The builder's thinness constant: a region whose Chebyshev radius is at most this is refused (the warm LP's radius must exceed it, the cold LP's must not be at or below it).
+const THIN_RADIUS: f64 = 1e-8;
+
+/// Facet-pair certificate (docs/review/changes/facet-pair.md). 0 off, 1 on (default; a certified call skips both Chebyshev LPs), 2 check (computed, nothing skipped; the LP outcome
+/// of every certified call is recorded), 3 check with every antiparallel pair of rows, not only the facet pair (diagnostic, O(rows^2)).
+static FACET_PAIR: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(1);
+
+pub(super) fn set_facet_pair(m: u8) {
+    FACET_PAIR.store(m, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub(super) fn facet_pair_on() -> bool {
+    FACET_PAIR.load(std::sync::atomic::Ordering::Relaxed) != 0
+}
+
+/// The certificate fires when its bound is at most this fraction of THIN_RADIUS (default 0.1; the identity of the region sets at 0.1 is empirical: on the 161 problems and
+/// the 50 walk-scale variants, not a consequence of the margin, since a tableau-law call fires at any fraction and is only made safe by its retry). The LPs' own radius is only accurate to about 1e-9 to 1e-7 at the scales of
+/// the row-scaled and theta-scaled walk variants (it read 1.003e-8 where the bound proves at most 9.09e-9, and 1.4e-7 for balls that violate their rows by 2.7e-7), so a
+/// fraction of 1 loses 1 to 2 regions of masses5_N3 in 3 of the 50 variants (regions the bound proves thinner than 1e-8); 0.1 keeps all 50 identical.
+static FP_FRAC: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0x3FB999999999999A);
+
+pub(super) fn set_facet_pair_frac(x: f64) {
+    FP_FRAC.store(x.to_bits(), std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Counters: 0 calls that reached the certificate, 1 with a facet to test, 2 certified (bound <= THIN_RADIUS), 3 certified under the active-set law, 4 certified under a tableau law (class 3),
+/// 5 certified and the LPs built a region (must be 0), 6 certified and the LPs refused (cold radius <= THIN_RADIUS, or proved infeasible), 7 certified and the LPs ended undecided,
+/// 8 certified and the warm LP found a radius above THIN_RADIUS (must be 0). Counts 5 to 8 exist in the check modes 2 and 3 only (mode 1 skips the LPs).
+static FP_COUNT: [std::sync::atomic::AtomicU64; 10] = [const { std::sync::atomic::AtomicU64::new(0) }; 10];
+
+fn fpc(i: usize) {
+    FP_COUNT[i].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub(super) fn facet_pair_counts() -> [u64; 10] {
+    std::array::from_fn(|i| FP_COUNT[i].load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// Smallest upper bound on the Chebyshev radius of {e x <= f} (rows of unit norm) that a pair of opposite rows gives inside the parameter box `bx`.
+/// A ball (c, r) inside the set has e_i c + r <= f_i and e_j c + r <= f_j, so 2 r <= f_i + f_j - s c with s = e_i + e_j. The centre c lies in the set, hence in the box
+/// (the box rows are rows of the set, or the set lies in the projection the box was taken from), so -s c <= sum_k max(-s_k lo_k, -s_k hi_k): exact for a box,
+/// wherever the box sits relative to the origin. The bound is (f_i + f_j + that sum) / 2. INFINITY when the box is missing or infinite where s is nonzero.
+/// `facet`: only pairs (a row near +a, a row near -a) of the parent facet normal a are tried (O(rows)); None tries every pair of near-opposite rows.
+/// The nearness (1e-6 on the dot product) only picks which pairs to try; the bound is valid for any pair.
+fn pair_bound(e: &Mat, f: &[f64], facet: Option<&[f64]>, bx: Option<&(Vec<f64>, Vec<f64>)>) -> f64 {
+    let Some((lo, hi)) = bx else { return f64::INFINITY };
+    let nt = e.cols;
+    let near = 1.0 - 1e-6;
+    let one = |i: usize, j: usize| -> f64 {
+        let (ri, rj) = (e.row(i), e.row(j));
+        let mut sup = 0.0;
+        for k in 0..nt {
+            let sk = ri[k] + rj[k];
+            if sk == 0.0 {
+                continue;
+            }
+            // the LPs that produced the box are accurate to about 1e-9 of its coordinates: pad both sides
+            let (l, h) = (lo[k] - 1e-9 * (1.0 + lo[k].abs()), hi[k] + 1e-9 * (1.0 + hi[k].abs()));
+            if l.is_nan() || h.is_nan() {
+                return f64::INFINITY;
+            }
+            let t = (-sk * l).max(-sk * h);
+            if !t.is_finite() {
+                return f64::INFINITY;
+            }
+            sup += t;
+        }
+        0.5 * (f[i] + f[j] + sup)
+    };
+    let mut best = f64::INFINITY;
+    match facet {
+        Some(a) => {
+            let (mut pos, mut neg) = (vec![], vec![]);
+            for i in 0..e.rows {
+                let d = crate::linalg::dot(e.row(i), a);
+                if d >= near {
+                    pos.push(i);
+                } else if d <= -near {
+                    neg.push(i);
+                }
+            }
+            for &i in &pos {
+                for &j in &neg {
+                    best = best.min(one(i, j));
+                }
+            }
+        }
+        None => {
+            for i in 0..e.rows {
+                for j in i + 1..e.rows {
+                    if crate::linalg::dot(e.row(i), e.row(j)) <= -near {
+                        best = best.min(one(i, j));
+                    }
+                }
+            }
+        }
+    }
+    best
+}
+
+pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Option<&[f64]>, law: Option<crate::program::ControlLaw>, want_verts: bool, parent_box: Option<&[f64]>, entry: Option<&(Vec<f64>, f64)>, facet: Option<&(Vec<f64>, f64)>, guard: &ChainGuard) -> Option<Built> {
     use crate::mpqp_utils::kkt_region_from_law;
     crate::census_purpose!(Chebyshev);
     refuse(Refusal::Undecided);
@@ -211,18 +311,51 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let (_bp_ch, _bp_chlp) = (crate::bprof::now(), crate::bprof::lp_mark());
     #[cfg(feature = "lp_census")]
     let _tc = crate::census_diag::t0();
+    // Facet-pair certificate: two rows of the candidate that are the parent facet and its opposite bound the Chebyshev radius from above (`pair_bound`). A bound at or
+    // below THIN_RADIUS proves the refusal the LPs below would give, so they are skipped (mode 1) or only observed (modes 2 and 3).
+    let fp_mode = FACET_PAIR.load(std::sync::atomic::Ordering::Relaxed);
+    let mut fp_bound = f64::INFINITY;
+    // the counters are process-global atomics: only the check modes touch them, so mode 1 (the default) adds no shared cache line to the hot path
+    let fp_count = fp_mode >= 2;
+    if fp_mode != 0 {
+        if fp_count {
+            fpc(0);
+        }
+        if fp_mode == 3 {
+            fp_bound = pair_bound(&e, &f, None, program.theta_bbox());
+        } else if let Some((a, _)) = facet {
+            if fp_count {
+                fpc(1);
+            }
+            fp_bound = pair_bound(&e, &f, Some(a), program.theta_bbox());
+        }
+    }
+    let fp_fired = fp_bound <= THIN_RADIUS * f64::from_bits(FP_FRAC.load(std::sync::atomic::Ordering::Relaxed));
+    if fp_fired {
+        if fp_count {
+            fpc(2);
+            fpc(if tableau_law { 4 } else { 3 });
+        }
+        if fp_mode == 1 {
+            // an active-set-law refusal is final; a tableau-law one may be rounding noise, so the retry with the active-set law decides (class 3). The safety of the
+            // tableau-law branch depends on bit 3 of RETRY_MASK (0x4f) being set: class 3 must be retried, otherwise a certified tableau-law call would be a final refusal
+            refuse(if tableau_law { flat_or_infeasible() } else { Refusal::Empty });
+            return None;
+        }
+    }
     let mut start_r = start;
     start_r.push(0.0);
     // The LP started at the hint (a point on the facet the region was reached through, so on its boundary) can stop at radius 0 or fail on a thin
     // region (masses5_N3: regions of radius 2e-6 and 4e-8 were dropped, and their active sets stayed claimed in `Seen`, so no later facet tried again);
     // a cold Chebyshev LP then decides, as it does for every region built without a hint.
-    #[cfg(feature = "mplcp_trace")]
     let warm_raw = cheb_from(&e, &f, &start_r);
     #[cfg(feature = "mplcp_trace")]
     super::trace::note(&format!("warm Chebyshev radius {}", warm_raw.as_ref().map_or("none (LP failed)".to_string(), |s| format!("{:.3e}", s.x[nt]))));
-    let warm = {
-        cheb_from(&e, &f, &start_r).filter(|s| s.x[nt] > 1e-8)
-    };
+    if fp_fired && warm_raw.as_ref().is_some_and(|s| s.x[nt] > THIN_RADIUS) {
+        fpc(8);
+        eprintln!("FPWARM bound {fp_bound:.3e} warm_radius {:.3e} tableau_law {tableau_law} aset {:?}", warm_raw.as_ref().map_or(0.0, |s| s.x[nt]), active_set);
+    }
+    let warm = warm_raw.filter(|s| s.x[nt] > THIN_RADIUS);
     let s = match warm {
         Some(s) => s,
         None => {
@@ -231,6 +364,24 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
             crate::bprof::cnt(crate::bprof::C_COLD, 1);
             let cold = crate::utils::chebyshev_ball(&e, &f, &[]);
             let cold_status = crate::solver::lp::last_status();
+            if fp_fired {
+                if let Some(s) = &cold {
+                    // diagnostic: the bound and the LP radius should be far apart; print the calls where they are not
+                    if s.x[nt] > 0.1 * fp_bound.max(0.0) && s.x[nt] > 1e-10 {
+                        // how far the LP's ball is from satisfying the rows it was computed for, and how far its centre is outside the box
+                        let r = s.x[nt];
+                        let viol = (0..e.rows).map(|i| crate::linalg::dot(e.row(i), &s.x[..nt]) + r - f[i]).fold(f64::NEG_INFINITY, f64::max);
+                        let bviol = program.theta_bbox().map_or(f64::NAN, |(lo, hi)| (0..nt).map(|k| (lo[k] - s.x[k]).max(s.x[k] - hi[k])).fold(f64::NEG_INFINITY, f64::max));
+                        eprintln!("FPNEAR bound {fp_bound:.3e} cold_radius {r:.3e} row_violation {viol:.3e} box_violation {bviol:.3e} tableau_law {tableau_law} aset {:?}", active_set);
+                    }
+                }
+                match &cold {
+                    Some(s) if s.x[nt] > THIN_RADIUS => fpc(5),
+                    Some(_) => fpc(6),
+                    None if cold_status == crate::solver::lp::LpStatus::Infeasible => fpc(6),
+                    None => fpc(7),
+                }
+            }
             #[cfg(feature = "mplcp_trace")]
             super::trace::note(&format!("cold Chebyshev radius {}", cold.as_ref().map_or("none (LP failed)".to_string(), |s| format!("{:.3e}", s.x[nt]))));
             let Some(s) = cold else {
@@ -251,7 +402,7 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
                 return None;
             };
             COLD_RADIUS.with(|c| c.set(s.x[nt]));
-            if s.x[nt] <= 1e-8 {
+            if s.x[nt] <= THIN_RADIUS {
                 #[cfg(feature = "mplcp_trace")]
                 {
                     super::trace::note("cold radius <= 1e-8: rejected by the radius threshold");

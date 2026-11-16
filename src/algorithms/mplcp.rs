@@ -4568,7 +4568,7 @@ fn across_fallback(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>>)
                     let aset = plcp.active_set(z.into_iter());
                     if !seen_sets.contains(&aset) {
                         seen_sets.push(aset.clone());
-                        cands.push(Cand { aset, hint: Some(pt), piv: None, entry: None, cert: None, kind: 3 });
+                        cands.push(Cand { aset, hint: Some(pt), piv: None, entry: None, facet: None, cert: None, kind: 3 });
                     }
                 }
                 None => walk_stat_bump(WALK_PROBE_FAIL),
@@ -4655,11 +4655,43 @@ struct Cand {
     piv: Option<(usize, usize)>,
     /// the parent's facet hyperplane (unit normal, offset), set only for a Toggle neighbour
     entry: Option<(Vec<f64>, f64)>,
+    /// the parent's facet hyperplane (unit normal, offset) for every generator that crosses a facet; filled only while the facet-pair certificate is on
+    facet: Option<(Vec<f64>, f64)>,
     /// audit mode only: the known region that the certificate said is the only one across the facet
     cert: Option<usize>,
     /// census: how the facet was crossed (1 Case-1 toggle, 2 single valid swap, 3 several candidates or a walk)
     #[cfg_attr(not(feature = "lp_census"), allow(dead_code))]
     kind: u8,
+}
+
+/// The facet k of `cur` as (unit normal, offset), for the facet-pair certificate of `build::build_region`; None while the certificate is off.
+/// Allocates one vector per candidate; the builder reads only the normal (the offset is kept for diagnostics), and `across_fallback` passes None. A leaner form
+/// (borrowed normal) is possible and unmeasured.
+fn facet_row(cur: &CriticalRegion, k: usize) -> Option<(Vec<f64>, f64)> {
+    if !build::facet_pair_on() {
+        return None;
+    }
+    let a = cur.e.row(k);
+    let nrm = a.iter().map(|v| v * v).sum::<f64>().sqrt();
+    if !(nrm > 0.0) {
+        return None;
+    }
+    Some((a.iter().map(|v| v / nrm).collect(), cur.f[k] / nrm))
+}
+
+/// Facet-pair certificate of the region builder: 0 off, 1 on (default), 2 check (computed and compared with the LPs, nothing skipped), 3 check with every antiparallel pair of rows.
+pub fn set_facet_pair(mode: u8) {
+    build::set_facet_pair(mode);
+}
+
+/// The facet-pair certificate fires when its bound is at most this fraction of the builder's thinness constant (default 0.1; the identity of the region sets at 0.1 is empirical, see docs/review/changes/facet-pair.md section 3).
+pub fn set_facet_pair_frac(x: f64) {
+    build::set_facet_pair_frac(x);
+}
+
+/// Counters of the facet-pair certificate (see `build::FP_COUNT`); they count in the check modes 2 and 3 only, mode 1 touches no counter.
+pub fn facet_pair_stats() -> [u64; 10] {
+    build::facet_pair_counts()
 }
 
 // ---------------------------------------------------------------------------- facet certificate
@@ -5397,7 +5429,7 @@ fn trace_probe(plcp: &Plcp, program: &MpProgram, ti: usize, center: Option<&Vec<
         c.iter().zip(a).map(|(ci, ai)| ci + sft * ai).collect()
     });
     trace::note_clear();
-    let r = build::build_region(program, &aset, hint.as_deref(), None, false, None, None, &build::ChainGuard::new());
+    let r = build::build_region(program, &aset, hint.as_deref(), None, false, None, None, None, &build::ChainGuard::new());
     if let Some((cr, ce, _, _)) = &r {
         let res = tight_residual(program, cr, ce);
         trace::note(&format!("built from the active-set law: radius {:.3e}, tightness residual {:.2e} (flag above {TIGHT_TOL}), QP agrees at the centre {}", cr.cheb_radius.unwrap_or(f64::NAN), res, qp_agrees(program, cr, ce)));
@@ -5625,7 +5657,7 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
                 match basis {
                     Some(z) => {
                         crate::census_bump!(FallbackAcross, 1);
-                        cands.push(Cand { aset: plcp.active_set(z.into_iter()), hint: Some(pt.clone()), piv: None, entry: None, cert: None, kind: 3 });
+                        cands.push(Cand { aset: plcp.active_set(z.into_iter()), hint: Some(pt.clone()), piv: None, entry: None, facet: facet_row(cur, k), cert: None, kind: 3 });
                     }
                     None => {
                         walk_stat_bump(WALK_PROBE_FAIL);
@@ -5661,7 +5693,7 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
                 Nbr::Toggle(v, kk) if depth + 1 < REFACTOR => Some((v, kk)),
                 _ => None,
             };
-            cands.push(Cand { aset: plcp.active_set(z.into_iter()), hint, piv, entry, cert: certified, kind: if is_toggle { 1 } else if facet_single { 2 } else { 3 } });
+            cands.push(Cand { aset: plcp.active_set(z.into_iter()), hint, piv, entry, facet: facet_row(cur, k), cert: certified, kind: if is_toggle { 1 } else if facet_single { 2 } else { 3 } });
         }
         #[cfg(feature = "mplcp_trace")]
         {
@@ -6122,7 +6154,7 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
             // census: the radius under the active-set law for every tableau-law candidate (a build the solver itself does only after a refusal)
             let act = match rho_act {
                 Some(r) => r,
-                None => match build::build_region(program, &c.aset, c.hint.as_deref(), None, false, None, c.entry.as_ref(), guard) {
+                None => match build::build_region(program, &c.aset, c.hint.as_deref(), None, false, None, c.entry.as_ref(), c.facet.as_ref(), guard) {
                     Some(b) => b.0.cheb_radius,
                     None => trace::take_rstar(),
                 },
@@ -6241,7 +6273,7 @@ fn build_checked(program: &MpProgram, c: &Cand, law: Option<crate::program::Cont
     let tableau_law = law.is_some();
     #[cfg(feature = "radius_split")]
     let mut _bp_gt = crate::bprof::GuardTimer::new();
-    let Some((cr, ce, verts, boxpts)) = build::build_region(program, &c.aset, c.hint.as_deref(), law, want_verts, parent_box, c.entry.as_ref(), guard) else {
+    let Some((cr, ce, verts, boxpts)) = build::build_region(program, &c.aset, c.hint.as_deref(), law, want_verts, parent_box, c.entry.as_ref(), c.facet.as_ref(), guard) else {
         return Err(build::take_refusal());
     };
     #[cfg(feature = "radius_split")]

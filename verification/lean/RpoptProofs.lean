@@ -4,6 +4,7 @@ import RpoptProofs.Foundations.QP
 import RpoptProofs.Foundations.LCP
 import RpoptProofs.Foundations.Chebyshev
 import RpoptProofs.Foundations.Farkas
+import RpoptProofs.Foundations.FarkasAccept
 import RpoptProofs.Foundations.Twins
 import RpoptProofs.Tableau
 import RpoptProofs.Pivot
@@ -29,6 +30,8 @@ import RpoptProofs.Optimizations.MultiRowFacet
 import RpoptProofs.Optimizations.Release
 import RpoptProofs.Optimizations.RhoRouting
 import RpoptProofs.Optimizations.Layer1
+import RpoptProofs.Optimizations.TwoRow
+import RpoptProofs.Optimizations.FacetPair
 import RpoptProofs.MplpLex.Certificate
 import RpoptProofs.MplpLex.Pivot
 import RpoptProofs.MplpLex.LexUnique
