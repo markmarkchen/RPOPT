@@ -96,3 +96,45 @@ Walk counters on `masses15inf_N1` (`mplp_lex::walk_undecided`): facet balls unde
 ## 8. Tests
 
 `ci_build.sh`-style run of the test binaries that touch the code (58 tests: lib `solver::`, `boxlp::`, `mpqp_utils::`, `program::`, `utils::`; `all` modules `mplp_lex`, `mplp_graph_gaps`, `reduction`, `mplcp`; `lp_status`, `box_118`, `box_cut`, `mplp_lex_enum`, `mplcp_undecided`, `mplcp_rows`, `mplcp_certificate`, `duplicate_rows`; slow tier on): 58 passed, 0 failed. New unit tests: `lp_core::farkas_tests` (3).
+
+## 9. Review fixes (branch `lp-cert2-fix`; Negishi, serial 1-CPU tasks; raw files `~/rpopt/lpcert2fix/out/{s,b,gap,t,t2,t3}`)
+
+Binaries: `fix` (gate and release; A and the code part of C, before the MARGINAL revert of 9.3) and `fin2` (release, final code head 841f459, documents aside); base is the cc65f45 binary of section 3.
+
+### 9.1 Item A: retry switch `mplp_lex::BALL_RETRY`, default 0
+
+Level 0 counts the undecided ball and reads it as before; level 1 retries with the rows reversed; level 2 then relaxes the rows by 1e-9. `RPOPT_LEXRETRY=0|1|2` in `region_hash`, `alg_time`, `gapcheck`.
+
+mpLP sets at level 0 against cc65f45 (`region_hash`, sorted sets): masses7one_N1 +9, masses5inf_N2 +5, masses5one_N1 +2, masses6one_N1 +1, **+17 in all, 0 lost, and identical to the sets of the retry-on build of section 3** (the sorted files do not differ on any of the four).
+
+`masses15inf_N1` (mplp_lex, 81 regions at every level), one `gapcheck` solve each (hit-and-run 4000: 137 uncovered at every level), final-build counters from `walk_undecided`:
+
+| level | solve ms | ratio | facet balls undecided | recovered | still undecided | builds None with undecided LP | centre balls undecided / recovered | lex solves failed | balls of radius <= 1e-9 | pre-filter passed undecided |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 8194 | 1.00 | 373 | 0 | 373 | 148 | 7 / 0 | 118 | 1236 | 0 |
+| 1 | 8989 | 1.10 | 372 | 79 | 293 | 148 | 7 / 1 | 134 | 1288 | 0 |
+| 2 | 9890 | 1.21 | 371 | 191 | 180 | 160 | 7 / 4 | 199 | 1287 | 0 |
+
+The facet-ball counts of section 7 (398, "191 in the earlier build") and of the change note (371) came from different builds; 371 / 191 / 180 above are the final build at level 2, and 373 is the level-0 count. The pre-filter (`FILTER_UNDECIDED`) passed 0 undecided sets at every level, so the "148 sets" of the old code comment belonged to an earlier build; the 148 in the table are builds that returned None while an LP was undecided (`WALK_UND[3]`), a different counter.
+
+Paired serial timing, `masses15inf_N1` mplp_lex, 5 alternations x 3 solves, variants in shuffled order (`out/t`, build `fix`), ratio to base: level 0 0.996, 0.987, 0.998, 1.011, 0.992 (median 0.996); level 2 1.199, 1.193, 1.199, 1.225, 1.200 (median 1.199); A/A (base again) 1.004, 0.981, 0.990, 1.002, 0.996. **The +21% of section 6 was the facet-ball retry and nothing else**: reversed rows cost +10% of the solve, relaxing the rows another +10%, and neither changes a region. With the final code (`out/t3`, build `fin2`) the level-0 ratios are 0.992, 1.004, 1.011, 1.011, 0.988 (median 1.004, A/A median 0.999). The pre-filter change costs nothing measurable.
+
+### 9.2 Item B: region sets of the other mpQP solvers against cc65f45 (`out/b`, `region_hash`, sorted sets, 44 pairs finished)
+
+Problems with `rows_kept_undecided > 0` in section 3: masses3_N3 to N6, masses4_N2, N3, masses5_N2, N3, masses10_N2, masses15_N2, pop_005 to 007. `graph` on all 13, `geometric` on 8 smaller ones, `combinatorial` on 3. `geometric` on masses3_N4 and masses3_N5 had not finished when this was written and is not counted.
+
+| result | cases |
+|---|---|
+| active sets identical | graph 11 of 13, geometric 6 of 6 finished, combinatorial 3 of 3 |
+| different sets | **graph masses3_N5: 10,440 -> 10,442 (+2); graph masses5_N3: 5,075 -> 5,076 (+1)**; none lost |
+| different `hash`, identical sets | graph and geometric on problems with kept rows (masses3_N3: `facet_rows` 15,444 -> 15,450; pop_007) |
+
+The hash differences with equal sets are the kept redundant rows: an undecided row LP now keeps the row, so a region carries a few more facet rows and the hash, which includes them, changes. The three gained sets (`[7, 8, 15, 27]` and `[18, 27, 53, 62]` on masses3_N5, `[9, 36, 39]` on masses5_N3) are all in the region sets of mplcp (base and new alike). Graph on base was 5 and 198 regions short of mplcp, graph with the fix is 3 and 197 short, and **no region lies outside mplcp's sets**. So the change closes gaps of graph and opens none. The cause (a binding row dropped by an undecided LP in `gen_cr_from_kkt`) is likely but not traced.
+
+### 9.3 Item C, low item: narrower `MARGINAL` condition tried and reverted
+
+`MARGINAL` set only when `lhs + gamma * abs_terms < 0` (the allowance alone refuses the ray) was built and timed (`out/t2`, 4 alternations x 2 solves, ratio to base): graph `masses4_N3` **1.083** (8 paired alternations from `out/t` and `out/t2`, 1.070 to 1.104; the `fin` build of section 6 in the same tasks: 1.022, A/A 0.998 to 1.004), mplcp 1.04 to 1.05 (fin 1.05 to 1.07). A ray refused by the residual-times-R term then goes through the refactor rounds again, the cost the first version of section 2 had (+16%). Reverted: every refused ray ends `Undecided` as in `fin`, and the comment records the measurement. Final code (`out/t3`): graph `masses4_N3` 1.029, 1.017, 1.022, 1.036 (median 1.026, A/A 0.995 to 1.001), mplcp 1.034, 1.028, 1.038, 1.024 (median 1.031, A/A 0.993 to 1.002), 2,954 regions against 2,953 as in section 3.
+
+### 9.4 Merged-head test suite
+
+See the change note, section 7.
