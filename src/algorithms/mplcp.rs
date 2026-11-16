@@ -1578,10 +1578,11 @@ fn toggle_known(p: &Plcp, tab: &Tab, v: usize, sn: &Seen) -> Option<u128> {
     })
 }
 
-/// Is every neighbour across a facet with one vanishing slack row `c` (variable `var`, a row of the tableau) already in Seen? The neighbours of such a
-/// facet are among A + {c} (Case 1) and A + {c} - {j}, j in A (Case 2), A the active set of the region. True when all of those sets are Built or Rejected
-/// slots (a released set is tombstoned and `find` does not return it). Stops at the first unknown set, so a facet with something to do costs few lookups.
-fn all_neighbours_known(p: &Plcp, tab: &Tab, var: usize, sn: &Seen) -> bool {
+/// Are the neighbours across a facet with one vanishing slack row `c` (variable `var`, a row of the tableau) already in Seen? They are among
+/// A + {c} (Case 1) and A + {c} - {j}, j in A (Case 2), A the active set of the region. Returns 0 when some A + {c} - {j} is unknown, 1 when all of
+/// them are known and A + {c} is not, 2 when all of them and A + {c} are known (a released set is tombstoned and `find` does not return it). Stops at the
+/// first unknown set, so a facet with something to do costs few lookups.
+fn all_neighbours_known(p: &Plcp, tab: &Tab, var: usize, sn: &Seen) -> u8 {
     let n = p.n;
     R1_BUFS.with(|cell| {
         let mut bufs = cell.borrow_mut();
@@ -1605,22 +1606,23 @@ fn all_neighbours_known(p: &Plcp, tab: &Tab, var: usize, sn: &Seen) -> bool {
         let ic = p.ineq[var];
         let kc = key ^ sn.z(ic);
         let bits_a = &*bits;
-        // A + {c}: the stored set has |A| + 1 entries, so lying inside A + {c} (bits of A and c) makes it equal
-        let inside_ac = |s: &[u32]| s.iter().all(|&x| x as usize == ic || (bits_a[(x >> 6) as usize] >> (x & 63)) & 1 == 1);
-        if sn.find(kc, alen + 1, inside_ac).is_none() {
-            return false;
-        }
         // A + {c} - {j}: |A| entries, inside A + {c} without j
         for &x in tab.row_var.iter() {
             if x >= n && x < 2 * n {
                 let ij = p.ineq[x - n];
                 let inside = |s: &[u32]| s.iter().all(|&y| y as usize != ij && (y as usize == ic || (bits_a[(y >> 6) as usize] >> (y & 63)) & 1 == 1));
                 if sn.find(kc ^ sn.z(ij), alen, inside).is_none() {
-                    return false;
+                    return 0;
                 }
             }
         }
-        true
+        // A + {c}: the stored set has |A| + 1 entries, so lying inside A + {c} (bits of A and c) makes it equal
+        let inside_ac = |s: &[u32]| s.iter().all(|&x| x as usize == ic || (bits_a[(x >> 6) as usize] >> (x & 63)) & 1 == 1);
+        if sn.find(kc, alen + 1, inside_ac).is_none() {
+            1
+        } else {
+            2
+        }
     })
 }
 
@@ -2547,22 +2549,28 @@ fn rank1_members_flat(p: &Plcp, tab: &Tab, g: &[f64], b: f64, e_all: &Mat, f_all
     Ok(out)
 }
 
-/// A certified proof that a member's polytope is empty from two of its rows (unit rows `e`, offsets `f`, row i: e_i x <= f_i): for rows i and j the sum
-/// (e_i + e_j) x <= f_i + f_j, and |(e_i + e_j) x| <= |e_i + e_j|_1 * bound for |x|_inf <= bound, so f_i + f_j + |e_i + e_j|_1 * bound < -2e-10 proves
-/// emptiness (the certificate of `daqp_certainly_empty` with multipliers (1, 1), same margin and same bound). Tests every cut row (index >= `base`)
-/// against every earlier row.
+/// A certified proof that a member's polytope has no Chebyshev ball of radius above 1e-9 (the LP would call it empty: it returns infeasible or a radius at
+/// most 1e-9), from one or two of its rows (unit rows `e`, offsets `f`, row i: e_i x <= f_i), on the box |x|_inf <= bound that holds the facet.
+/// A ball (x, r) in the polytope has e_i x + r <= f_i and e_i x >= -|e_i|_1 bound, so r <= f_i + |e_i|_1 bound; for two rows e_i x + e_j x + 2r <= f_i + f_j and
+/// (e_i + e_j) x >= -|e_i + e_j|_1 bound, so 2r <= f_i + f_j + |e_i + e_j|_1 bound. A bound of 5e-10 on r (half the radius the LP calls empty) is certified;
+/// strictly infeasible polytopes are included (r bound negative). Tests every cut row (index >= `base`) alone and against every earlier row.
 fn two_row_empty(e: &Mat, f: &[f64], base: usize, bound: f64) -> bool {
     let d = e.cols;
+    const R: f64 = 5e-10;
     for i in base..e.rows {
         let ri = e.row(i);
+        let l1: f64 = ri.iter().map(|v| v.abs()).sum();
+        if f[i] + l1 * bound < R {
+            return true;
+        }
         for j in 0..i {
             let gap = f[i] + f[j];
-            if gap >= 0.0 {
-                continue; // gap + |.|_1 * bound >= 0: no proof from this pair
+            if gap >= 2.0 * R {
+                continue; // gap + |.|_1 bound >= 2R: no proof from this pair
             }
             let rj = e.row(j);
             let res: f64 = (0..d).map(|t| (ri[t] + rj[t]).abs()).sum();
-            if gap + res * bound < -2e-10 {
+            if gap + res * bound < 2.0 * R {
                 return true;
             }
         }
@@ -3200,7 +3208,12 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
             if var < n {
                 #[cfg(feature = "radius_split")]
                 crate::bprof::r1add(13, 1);
-                if all_neighbours_known(p, tab, var, sn) {
+                let k = all_neighbours_known(p, tab, var, sn);
+                #[cfg(feature = "radius_split")]
+                if k >= 1 {
+                    crate::bprof::r1add(17, 1);
+                }
+                if k == 2 {
                     #[cfg(feature = "radius_split")]
                     {
                         crate::bprof::r1add(14, 1);
