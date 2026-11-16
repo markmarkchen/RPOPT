@@ -40,7 +40,9 @@ box_max(e_p; lo', hi') < f_p - 1e-7 (1 + |f_p|) for the chain box (lo', hi').
    certified point of the region; an empty point could otherwise read as the origin and keep a row with f near 0). `boxflat` carries NaN for it, so the child's `shared_start` ignores it
    (a NaN comparison is false, so without the explicit test a NaN point would be taken as the start vertex) and the child's plan reads no estimate from it.
 3. **Solved objectives** are unchanged: the verified rank-one simplex, the certified gap g, the fallback to the engine (`mplcp_box_chain_certify.md`). The chain simply continues
-   from the previous optimum after a left-out objective; no state is shared with the plan.
+   from the previous optimum after a left-out objective; no state is shared with the plan. **Correction (task #118, `box-118.md`):** the engine fallback was not certified in
+   this change. The engine verifies the feasibility of its point and not its optimality, and the chain took that point as the exact bound (gap 0); so "any failure goes to the
+   engine" was not "never a wrong flag". The `masses15_N2` defect below is that case. Fixed in `box-118.md`: the engine bound is certified from the engine's multipliers.
 4. **Rows that may differ.** A row tight at a left-out objective's point was kept by the tight-at-point shortcut (tolerance 1e-9, so also a row that only touches the region at that
    vertex); now it reaches the projected-centre test and `lp_row_binds`, which are exact and call a touching row redundant. So the cut run can drop grazing rows and, rarely,
    keep one the uncut run dropped (the exact stages deciding a tie differently). Measured with `box_cut_rows_diff` on 7 problems: 0 to 3 rows dropped per solve and 0 to 1 added; no dropped row cuts the cut run's region

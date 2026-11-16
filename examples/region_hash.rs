@@ -18,6 +18,13 @@ fn main() {
     if let Some(m) = std::env::var("RPOPT_BOXCUT").ok().and_then(|v| v.parse().ok()) {
         rpopt::boxlp::set_box_cut(m);
     }
+    // RPOPT_ENGCERT=<0|1|2>: bound of an engine-solved box objective (boxlp::set_engine_cert); RPOPT_LPDUAL=0: lp_core exit without the dual-basis check
+    if let Some(m) = std::env::var("RPOPT_ENGCERT").ok().and_then(|v| v.parse().ok()) {
+        rpopt::boxlp::set_engine_cert(m);
+    }
+    if std::env::var("RPOPT_LPDUAL").map_or(false, |v| v == "0") {
+        rpopt::solver::lp::set_dual_check(false);
+    }
     // RPOPT_BOXCHAIN=0: no chained bounding-box LPs in the mplcp LP-path builder (the shared builder instead)
     if let Ok(v) = std::env::var("RPOPT_BOXCHAIN") {
         rpopt::algorithms::mplcp::set_box_chain(v != "0");

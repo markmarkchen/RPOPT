@@ -29,8 +29,13 @@
 //! a face and not at a vertex), which is counted in `Stats::init_failures`. Degeneracy:
 //! pivots with a zero step count towards a switch to Bland's rule (smallest row index leaves,
 //! smallest index among tied ratios enters), which cannot cycle. The box only screens rows in the
-//! caller, whose later stages are exact, so a fallback or a looser value costs LPs, not
-//! correctness.
+//! caller, whose later stages are exact, so a looser value costs LPs, not correctness; a tighter
+//! one than the truth would, so a bound must be certified wherever it comes from. The engine's
+//! point is not such a bound: the engine verifies that its point is feasible and not that it is
+//! optimal (task #118: on masses15_N2 a non-optimal engine point, taken as exact, dropped four
+//! genuine rows). `engine_bound` therefore certifies it from the engine's multipliers, with the
+//! same outer-box argument as above, and caps the gap by the outer bound (`set_engine_cert`:
+//! 0 = the old behaviour, 1 = certified, 2 = outer bound).
 
 use crate::linalg::{dot, Lu, Mat};
 use std::cell::RefCell;
@@ -75,8 +80,9 @@ pub fn gap_summary() -> (u64, f64, f64, f64) {
     (tot, med, above(8), above(10))
 }
 
-/// Parameter count from which the box cut (mode 3) is on unless `set_box_cut` says otherwise: the five problems measured at 10 to 16
-/// parameters all gain (0.6% to 11%), at 6 to 8 the effect is 0% to 3% and some problems lose (`bench/results/mplcp_box_cut.md`).
+/// Parameter count from which the box cut (mode 3) is on unless `set_box_cut` says otherwise: the ten problems measured at 10 to 30
+/// parameters take 0.76 to 0.99 of the uncut time (median 0.91); at 6 to 8 the effect is 0.97 to 1.03 and `pop_005` loses
+/// (`bench/results/mplcp_box_cut.md`).
 pub const BOX_CUT_MIN_NT: usize = 10;
 const CUT_DEFAULT: u32 = u32::MAX;
 static CUT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(CUT_DEFAULT);
@@ -238,11 +244,14 @@ pub fn engine_cert() -> u32 {
 /// every x' of the polytope, D_q = max(x_q - lo_q, hi_q - x_q); this holds for any y >= 0, so it does not rely on the engine's optimality. g is
 /// then capped by the outer bound. Without a finite outer box the point is the bound (g = 0), as before, which no certificate can support.
 pub fn engine_bound(e: &Mat, f: &[f64], x0: &[f64], j: usize, outer: Option<(&[f64], &[f64])>) -> Option<(Vec<f64>, f64)> {
+    engine_bound_mode(engine_cert(), e, f, x0, j, outer)
+}
+
+fn engine_bound_mode(mode: u32, e: &Mat, f: &[f64], x0: &[f64], j: usize, outer: Option<(&[f64], &[f64])>) -> Option<(Vec<f64>, f64)> {
     let n = e.cols;
     let (k, sg) = (j / 2, if j % 2 == 1 { 1.0 } else { -1.0 });
     let mut obj = vec![0.0; n];
     obj[k] = -sg;
-    let mode = engine_cert();
     if mode == 0 {
         return crate::solver::lp::lp_point_from(Some(&obj), e, f, &[], x0).map(|x| (x, 0.0));
     }
@@ -783,4 +792,36 @@ pub fn box_chain(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, stat
     let mut hi = vec![f64::INFINITY; n];
     crate::mpqp_utils::propagate_box_pub(e, f, &mut lo, &mut hi, 6);
     box_chain_in(e, f, center, start, Some((&lo, &hi)), stats)
+}
+
+#[cfg(test)]
+mod engine_bound_tests {
+    use super::*;
+
+    /// triangle x, y >= 0, x + y <= 1: in every mode the bound holds, and the multipliers of an exact optimum give a tight one
+    #[test]
+    fn engine_bounds_hold() {
+        let rows = [[-1.0, 0.0], [0.0, -1.0], [1.0, 1.0]];
+        let mut e = Mat::zeros(3, 2);
+        for (i, r) in rows.iter().enumerate() {
+            e.row_mut(i).copy_from_slice(r);
+        }
+        let f = [0.0, 0.0, 1.0];
+        let (lo, hi) = ([0.0, 0.0], [1.0, 1.0]);
+        let c = [0.2, 0.2];
+        for mode in [0, 1, 2] {
+
+            for j in 0..4 {
+                let (k, sg) = (j / 2, if j % 2 == 1 { 1.0 } else { -1.0 });
+                let (x, g) = engine_bound_mode(mode, &e, &f, &c, j, Some((&lo, &hi))).unwrap();
+                let truth = if sg > 0.0 { 1.0 } else { 0.0 };
+                assert!(g >= 0.0, "mode {mode} objective {j}");
+                assert!(sg * x[k] + g >= sg * truth - 1e-12, "mode {mode} objective {j}: bound {} below the optimum {truth}", sg * x[k] + g);
+                if mode == 1 {
+                    assert!(g <= 1e-9, "mode 1, objective {j}: g = {g}");
+                }
+            }
+        }
+
+    }
 }
