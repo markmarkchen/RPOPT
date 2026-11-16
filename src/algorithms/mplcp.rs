@@ -5649,6 +5649,15 @@ fn pivot_solve_par(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalR
             if r.is_ok() && forced_undecided(&undecided, &job.2.aset) {
                 *r = Err(true);
             }
+            // a region built on a later arrival of an undecided set gets the same margin test as in the serial path (it runs here, serially, after the
+            // parallel builds; releases are rare)
+            if undecided.contains_key(&job.2.aset) {
+                if let Ok((cr, Some(ce), ..)) = &*r {
+                    if release_margin_refuses(program, cr, ce) {
+                        *r = Err(false);
+                    }
+                }
+            }
             undecided_done(&mut seen, &mut undecided, &job.2.aset, r.is_ok(), matches!(r, Err(true)));
         }
         if !go_par && nj > 0 {
