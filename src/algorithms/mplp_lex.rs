@@ -47,11 +47,11 @@ use std::sync::atomic::{AtomicUsize, Ordering as AOrd};
 
 /// Counters of the walk (process-wide, task lp-cert2): [0 facet balls with an undecided LP, 1 of them recovered by the reversed-row retry, 2 still
 /// undecided after it, 3 builds that returned None while an LP of the build was undecided, 4 centre balls undecided, 5 centre recovered, 6 centre
-/// still undecided].
-pub static WALK_UND: [AtomicUsize; 7] = [AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0)];
+/// still undecided, 7 lex solves that failed (the facet is skipped), 8 facet balls of radius <= 1e-9 (skipped)].
+pub static WALK_UND: [AtomicUsize; 9] = [const { AtomicUsize::new(0) }; 9];
 
-pub fn walk_undecided() -> [usize; 7] {
-    let mut o = [0; 7];
+pub fn walk_undecided() -> [usize; 9] {
+    let mut o = [0; 9];
     for (i, a) in WALK_UND.iter().enumerate() {
         o[i] = a.load(AOrd::Relaxed);
     }
@@ -729,6 +729,7 @@ pub fn solve(program: &MpProgram, seed: u64) -> Result<Vec<CriticalRegion>, Stri
                     };
                     let Some(ball) = ball else { continue };
                     if ball.x[nt] <= 1e-9 {
+                        WALK_UND[8].fetch_add(1, AOrd::Relaxed);
                         continue;
                     }
                     ball_x = ball.x;
@@ -743,6 +744,7 @@ pub fn solve(program: &MpProgram, seed: u64) -> Result<Vec<CriticalRegion>, Stri
                 wk.clone_from(&parent);
                 let r = lex.solve(&mut wk, &mut sc, &q0, &q1, &d0, &d1, &cp);
                 if r.is_err() {
+                    WALK_UND[7].fetch_add(1, AOrd::Relaxed);
                     continue;
                 }
                 let mut nb = wk.b.clone();
