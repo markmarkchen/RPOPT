@@ -75,6 +75,110 @@ pub fn gap_summary() -> (u64, f64, f64, f64) {
     (tot, med, above(8), above(10))
 }
 
+static CUT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+/// Box cut (default 0 = off): leave out the chain objectives whose bound the planned row rejections do not need (see `plan`).
+/// 1: plan from the certified potentials only; 2: plan from the parent's box where the child has an entry facet; 3: the same for any
+/// child with a parent box; +10: the estimated tightening is inflated by 1.5.
+pub fn set_box_cut(mode: u32) {
+    CUT.store(mode, std::sync::atomic::Ordering::Relaxed);
+}
+pub fn box_cut() -> u32 {
+    CUT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Which of the 2n objectives to solve. A live row p is rejected by the box when box_max(a_p; lo, hi) < f_p - tol, which needs a total
+/// tightening of d_p = box_max(a_p; outer box) - (f_p - tol) from the objectives that appear in the row (the max of x_q when a_pq > 0, the
+/// min when a_pq < 0), each worth |a_pq| times its tightening of the outer bound. The tightening of an objective is not known before
+/// it is solved; it is bounded by the certified potential (outer bound less the best value seen at a known feasible point) and, when the
+/// parent's box is given, estimated by the parent's bound. A row whose total estimated tightening reaches d_p is a target; the objectives
+/// are chosen by a greedy cover of the targets (an objective that a target cannot do without first). The plan only decides what is
+/// solved: a bound that is left out is the outer bound, which is valid, so the screening stays sound whatever the estimate was, and a row
+/// the plan did not expect to reject goes to the later exact stages.
+fn plan(e: &Mat, f: &[f64], lo: &[f64], hi: &[f64], known: &[&[f64]], est: Option<&[f64]>, infl: f64) -> Vec<bool> {
+    let (m, n) = (e.rows, e.cols);
+    let no = 2 * n;
+    let mut kl = vec![f64::INFINITY; n];
+    let mut kh = vec![f64::NEG_INFINITY; n];
+    for p in known {
+        for q in 0..n {
+            kl[q] = kl[q].min(p[q]);
+            kh[q] = kh[q].max(p[q]);
+        }
+    }
+    let mut gap = vec![0.0; no];
+    for j in 0..no {
+        let k = j / 2;
+        let pot = if j % 2 == 1 { (hi[k] - kh[k]).max(0.0) } else { (kl[k] - lo[k]).max(0.0) };
+        gap[j] = match est {
+            Some(pb) if pb.len() == no * n && pb[j * n + k].is_finite() => {
+                let b = pb[j * n + k];
+                let g = if j % 2 == 1 { hi[k] - b.max(kh[k]).min(hi[k]) } else { b.min(kl[k]).max(lo[k]) - lo[k] };
+                (g * infl).min(pot)
+            }
+            _ => pot,
+        };
+    }
+    // targets: (deficit, [(objective, worth)], total worth)
+    let mut tg: Vec<(f64, Vec<(usize, f64)>, f64)> = vec![];
+    for p in 0..m {
+        let a = e.row(p);
+        let d = crate::mpqp_utils::box_max_pub(a, lo, hi) - (f[p] - 1e-7 * (1.0 + f[p].abs()));
+        if !(d > 0.0) {
+            continue;
+        }
+        let mut v = vec![];
+        let mut tot = 0.0;
+        for q in 0..n {
+            if a[q] != 0.0 {
+                let j = if a[q] > 0.0 { 2 * q + 1 } else { 2 * q };
+                let r = a[q].abs() * gap[j];
+                if r > 0.0 {
+                    v.push((j, r));
+                    tot += r;
+                }
+            }
+        }
+        if tot >= d {
+            tg.push((d, v, tot));
+        }
+    }
+    let mut need = vec![false; no];
+    for (d, v, tot) in &tg {
+        for &(j, r) in v {
+            if tot - r < *d {
+                need[j] = true;
+            }
+        }
+    }
+    for _ in 0..no {
+        let cur: Vec<f64> = tg.iter().map(|(_, v, _)| v.iter().filter(|&&(j, _)| need[j]).map(|&(_, r)| r).sum()).collect();
+        if tg.iter().zip(&cur).all(|((d, _, _), c)| c >= d) {
+            break;
+        }
+        let mut best = (usize::MAX, 0i64, 0.0f64);
+        for j in (0..no).filter(|&j| !need[j]) {
+            let (mut cov, mut sum) = (0i64, 0.0);
+            for ((d, v, _), c) in tg.iter().zip(&cur) {
+                if c >= d {
+                    continue;
+                }
+                if let Some(&(_, r)) = v.iter().find(|&&(jj, _)| jj == j) {
+                    sum += r.min(d - c);
+                    cov += (c + r >= *d) as i64;
+                }
+            }
+            if best.0 == usize::MAX || (cov, sum) > (best.1, best.2) {
+                best = (j, cov, sum);
+            }
+        }
+        if best.0 == usize::MAX {
+            break;
+        }
+        need[best.0] = true;
+    }
+    need
+}
+
 /// Per-call statistics (for the census and the fallback guard).
 #[derive(Default, Clone, Copy, Debug)]
 pub struct Stats {
@@ -88,6 +192,8 @@ pub struct Stats {
     pub no_outer: u64,
     /// failed verifications that the rebuild of the state resolved (verified, or the simplex went on)
     pub rebuilt: u64,
+    /// objectives left out by the box cut (`set_box_cut`)
+    pub skipped: u64,
 }
 
 #[derive(Default)]
@@ -415,6 +521,9 @@ pub fn shared_start(e: &Mat, f: &[f64], pts: &[f64], ea: &[f64], ef: f64) -> Opt
     let n = e.cols;
     let mut best: Option<&[f64]> = None;
     for p in pts.chunks_exact(n) {
+        if p[0].is_nan() {
+            continue; // an objective the box cut left out
+        }
         if (dot(ea, p) - ef).abs() > 1e-9 * (1.0 + ef.abs()) {
             continue;
         }
@@ -434,6 +543,12 @@ pub fn shared_start(e: &Mat, f: &[f64], pts: &[f64], ea: &[f64], ef: f64) -> Opt
 /// gap, and without a finite one the chain is not used and every objective goes to the engine. The returned box is the box of the
 /// 2n points, widened by the certified gap of every objective that the chain solved.
 pub fn box_chain_in(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, outer: Option<(&[f64], &[f64])>, stats: &mut Stats) -> Option<BoxPts> {
+    box_chain_cut(e, f, center, start, outer, None, stats)
+}
+
+/// `box_chain_in` with the box cut: `parent` is the flattened 2n points of the parent's box (NaN for an objective it left out) and
+/// `entry` whether the child was reached across a shared facet. An objective left out has an empty point and the outer bound.
+pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, outer: Option<(&[f64], &[f64])>, parent: Option<(&[f64], bool)>, stats: &mut Stats) -> Option<BoxPts> {
     let n = e.cols;
     let chain = outer.map_or(false, |(lo, hi)| lo.iter().chain(hi).all(|v| v.is_finite()));
     stats.no_outer += (!chain) as u64;
@@ -443,6 +558,22 @@ pub fn box_chain_in(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, o
     order.extend((0..n).rev().map(|k| 2 * k));
     let mut pts: Vec<Vec<f64>> = vec![vec![]; 2 * n];
     let mut gaps = vec![0.0f64; 2 * n];
+    let mode = box_cut();
+    let need: Option<Vec<bool>> = if chain && mode > 0 {
+        let infl = if mode >= 10 { 1.5 } else { 1.0 };
+        let sel: Option<Option<&[f64]>> = match (mode % 10, parent) {
+            (2, Some((pb, true))) | (3, Some((pb, _))) => Some(Some(pb)),
+            (1, _) => Some(None),
+            _ => None,
+        };
+        sel.map(|est| {
+            let mut known: Vec<&[f64]> = vec![center];
+            known.extend(start);
+            plan(e, f, ob.0, ob.1, &known, est, infl)
+        })
+    } else {
+        None
+    };
     SCR.with(|cell| {
         let sc = &mut *cell.borrow_mut();
         sc.valid = false;
@@ -452,6 +583,10 @@ pub fn box_chain_in(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, o
             }
         }
         for &j in &order {
+            if need.as_ref().map_or(false, |nd| !nd[j]) {
+                stats.skipped += 1;
+                continue;
+            }
             let (k, sg) = (j / 2, if j % 2 == 1 { 1.0 } else { -1.0 });
             let mut done = false;
             if sc.valid {
@@ -485,8 +620,8 @@ pub fn box_chain_in(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, o
         let mut lo = vec![0.0; n];
         let mut hi = vec![0.0; n];
         for k in 0..n {
-            lo[k] = pts[2 * k][k] - gaps[2 * k];
-            hi[k] = pts[2 * k + 1][k] + gaps[2 * k + 1];
+            lo[k] = if pts[2 * k].is_empty() { ob.0[k] } else { pts[2 * k][k] - gaps[2 * k] };
+            hi[k] = if pts[2 * k + 1].is_empty() { ob.1[k] } else { pts[2 * k + 1][k] + gaps[2 * k + 1] };
         }
         Some((lo, hi, std::mem::take(&mut pts)))
     })

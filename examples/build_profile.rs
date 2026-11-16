@@ -18,6 +18,10 @@ fn arr(v: &[u64]) -> String {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    // RPOPT_BOXCUT=<mode>: box cut of the mplcp LP-path builder (default 0 = off; see boxlp::set_box_cut)
+    if let Some(m) = std::env::var("RPOPT_BOXCUT").ok().and_then(|v| v.parse().ok()) {
+        rpopt::boxlp::set_box_cut(m);
+    }
     let alg = MpqpAlgorithm::from_name(&args[1]).expect("algorithm");
     let reps: usize = args[2].parse().unwrap();
     let f = &args[3];

@@ -14,6 +14,10 @@ fn main() {
     if let Some(b) = std::env::var("RPOPT_CLIP_BUDGET").ok().and_then(|v| v.parse().ok()) {
         rpopt::algorithms::mplcp::set_clip_budget(b);
     }
+    // RPOPT_BOXCUT=<mode>: box cut of the mplcp LP-path builder (default 0 = off; see boxlp::set_box_cut)
+    if let Some(m) = std::env::var("RPOPT_BOXCUT").ok().and_then(|v| v.parse().ok()) {
+        rpopt::boxlp::set_box_cut(m);
+    }
     // RPOPT_BOXCHAIN=0: no chained bounding-box LPs in the mplcp LP-path builder (the shared builder instead)
     if let Ok(v) = std::env::var("RPOPT_BOXCHAIN") {
         rpopt::algorithms::mplcp::set_box_chain(v != "0");
