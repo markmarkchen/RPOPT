@@ -145,7 +145,7 @@ fn row_check_general(tab: &Tab, u: &[f64], n: usize, r: usize) -> f64 {
         }
         let Some(pr) = tab.row_var.iter().position(|&v| v == cv) else { continue };
         let sigma = if r_is_w == (sv < n) { -1.0 } else { 1.0 };
-        let (d, den) = pair_terms(tab.t[r * n + s], tab.t[pr * n + pc], sigma, u[sv] / u[rv]);
+        let (d, den) = pair_terms(tab.t[r * n + s], tab.t[pr * n + pc], sigma, u[sv] * (1.0 / u[rv]));
         if !(d <= worst * den) {
             worst = d / den;
             if !worst.is_finite() {
@@ -190,7 +190,7 @@ pub(crate) fn pair_error(p: &Plcp, tab: &Tab, r: usize, s: usize) -> f64 {
         }
     };
     let sigma = if (rv < n) == (sv < n) { -1.0 } else { 1.0 };
-    let (d, den) = pair_terms(tab.t[r * n + s], tab.t[pr * n + pc], sigma, u[sv] / u[rv]);
+    let (d, den) = pair_terms(tab.t[r * n + s], tab.t[pr * n + pc], sigma, u[sv] * (1.0 / u[rv]));
     let e = d / den;
     if e.is_finite() { e } else { f64::INFINITY }
 }
