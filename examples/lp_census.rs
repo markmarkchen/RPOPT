@@ -753,6 +753,13 @@ fn highdim_tables(rows: &[Row], skipped: &[(String, String)]) {
     for r in rows.iter().filter(|r| r.alg == "mplcp" && c(r, Counter::AdjCase2) > 0.0) {
         println!("| {} | {} | {} |", r.problem, c(r, Counter::R1LpUndecided), r.s.counters[census::PG_BASE + 80]);
     }
+    println!("\n### High-dimension 3z: facets of `adjacent` with a single vanishing row, 0 < tve <= PTOL and measure in (1e-6, 1e-3] (the nonzero_rel branch on the measure alone), by rho of the original rows\n");
+    println!("| problem | facets | rho <= 1e-19 | rho >= 1e-18 | between | of the first: candidate A+{{c}} emitted | of the first: already known (skipped) |");
+    println!("|---|---:|---:|---:|---:|---:|---:|");
+    for r in rows.iter().filter(|r| r.alg == "mplcp") {
+        let g = |k: usize| r.s.counters[census::PG_BASE + 82 + k];
+        println!("| {} | {} | {} | {} | {} | {} | {} |", r.problem, g(0), g(1), g(2), g(3), g(4), g(5));
+    }
     println!("\n### High-dimension 3x: refined multipliers left in the band (nu between 1e-12 and 1e-6), by decade of nu\n");
     println!("| problem | 6 | 7 | 8 | 9 | 10 | 11 | 12 | below |");
     println!("|---|---:|---:|---:|---:|---:|---:|---:|---:|");

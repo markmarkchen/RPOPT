@@ -1706,6 +1706,8 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     // a pivot decided zero by the dependency residual: the tableau of that call carries rounding of up to 1e-6 in its multipliers (pop_005: a tableau
     // multiplier of 1.1e-6 whose recomputed value is 1e-22), so every multiplier is taken from the original data
     let mut forced = false;
+    // (mu, rho) of the gap decision below, reused by the multiplier step of a forced call (same active set, same rows)
+    let mut first_dep: Option<(Vec<f64>, f64)> = None;
     if pivot_part(p, tab, c, kk) > MEASURE_ZERO || pivot_measure(p, tab, c, kk) > MEASURE_ZERO {
         // a measure in the undecided band (the tableau pivot, a difference of Gram entries, only resolves 1e-9) is decided by the dependency
         // residual of the original rows (`refined_dependency`): zero when rho is at most RHO_ZERO
@@ -1715,8 +1717,9 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         let mut zero = false;
         if gap {
             let zj: Vec<usize> = (0..n).filter(|&i| tab.row_var[i] >= n && tab.row_var[i] < 2 * n).map(|i| tab.row_var[i] - n).collect();
-            if let Some((_, rho)) = refined_dependency(p, &zj, var) {
+            if let Some((mu, rho)) = refined_dependency(p, &zj, var) {
                 zero = rho <= RHO_ZERO;
+                first_dep = Some((mu, rho));
                 #[cfg(feature = "lp_census")]
                 if refine != MU_AUDIT.load(std::sync::atomic::Ordering::Relaxed) {
                     use crate::census::{bump_slot, PG_BASE};
@@ -1763,7 +1766,7 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         };
         if forced || zrows_all.iter().any(|&i| in_band(i)) {
             let zj: Vec<usize> = zrows_all.iter().map(|&i| tab.row_var[i] - n).collect();
-            match refined_dependency(p, &zj, var) {
+            match if forced { first_dep.take() } else { refined_dependency(p, &zj, var) } {
                 Some((mu, rho)) => {
                     // a call trusted on the tableau measure alone (not decided from the rows) must still verify the dependency: the rows decide, not the tableau
                     if !forced && rho > RHO_ZERO && RHO_CHECK.load(std::sync::atomic::Ordering::Relaxed) {
@@ -2686,6 +2689,25 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
             gap_nonzero = false;
         }
         let nonzero_rel = single && tve <= PTOL && (m > MEASURE_NONZERO || gap_nonzero);
+        // review F3 census (E2): facets taken as a nonzero toggle on the measure alone, with a measure in (MEASURE_NONZERO, MEASURE_RHO_MAX], by rho
+        #[cfg(feature = "lp_census")]
+        let mut f3_zero_group = false;
+        #[cfg(feature = "lp_census")]
+        if single && tve <= PTOL && m > MEASURE_NONZERO && m <= MEASURE_RHO_MAX && p.arows.rows > 0 {
+            use crate::census::{bump_slot, PG_BASE};
+            let zj: Vec<usize> = (0..n).filter(|&i| tab.row_var[i] >= n && tab.row_var[i] < 2 * n).map(|i| tab.row_var[i] - n).collect();
+            if let Some((_, rho)) = refined_dependency(p, &zj, var) {
+                bump_slot(PG_BASE + 82, 1);
+                if rho <= 1e-19 {
+                    bump_slot(PG_BASE + 83, 1);
+                    f3_zero_group = true;
+                } else if rho >= 1e-18 {
+                    bump_slot(PG_BASE + 84, 1);
+                } else {
+                    bump_slot(PG_BASE + 85, 1);
+                }
+            }
+        }
         let demoted = single && tve > PTOL && (m <= MEASURE_ZERO || gap_zero);
         if nonzero_rel {
             crate::census_bump!(FastRel, 1);
@@ -2705,6 +2727,10 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
                 // a neighbour that is already known would be dropped by the caller: skip building it
                 if let Some(sn) = seen {
                     if let Some(k) = toggle_known(p, tab, v, sn) {
+                        #[cfg(feature = "lp_census")]
+                        if f3_zero_group {
+                            crate::census::bump_slot(crate::census::PG_BASE + 87, 1);
+                        }
                         IDX_PATH.with(|c| c.set(2));
                         IDX_TOGGLE_KEY.with(|c| c.set(k));
                         return (vec![], None);
@@ -2717,6 +2743,10 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
                     // cost 1.5x main, this costs 0.86x)
                     #[cfg(feature = "mplcp_trace")]
                     trace::path("case 1, nonzero_rel (basis only)");
+                    #[cfg(feature = "lp_census")]
+                    if f3_zero_group {
+                        crate::census::bump_slot(crate::census::PG_BASE + 86, 1);
+                    }
                     return (vec![Nbr::Z(z_toggle(tab, n, v), None)], None);
                 }
                 #[cfg(feature = "mplcp_trace")]
