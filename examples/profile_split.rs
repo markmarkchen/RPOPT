@@ -36,6 +36,18 @@ fn main() {
             n[0], ns[0][0] as f64 / 1e6, ns[0][1] as f64 / 1e6, ns[0][2] as f64 / 1e6,
             n[1], ns[1][0] as f64 / 1e6, ns[1][1] as f64 / 1e6, ns[1][2] as f64 / 1e6, tab as f64 / 1e6
         );
+        let (bn, bns, br, brn, cn, cns) = rpopt::algorithms::mplcp::radius_split::get_builds();
+        let ms = |v: &[u64]| v.iter().map(|x| format!("{:.1}", *x as f64 / 1e6)).collect::<Vec<_>>().join(",");
+        out += &format!(
+            ",\"b_n\":[{:?},{:?}],\"b_ms\":[[{}],[{}]],\"b_retry_ms\":[[{}],[{}]],\"b_retry_n\":[{:?},{:?}],\"cls_n\":{:?},\"cls_ms\":[{}]",
+            bn[0], bn[1], ms(&bns[0]), ms(&bns[1]), ms(&br[0]), ms(&br[1]), brn[0], brn[1], cn, ms(&cns)
+        );
+        let (creg, cfb, ceng, coff) = rpopt::algorithms::mplcp::box_chain_stats();
+        out += &format!(",\"box_regions\":{creg},\"box_fallbacks\":{cfb},\"box_engine\":{ceng},\"box_off\":{coff}");
+        let (wn, wns) = rpopt::algorithms::mplcp::radius_split::get_walk();
+        out += &format!(",\"walk_n\":{:?},\"walk_ms\":[{}]", wn, ms(&wns));
+        let w = rpopt::algorithms::mplcp::walk_stats();
+        out += &format!(",\"walk_stats\":\"{w:?}\"");
     }
     out += "}";
     println!("{out}");

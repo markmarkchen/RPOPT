@@ -2769,7 +2769,12 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         let audit = false;
         #[cfg(feature = "lp_census")]
         crate::census::reason_set(0);
-        if let Some(nbrs) = rank1_case2(p, tab, g.as_slice(), b, &gam, &zrows, &pv, e_all, f_all, seen, region_centre, refine && !audit) {
+        #[cfg(feature = "radius_split")]
+        let _rs_r1 = std::time::Instant::now();
+        let _rs_r1_res = rank1_case2(p, tab, g.as_slice(), b, &gam, &zrows, &pv, e_all, f_all, seen, region_centre, refine && !audit);
+        #[cfg(feature = "radius_split")]
+        radius_split::add_walk(if _rs_r1_res.is_some() { 0 } else { 1 }, _rs_r1.elapsed().as_nanos() as u64);
+        if let Some(nbrs) = _rs_r1_res {
             crate::census_bump!(AdjCase2, 1);
             crate::census_bump!(AdjCase2Nanos, _cen_t.elapsed().as_nanos());
             #[cfg(feature = "lp_census")]
@@ -2920,7 +2925,11 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     let wscale = WalkScale { unit: p.unit_vec(), gn: gn.as_slice() };
     let mut lost: Vec<Vec<f64>> = vec![];
     let mut hard_stop = false;
+    #[cfg(feature = "radius_split")]
+    let _rs_w = std::time::Instant::now();
     let complete = pivot_facet(p, &mut work, n, Facet { ws: &wscale, ef: &ef, ff: &ff, sc: &rowsc, seen, hint_f: hint_f.as_deref() }, budget, &mut out, &mut lost, &mut hard_stop);
+    #[cfg(feature = "radius_split")]
+    radius_split::add_walk(2, _rs_w.elapsed().as_nanos() as u64);
     *ws = Some(work);
     crate::census_skip!(cm);
     crate::census_bump!(AdjCase2, 1);
@@ -5154,6 +5163,8 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
         let tableau_law = law.is_some();
         #[cfg(feature = "mplcp_trace")]
         let own_ratio = trace::own_pivot();
+        #[cfg(feature = "radius_split")]
+        let (mut _rs_retried, mut _rs_retry_ns, mut _rs_memo, mut _rs_margin) = (false, 0u64, false, false);
         let first = build_checked(program, c, law, want_verts, parent_box, guard);
         let retry_class = build::take_class() as usize;
         let cold_radius = build::take_cold_radius();
@@ -5175,7 +5186,13 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
         let built: Result<CheckedBuild, build::Refusal> = match first {
             Ok(b) => Ok(b),
             // a retry the memo skips ends as the earlier retry of this set did (undecided at the cold LP), so the release logic sees the same outcome as with the retry
-            Err(r1) if tableau_law && retry_on && matches!(r1, build::Refusal::Thin | build::Refusal::Undecided) && RETRY_MASK.load(std::sync::atomic::Ordering::Relaxed) >> retry_class & 1 == 1 && memo_skip(&guard.memo, &c.aset) => Err(build::Refusal::Undecided),
+            Err(r1) if tableau_law && retry_on && matches!(r1, build::Refusal::Thin | build::Refusal::Undecided) && RETRY_MASK.load(std::sync::atomic::Ordering::Relaxed) >> retry_class & 1 == 1 && memo_skip(&guard.memo, &c.aset) => {
+                #[cfg(feature = "radius_split")]
+                {
+                    _rs_memo = true;
+                }
+                Err(build::Refusal::Undecided)
+            }
             Err(r1) if tableau_law && retry_on && matches!(r1, build::Refusal::Thin | build::Refusal::Undecided) && RETRY_MASK.load(std::sync::atomic::Ordering::Relaxed) >> retry_class & 1 == 1 => {
                 LAW_RETRIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 CLASS_RETRIES[retry_class].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -5187,7 +5204,15 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
                 if cold_und && matches!(second, Err(build::Refusal::Undecided)) {
                     guard.memo.record(&c.aset);
                 }
+                #[cfg(feature = "radius_split")]
+                let _rs_pre_ok = second.is_ok();
                 let second = margin_check(program, second, retry_class);
+                #[cfg(feature = "radius_split")]
+                {
+                    _rs_margin = _rs_pre_ok && second.is_err();
+                    _rs_retried = true;
+                    _rs_retry_ns = t_retry.elapsed().as_nanos() as u64;
+                }
                 {
                     // what the second build ended as, by retry class: 0 built, 1 Empty, 2 Thin, 3 Undecided, 4 Singular; and the time of each
                     let k = match &second {
@@ -5244,6 +5269,22 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
             };
             trace::count_sides(rho_tab, act);
         }
+        #[cfg(feature = "radius_split")]
+        radius_split::set_last(
+            match &built {
+                Ok(_) if rescued => 1,
+                Ok(_) => 0,
+                Err(_) if _rs_margin => 6,
+                Err(_) if _rs_memo => 9,
+                Err(build::Refusal::Empty) => 2,
+                Err(build::Refusal::Singular) => 3,
+                Err(build::Refusal::Thin) => 4,
+                Err(build::Refusal::Undecided) => 5,
+            },
+            _rs_retried,
+            retry_class,
+            _rs_retry_ns,
+        );
         match built {
             Ok((cr, ce, verts, boxpts)) => {
                 #[cfg(feature = "mplcp_trace")]
@@ -5506,6 +5547,8 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
             #[cfg(feature = "mplcp_trace")]
             trace::note_clear();
             let was_undecided = undecided.contains_key(&c.aset);
+            #[cfg(feature = "radius_split")]
+            let mut _rs_over = 0u8;
             let t_bc = std::time::Instant::now();
             let mut built = crate::census_timed!(MplcpBuildNanos, build_cand(program, plcp, &tab, &c, cert_active(cmode, plcp.nt), parent_box.as_deref(), &guard));
             #[cfg(feature = "radius_split")]
@@ -5521,15 +5564,25 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
             }
             if built.is_ok() && forced_undecided(&undecided, &c.aset) {
                 built = Err(true);
+                #[cfg(feature = "radius_split")]
+                {
+                    _rs_over = 7;
+                }
             }
             // a region built on a later arrival of a set that was undecided before is as suspect as a retried one: the same margin test (counted separately)
             if was_undecided {
                 if let Ok((cr, Some(ce), _, _, _, _)) = &built {
                     if release_margin_refuses(program, cr, ce) {
                         built = Err(false);
+                        #[cfg(feature = "radius_split")]
+                        {
+                            _rs_over = 8;
+                        }
                     }
                 }
             }
+            #[cfg(feature = "radius_split")]
+            radius_split::add_build(was_undecided, built.is_ok(), _rs_over, t_bc.elapsed().as_nanos() as u64);
             undecided_done(&mut seen, &mut undecided, &guard.memo, &c.aset, built.is_ok(), matches!(built, Err(true)));
             #[cfg(feature = "mplcp_trace")]
             if let Some(why) = &trace_why {
@@ -6433,6 +6486,79 @@ pub mod radius_split {
         };
         N[kind][b].fetch_add(1, Relaxed);
         NS[kind][b].fetch_add(ns, Relaxed);
+    }
+    // Build outcomes. Codes: 0 built at the first attempt, 1 built by the v3 retry, 2 Empty, 3 Singular, 4 Thin, 5 Undecided (LP or QP without a verified
+    // answer), 6 refused by the margin check of the retry, 7 built but forced undecided by the release logic, 8 built but refused by the release margin,
+    // 9 retry skipped by the memo (ends undecided). Index: [release (the set was undecided before)][code].
+    pub const NCODE: usize = 10;
+    #[allow(clippy::declare_interior_mutable_const)]
+    const ZR: [AtomicU64; NCODE] = [Z; NCODE];
+    static BN: [[AtomicU64; NCODE]; 2] = [ZR, ZR];
+    static BNS: [[AtomicU64; NCODE]; 2] = [ZR, ZR];
+    /// retry nanoseconds inside the builds of each outcome (retried builds only)
+    static BRETRY: [[AtomicU64; NCODE]; 2] = [ZR, ZR];
+    static BRETRY_N: [[AtomicU64; NCODE]; 2] = [ZR, ZR];
+    /// builds that ended Thin or were rescued, by retry class of the first attempt: [class][count, ns]
+    static CLS_N: [AtomicU64; 7] = [Z; 7];
+    static CLS_NS: [AtomicU64; 7] = [Z; 7];
+    thread_local! {
+        static LAST: std::cell::Cell<(u8, bool, u8, u64)> = const { std::cell::Cell::new((255, false, 6, 0)) };
+    }
+    pub fn set_last(code: u8, retried: bool, class: usize, retry_ns: u64) {
+        LAST.with(|l| l.set((code, retried, class as u8, retry_ns)));
+    }
+    /// One build attempt (the whole `build_cand` call and the release checks after it). `over` replaces the code when the release logic refused a built region.
+    pub fn add_build(release: bool, ok: bool, over: u8, ns: u64) {
+        let (mut code, retried, class, retry_ns) = LAST.with(|l| l.replace((255, false, 6, 0)));
+        if code == 255 {
+            code = if ok { 0 } else { 2 };
+        }
+        if over != 0 {
+            code = over;
+        }
+        let r = release as usize;
+        let c = code as usize;
+        BN[r][c].fetch_add(1, Relaxed);
+        BNS[r][c].fetch_add(ns, Relaxed);
+        if retried {
+            BRETRY[r][c].fetch_add(retry_ns, Relaxed);
+            BRETRY_N[r][c].fetch_add(1, Relaxed);
+            if code == 4 || code == 1 {
+                CLS_N[class as usize].fetch_add(1, Relaxed);
+                CLS_NS[class as usize].fetch_add(ns, Relaxed);
+            }
+        } else if code == 4 {
+            CLS_N[class as usize].fetch_add(1, Relaxed);
+            CLS_NS[class as usize].fetch_add(ns, Relaxed);
+        }
+    }
+    /// (counts, nanos, retry nanos, retried counts), each [release][code]; and (count, nanos) by class for Thin and rescued builds
+    #[allow(clippy::type_complexity)]
+    pub fn get_builds() -> ([[u64; NCODE]; 2], [[u64; NCODE]; 2], [[u64; NCODE]; 2], [[u64; NCODE]; 2], [u64; 7], [u64; 7]) {
+        let mut o = ([[0; NCODE]; 2], [[0; NCODE]; 2], [[0; NCODE]; 2], [[0; NCODE]; 2], [0; 7], [0; 7]);
+        for r in 0..2 {
+            for c in 0..NCODE {
+                o.0[r][c] = BN[r][c].load(Relaxed);
+                o.1[r][c] = BNS[r][c].load(Relaxed);
+                o.2[r][c] = BRETRY[r][c].load(Relaxed);
+                o.3[r][c] = BRETRY_N[r][c].load(Relaxed);
+            }
+        }
+        for k in 0..7 {
+            o.4[k] = CLS_N[k].load(Relaxed);
+            o.5[k] = CLS_NS[k].load(Relaxed);
+        }
+        o
+    }
+    // Case-2 work inside the neighbour search: 0 rank-1 enumeration that answered, 1 rank-1 attempt that was refused (then the walk runs), 2 the walk (`pivot_facet`)
+    static WN: [AtomicU64; 3] = [Z; 3];
+    static WNS: [AtomicU64; 3] = [Z; 3];
+    pub fn add_walk(kind: usize, ns: u64) {
+        WN[kind].fetch_add(1, Relaxed);
+        WNS[kind].fetch_add(ns, Relaxed);
+    }
+    pub fn get_walk() -> ([u64; 3], [u64; 3]) {
+        (std::array::from_fn(|i| WN[i].load(Relaxed)), std::array::from_fn(|i| WNS[i].load(Relaxed)))
     }
     pub fn add_tab(ns: u64) {
         TAB_NS.fetch_add(ns, Relaxed);
