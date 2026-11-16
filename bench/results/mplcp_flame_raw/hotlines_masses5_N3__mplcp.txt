@@ -1,0 +1,58 @@
+99.98% 82,075,143,780 src/algorithms/mplcp.rs:3291  CALL => algorithms/mplcp.rs:rpopt::algorithms::mplcp::solve_with_dedupe (1x)
+99.97% 82,074,332,078 src/algorithms/mplcp.rs:3331  CALL => algorithms/mplcp.rs:rpopt::algorithms::mplcp::pivot_solve (1x)
+92.05% 75,570,663,266 src/algorithms/mplcp.rs:5843  CALL => algorithms/mplcp.rs:rpopt::algorithms::mplcp::build_cand (9,240x)
+91.23% 74,896,552,039 src/algorithms/mplcp.rs:5641  CALL => algorithms/mplcp_build.rs:rpopt::algorithms::mplcp::build::buil
+86.18% 70,747,749,478 src/algorithms/mplcp.rs:5425  CALL => algorithms/mplcp.rs:rpopt::algorithms::mplcp::build_checked (9,240x)
+77.77% 63,842,516,781 src/solver/lp_core.rs:566  CALL => solver/lp_rev.rs:rpopt::solver::lp_core::rev::solve (281,803x)
+77.76% 63,833,217,282 src/solver/lp_rev.rs:69  CALL => solver/lp_rev.rs:rpopt::solver::lp_core::rev::run (281,803x)
+53.30% 43,760,739,756 src/solver/lp_rev.rs:582  CALL => solver/lp_rev.rs:rpopt::solver::lp_core::rev::iterate (109,196x)
+33.74% 27,701,224,130 src/algorithms/mplcp_build.rs:336  CALL => mpqp_utils.rs:rpopt::mpqp_utils::gen_cr_from_prepared (3,600x)
+32.74% 26,881,489,807 src/mpqp_utils.rs:966  CALL => mpqp_utils.rs:rpopt::mpqp_utils::lp_flags (3,600x)
+27.78% 22,803,828,895 src/solver/lp_rev.rs:102  s[k % 4] += a[k] * x[k];
+23.62% 19,392,158,765 src/solver/lp_core.rs:546  CALL => solver/lp_core.rs:rpopt::solver::lp_core::solve_from (19,693x)
+21.24% 17,433,359,697 src/algorithms/mplcp_build.rs:708  CALL => solver/lp.rs:rpopt::solver::lp::lp_point_from (9,544x)
+20.97% 17,216,279,526 src/algorithms/mplcp_build.rs:231  CALL => utils.rs:rpopt::utils::chebyshev_ball (4,279x)
+19.34% 15,880,318,005 src/mpqp_utils.rs:624  CALL => boxlp.rs:rpopt::boxlp::engine_bound (71,962x)
+16.51% 13,551,828,380 src/solver/lp_rev.rs:585  CALL => solver/lp_rev.rs:rpopt::solver::lp_core::rev::iterate (172,605x)
+ 7.86% 6,453,866,332 src/algorithms/mplcp.rs:5775  CALL => algorithms/mplcp.rs:rpopt::algorithms::mplcp::expand_candidates (5,227x)
+ 7.80% 6,399,511,071 src/algorithms/mplcp.rs:4899  CALL => algorithms/mplcp.rs:rpopt::algorithms::mplcp::adjacent (115,731x)
+ 7.57% 6,214,467,768 src/solver/lp_core.rs:730  CALL => solver/lp_core.rs:rpopt::solver::lp_core::Tab::iterate (8,678x)
+ 6.93% 5,689,323,044 src/solver/lp_rev.rs:150  let q = score::<N, P1, ZERO>(flags[i], &rows[i * N..(i + 1) * N], v, bs[i], inv[i]);
+ 6.77% 5,560,552,553 src/algorithms/mplcp_build.rs:556  CALL => boxlp.rs:rpopt::boxlp::box_chain_cut (1,672x)
+ 6.30% 5,168,735,394 src/solver/lp_rev.rs:574  CALL => solver/lp_rev.rs:rpopt::solver::lp_core::rev::iterate (109,198x)
+ 5.98% 4,911,036,335 src/solver/lp_rev.rs:657  <counts for unidentified lines in solver/lp_rev.rs>
+ 5.06% 4,157,409,717 src/algorithms/mplcp.rs:5459  CALL => algorithms/mplcp.rs:rpopt::algorithms::mplcp::build_checked (727x)
+ 4.59% 3,765,979,736 src/solver/lp_core.rs:576  CALL => solver/lp_core.rs:rpopt::solver::lp_core::solve_in (7,533x)
+ 3.92% 3,218,824,087 src/solver/lp_rev.rs:104  (s[0] + s[1]) + (s[2] + s[3])
+ 3.58% 2,938,502,083 src/solver/lp_core.rs:571  CALL => solver/lp_core.rs:rpopt::solver::lp_core::solve_in (643x)
+ 2.59% 2,124,567,892 src/solver/lp_rev.rs:131  if f & F_BASIC != 0 { 0.0 } else { q }
+ 2.38% 1,954,640,275 src/boxlp.rs:791  CALL => boxlp.rs:rpopt::boxlp::engine_bound (7,978x)
+ 2.36% 1,939,740,780 src/solver/lp_rev.rs:129  (if f & F_EQ != 0 { -g.abs() } else { g }) * invj
+ 2.31% 1,896,214,824 src/solver/lp_rev.rs:344  let nv = col[r] - u[r] * p;
+ 2.17% 1,784,016,688 src/solver/lp_rev.rs:147  while j + 4 <= m {
+ 2.01% 1,649,355,978 src/solver/lp_core.rs:209  *v -= f * p;
+ 1.68% 1,381,652,167 src/solver/lp_rev.rs:192  u[r] += st.bt[k][r] * mk;
+ 1.56% 1,277,024,009 src/solver/lp_rev.rs:153  bi[l] = if t { i } else { bi[l] };
+ 1.37% 1,123,307,952 src/solver/lp_rev.rs:345  col[r] = if r == leave { p } else { nv };
+ 1.24% 1,021,618,288 src/solver/lp_rev.rs:151  let t = q < bv[l];
+ 1.18%  969,870,221 src/solver/lp_rev.rs:128  let g = if ZERO { bsj } else { bsj - dotn::<N>(row, v) };
+ 0.88%  724,967,598 src/algorithms/mplcp.rs:2005  CALL => algorithms/mplcp.rs:rpopt::algorithms::mplcp::facet_polytope (13,300x)
+ 0.77%  632,815,343 src/algorithms/mplcp.rs:5264  CALL => algorithms/mplcp.rs:rpopt::algorithms::mplcp::tableau_for (8,117x)
+ 0.67%  551,502,584 src/solver/lp_core.rs:262  if d < -1e-10 * s && (enter == usize::MAX || d * best_s < best_d * s) {
+ 0.62%  512,126,152 src/boxlp.rs:794  CALL => boxlp.rs:rpopt::boxlp::init_state (7,977x)
+ 0.56%  460,738,000 src/boxlp.rs:655  rj[i] -= c * sc.alpha[i];
+ 0.53%  437,588,534 src/solver/lp_rev.rs:347  st.pi[k] += d2 * p;
+ 0.51%  422,340,412 src/algorithms/mplcp.rs:2992  CALL => algorithms/mplcp.rs:rpopt::algorithms::mplcp::pivot_facet (139x)
+ 0.46%  375,980,454 src/algorithms/mplcp.rs:1230  CALL => algorithms/mplcp.rs:rpopt::algorithms::mplcp::walk_one (124x)
+ 0.45%  371,554,530 src/utils.rs:39  CALL => utils.rs:rpopt::utils::chebyshev_ball (1,311x)
+ 0.43%  352,321,973 src/solver/lp_rev.rs:222  v[k] = if P1 { st.w[k] * st.sigma[k] } else { st.sigma[k] * st.pi[k] };
+ 0.41%  340,331,213 src/solver/lp_core.rs:794  <counts for unidentified lines in solver/lp_core.rs>
+ 0.41%  333,463,284 src/mpqp_utils.rs:957  CALL => mpqp_utils.rs:rpopt::mpqp_utils::propagate_box (3,600x)
+ 0.39%  319,693,658 src/solver/lp_rev.rs:278  let (eligible, ratio) = if k == K_FREE {
+ 0.38%  308,714,655 src/algorithms/mplcp.rs:417  CALL => algorithms/mplcp.rs:rpopt::algorithms::mplcp::tableau_for::{{closure}} (8,121x)
+ 0.36%  294,333,062 src/mpqp_utils.rs:1008  CALL => utils.rs:rpopt::utils::unique_hyperplane_flags (3,600x)
+ 0.36%  293,466,248 src/solver/lp_rev.rs:173  let t = (bv[l] < best) | ((bv[l] == best) & (bi[l] < idx));
+ 0.35%  287,719,624 src/solver/lp_core.rs:261  for (j, (&d, &s)) in crow.iter().zip(sc).enumerate() {
+ 0.35%  284,505,733 src/algorithms/mplcp.rs:289  CALL => algorithms/mplcp.rs:rpopt::algorithms::mplcp::Tab::flush (24,012x)
+ 0.32%  260,576,529 src/algorithms/mplcp.rs:1955  CALL => algorithms/mplcp.rs:rpopt::algorithms::mplcp::null_basis_into (37,567x)
+ 0.31%  253,863,796 src/solver/lp_rev.rs:114  s += a[k] * x[k];

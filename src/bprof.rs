@@ -124,6 +124,7 @@ pub fn reset() {
     for e in EXTRA.iter() {
         e.store(0, Relaxed);
     }
+    glreset();
     for e in SN.iter().chain(SNS.iter()).chain(OV.iter()) {
         e.store(0, Relaxed);
     }
@@ -225,4 +226,27 @@ pub fn r1commit(class: usize) {
 }
 pub fn r1get() -> Vec<Vec<u64>> {
     (0..NSC).map(|c| (0..NR1).map(|i| R1G[c][i].load(Relaxed)).collect()).collect()
+}
+
+// Gap-ledger counters (mplcp): tableau rebuilds, depth-cap and budget causes, lp_core refactor path.
+pub const G_REBUILD_N: usize = 0; // rebuild_dropped calls (tableau rebuilt from the active set when a region is popped)
+pub const G_REBUILD_NS: usize = 1; // their time
+pub const G_REFACTOR_CAP: usize = 2; // Case-1 candidates sent without a pivot because depth + 1 reached REFACTOR
+pub const G_BUDGET_OVER: usize = 3; // candidates queued without a tableau because the live-parent budget was exceeded
+pub const G_LPCORE_REFAC: usize = 4; // lp_core: refactor() calls after an Optimal exit that failed primal_ok, or an unbounded ray
+pub const G_LPCORE_ACC: usize = 5; // lp_core: solves accepted after a refactor
+pub const G_LPCORE_UNB_REFAC: usize = 6; // lp_core: refactor after an unproved Unbounded ray
+pub const NG: usize = 7;
+pub const G_NAMES: [&str; NG] = ["rebuild_n", "rebuild_ns", "refactor_cap", "budget_over", "lpcore_refactor", "lpcore_accept_after_refactor", "lpcore_unb_refactor"];
+static GL: [AtomicU64; NG] = [Z; NG];
+pub fn gl(k: usize, v: u64) {
+    GL[k].fetch_add(v, Relaxed);
+}
+pub fn glget() -> [u64; NG] {
+    std::array::from_fn(|i| GL[i].load(Relaxed))
+}
+pub fn glreset() {
+    for e in GL.iter() {
+        e.store(0, Relaxed);
+    }
 }

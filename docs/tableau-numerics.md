@@ -63,6 +63,12 @@ Counters: decisions by path (tableau, data, higher tier) and their time.
 **Layer 2, one error estimate per tableau.** Computed once when the tableau is made, for example from the symmetry residual that the
 reason-5 test already evaluates. Refactoring is not the remedy (95% to 99% of reason-5 refusals are on fresh tableaux).
 
+What layer 2 claims, as built (mplcp-layer1, audit of 2026-11-16): the asymmetry estimate does **not** bound the error of a pivot or of a multiplier. In the audit
+the tableau noise of a structural-zero pivot reached 1e6 to 1e7 times the estimate, and the tableau-minus-rows multiplier error per unit of the estimate spans 1e-3 to 1e10.
+Its two roles are the law-trust test (above a local estimate of 1e-10 the facet law comes from the KKT system) and the blocked test of Case 1. Pivot verdicts are
+protected by the floor on the scale-free measure (a tableau answers "nonzero" only above 1e-3), not by the estimate. Layer 1 as merged is a fallback for the refusals of the fixed
+bands (rank-1 reasons 3 and 5), not a replacement of them.
+
 **Layer 3, factor the active rows (only if layer 1's counters ask for it).** QR of the active rows updated by Givens rotations, as in
 Goldfarb-Idnani and qpOASES; tableau columns computed on demand. Removes the squared conditioning at the source; may also save memory
 (an n x |A| factor instead of an m x m tableau, against the 512 MiB tableau budget). Time cost unknown: each column read becomes a

@@ -219,3 +219,19 @@ import RpoptProofs
 #print axioms Rpopt.dependent_toggle_flat
 #print axioms Rpopt.single_row_route
 #print axioms Rpopt.route_cover_ray
+-- Round 29: layer 1, the reason-5 fallback from the data (6a44485)
+#print axioms Rpopt.tableau_sign_symm
+#print axioms Rpopt.reason5_exact
+#print axioms Rpopt.measure_pos_iff
+#print axioms Rpopt.tableau_nonzero_sound
+#print axioms Rpopt.layer_verdict_exact
+#print axioms Rpopt.kkt_facet_law
+#print axioms Rpopt.kkt_facet_exists
+#print axioms Rpopt.kkt_facet_kernel
+#print axioms Rpopt.KKTFacet.affine
+#print axioms Rpopt.layer_law_eq
+#print axioms Rpopt.layer_piece_iff
+#print axioms Rpopt.layer_tie_iff
+#print axioms Rpopt.routeCand_zero
+#print axioms Rpopt.layer1_route
+#print axioms Rpopt.layer1_cover_ray

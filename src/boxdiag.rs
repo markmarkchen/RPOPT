@@ -62,10 +62,11 @@ pub const LP_ROWS: usize = 6;
 
 /// `el`, `fl`: live rows; `(blo, bhi)`: the outer box; `bbox`: the chain's (lo, hi, points).
 #[allow(clippy::too_many_arguments)]
-pub fn analyze(el: &Mat, fl: &[f64], blo: &[f64], bhi: &[f64], bbox: &(Vec<f64>, Vec<f64>, Vec<Vec<f64>>), parent: Option<&[f64]>, entry: bool, start_shared: bool, st: &crate::boxlp::Stats, tot_rows: usize) {
+pub fn analyze(el: &Mat, fl: &[f64], blo: &[f64], bhi: &[f64], bbox: &crate::boxlp::BoxPts, parent: Option<&[f64]>, entry: bool, start_shared: bool, st: &crate::boxlp::Stats, tot_rows: usize) {
     let n = el.cols;
     let m = el.rows;
-    let (lo, hi, pts) = bbox;
+    let (lo, hi, flat) = bbox;
+    let pts = &crate::boxlp::unflatten(flat, n);
     let no = 2 * n;
     if pts.len() != no || pts.iter().any(|p| p.len() != n) {
         return;

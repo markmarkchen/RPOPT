@@ -100,6 +100,7 @@ fn main() {
     if let Ok(v) = std::env::var("MPLCP_PIVDD") {
         rpopt::algorithms::mplcp::set_pivot_dd(v != "0");
     }
+    rpopt::algorithms::mplcp::layer1_env_init();
     if let Ok(v) = std::env::var("MPLCP_RHO_WIDE") {
         rpopt::algorithms::mplcp::set_rho_wide(v != "0");
     }
@@ -152,6 +153,7 @@ fn main() {
             None
         };
         rpopt::boxlp::reset_gap_hist();
+        rpopt::algorithms::mplcp::layer1_reset_counts();
         let t0 = std::time::Instant::now();
         let sol = solve_mpqp(&p, alg);
         let dt = t0.elapsed().as_secs_f64();
@@ -189,6 +191,9 @@ fn main() {
         // solution, not the solution plus all records)
         let mut sol = sol;
         let regions = std::mem::take(&mut sol.critical_regions);
+        // RPOPT_ROWS_OUT=<file>: every region as "active set ; rows (E | f) in full precision", sorted by active set (for comparing two builds' rows)
+        let rows_out = std::env::var("RPOPT_ROWS_OUT").ok().map(|p| std::io::BufWriter::new(std::fs::File::create(p).unwrap()));
+        let mut rows_lines: Vec<(Vec<usize>, String)> = vec![];
         let mut recs: Vec<(Vec<usize>, Vec<i64>)> = regions
             .into_iter()
             .map(|r| {
@@ -198,6 +203,17 @@ fn main() {
                 };
                 a.sort_unstable();
                 a.dedup();
+                if rows_out.is_some() {
+                    let mut s = format!("{:?} ;", a);
+                    for k in 0..r.e.rows {
+                        s.push_str(" |");
+                        for x in r.e.row(k) {
+                            s.push_str(&format!(" {:e}", x));
+                        }
+                        s.push_str(&format!(" ; {:e}", r.f[k]));
+                    }
+                    rows_lines.push((a.clone(), s));
+                }
                 let mut v = vec![r.e.rows as i64];
                 for k in 0..r.e.rows {
                     v.extend(r.e.row(k).iter().map(|x| (x * scale).round() as i64));
@@ -207,6 +223,16 @@ fn main() {
             })
             .collect();
         recs.sort();
+        if let Some(mut w) = rows_out {
+            use std::io::Write;
+            rows_lines.sort();
+            for (_, s) in &rows_lines {
+                writeln!(w, "{s}").unwrap();
+            }
+        }
+        if std::env::var("MPLCP_L1_REPORT").is_ok() {
+            print!("{}", rpopt::algorithms::mplcp::layer1_report());
+        }
         if let Ok(path) = std::env::var("RPOPT_SETS_OUT") {
             let text: String = recs.iter().map(|r| format!("{:?}\n", r.0)).collect();
             std::fs::write(path, text).unwrap();

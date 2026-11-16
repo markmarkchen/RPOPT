@@ -576,7 +576,7 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             }
             if let Some((_, _, pts)) = &r {
                 // an objective the box cut left out has no point: NaN keeps the place of the others
-                boxflat = Some(pts.iter().flat_map(|p| if p.is_empty() { vec![f64::NAN; nt] } else { p.clone() }).collect());
+                boxflat = Some(pts.clone());
             }
             r
         };
@@ -592,7 +592,7 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
                 if reject_by(a, fp, lo, hi) {
                     return false;
                 }
-                if pts.iter().any(|v| !v.is_empty() && (crate::linalg::dot(a, v) - fp).abs() <= tol) {
+                if pts.chunks_exact(nt).any(|v| !v[0].is_nan() && (crate::linalg::dot(a, v) - fp).abs() <= tol) {
                     return true;
                 }
             }

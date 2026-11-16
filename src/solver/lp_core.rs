@@ -899,6 +899,8 @@ fn solve_in(s: &mut Scratch, c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize]
                     set_status(LpStatus::Undecided);
                     return None; // a good ray whose bound is inside the margin: a rebuild finds it again
                 }
+                #[cfg(feature = "radius_split")]
+                crate::bprof::gl(crate::bprof::G_LPCORE_UNB_REFAC, 1);
                 if round + 1 == REFACTOR_ROUNDS || !data.refactor(&mut tab) {
                     set_status(LpStatus::Undecided);
                     return None; // the ray did not verify: infeasible is likely but not proved
@@ -913,6 +915,8 @@ fn solve_in(s: &mut Scratch, c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize]
                     verified = true;
                     break;
                 }
+                #[cfg(feature = "radius_split")]
+                crate::bprof::gl(crate::bprof::G_LPCORE_REFAC, 1);
                 if !data.refactor(&mut tab) {
                     break;
                 }
@@ -923,6 +927,8 @@ fn solve_in(s: &mut Scratch, c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize]
                         let (mn, art) = tab.basis_extremes();
                         diag::note(mn, art, tol);
                     }
+                    #[cfg(feature = "radius_split")]
+                    crate::bprof::gl(crate::bprof::G_LPCORE_ACC, 1);
                     verified = true;
                     break;
                 }

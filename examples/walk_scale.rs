@@ -31,6 +31,7 @@ fn main() {
     if let Some(v) = std::env::var("RPOPT_WALK_NOISE").ok().and_then(|v| v.parse::<f64>().ok()) {
         rpopt::algorithms::mplcp::set_walk_noise(v);
     }
+    rpopt::algorithms::mplcp::layer1_env_init();
     if let Ok(v) = std::env::var("MPLCP_RHO_WIDE") {
         rpopt::algorithms::mplcp::set_rho_wide(v != "0");
     }
@@ -93,6 +94,9 @@ fn main() {
         sol.save_streaming(path).unwrap();
     }
     println!("REJECT guard_singular_released={} dep_tests_certified={:?}", rpopt::algorithms::mplcp::guard_singular_released(), rpopt::algorithms::mplcp::guard_dependence_counts());
+    if std::env::var("MPLCP_L1_REPORT").is_ok() {
+        print!("{}", rpopt::algorithms::mplcp::layer1_report());
+    }
     let ws = rpopt::algorithms::mplcp::walk_stats();
     let lex = rpopt::algorithms::mplcp::count_lex_infeasible(&q, &sol.critical_regions);
     let lexr = rpopt::algorithms::mplcp::count_lex_infeasible_rel(&q, &sol.critical_regions);
@@ -109,6 +113,7 @@ fn main() {
         let st = rpopt::census::snapshot();
         let g = |k: usize| st.counters[rpopt::census::PG_BASE + k];
         println!("R1CENSUS reason3 {} reason4 {} reason4_forced {} forced_zcol_over_1e-8 {}", g(48 + 3), g(48 + 4), g(88), g(80));
+        println!("R1REASONS {:?}", (1..=10).map(|k| g(48 + k)).collect::<Vec<u64>>());
     }
     println!(
         "RESULT {} {} regions {} empty_exit {} budget {} cycle {} probe_fail {} probe_capped {} facet_lp_fail {} lemke_none {} tab_refused {} lex_infeas {} tab_refuse {} tab_rescued {} gap_entry {} band_probe {} vanish_gap {} cycle_carried {} lp_none {} lexcmp_diff {} resolve_fallbacks {} lex_infeasible {} lex_infeasible_rel {} solve_s {dt:.2}",
