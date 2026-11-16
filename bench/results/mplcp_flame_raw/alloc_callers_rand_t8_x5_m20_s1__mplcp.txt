@@ -1,0 +1,67 @@
+   465,605,045    3.68%  alloc::raw_vec::RawVecInner<A>::finish_grow
+         205,241,372    1.62%  417,046x  <- alloc::raw_vec::RawVecInner<A>::reserve::do_reserve_and_handle
+         198,097,683    1.57%  571,563x  <- alloc::raw_vec::RawVec<T,A>::grow_one
+          62,264,802    0.49%  234,276x  <- alloc::raw_vec::RawVecInner<A>::grow_amortized
+                 750    0.00%  6x  <- linalg::min_eigenvalue_sym
+                 246    0.00%  1x  <- std::fs::read_to_string::inner
+                 192    0.00%  2x  <- linalg::Mat::to_nalgebra
+   416,552,824    3.30%  alloc::raw_vec::RawVecInner<A>::finish_grow
+   382,805,284    3.03%  realloc
+         382,804,581    3.03%  896,812x  <- alloc::raw_vec::RawVecInner<A>::finish_grow
+                 443    0.00%  1x  <- 0x0000000004c55980
+                 260    0.00%  1x  <- 0x0000000005392690
+   357,148,725    2.83%  free
+          92,444,737    0.73%  1,050,251x  <- algorithms::mplcp::facet_polytope
+          67,941,139    0.54%  649,118x  <- algorithms::mplcp::adjacent
+          46,386,242    0.37%  435,031x  <- core::ptr::drop_in_place<alloc::vec::Vec<alloc::vec::Vec<f64>>>
+          33,528,474    0.27%  297,433x  <- algorithms::mplcp::build::build_region
+          20,907,790    0.17%  216,701x  <- boxlp::fill_w
+          17,122,159    0.14%  165,984x  <- core::ptr::drop_in_place<core::option::Option<(alloc::vec::Vec<f64>,al
+          15,158,868    0.12%  102,049x  <- core::ptr::drop_in_place<alloc::vec::Vec<critical_region::CriticalRegi
+          12,309,313    0.10%  139,776x  <- <core::iter::adapters::flatten::FlatMap<I,U,F> as core::iter::traits::
+          10,020,562    0.08%  89,995x  <- boxlp::init_state
+           6,599,823    0.05%  58,495x  <- algorithms::mplcp::pivot_solve
+   282,279,657    2.23%  alloc::raw_vec::RawVec<T,A>::grow_one
+          80,508,201    0.64%  198,914x  <- <alloc::vec::Vec<T> as alloc::vec::spec_from_iter_nested::SpecFromIter
+          64,336,453    0.51%  262,771x  <- algorithms::mplcp::adjacent
+          55,588,995    0.44%  135,094x  <- algorithms::mplcp::build::build_region
+          39,976,245    0.32%  104,267x  <- algorithms::mplcp::facet_polytope
+          23,206,020    0.18%  60,034x  <- algorithms::mplcp::null_basis
+           6,497,336    0.05%  20,192x  <- boxlp::init_state
+           6,455,163    0.05%  11,051x  <- utils::chebyshev_ball
+           3,197,598    0.03%  9,563x  <- alloc::vec::Vec<T,A>::push_mut
+           2,022,159    0.02%  3,669x  <- algorithms::mplcp::expand_candidates
+             264,023    0.00%  18x  <- algorithms::mplcp::pivot_solve
+   222,160,503    1.76%  malloc
+          50,414,623    0.40%  1,050,251x  <- algorithms::mplcp::facet_polytope
+          40,142,072    0.32%  579,544x  <- __rustc::__rust_alloc
+          29,201,036    0.23%  326,081x  <- alloc::raw_vec::RawVecInner<A>::finish_grow
+          20,588,808    0.16%  34,953x  <- linalg::Mat::select_rows
+          12,218,797    0.10%  89,088x  <- <alloc::vec::Vec<T,A> as core::clone::Clone>::clone
+           9,421,982    0.07%  118,453x  <- algorithms::mplcp::adjacent
+           8,254,803    0.07%  139,776x  <- <core::iter::adapters::flatten::FlatMap<I,U,F> as core::iter::traits::
+           7,806,770    0.06%  144,650x  <- linalg::Lu::solve
+           7,776,739    0.06%  165,742x  <- <alloc::vec::Vec<T> as alloc::vec::spec_from_iter_nested::SpecFromIter
+           6,635,520    0.05%  30,013x  <- algorithms::mplcp::z_rows
+   218,586,844    1.73%  alloc::raw_vec::RawVecInner<A>::reserve::do_reserve_and_handle
+          89,852,391    0.71%  164,293x  <- algorithms::mplcp::facet_polytope
+          68,799,539    0.54%  115,344x  <- algorithms::mplcp::adjacent
+          18,414,164    0.15%  34,944x  <- algorithms::mplcp::build::build_region
+          16,739,050    0.13%  34,956x  <- utils::numerically_nonzero_rows
+          10,511,263    0.08%  29,956x  <- algorithms::mplcp::z_rows
+           7,393,756    0.06%  18,032x  <- program::MpProgram::region_rows
+           4,222,817    0.03%  8,739x  <- boxlp::box_chain_cut
+           1,676,301    0.01%  8,740x  <- algorithms::mplcp::Plcp::active_set
+             749,840    0.01%  1,894x  <- algorithms::mplcp::expand_candidates
+             176,530    0.00%  14x  <- algorithms::seen_set::SeenSet::insert
+   158,918,048    1.26%  calloc
+          32,123,315    0.25%  210,119x  <- algorithms::mplcp::null_basis
+          28,540,772    0.23%  17,478x  <- program::MpProgram::region_rows
+          25,411,062    0.20%  8,738x  <- algorithms::mplcp::build::build_region
+          13,610,781    0.11%  6,213x  <- algorithms::mplcp::tableau_for::{{closure}}
+          12,132,982    0.10%  31,158x  <- algorithms::mplcp::Tab::defer_pivot
+          11,638,382    0.09%  36,121x  <- boxlp::fill_w
+          11,368,172    0.09%  33,153x  <- utils::chebyshev_ball
+           9,234,879    0.07%  36,900x  <- __rustc::__rust_alloc_zeroed
+           7,942,902    0.06%  26,208x  <- boxlp::box_chain_cut
+           2,997,879    0.02%  15,513x  <- algorithms::mplcp::idx_ctx
