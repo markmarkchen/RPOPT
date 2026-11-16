@@ -70,7 +70,8 @@ pub mod daqp {
         }
         #[inline]
         fn dot_rows(&self, i: usize, j: usize) -> f64 {
-            (0..self.dim).map(|t| self.at(i, t) * self.at(j, t)).sum()
+            let (ci, cj) = (&self.cols[i..], &self.cols[j..]);
+            ci.iter().step_by(self.stride).zip(cj.iter().step_by(self.stride)).take(self.dim).map(|(x, y)| x * y).sum()
         }
     }
 
@@ -107,14 +108,16 @@ pub mod daqp {
             let k = self.w.len(); // before the push
             let cap = self.cap;
             let mut delta = a.dot_rows(r, r);
+            let (head, tail) = self.l.split_at_mut(k * cap);
+            let lk = &mut tail[..cap];
             for i in 0..k {
                 let wi = self.w[i];
                 let mut s = a.dot_rows(wi, r);
-                for j in 0..i {
-                    s -= self.l[i * cap + j] * self.dg[j] * self.l[k * cap + j];
+                for ((lij, dj), lkj) in head[i * cap..i * cap + i].iter().zip(&self.dg[..i]).zip(&lk[..i]) {
+                    s -= lij * dj * lkj;
                 }
                 let lki = s / self.dg[i];
-                self.l[k * cap + i] = lki;
+                lk[i] = lki;
                 delta -= lki * lki * self.dg[i];
             }
             self.l[k * cap + k] = 1.0;
