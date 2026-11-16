@@ -1121,6 +1121,22 @@ fn lp_flags(e: &Mat, f: &[f64], center: &[f64], blo: &[f64], bhi: &[f64]) -> Vec
         } else {
             crate::boxlp::diag::PENDING.lock().unwrap().push((p, format!("stage lp_row_binds, row_binds {v}, status {:?}, no Farkas check ran", crate::solver::lp::last_status())));
         }
+        #[cfg(feature = "box118_diag")]
+        if !v && crate::boxlp::diag::AUDIT.load(std::sync::atomic::Ordering::Relaxed) {
+            // what the row LP saw: the live rows without p, the exact maximum of the row over them, a cold feasibility run, the box
+            let others: Vec<usize> = (0..el.rows).filter(|&i| i != lp_).collect();
+            let eo = el.select_rows(&others);
+            let fo: Vec<f64> = others.iter().map(|&i| fl[i]).collect();
+            let neg: Vec<f64> = a.iter().map(|v| -v).collect();
+            let over_el = crate::solver::lp::solve_lp(Some(&neg), &eo, &fo, &[]).map_or(f64::NAN, |s| -s.obj - fp);
+            let cold = crate::solver::lp::lp_feasible(&el, &fl, &[lp_]);
+            let cst = crate::solver::lp::last_status();
+            let cs = crate::linalg::dot(a, center) - fp;
+            let txt = format!("; el rows {} of {}, over on el without p {:.3e}, cold lp_feasible {cold} ({cst:?}), centre slack of p {:.3e}, centre feasible in el {}", el.rows, e.rows, over_el, cs, (0..el.rows).all(|i| crate::linalg::dot(el.row(i), center) <= fl[i] + 1e-9));
+            if let Some(last) = crate::boxlp::diag::PENDING.lock().unwrap().last_mut() {
+                last.1.push_str(&txt);
+            }
+        }
         rec!(p, if v { 4 } else { 5 });
         v
     };

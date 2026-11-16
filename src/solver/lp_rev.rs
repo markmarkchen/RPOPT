@@ -57,6 +57,12 @@ pub(crate) enum Rhs<'a> {
     Shifted(&'a [f64]),
 }
 
+/// Optimal exits of the revised path with an objective whose multipliers were looked at, and those refused for a negative multiplier (process-wide).
+pub static REV_CHECKED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+pub static REV_NEG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Switch of the multiplier check of the revised path's optimal exit (default on).
+pub static REV_DUAL_CHECK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
 pub(crate) enum Rev {
     Done(Option<Core>),
     Undecided,
@@ -576,6 +582,22 @@ fn run<const N: usize>(rs: &mut RevScratch, c: Option<&[f64]>, a: &Mat, b: &[f64
             for k in 0..N {
                 x[k] = st.sigma[k] * st.pi[k];
                 if !x[k].is_finite() {
+                    return Rev::Undecided;
+                }
+            }
+            // multipliers (task lp-cert2, F6): the exit checked primal feasibility only. With an objective, a basic inequality row whose multiplier beta is
+            // negative beyond rounding means the basis is not optimal (the iteration drifted); the answer is refused here and the tableau solves the LP afresh.
+            if c.is_some() && REV_DUAL_CHECK.load(std::sync::atomic::Ordering::Relaxed) {
+                REV_CHECKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let (mut mn, mut mx) = (0.0f64, 0.0f64);
+                for r in 0..N {
+                    if st.kind[r] == K_INEQ {
+                        mn = mn.min(st.beta[r]);
+                        mx = mx.max(st.beta[r].abs());
+                    }
+                }
+                if mn < -1e-8 * (c_scale + mx) {
+                    REV_NEG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     return Rev::Undecided;
                 }
             }

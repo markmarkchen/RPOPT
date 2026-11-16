@@ -13,6 +13,16 @@ use std::cell::{Cell, RefCell};
 #[path = "lp_rev.rs"]
 mod rev;
 
+/// (optimal exits of the revised path looked at, refused for a negative multiplier)
+pub fn rev_dual_counts() -> (usize, usize) {
+    (rev::REV_CHECKED.load(Ordering::Relaxed), rev::REV_NEG.load(Ordering::Relaxed))
+}
+
+/// Switches the multiplier check of the revised path's optimal exit (default on).
+pub fn set_rev_dual_check(on: bool) {
+    rev::REV_DUAL_CHECK.store(on, Ordering::Relaxed);
+}
+
 /// How the last LP of this thread ended. `None` from an LP call means "no point", which covers a proof of infeasibility and also a solve that gave up
 /// (iteration limit, a Farkas ray that did not verify, a basis that did not pass the check): a caller that treats the second as the first discards a
 /// region or a facet on numerical noise. `last_status` tells them apart.
@@ -45,8 +55,20 @@ pub fn last_status() -> LpStatus {
 fn finish<T>(out: Option<T>) -> Option<T> {
     if out.is_some() {
         set_status(LpStatus::Optimal);
+    } else if last_status() == LpStatus::Undecided {
+        UND.with(|c| c.set(c.get() + 1));
     }
     out
+}
+
+thread_local! {
+    static UND: Cell<u64> = const { Cell::new(0) };
+}
+
+/// Number of LP calls of this thread that ended without a verified answer (`None` with status `Undecided`) so far. A caller that reads a `None` from
+/// a long computation compares it before and after to see whether an undecided LP may have been behind the `None`.
+pub fn undecided_count() -> u64 {
+    UND.with(|c| c.get())
 }
 
 use std::sync::atomic::{AtomicBool, Ordering};

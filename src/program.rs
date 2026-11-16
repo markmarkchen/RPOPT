@@ -281,6 +281,21 @@ impl MpProgram {
                 let bbox = |a: &Mat, b: &[f64], off: usize| -> Option<(Vec<f64>, Vec<f64>)> {
                     let mut lo = vec![0.0; n];
                     let mut hi = vec![0.0; n];
+                    // Task lp-cert2 (F4): the engine's optimum is a feasible point, not a proved optimum, so it is not taken as the bound. Rows with a single
+                    // nonzero entry give a box that holds exactly (`plain_box`); when it is finite the engine bounds are certified against it from the
+                    // multipliers (`boxlp::engine_bound`, parameters in the first columns). Otherwise (no plain bounds, or the parameters sit after the
+                    // x columns of the fallback) the engine's point is the bound as before.
+                    let outer = if off == 0 { plain_box(a, b) } else { None };
+                    if let Some((olo, ohi)) = &outer {
+                        let x0 = vec![0.0; a.cols];
+                        for k in 0..n {
+                            let (xl, gl) = crate::boxlp::engine_bound(a, b, &x0, 2 * k, Some((olo, ohi)))?;
+                            lo[k] = xl[k] - gl;
+                            let (xh, gh) = crate::boxlp::engine_bound(a, b, &x0, 2 * k + 1, Some((olo, ohi)))?;
+                            hi[k] = xh[k] + gh;
+                        }
+                        return Some((lo, hi));
+                    }
                     let mut c = vec![0.0; a.cols];
                     for k in 0..n {
                         c[off + k] = 1.0;
@@ -1364,4 +1379,37 @@ fn pinv_full_row_rank(a: &Mat) -> Option<Mat> {
     }
     // X = G^-1 A, so that A' G^-1 = X'
     Some(ch.solve_mat_inplace(a.clone()).transpose())
+}
+
+/// Box implied by the rows of `{a x <= b}` that have a single nonzero entry (`a_ik x_k <= b_i`): the tightest bound of each variable among them, or None when
+/// some variable lacks a bound on either side. Exact: no LP is involved.
+pub(crate) fn plain_box(a: &Mat, b: &[f64]) -> Option<(Vec<f64>, Vec<f64>)> {
+    let n = a.cols;
+    let mut lo = vec![f64::NEG_INFINITY; n];
+    let mut hi = vec![f64::INFINITY; n];
+    for i in 0..a.rows {
+        let row = a.row(i);
+        let mut k = usize::MAX;
+        let mut cnt = 0;
+        for (q, &v) in row.iter().enumerate() {
+            if v != 0.0 {
+                k = q;
+                cnt += 1;
+            }
+        }
+        if cnt != 1 {
+            continue;
+        }
+        let v = b[i] / row[k];
+        if row[k] > 0.0 {
+            hi[k] = hi[k].min(v);
+        } else {
+            lo[k] = lo[k].max(v);
+        }
+    }
+    if lo.iter().chain(hi.iter()).all(|v| v.is_finite()) {
+        Some((lo, hi))
+    } else {
+        None
+    }
 }
