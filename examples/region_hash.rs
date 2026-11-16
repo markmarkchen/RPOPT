@@ -49,6 +49,13 @@ fn main() {
     if std::env::var("RELEASE_SKIP").map_or(false, |v| v == "1") {
         rpopt::algorithms::mplcp::set_release_skip(true);
     }
+    // task lp-cert2: RPOPT_FARKAS=0 the old Farkas acceptance; RPOPT_REVDUAL=0 no multiplier check at the revised path's optimal exit
+    if let Some(m) = std::env::var("RPOPT_FARKAS").ok().and_then(|v| v.parse::<u8>().ok()) {
+        rpopt::solver::lp::set_farkas_mode(m);
+    }
+    if std::env::var("RPOPT_REVDUAL").map_or(false, |v| v == "0") {
+        rpopt::solver::lp::set_rev_dual_check(false);
+    }
     // KEEP_ROWS=0: an undecided row LP reads as "does not bind" (as on main)
     if std::env::var("KEEP_ROWS").map_or(false, |v| v == "0") {
         rpopt::solver::lp::set_keep_rows(false);
