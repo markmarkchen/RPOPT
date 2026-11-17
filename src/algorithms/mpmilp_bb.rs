@@ -419,6 +419,7 @@ fn solve_node(p: &MpmiProgram, fixed: &[Option<f64>], te: &Mat, tf: &[f64], alg:
     let c_c = b.c_c + fix_cols.iter().zip(&fix_vals).map(|(&i, v)| b.c[i] * v).sum::<f64>();
     let h_free = b.h.select_rows(&free);
     let mut sub = MpProgram::new(a, rhs, c_free, h_free, None, te.clone(), tf.to_vec(), f, new_eq, true);
+    sub.copy_tolerances_from(b); // the sub-program solves under the parent's tolerances
     sub.c_c = c_c;
     sub.c_t = b.c_t.clone();
     let sol = solve_mpqp_with(&Arc::new(sub), alg, opts);
@@ -763,6 +764,7 @@ pub fn solve_mpmilp_bb_general(program: &Arc<MpmiProgram>, upper: &[u32], alg: M
         }
         let f = Mat::vstack(&[&b.f, &Mat::zeros(2 * ni, nt)]);
         let mut sub = MpProgram::new(a, rhs, c_x.clone(), Mat::zeros(x_idx.len(), nt), None, te.clone(), tf.clone(), f, eqs.clone(), true);
+        sub.copy_tolerances_from(b);
         sub.c_c = b.c_c;
         sub.c_t = b.c_t.clone();
         let sol = solve_mpqp_with(&Arc::new(sub), alg, opts);

@@ -86,7 +86,7 @@ pub struct MpProgram {
     tol_b: OnceLock<f64>,
     /// tolerance groups (`tolerances.rs`); the default is today's constants
     #[serde(skip)]
-    pub tol: Tolerances,
+    tol: Tolerances,
 }
 
 /// Raw problem data in PPOPT's JSON layout (also what `bench/mpc_problems.py` writes).
@@ -311,6 +311,13 @@ impl MpProgram {
         self.xtheta = OnceLock::new();
         self.qp_factor = OnceLock::new();
         self.theta_bbox = OnceLock::new();
+        self.tol_theta = OnceLock::new();
+        self.tol_b = OnceLock::new();
+    }
+
+    /// Takes over the tolerance groups of `other` (including `pre`), for programs rebuilt from raw parts.
+    pub(crate) fn copy_tolerances_from(&mut self, other: &MpProgram) {
+        self.tol = other.tol;
         self.tol_theta = OnceLock::new();
         self.tol_b = OnceLock::new();
     }

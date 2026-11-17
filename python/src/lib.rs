@@ -123,10 +123,18 @@ pub struct MpqpProgram;
 type M<'a> = PyArrayLike2<'a, f64, AllowTypeChange>;
 type V<'a> = PyArrayLikeDyn<'a, f64, AllowTypeChange>;
 
-/// `{"zero": (abs, rel), ...}` over the defaults (groups pre, zero, margin, radius, floor; `abs` is the group's principal threshold, `rel` its relative part).
-fn tolerances_of(t: Option<std::collections::HashMap<String, (f64, f64)>>) -> PyResult<Tolerances> {
+/// `{"zero": [abs, rel], ...}` over the defaults (groups pre, zero, margin, radius, floor; `abs` is the group's principal threshold, `rel` its relative part). Each value is
+/// any sequence of two floats. `allow_pre` is false for a per-solve call: `pre` acts when the program is built, so it raises there.
+fn tolerances_of(t: Option<std::collections::HashMap<String, Vec<f64>>>, allow_pre: bool) -> PyResult<Tolerances> {
     let mut out = Tolerances::default();
-    for (g, (abs, rel)) in t.unwrap_or_default() {
+    for (g, v) in t.unwrap_or_default() {
+        if g == "pre" && !allow_pre {
+            return Err(PyValueError::new_err("tolerances[\"pre\"] acts when the program is built: pass it to the program constructor, not to solve_mpqp"));
+        }
+        if v.len() != 2 {
+            return Err(PyValueError::new_err(format!("tolerances[{g:?}] must be a sequence of two floats (abs, rel)")));
+        }
+        let (abs, rel) = (v[0], v[1]);
         if !(abs >= 0.0 && rel >= 0.0 && abs.is_finite() && rel.is_finite()) {
             return Err(PyValueError::new_err(format!("tolerances[{g:?}] must be finite and nonnegative")));
         }
@@ -157,13 +165,13 @@ impl MplpProgram {
         b_t: V<'_>,
         F: M<'_>,
         equality_indices: Option<Vec<usize>>,
-        tolerances: Option<std::collections::HashMap<String, (f64, f64)>>,
+        tolerances: Option<std::collections::HashMap<String, Vec<f64>>>,
     ) -> PyResult<Self> {
         let (a, h, a_t, f) = (mat_from(&A), mat_from(&H), mat_from(&A_t), mat_from(&F));
         let (b, c, b_t) = (vec_from(&b), vec_from(&c), vec_from(&b_t));
         check_shapes(&a, &b, &c, &h, None, &a_t, &b_t, &f)?;
         let eq = equality_indices.unwrap_or_default();
-        let tol = tolerances_of(tolerances)?;
+        let tol = tolerances_of(tolerances, true)?;
         let p = py.detach(|| MpProgram::new_opts_tol(a, b, c, h, None, a_t, b_t, f, eq, true, true, tol));
         for w in &p.warnings {
             warn(py, w);
@@ -214,13 +222,13 @@ impl MpqpProgram {
         b_t: V<'_>,
         F: M<'_>,
         equality_indices: Option<Vec<usize>>,
-        tolerances: Option<std::collections::HashMap<String, (f64, f64)>>,
+        tolerances: Option<std::collections::HashMap<String, Vec<f64>>>,
     ) -> PyResult<(Self, MplpProgram)> {
         let (a, h, q, a_t, f) = (mat_from(&A), mat_from(&H), mat_from(&Q), mat_from(&A_t), mat_from(&F));
         let (b, c, b_t) = (vec_from(&b), vec_from(&c), vec_from(&b_t));
         check_shapes(&a, &b, &c, &h, Some(&q), &a_t, &b_t, &f)?;
         let eq = equality_indices.unwrap_or_default();
-        let tol = tolerances_of(tolerances)?;
+        let tol = tolerances_of(tolerances, true)?;
         let p = py.detach(|| MpProgram::new_opts_tol(a, b, c, h, Some(q), a_t, b_t, f, eq, true, true, tol));
         for w in &p.warnings {
             warn(py, w);
@@ -612,12 +620,12 @@ fn algorithm_names() -> Vec<&'static str> {
 
 #[pyfunction]
 #[pyo3(signature = (program, algorithm, seed=0, graph_samples=100, tolerances=None))]
-fn solve(py: Python<'_>, program: &Bound<'_, PyAny>, algorithm: &str, seed: u64, graph_samples: usize, tolerances: Option<std::collections::HashMap<String, (f64, f64)>>) -> PyResult<Solution> {
+fn solve(py: Python<'_>, program: &Bound<'_, PyAny>, algorithm: &str, seed: u64, graph_samples: usize, tolerances: Option<std::collections::HashMap<String, Vec<f64>>>) -> PyResult<Solution> {
     let p = program_of(program)?;
     let alg = MpqpAlgorithm::from_name(algorithm).ok_or_else(|| {
         PyValueError::new_err(format!("unknown algorithm {algorithm:?}; available: {:?}", algorithm_names()))
     })?;
-    let opts = SolveOptions { seed, graph_samples, tolerances: tolerances.map(|t| tolerances_of(Some(t))).transpose()? };
+    let opts = SolveOptions { seed, graph_samples, tolerances: tolerances.map(|t| tolerances_of(Some(t), false)).transpose()? };
     let sol = py
         .detach(|| std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| rpopt::solve_mpqp_with(&p, alg, &opts))))
         .map_err(|_| PyRuntimeError::new_err("the Rust solver panicked (algorithm not applicable to this program?)"))?;

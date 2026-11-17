@@ -48,6 +48,8 @@ behind the env switches `TOL_SCALE` / `TOL_OFF` are now parameters, per group, t
 - `radius_u()` and `tol_theta()` differ on purpose: `tol_theta` is the theta unit that the zero rows divide by and is 1 unless `radius.rel` is set (as with `TOL_OFF=radius` in #129).
 - With both `abs` and `rel` set the group follows `max`, not the sum; `abs = 0` is needed to reproduce `TOL_SCALE=1` (`Tolerances::relative()`).
 - The per-solve copy clones the program (including its caches), so a non-default `SolveOptions::tolerances` costs one clone per solve; the defaults take none.
+- `Solution` holds the per-solve copy of the program, so it is not pointer-equal to the caller's.
+- Review fixes (`tol-params-fix`): see `docs/review/reviews/tol-params.md`; the shared builder's row test, clip and LP flags now read `radius_u()`.
 - `SolveOptions` gained a field: struct literals without `..Default::default()` break (the Python binding was the only one).
 
 ## Hand-off

@@ -72,7 +72,11 @@ impl Tol {
 /// | `radius` | thin-region cuts: Chebyshev radius `T`, facet radii `T / 10`, full-dimension cuts, the floors of the clip | 1e-8 | longest finite side of the Theta box |
 /// | `floor` | the scale of the ratio-cut tests: `ztol x (abs + m)` (`rel == 0`), `ztol x max(abs, rel x m)` (`rel > 0`) | 1.0 | `m = max abs(mu lambda)` |
 ///
-/// Not exposed yet (numerics audit B6, `bench/results/scale_tol.md`): the tableau, Lemke and lexicographic tolerances of mplcp and mplp_lex.
+/// A scale that is zero (pass 0 of `pre` with `b_i = 0`, an empty class of `zero`) counts as 1, so a `rel` part then acts as an absolute cutoff of `rel`.
+/// `abs = 0` together with `rel = 0` is accepted and gives the threshold 0.
+///
+/// Not exposed yet (numerics audit B6, `bench/results/scale_tol.md`): the tableau, Lemke and lexicographic tolerances of mplcp and mplp_lex; the 1e-8 zero-row tests on the
+/// sub-programs of mpMILP and mpMIQP (`mpmilp_bb.rs`, `mpmiqp.rs`); `is_full_dimensional` and `critical_region.rs` (no program in scope); the census and diagnostic counters of mplcp.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tolerances {
     pub pre: Tol,
@@ -95,7 +99,7 @@ impl Tolerances {
     }
 
     /// Parses `group.abs=<x>` and `group.rel=<x>` entries separated by commas or semicolons (groups `pre`, `zero`, `margin`, `radius`, `floor`), over `self`.
-    /// `relative` as an entry applies [`Tolerances::relative`] first. Used by the examples (`RPOPT_TOL`) and the Python bindings.
+    /// `relative` as an entry applies [`Tolerances::relative`] and replaces everything set before it in the spec, so write it first (`relative,zero.rel=1e-7`). Used by the examples (`RPOPT_TOL`) and the Python bindings.
     pub fn parse(mut self, spec: &str) -> Result<Self, String> {
         for item in spec.split([',', ';']).map(str::trim).filter(|s| !s.is_empty()) {
             if item == "relative" {
@@ -123,6 +127,18 @@ impl Tolerances {
             }
         }
         Ok(self)
+    }
+
+    /// Rejects a NaN, an infinite or a negative `abs` or `rel` in any group.
+    pub fn validate(&self) -> Result<(), String> {
+        for (name, t) in [("pre", &self.pre), ("zero", &self.zero), ("margin", &self.margin), ("radius", &self.radius), ("floor", &self.floor)] {
+            for (part, v) in [("abs", t.abs), ("rel", t.rel)] {
+                if !(v >= 0.0 && v.is_finite()) {
+                    return Err(format!("tolerance {name}.{part} must be finite and nonnegative, got {v}"));
+                }
+            }
+        }
+        Ok(())
     }
 
     /// `parse` over the defaults.

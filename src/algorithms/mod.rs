@@ -94,6 +94,7 @@ impl MpqpAlgorithm {
 }
 
 #[derive(Clone, Debug)]
+/// Options of `solve_mpqp_with`. The struct gained the field `tolerances`: build it with `..Default::default()` so that further fields do not break the literal.
 pub struct SolveOptions {
     /// seed for the random initialisation (graph / geometric / combinatorial graph)
     pub seed: u64,
@@ -117,10 +118,15 @@ pub fn solve_mpqp(program: &Arc<MpProgram>, algorithm: MpqpAlgorithm) -> Solutio
 
 pub fn solve_mpqp_with(program: &Arc<MpProgram>, algorithm: MpqpAlgorithm, opts: &SolveOptions) -> Solution {
     use MpqpAlgorithm::*;
+    if let Some(t) = &opts.tolerances {
+        if let Err(e) = t.validate() {
+            panic!("SolveOptions::tolerances: {e}");
+        }
+    }
     // per-solve tolerances: a copy of the program that carries them (no copy when they equal the program's, so the defaults take the old path unchanged)
     let tol_program;
     let program = match opts.tolerances {
-        Some(t) if crate::tolerances::Tolerances { pre: program.tol.pre, ..t } != program.tol => {
+        Some(t) if crate::tolerances::Tolerances { pre: program.tolerances().pre, ..t } != *program.tolerances() => {
             tol_program = Arc::new(program.with_tolerances(t));
             &tol_program
         }

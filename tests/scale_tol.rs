@@ -33,6 +33,16 @@ fn regions(p: &Arc<MpProgram>, t: Option<Tolerances>) -> usize {
 }
 
 #[test]
+fn validate_rejects_nan_and_negative() {
+    assert!(Tolerances::default().validate().is_ok());
+    assert!(Tolerances::relative().validate().is_ok());
+    for bad in [f64::NAN, -1e-9, f64::INFINITY] {
+        assert!(Tolerances { zero: Tol::new(bad, 0.0), ..Default::default() }.validate().is_err());
+        assert!(Tolerances { floor: Tol::new(1.0, bad), ..Default::default() }.validate().is_err());
+    }
+}
+
+#[test]
 fn defaults_are_the_old_constants() {
     let d = Tolerances::default();
     assert_eq!(d.pre, Tol::new(1e-6, 0.0));

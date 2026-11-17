@@ -243,8 +243,8 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let n_omega = program.a_t.rows;
 
     // zero-row and rhs cuts relative to the unit of the row's class (B1; see `tolerances::ZeroRows`); at the defaults the absolute 1e-8, -1e-8, -1e-6
-    let zr = crate::tolerances::ZeroRows::new(&program.tol.zero, &e_all, &f_all, n_lambda, n_inactive, program.tol_theta());
-    let kept_rows = zr.kept.clone();
+    let zr = crate::tolerances::ZeroRows::new(&program.tolerances().zero, &e_all, &f_all, n_lambda, n_inactive, program.tol_theta());
+    let kept_rows = &zr.kept;
     #[cfg(feature = "mplcp_trace")]
     {
         super::trace::clear_rstar();
@@ -272,7 +272,7 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     for r in 0..e_all.rows {
         if pos[r] == usize::MAX && f_all[r] < -1e-8 * zr.unit(r) {
             #[cfg(feature = "mplcp_trace")]
-            super::trace::note(&format!("zero row {r} with rhs {:.2e} < -1e-8: region empty", f_all[r]));
+            super::trace::note(&format!("zero row {r} with rhs {:.2e} < -1e-8 x unit: region empty", f_all[r]));
             // a row that vanishes in exact arithmetic reads about -3e-8 from the noise of a tableau law; under the active-set law it is empty only well
             // beyond that
             if !tableau_law && f_all[r] >= -1e-6 * zr.unit(r) {
@@ -410,7 +410,7 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
             if s.x[nt] <= thin {
                 #[cfg(feature = "mplcp_trace")]
                 {
-                    super::trace::note("cold radius <= 1e-8: rejected by the radius threshold");
+                    super::trace::note("cold radius at or below the radius threshold (1e-8 x radius unit): rejected");
                     super::trace::set_rstar(&e, &f);
                 }
                 refuse(if !tableau_law {

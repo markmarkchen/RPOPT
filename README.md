@@ -661,7 +661,7 @@ The default is `abs` = the constant PPOPT-era code used and `rel = 0`: every cut
 | `pre` | preprocessing (#101): a row moves to the parameter side when the norm of `[A_i, -F_i]` (pass 0) or `A_i` (pass 1) is at most `T` | pass 0: `abs(b_i)`; pass 1: `norm([A_i, F_i])` | 1e-6 |
 | `zero` | zero rows of a region's inequalities (entries at most `T`) and the cuts on their rhs (`T`, `100 T`) | per row class (multiplier, inactive-constraint, parameter rows), the median of `max(norm_inf(e_r) theta unit, abs(f_r))` over its nonzero rows | 1e-8 |
 | `margin` | b-scaled margins of mplcp: `outside_centre` (cut `T`), `qp_agrees` and `tight_residual` (`1e-6 (u + abs(v))`, `u = T / 1e-9`) | median nonzero `abs(b_i)` | 1e-9 |
-| `radius` | thin-region cuts: Chebyshev radius at most `T`, facet radii `T / 10`, full-dimension cuts, the offsets of the clip and of the facet-pair bound | longest finite side of the Theta box | 1e-8 |
+| `radius` | thin-region cuts: Chebyshev radius at most `T`, facet radii `T / 10`, full-dimension cuts, the offsets of the clip and of the facet-pair bound, and the row test, clip and LP flags of the shared builder (`mpqp_utils.rs`), so the group means the same in every solver | longest finite side of the Theta box | 1e-8 |
 | `floor` | the scale of mplcp's ratio-cut tests: `ztol (abs + m)` for `rel = 0`, `ztol max(abs, rel m)` for `rel > 0` | `m = max abs(mu lambda)` of the pair | 1.0 |
 
 Facet-pair's threshold is `FP_FRAC x` the effective `radius` threshold.
@@ -674,9 +674,8 @@ let sol = solve_mpqp_with(&prog, MpqpAlgorithm::Mplcp, &SolveOptions { tolerance
 let prog = MpProgram::from_json_file_tol(path, true, tol)?;   // pre (and the others) from the start
 ```
 
-The tolerances live in the `MpProgram` (`prog.tol`); `SolveOptions::tolerances` replaces `zero`, `margin`, `radius` and `floor` for one solve (`MpProgram::with_tolerances`) and
-reaches the programs that `solve_mpmilp_*`, `solve_mpmiqp_*` build. Entry points without `SolveOptions` (`solve_mpqp`, mpr, approx, DP) read the program's own tolerances.
-Python: `MPQP_Program(..., tolerances={"pre": (abs, rel)})` and `solve_mpqp(prog, alg, tolerances={"zero": (0.0, 1e-8)})`. The examples `region_hash`, `alg_time` and
+The tolerances live in the `MpProgram` (read them with `prog.tolerances()`; the field is private so that the cached margin unit cannot go stale); `SolveOptions::tolerances` replaces `zero`, `margin`, `radius` and `floor` for one solve (`MpProgram::with_tolerances`; the returned `Solution` holds that per-solve copy, not the caller's program) and is checked by `Tolerances::validate()` (NaN, infinite and negative parts panic). The sub-programs that `solve_mpmilp_*` and `solve_mpmiqp_*` build inherit the parent's tolerances. **Breaking change:** `SolveOptions` gained the field `tolerances`, so a struct literal without `..Default::default()` no longer compiles; always write `SolveOptions { .., ..Default::default() }`. (`#[non_exhaustive]` is not added: the in-crate and example literals would break.) Entry points without `SolveOptions` (`solve_mpqp`, mpr, approx, DP) read the program's own tolerances.
+Python: `MPQP_Program(..., tolerances={"pre": (abs, rel)})` and `solve_mpqp(prog, alg, tolerances={"zero": (0.0, 1e-8)})` (each value any sequence of two floats; a per-solve `pre` raises, since it acts when the program is built). The Python binding was only `cargo check`ed, never run or tested. The examples `region_hash`, `alg_time` and
 `scale_variants` read `RPOPT_TOL="zero.abs=0,zero.rel=1e-8"` (or `relative`); the library reads no environment variable.
 
 **What relative settings do** (task #129, `bench/results/scale_tol.md`). `abs = 0` with `rel` = the default constant (`Tolerances::relative()`) makes the tolerances follow the units of the data.
@@ -686,7 +685,7 @@ Against an absolute rule this is a trade: scale invariance against QP-confirmed 
 - `pre` keeps rows that PPOPT moves to the parameter side and so changes the program on masses4 and masses5; `margin` only adds unconfirmed sets; `floor` changes nothing measured.
 No setting is both base-identical and scale-invariant, so the default stays absolute.
 
-**Not yet exposed** (numerics audit B6): the tableau tolerances (`ZTOL`, `PTOL`, pivot-measure bands), the Lemke tolerances and the lexicographic column units of mplcp, and mplp_lex's own tolerances.
+**Not yet exposed** (numerics audit B6): the tableau tolerances (`ZTOL`, `PTOL`, pivot-measure bands), the Lemke tolerances and the lexicographic column units of mplcp, and mplp_lex's own tolerances; also the 1e-8 zero-row tests on the sub-programs of mpMILP and mpMIQP (`mpmilp_bb.rs`, `mpmiqp.rs`), `is_full_dimensional` and `critical_region.rs` (no program in scope), and the census and diagnostic counters of mplcp. `Tolerances::parse` applies `relative` over everything set before it, so write it first. A zero scale (a row with `b_i = 0` in pass 0 of `pre`) counts as 1, so `rel` then acts as an absolute cutoff.
 They are why an objective scaled by 1e-6 and all rows scaled by 1e6 are still not invariant with every exposed group relative.
 
 ## Differences from PPOPT

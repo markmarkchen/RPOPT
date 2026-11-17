@@ -232,7 +232,7 @@ impl Plcp {
                 }
             }
         }
-        Some(Plcp { n, nt, m, q, r, ineq, eq, pos, xe, coord_bound, tu: program.radius_u(), tfl: program.tol.floor, twin: Default::default(), arows, aqi, kq, kc: kcv, kh, kb, kf, m_diag_unreduced, unit: Default::default(), gfloor: Default::default() })
+        Some(Plcp { n, nt, m, q, r, ineq, eq, pos, xe, coord_bound, tu: program.radius_u(), tfl: program.tolerances().floor, twin: Default::default(), arows, aqi, kq, kc: kcv, kh, kb, kf, m_diag_unreduced, unit: Default::default(), gfloor: Default::default() })
     }
 
     /// Full active set (equalities first) of the z-basic rows.
@@ -1351,6 +1351,7 @@ fn walk_one(p: &Plcp, tab: &mut Tab, e: usize, fpoly: Facet, depth: usize, centr
                     let lp_ns = lp_t.elapsed().as_nanos() as u64;
                     #[cfg(feature = "lp_census")]
                     {
+                        // lp_census diagnostic: the absolute 1e-9, not the radius group
                         let lp_ok = matches!(&ball, Some(s) if s.x[d1] > 1e-9);
                         if boxe {
                             crate::census_bump!(BoxEmpty, 1);
@@ -1555,7 +1556,7 @@ fn pivot_facet(p: &Plcp, tab: &mut Tab, e: usize, fpoly: Facet, budget: usize, o
     complete
 }
 
-/// Census only: what a walk Chebyshev LP looked like against its parent (rows added, parent point violations, cold pivots), and
+/// Census only (a diagnostic: its 1e-9 radius cuts are absolute and do not follow the `radius` group): what a walk Chebyshev LP looked like against its parent (rows added, parent point violations, cold pivots), and
 /// an extra primal-shifted solve from the parent point to see how many pivots a warm start takes.
 #[cfg(feature = "lp_census")]
 fn cheb_probe(ef: &Mat, ff: &[f64], parent_rows: usize, pt: Option<&[f64]>, d1: usize, cold_piv: u64, cold_x: Option<Vec<f64>>, leaf: bool, lp_ns: u64) {
@@ -4142,6 +4143,7 @@ fn rank1_census(p: &Plcp, tab: &Tab, work: &Tab, ef: &Mat, ff: &[f64], d1: usize
                 f2.push(-g[0] / nrm);
             }
             let empty = match chebyshev_ball(&e2, &f2, &[]) {
+                // census counter: a diagnostic, the absolute 1e-9 (not the radius group)
                 Some(s) => s.x[d1] <= 1e-9,
                 None => true,
             };
@@ -4297,6 +4299,9 @@ fn dedupe_program(program: &MpProgram) -> Option<(MpProgram, Vec<usize>)> {
     let eq: Vec<usize> = program.equality_indices.iter().map(|&i| new_idx[i]).collect();
     // from_raw_parts: the data is already processed (`MpProgram::new` would scale the rows a second time)
     let reduced = MpProgram::from_raw_parts(a, b, program.c.clone(), program.h.clone(), program.q.clone(), program.a_t.clone(), program.b_t.clone(), f, program.c_c, program.c_t.clone(), program.q_t.clone(), eq);
+    // the reduced program keeps the tolerances of the full one (from_raw_parts sets the defaults)
+    let mut reduced = reduced;
+    reduced.copy_tolerances_from(program);
     Some((reduced, kept))
 }
 
@@ -6324,7 +6329,8 @@ fn qp_agrees(program: &MpProgram, cr: &CriticalRegion, centre: &[f64]) -> bool {
         return true;
     }
     let x = cr.evaluate(centre);
-    x.len() == out.sol.len() && x.iter().zip(&out.sol).all(|(a, b)| (a - b).abs() <= 1e-6 * (program.margin_u() + b.abs()))
+    let mu = program.margin_u();
+    x.len() == out.sol.len() && x.iter().zip(&out.sol).all(|(a, b)| (a - b).abs() <= 1e-6 * (mu + b.abs()))
 }
 
 /// Largest relative violation, at the region's centre, of "the active constraints are tight under
@@ -6642,7 +6648,8 @@ fn qp_verdict_inner(program: &MpProgram, cr: &CriticalRegion, centre: &[f64]) ->
         return Qp::Agree;
     }
     let x = cr.evaluate(centre);
-    if x.len() == out.sol.len() && x.iter().zip(&out.sol).all(|(a, b)| (a - b).abs() <= 1e-6 * (program.margin_u() + b.abs())) {
+    let mu = program.margin_u();
+    if x.len() == out.sol.len() && x.iter().zip(&out.sol).all(|(a, b)| (a - b).abs() <= 1e-6 * (mu + b.abs())) {
         Qp::Agree
     } else {
         Qp::Disagree
@@ -7160,7 +7167,7 @@ fn lp_plcp(program: &MpProgram) -> Plcp {
         }
     }
     let m_diag_unreduced: Vec<f64> = (0..n).map(|i| m[i * n + i].abs()).collect();
-    Plcp { n, nt, m, q, r, ineq: vec![], eq: vec![], pos: vec![], xe: Mat::zeros(0, 0), coord_bound: -1.0, tu: program.radius_u(), tfl: program.tol.floor, twin: Default::default(), arows: Mat::zeros(0, 0), aqi: Mat::zeros(0, 0), kq: Mat::zeros(0, 0), kc: vec![], kh: Mat::zeros(0, 0), kb: vec![], kf: Mat::zeros(0, 0), m_diag_unreduced, unit: Default::default(), gfloor: Default::default() }
+    Plcp { n, nt, m, q, r, ineq: vec![], eq: vec![], pos: vec![], xe: Mat::zeros(0, 0), coord_bound: -1.0, tu: program.radius_u(), tfl: program.tolerances().floor, twin: Default::default(), arows: Mat::zeros(0, 0), aqi: Mat::zeros(0, 0), kq: Mat::zeros(0, 0), kc: vec![], kh: Mat::zeros(0, 0), kb: vec![], kf: Mat::zeros(0, 0), m_diag_unreduced, unit: Default::default(), gfloor: Default::default() }
 }
 
 /// State of the depth-first form of Algorithm 1 (pairs are decided one by one; `choice[j]` is
@@ -7719,6 +7726,22 @@ pub fn count_lex_infeasible_rel(program: &MpProgram, regions: &[CriticalRegion])
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The deduplicated program that `solve` and `count_lex_infeasible` work on keeps the tolerances of the full one (task tol-params, review F1).
+    #[test]
+    fn dedupe_program_keeps_tolerances() {
+        use crate::tolerances::{Tol, Tolerances};
+        let a = Mat::from_rows(&[vec![1.0], vec![1.0], vec![-1.0]]);
+        let f = Mat::from_rows(&[vec![1.0], vec![1.0], vec![0.0]]);
+        let a_t = Mat::from_rows(&[vec![1.0], vec![-1.0]]);
+        let tol = Tolerances { zero: Tol::new(0.0, 1e-8), radius: Tol::new(1e-6, 0.0), ..Default::default() };
+        let p = MpProgram::new_opts_tol(a, vec![1.0, 1.0, 1.0], vec![0.0], Mat::from_rows(&[vec![1.0]]), Some(Mat::from_rows(&[vec![1.0]])), a_t, vec![1.0, 1.0], f, vec![], false, false, tol);
+        assert_eq!(p.num_constraints(), 3, "the duplicate is kept when merging is off");
+        let (reduced, kept) = dedupe_program(&p).expect("a duplicate row");
+        assert_eq!(kept.len(), 2);
+        assert_eq!(reduced.tolerances(), p.tolerances());
+        assert_eq!(reduced.radius_u(), p.radius_u());
+    }
 
     /// The Case-2 vectors row_j/a_j - row_l/a_l carry a factor 1/a with a down to PTOL, so their
     /// sign is read relative to the largest entry, not against the absolute ZTOL.

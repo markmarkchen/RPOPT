@@ -3,7 +3,7 @@
 use crate::critical_region::CriticalRegion;
 use crate::linalg::Mat;
 use crate::program::MpProgram;
-use crate::utils::{chebyshev_ball, numerically_nonzero_rows, remove_duplicate_rows};
+use crate::utils::{chebyshev_ball, remove_duplicate_rows};
 
 /// Control law and unreduced critical-region rows of an active set, plus (optionally) a point of
 /// the region from a feasibility LP. Shared by the optimality test and region construction so the
@@ -106,8 +106,8 @@ fn lambda_omega_feasible(program: &MpProgram, law: &crate::program::ControlLaw) 
         // the zero-row cuts follow the units of the lambda rows and of the parameter rows (`tolerances::ZeroRows`)
         let ru = program.tol_theta();
         let inf = |r: &[f64]| r.iter().fold(0.0f64, |a, v| a.max(v.abs()));
-        let ul = crate::tolerances::class_unit(&program.tol.zero, (neq..k).map(|ii| (inf(law.a_l.row(ii)), law.b_l[ii])), ru);
-        let uo = crate::tolerances::class_unit(&program.tol.zero, (0..program.a_t.rows).map(|i| (inf(program.a_t.row(i)), program.b_t[i])), ru);
+        let ul = crate::tolerances::class_unit(&program.tolerances().zero, (neq..k).map(|ii| (inf(law.a_l.row(ii)), law.b_l[ii])), ru);
+        let uo = crate::tolerances::class_unit(&program.tolerances().zero, (0..program.a_t.rows).map(|i| (inf(program.a_t.row(i)), program.b_t[i])), ru);
         let mut push = |row: &mut dyn Iterator<Item = f64>, rhs: f64, unit: f64| -> bool {
             let start = e.data.len();
             e.data.extend(row);
@@ -201,8 +201,8 @@ pub fn gen_cr_from_kkt(program: &MpProgram, active_set: &[usize], kkt: KktRegion
     let n_omega = program.a_t.rows;
     let nt = program.num_t();
     let ru = program.tol_theta();
-    let zr = crate::tolerances::ZeroRows::new(&program.tol.zero, &e_all, &f_all, n_lambda, n_inactive, ru);
-    let kept_rows = zr.kept.clone();
+    let zr = crate::tolerances::ZeroRows::new(&program.tolerances().zero, &e_all, &f_all, n_lambda, n_inactive, ru);
+    let kept_rows = &zr.kept;
     // position of each original row in the reduced system
     let mut pos = vec![usize::MAX; e_all.rows];
     for (p, &r) in kept_rows.iter().enumerate() {
@@ -294,6 +294,8 @@ pub fn gen_cr_from_kkt(program: &MpProgram, active_set: &[usize], kkt: KktRegion
         crate::bprof::add_lp(crate::bprof::SHARED, _bp_rdlp);
     }
     let bbox = if flags.is_some() { None } else { center.as_ref().and_then(|c| region_bbox(&e, &f, c)) };
+    // the radius group's unit (1.0 at the defaults): the row test's cutoffs are its multiples
+    let ru_t = program.radius_u();
     let test = |p: usize| -> bool {
         crate::census_bump!(RedRowsIn, 1);
         if let Some(fl) = &flags {
@@ -303,17 +305,17 @@ pub fn gen_cr_from_kkt(program: &MpProgram, active_set: &[usize], kkt: KktRegion
         let Some(c) = &center else { return crate::solver::lp::lp_feasible(&e, &f, &[p]) };
         let a = e.row(p);
         let fp = f[p];
-        let tol = 1e-9 * (1.0 + fp.abs());
+        let tol = 1e-9 * ru_t * (1.0 + fp.abs());
         if let Some((lo, hi)) = &bbox {
             let ub: f64 = a.iter().zip(lo.iter().zip(hi)).map(|(ak, (l, h))| (ak * l).max(ak * h)).sum();
-            if ub < fp - 1e-7 * (1.0 + fp.abs()) {
+            if ub < fp - 1e-7 * ru_t * (1.0 + fp.abs()) {
                 return false;
             }
         }
         // projection of the center onto the hyperplane of row p (rows are unit norm)
         let s = fp - crate::linalg::dot(a, c);
         let q: Vec<f64> = c.iter().zip(a).map(|(ci, ai)| ci + s * ai).collect();
-        let inside = (0..e.rows).all(|i| i == p || crate::linalg::dot(e.row(i), &q) <= f[i] + 1e-9 * (1.0 + f[i].abs()));
+        let inside = (0..e.rows).all(|i| i == p || crate::linalg::dot(e.row(i), &q) <= f[i] + 1e-9 * ru_t * (1.0 + f[i].abs()));
         if inside && (crate::linalg::dot(a, &q) - fp).abs() <= tol {
             return true;
         }
@@ -456,8 +458,8 @@ pub fn gen_cr_from_active_set_1d(program: &MpProgram, active_set: &[usize], chec
     let (e_all, f_all, n_lambda, inactive) = program.region_rows(active_set, &law);
     let n_inactive = inactive.len();
     let n_omega = program.a_t.rows;
-    let zr = crate::tolerances::ZeroRows::new(&program.tol.zero, &e_all, &f_all, n_lambda, n_inactive, program.tol_theta());
-    let kept_rows = zr.kept.clone();
+    let zr = crate::tolerances::ZeroRows::new(&program.tolerances().zero, &e_all, &f_all, n_lambda, n_inactive, program.tol_theta());
+    let kept_rows = &zr.kept;
     let mut pos = vec![usize::MAX; e_all.rows];
     for (p, &r) in kept_rows.iter().enumerate() {
         pos[r] = p;
@@ -691,7 +693,7 @@ fn region_bbox_pts(e: &Mat, f: &[f64], c: &[f64], outer: (&[f64], &[f64])) -> Op
 /// Result per row: 1 touches (a vertex within 1e-9 of it), 0 does not (all vertices at least 1e-7
 /// away), -1 undecided (in between). None when the problem does not fit (nt outside 2..=5, more
 /// than 128 hyperplanes, an infinite box, too many vertices) or a vertex violates a row.
-fn clip_flags(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &[f64]) -> Option<Vec<i8>> {
+fn clip_flags(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &[f64], ru: f64) -> Option<Vec<i8>> {
     crate::census_bump!(ClipCalls, 1);
     if lo.iter().chain(hi).any(|v| !v.is_finite()) {
         crate::census_bump!(ClipInfBox, 1);
@@ -702,10 +704,10 @@ fn clip_flags(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &[f64]) -> Op
         return None;
     }
     let r = match e.cols {
-        2 => clip_n::<2>(e, f, order, lo, hi),
-        3 => clip_n::<3>(e, f, order, lo, hi),
-        4 => clip_n::<4>(e, f, order, lo, hi),
-        5 => clip_n::<5>(e, f, order, lo, hi),
+        2 => clip_n::<2>(e, f, order, lo, hi, ru),
+        3 => clip_n::<3>(e, f, order, lo, hi, ru),
+        4 => clip_n::<4>(e, f, order, lo, hi, ru),
+        5 => clip_n::<5>(e, f, order, lo, hi, ru),
         // 6 parameters and more take the LP path, which is 1.2x to 10x faster there (see mplcp_build)
         _ => {
             crate::census_bump!(ClipNtOut, 1);
@@ -728,7 +730,7 @@ fn dotn<const N: usize>(a: &[f64], x: &[f64; N]) -> f64 {
     s
 }
 
-fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &[f64]) -> Option<Vec<i8>> {
+fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &[f64], ru: f64) -> Option<Vec<i8>> {
     let m = e.rows;
     let mut pts: Vec<[f64; N]> = Vec::with_capacity(64);
     let mut tight: Vec<u128> = Vec::with_capacity(64);
@@ -780,7 +782,7 @@ fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &
     for &r in order {
         let a = e.row(r);
         let fr = f[r];
-        let tol = 1e-8 * (1.0 + fr.abs());
+        let tol = 1e-8 * ru * (1.0 + fr.abs());
         let nv = pts.len();
         val.clear();
         ins.clear();
@@ -830,7 +832,7 @@ fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &
                         for k in 0..N {
                             d = d.max((q[k] - px[k]).abs());
                         }
-                        if d <= 1e-9 {
+                        if d <= 1e-9 * ru {
                             ntight[idx] |= bits;
                             dup = true;
                             break;
@@ -863,13 +865,13 @@ fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &
         for x in &pts {
             smin = smin.min(fp - dotn::<N>(a, x));
         }
-        if smin < -1e-7 * sc {
+        if smin < -1e-7 * ru * sc {
             crate::census_bump!(ClipViolate, 1);
             return None;
         }
-        out.push(if smin <= 1e-9 * sc {
+        out.push(if smin <= 1e-9 * ru * sc {
             1
-        } else if smin >= 1e-7 * sc {
+        } else if smin >= 1e-7 * ru * sc {
             0
         } else {
             -1
@@ -902,8 +904,8 @@ pub fn gen_cr_from_law_hinted(program: &MpProgram, active_set: &[usize], law: cr
     program.complete_primal_law(active_set, &mut law);
 
     let ru = program.tol_theta();
-    let zr = crate::tolerances::ZeroRows::new(&program.tol.zero, &e_all, &f_all, n_lambda, inactive.len(), ru);
-    let kept_rows = zr.kept.clone();
+    let zr = crate::tolerances::ZeroRows::new(&program.tolerances().zero, &e_all, &f_all, n_lambda, inactive.len(), ru);
+    let kept_rows = &zr.kept;
     let mut pos = vec![usize::MAX; e_all.rows];
     for (p, &r) in kept_rows.iter().enumerate() {
         pos[r] = p;
@@ -983,9 +985,9 @@ pub fn gen_cr_from_prepared(program: &MpProgram, active_set: &[usize], try_clip:
         let mut order: Vec<usize> = (0..e.rows).collect();
         let slack: Vec<f64> = (0..e.rows).map(|i| f[i] - crate::linalg::dot(e.row(i), &center)).collect();
         order.sort_by(|&x, &y| slack[x].partial_cmp(&slack[y]).unwrap_or(std::cmp::Ordering::Equal));
-        match if try_clip { clip_flags(&e, &f, &order, &blo, &bhi) } else { None } {
+        match if try_clip { clip_flags(&e, &f, &order, &blo, &bhi, program.radius_u()) } else { None } {
             Some(fl) => fl.iter().enumerate().map(|(p, &v)| if v >= 0 { v == 1 } else { crate::solver::lp::lp_row_binds(&e, &f, p, &center) }).collect(),
-            None => lp_flags(&e, &f, &center, &blo, &bhi),
+            None => lp_flags(&e, &f, &center, &blo, &bhi, program.radius_u()),
         }
     };
     #[cfg(feature = "lp_census")]
@@ -1072,18 +1074,18 @@ fn row_flags(program: &MpProgram, e: &Mat, f: &[f64], center: &[f64]) -> Vec<boo
     // graph), but on the degenerate mpLP regions it costs more than the LPs it saves (0.65x on
     // sys3x2inf_N2 graph), so mpLPs use the box-screened LP path.
     if program.q.is_none() {
-        return lp_flags(e, f, center, &blo, &bhi);
+        return lp_flags(e, f, center, &blo, &bhi, program.radius_u());
     }
-    match clip_flags(e, f, &order, &blo, &bhi) {
+    match clip_flags(e, f, &order, &blo, &bhi, program.radius_u()) {
         Some(fl) => fl.iter().enumerate().map(|(p, &v)| if v >= 0 { v == 1 } else { crate::solver::lp::lp_row_binds(e, f, p, center) }).collect(),
-        None => lp_flags(e, f, center, &blo, &bhi),
+        None => lp_flags(e, f, center, &blo, &bhi, program.radius_u()),
     }
 }
 
 /// Per-row "touches the region" flags by bounding-box screening and LPs (the general path).
-fn lp_flags(e: &Mat, f: &[f64], center: &[f64], blo: &[f64], bhi: &[f64]) -> Vec<bool> {
+fn lp_flags(e: &Mat, f: &[f64], center: &[f64], blo: &[f64], bhi: &[f64], ru: f64) -> Vec<bool> {
     let _rbox = crate::solver::lp::row_box(blo, bhi);
-    let reject_by = |a: &[f64], fp: f64, lo: &[f64], hi: &[f64]| -> bool { box_max(a, lo, hi) < fp - 1e-7 * (1.0 + fp.abs()) };
+    let reject_by = |a: &[f64], fp: f64, lo: &[f64], hi: &[f64]| -> bool { box_max(a, lo, hi) < fp - 1e-7 * ru * (1.0 + fp.abs()) };
     let mut live_pos = vec![usize::MAX; e.rows];
     let mut live: Vec<usize> = vec![];
     for p in 0..e.rows {
@@ -1115,7 +1117,7 @@ fn lp_flags(e: &Mat, f: &[f64], center: &[f64], blo: &[f64], bhi: &[f64]) -> Vec
         }
         let a = el.row(lp_);
         let fp = fl[lp_];
-        let tol = 1e-9 * (1.0 + fp.abs());
+        let tol = 1e-9 * ru * (1.0 + fp.abs());
         if let Some((lo, hi, pts)) = &bbox {
             if reject_by(a, fp, lo, hi) {
                 rec!(p, 1);
@@ -1128,7 +1130,7 @@ fn lp_flags(e: &Mat, f: &[f64], center: &[f64], blo: &[f64], bhi: &[f64]) -> Vec
         }
         let sft = fp - crate::linalg::dot(a, center);
         let q: Vec<f64> = center.iter().zip(a).map(|(ci, ai)| ci + sft * ai).collect();
-        let inside = (0..el.rows).all(|i| i == lp_ || crate::linalg::dot(el.row(i), &q) <= fl[i] + 1e-9 * (1.0 + fl[i].abs()));
+        let inside = (0..el.rows).all(|i| i == lp_ || crate::linalg::dot(el.row(i), &q) <= fl[i] + 1e-9 * ru * (1.0 + fl[i].abs()));
         if inside && (crate::linalg::dot(a, &q) - fp).abs() <= tol {
             rec!(p, 3);
             return true;
@@ -1204,7 +1206,7 @@ mod redundancy_screen_tests {
     fn clipping_certifies_rows_without_lp() {
         let (e, f) = square();
         let order: Vec<usize> = (0..e.rows).collect();
-        let fl = clip_flags(&e, &f, &order, &[0.0, 0.0], &[1.0, 1.0]).expect("fits");
+        let fl = clip_flags(&e, &f, &order, &[0.0, 0.0], &[1.0, 1.0], 1.0).expect("fits");
         // the four sides touch the region (vertices are witnesses), the diagonal does not
         assert_eq!(fl, vec![1, 1, 1, 1, 0]);
     }

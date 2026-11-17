@@ -136,6 +136,7 @@ impl MpmiProgram {
             q_c
         });
         let mut sub = MpProgram::new(a_c, b, c, h_c, q, p.a_t.clone(), p.b_t.clone(), f, new_eq, true);
+        sub.copy_tolerances_from(p);
         sub.c_c = c_c;
         sub.c_t = c_t;
         sub.q_t = p.q_t.clone();
