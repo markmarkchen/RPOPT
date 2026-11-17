@@ -807,6 +807,8 @@ pub fn pdaqp(program: &MpProgram) -> Vec<CriticalRegion> {
                 crate::degprof::pd_result(2);
                 #[cfg(feature = "degen_profile")]
                 let _d_b = crate::degprof::tick();
+                #[cfg(feature = "degen_profile")]
+                let (_d_lp0, _d_it0) = (crate::degprof::lp_now(), crate::degprof::iter_now());
                 #[cfg(feature = "lp_census")]
                 let t_build = std::time::Instant::now();
                 let nc = ldp.nt + 1;
@@ -834,7 +836,10 @@ pub fn pdaqp(program: &MpProgram) -> Vec<CriticalRegion> {
                 #[cfg(feature = "lp_census")]
                 crate::census::bump(crate::census::Counter::PdBuildNanos, t_build.elapsed().as_nanos() as u64);
                 #[cfg(feature = "degen_profile")]
-                crate::degprof::slot(crate::degprof::P_BUILD, _d_b);
+                {
+                    crate::degprof::pd_build_log(&a, crate::degprof::since(_d_b), crate::degprof::lp_now() - _d_lp0, crate::degprof::iter_now() - _d_it0);
+                    crate::degprof::slot(crate::degprof::P_BUILD, _d_b);
+                }
                 (true, true)
             }
         };

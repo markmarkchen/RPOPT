@@ -5443,6 +5443,8 @@ pub fn release_refusals() -> (usize, usize) {
 }
 
 fn release_margin_refuses(program: &MpProgram, cr: &CriticalRegion, ce: &[f64]) -> bool {
+    #[cfg(feature = "degen_profile")]
+    let _d_mg = crate::degprof::SubTimer::new(15);
     if !MARGIN_ON.load(std::sync::atomic::Ordering::Relaxed) {
         return false;
     }
@@ -5555,6 +5557,8 @@ fn outside_centre(program: &MpProgram, cr: &CriticalRegion, ce: &[f64]) -> (Opti
 }
 
 fn margin_check(program: &MpProgram, second: Result<CheckedBuild, build::Refusal>, class: usize) -> Result<CheckedBuild, build::Refusal> {
+    #[cfg(feature = "degen_profile")]
+    let _d_mg = crate::degprof::SubTimer::new(15);
     if !MARGIN_ON.load(std::sync::atomic::Ordering::Relaxed) {
         return second;
     }
@@ -6697,6 +6701,8 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
         trace::clear_pivot();
         #[cfg(feature = "radius_split")]
         let _bp_law = crate::bprof::now();
+        #[cfg(feature = "degen_profile")]
+        let mut _d_cl = crate::degprof::SubTimer::new(5);
         let (law, own) = if TABLEAU_LAW.load(std::sync::atomic::Ordering::Relaxed) {
             match candidate_law(plcp, parent, c) {
                 Some((l, t)) => (Some(l), t),
@@ -6709,6 +6715,8 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
         } else {
             (None, None)
         };
+        #[cfg(feature = "degen_profile")]
+        _d_cl.end();
         #[cfg(feature = "radius_split")]
         crate::bprof::add(crate::bprof::LAW_TAB, _bp_law);
         #[cfg(feature = "lp_census")]
@@ -6973,6 +6981,8 @@ fn build_checked(program: &MpProgram, c: &Cand, law: Option<crate::program::Cont
     // residual only flags a candidate; a direct QP at the region's centre decides, so a genuine sliver in an ill-conditioned problem is kept. A QP
     // that does not agree under a tableau law sends the candidate to the build with the law formed from the active set. A QP that fails (infeasible at the centre of a region 1e-8 thick) is neither agreement nor disagreement: the
     // candidate is undecided and not rejected.
+    #[cfg(feature = "degen_profile")]
+    let _d_tq = crate::degprof::SubTimer::new(7);
     if TIGHT_ON.load(std::sync::atomic::Ordering::Relaxed) && tight_residual(program, &cr, &ce) > TIGHT_TOL {
         crate::census_bump!(TightFlagged, 1);
         #[cfg(feature = "mplcp_trace")]

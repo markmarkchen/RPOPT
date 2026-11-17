@@ -687,6 +687,8 @@ impl Tab<'_> {
         let phase1 = !block_artificials;
         let mut degenerate = 0usize;
         for _ in 0..max_iter {
+            #[cfg(feature = "degen_profile")]
+            crate::degprof::iter_inc();
             // phase 1 is done once the artificials sum to zero (further pivots would be degenerate)
             if phase1 && -self.t[cost_row * w + rhs] <= 1e-13 {
                 return Outcome::Optimal;
@@ -954,6 +956,8 @@ pub(crate) fn solve(c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize], want: W
 /// changes the simplex starting point. A feasible or nearly feasible `x0` leaves few violated
 /// rows and so few pivots.
 pub(crate) fn solve_from(c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize], x0: Option<&[f64]>, want: Want) -> Option<Core> {
+    #[cfg(feature = "degen_profile")]
+    crate::degprof::lp_inc();
     set_status(LpStatus::Undecided);
     finish(solve_from_inner(c, a, b, eq, x0, want))
 }

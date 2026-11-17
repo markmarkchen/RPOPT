@@ -1,0 +1,39 @@
+total Ir inside build_cand: 630,404,166
+shared                                                                      322,596,098  51.2%
+mplcp only                                                                  266,648,066  42.3%
+shared (allocator, libc)                                                     30,158,478   4.8%
+other: core::slice::sort::shared::smallsort::small_sort_network               1,842,210   0.3%
+other: core::slice::sort::unstable::quicksort::quicksort                        632,315   0.1%
+other: unlink_chunk.isra.2                                                      623,061   0.1%
+other: 0x0000000000077b50                                                       506,345   0.1%
+other: core::slice::sort::shared::smallsort::insertion_sort_shift_left          440,430   0.1%
+other: core::iter::traits::iterator::Iterator::try_fold                         258,230   0.0%
+other: __rustc::__rust_alloc                                                    216,720   0.0%
+other: __log10_finite                                                           184,300   0.0%
+
+top functions (Ir summed over source files):
+ 32.4%  [shared]  rpopt::solver::lp_core::rev::iterate
+ 31.0%  [mplcp only]  rpopt::boxlp::box_chain_cut
+  5.8%  [mplcp only]  rpopt::algorithms::mplcp::build::build_region
+  3.8%  [shared]  rpopt::mpqp_utils::propagate_box
+  3.6%  [shared]  rpopt::solver::lp_core::rev::run
+  2.6%  [mplcp only]  rpopt::boxlp::fill_r
+  2.6%  [shared]  rpopt::utils::unique_hyperplane_flags
+  2.3%  [shared]  std::thread::local::LocalKey<T>::with
+  1.2%  [shared (allo]  _int_malloc
+  1.2%  [shared]  rpopt::linalg::Lu::solve_into
+  1.1%  [mplcp only]  rpopt::boxlp::init_state
+  1.0%  [shared]  rpopt::solver::lp_core::rev::certificate::{{closure}}
+  0.9%  [shared]  rpopt::program::MpProgram::region_rows
+  0.9%  [shared]  rpopt::linalg::Lu::new_with
+  0.9%  [shared (allo]  _int_free
+  0.7%  [mplcp only]  rpopt::algorithms::mplcp::Tab::flush
+  0.7%  [shared (allo]  __memcpy_avx_unaligned_erms
+  0.7%  [shared]  rpopt::utils::remove_duplicate_rows
+  0.5%  [shared]  rpopt::solver::lp_core::rev::crash_eq
+  0.5%  [shared (allo]  malloc
+  0.5%  [shared (allo]  __memset_avx2_unaligned_erms
+  0.4%  [shared]  rpopt::linalg::Mat::select_rows
+  0.3%  [shared]  rpopt::solver::lp::lp_row_binds
+  0.3%  [other: core:]  core::slice::sort::shared::smallsort::small_sort_network
+  0.3%  [mplcp only]  rpopt::boxlp::fill_w

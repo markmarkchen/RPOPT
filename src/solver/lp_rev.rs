@@ -446,7 +446,11 @@ fn iterate<const N: usize, const P1: bool, const DEGEN: bool>(st: &mut St<N>, ro
     let mut stall = Stall::new();
     let stall_k = if DEGEN || NO_STALL.with(|c| c.get()) { 0 } else { STALL_K.load(std::sync::atomic::Ordering::Relaxed) };
     let stall_on = stall_k > 0;
+    #[cfg(feature = "degen_profile")]
+    let mut _d_was_bland = false;
     for _ in 0..max_iter {
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::iter_inc();
         if P1 {
             let mut obj = 0.0;
             for r in 0..N {
@@ -459,6 +463,13 @@ fn iterate<const N: usize, const P1: bool, const DEGEN: bool>(st: &mut St<N>, ro
             }
         }
         let bland = degenerate > bland_limit;
+        #[cfg(feature = "degen_profile")]
+        {
+            if bland && !_d_was_bland {
+                crate::degprof::piv(3);
+            }
+            _d_was_bland = bland;
+        }
         // the stall test is made here but acted on after the optimal exit below: an LP that is optimal at the iteration where the gap reaches K keeps its answer
         let stalled = stall_on && stall.step(objective::<N, P1>(st, bs, flags), stall_k);
         #[cfg(feature = "stall_probe")]
@@ -538,6 +549,8 @@ fn iterate<const N: usize, const P1: bool, const DEGEN: bool>(st: &mut St<N>, ro
                 return Out::Unbounded { e: enter, oe, u };
             }
             degenerate += 1;
+            #[cfg(feature = "degen_profile")]
+            crate::degprof::piv(5);
         } else {
             let mut best_ratio = f64::INFINITY;
             let mut best_piv = 0.0;
@@ -571,6 +584,19 @@ fn iterate<const N: usize, const P1: bool, const DEGEN: bool>(st: &mut St<N>, ro
             }
             if leave == usize::MAX {
                 return Out::Unbounded { e: enter, oe, u };
+            }
+            #[cfg(feature = "degen_profile")]
+            {
+                crate::degprof::piv(0);
+                if best_ratio < 1e-9 {
+                    crate::degprof::piv(1);
+                }
+                if best_ratio < 1e-12 {
+                    crate::degprof::piv(2);
+                }
+                if bland {
+                    crate::degprof::piv(4);
+                }
             }
             if best_ratio <= 1e-12 {
                 degenerate += 1;
