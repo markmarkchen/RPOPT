@@ -608,6 +608,10 @@ Details: `docs/review/changes/mplcp-layer1.md`, `bench/results/mplcp_layer1.md`.
 
 **Numerics audit, A2 (num-scale).** Facets that fall through the vanishing-row test (52 of 157 problems, 143,461 facets) can be sent to the known-toggle check or the Across probe (`mplcp::set_prov_a2`, **off by default**): on 157 problems it loses one genuine thin region (masses5_N4 [3,8,42,58], radius 7.3e-7: three probe arrivals spend its build-retry budget) and gains none, and doubles the solve where it fires (the probes are 53% to 55% of it, 80% of them find no basis). NaN radii and sorts now treated as undecided and a hard assert on the visited-set arena offset (C9, C10) are on. Details: `docs/review/changes/num-scale.md`, `bench/results/num_scale.md`; the scaling-invariance harness and table are in `bench/results/scaling_invariance.md`.
 
+### mplcp against parametric_daqp on small problems (small-search)
+
+Measured, no exact lever above 5%. On pop_059, pop_014, pop_009 and pop_021 mplcp's search costs 1.3x to 2.9x the winner's candidate tests per region while its builds are 3% to 13% cheaper; pop_009's time gap is cycles per instruction, not instructions. An empty-member memo saves 5.8% of the instructions on pop_021 and 0 to 0.5% on the others but is not exact (region sets differ on 6 of 163 problems); it is not in the tree and lives on tag `small-search-memo-2faa6b5`. Details: `bench/results/mplcp_small_search.md`, `docs/review/changes/small-search.md`.
+
 ## How it is fast
 
 <details>

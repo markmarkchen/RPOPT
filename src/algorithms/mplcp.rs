@@ -2046,23 +2046,6 @@ fn r1cost() -> u32 {
     m
 }
 
-// Empty-member memo (bench/results/mplcp_small_search.md): MPLCP_EMPTY_MEMO=1 remembers, for the rest of the solve, the member active sets whose piece of a facet
-// was proved empty by the two-row test, DAQP or the Chebyshev LP, and skips their polytope and proof when a later facet proposes the same set. Off by default.
-static EMPTY_MEMO_MODE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
-#[inline]
-fn empty_memo_on() -> bool {
-    let v = EMPTY_MEMO_MODE.load(std::sync::atomic::Ordering::Relaxed);
-    if v != u32::MAX {
-        return v != 0;
-    }
-    let m = std::env::var("MPLCP_EMPTY_MEMO").ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0);
-    EMPTY_MEMO_MODE.store(m, std::sync::atomic::Ordering::Relaxed);
-    m != 0
-}
-thread_local! {
-    static EMPTY_MEMO: std::cell::RefCell<crate::fxhash::FxHashSet<Vec<usize>>> = std::cell::RefCell::new(Default::default());
-}
-
 // Per-region caches of the neighbour search (bench/results/mplcp_search_cut.md): the row gradient norms of the region tableau, the Seen key, size, bit set and
 // z rows of the active set, the pivot measure of a facet's single vanishing row (handed from `adjacent` to `rank1_inner`) and the columns of the complement
 // slacks of the z rows are formed once per region (or facet) and not once per facet (or use). All remove work that decides nothing; the arithmetic of
@@ -2883,23 +2866,9 @@ fn rank1_members_flat(p: &Plcp, tab: &Tab, g: &[f64], b: f64, e_all: &Mat, f_all
     }
     let mut zc: Option<Vec<usize>> = None;
     let mut out = vec![];
-    let memo_on = empty_memo_on();
     for &(a, _) in members {
         #[cfg(feature = "radius_split")]
         crate::bprof::r1add(6, 1);
-        let zof = |zc: &mut Option<Vec<usize>>| -> Vec<usize> {
-            let zc = zc.get_or_insert_with(|| z_rows(tab, n));
-            let zj = tab.rvar(pm[a]) - n;
-            let mut z: Vec<usize> = zc.iter().cloned().filter(|&x| x != zj).collect();
-            z.push(var);
-            z.sort_unstable();
-            z.dedup();
-            z
-        };
-        if memo_on && EMPTY_MEMO.with(|mm| mm.borrow().contains(&zof(&mut zc))) {
-            crate::census_bump!(R1EmptyMemoHit, 1);
-            continue;
-        }
         e2.data.truncate(base_rows * d1);
         e2.rows = base_rows;
         f2.truncate(base_rows);
@@ -2945,6 +2914,15 @@ fn rank1_members_flat(p: &Plcp, tab: &Tab, g: &[f64], b: f64, e_all: &Mat, f_all
             e2.rows += 1;
             f2.push(sg * f0);
         }
+        let zof = |zc: &mut Option<Vec<usize>>| -> Vec<usize> {
+            let zc = zc.get_or_insert_with(|| z_rows(tab, n));
+            let zj = tab.rvar(pm[a]) - n;
+            let mut z: Vec<usize> = zc.iter().cloned().filter(|&x| x != zj).collect();
+            z.push(var);
+            z.sort_unstable();
+            z.dedup();
+            z
+        };
         if empty {
             #[cfg(feature = "radius_split")]
             crate::bprof::r1add(7, 1);
@@ -2977,9 +2955,6 @@ fn rank1_members_flat(p: &Plcp, tab: &Tab, g: &[f64], b: f64, e_all: &Mat, f_all
             if two_row_empty(e2, f2, base_rows, p.coord_bound, p.tu) {
                 #[cfg(feature = "radius_split")]
                 crate::bprof::r1add(16, 1);
-                if memo_on {
-                    EMPTY_MEMO.with(|mm| mm.borrow_mut().insert(zof(&mut zc)));
-                }
                 crate::census_bump!(R1EmptyMember, 1);
                 #[cfg(feature = "lp_census")]
                 crate::census::tested(&zof(&mut zc), true);
@@ -2990,9 +2965,6 @@ fn rank1_members_flat(p: &Plcp, tab: &Tab, g: &[f64], b: f64, e_all: &Mat, f_all
         if dq {
             #[cfg(feature = "radius_split")]
             crate::bprof::r1add(8, 1);
-            if memo_on {
-                EMPTY_MEMO.with(|mm| mm.borrow_mut().insert(zof(&mut zc)));
-            }
             crate::census_bump!(R1EmptyMember, 1);
             crate::census_bump!(PfChebEmpty, 1);
             #[cfg(feature = "lp_census")]
@@ -3027,9 +2999,6 @@ fn rank1_members_flat(p: &Plcp, tab: &Tab, g: &[f64], b: f64, e_all: &Mat, f_all
                 {
                     crate::bprof::r1add(9, 1);
                     crate::bprof::r1add(if ball.is_none() { 18 } else { 19 }, 1);
-                }
-                if memo_on {
-                    EMPTY_MEMO.with(|mm| mm.borrow_mut().insert(zof(&mut zc)));
                 }
                 crate::census_bump!(R1EmptyMember, 1);
                 crate::census_bump!(PfChebEmpty, 1);
@@ -6979,7 +6948,6 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
     #[cfg(feature = "lp_census")]
     let _tloop = crate::census_diag::t0();
     DQ_EPOCH.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    EMPTY_MEMO.with(|m| m.borrow_mut().clear());
     let guard = build::ChainGuard::new();
     let live_parents = std::sync::atomic::AtomicUsize::new(0);
     let mut seen: Seen = new_seen(plcp);

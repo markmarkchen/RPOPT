@@ -1,5 +1,8 @@
 # small-search: measurement tools and a failed switch (default off)
 
+
+**Update:** the `MPLCP_EMPTY_MEMO` code was removed from `mplcp.rs` and the counter `R1EmptyMemoHit` from `census.rs`; both stay on tag `small-search-memo-2faa6b5` (2faa6b5). The tools, `PdGen` counters, pdaqp bumps and results remain.
+
 Branch `small-search` off main `04e3be4`. Results: `bench/results/mplcp_small_search.md`. Nothing here changes a default; the branch is not proposed for merge as code (the tools could be taken alone).
 
 ## Diff map

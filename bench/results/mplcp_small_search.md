@@ -1,5 +1,8 @@
 # Why mplcp loses to parametric_daqp on small problems (branch `small-search`, base main `04e3be4`)
 
+
+**Update:** the memo code was removed from the tree; it is on tag `small-search-memo-2faa6b5` (commit 2faa6b5). The switch `MPLCP_EMPTY_MEMO` no longer exists on the branch.
+
 Measurement, plus one candidate change that failed its gate and stays off (`MPLCP_EMPTY_MEMO`). Serial, 1-CPU tasks on Negishi (AMD EPYC 7763), `--exclude=a420`. Scripts and manifests: `bench/small_search/`; compact raw data: `bench/results/mplcp_small_search_raw/`. Tools added: `examples/ss_warm.rs` (one warm solve inside a function that callgrind collects), `examples/ss_cpi.rs` (cycles, instructions and event counts per warm solve through `perf_event_open`, paired blocks, A/A slot), counters `PdGen`, `PdGenKnown`, `R1EmptyMemoHit` in `census.rs`.
 
 ## Answer

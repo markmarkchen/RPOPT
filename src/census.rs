@@ -496,8 +496,6 @@ mod imp {
         /// parametric_daqp: candidates generated (supersets and subsets pushed), and those already explored (dropped by the hash set)
         PdGen,
         PdGenKnown,
-        /// mplcp: members skipped by the empty-member memo (MPLCP_EMPTY_MEMO)
-        R1EmptyMemoHit,
         /// end marker: the Case-2 component block starts here
         CounterEnd,
     }
