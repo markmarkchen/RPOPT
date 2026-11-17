@@ -245,6 +245,25 @@ thread_local! {
     static SCR: RefCell<Scr> = RefCell::new(Scr::default());
 }
 
+const CT_UNSET: u32 = u32::MAX;
+static CHAIN_THIN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(CT_UNSET);
+/// Repairs that keep the chain going on thin regions (`bench/results/mplcp_chain_thin.md`), bits of `MPLCP_CHAIN_THIN` (read once; default 0):
+/// 1 = `init_state` completes a basis of fewer than n tight rows (engine multipliers first, then smallest slack) and checks the vertex it
+/// defines; 2 = `certify` accepts a gap above its cap, capped by the outer gap; 4 = an engine LP starts at the previous accepted point, and
+/// `init_state` is not tried again after two failures in one call. `set_chain_thin` overrides the environment.
+pub fn set_chain_thin(mode: u32) {
+    CHAIN_THIN.store(mode, std::sync::atomic::Ordering::Relaxed);
+}
+pub fn chain_thin() -> u32 {
+    let v = CHAIN_THIN.load(std::sync::atomic::Ordering::Relaxed);
+    if v != CT_UNSET {
+        return v;
+    }
+    let m = std::env::var("MPLCP_CHAIN_THIN").ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0) & 7;
+    CHAIN_THIN.store(m, std::sync::atomic::Ordering::Relaxed);
+    m
+}
+
 /// How the bound of an objective solved by the engine is formed (task #118). The engine verifies its point (primal feasibility) and not its
 /// optimality: a rebuilt tableau can hand back a feasible point that is far from the optimum, and a box built from it would be too tight.
 /// 0: the point is the bound (the old behaviour, wrong when the engine's point is not optimal); 1 (default): the bound is certified from the
@@ -265,22 +284,27 @@ pub fn engine_cert() -> u32 {
 /// every x' of the polytope, D_q = max(x_q - lo_q, hi_q - x_q); this holds for any y >= 0, so it does not rely on the engine's optimality. g is
 /// then capped by the outer bound. Without a finite outer box the point is the bound (g = 0), as before, which no certificate can support.
 pub fn engine_bound(e: &Mat, f: &[f64], x0: &[f64], j: usize, outer: Option<(&[f64], &[f64])>) -> Option<(Vec<f64>, f64)> {
+    engine_bound_mode(engine_cert(), e, f, x0, j, outer).map(|(x, g, _)| (x, g))
+}
+
+/// `engine_bound` that also returns the engine's multipliers (empty in mode 0), for `init_state`.
+fn engine_bound_y(e: &Mat, f: &[f64], x0: &[f64], j: usize, outer: Option<(&[f64], &[f64])>) -> Option<(Vec<f64>, f64, Vec<f64>)> {
     engine_bound_mode(engine_cert(), e, f, x0, j, outer)
 }
 
-fn engine_bound_mode(mode: u32, e: &Mat, f: &[f64], x0: &[f64], j: usize, outer: Option<(&[f64], &[f64])>) -> Option<(Vec<f64>, f64)> {
+fn engine_bound_mode(mode: u32, e: &Mat, f: &[f64], x0: &[f64], j: usize, outer: Option<(&[f64], &[f64])>) -> Option<(Vec<f64>, f64, Vec<f64>)> {
     let n = e.cols;
     let (k, sg) = (j / 2, if j % 2 == 1 { 1.0 } else { -1.0 });
     let mut obj = vec![0.0; n];
     obj[k] = -sg;
     if mode == 0 {
-        return crate::solver::lp::lp_point_from(Some(&obj), e, f, &[], x0).map(|x| (x, 0.0));
+        return crate::solver::lp::lp_point_from(Some(&obj), e, f, &[], x0).map(|x| (x, 0.0, vec![]));
     }
     let (x, y) = crate::solver::lp::lp_point_dual_from(Some(&obj), e, f, x0)?;
-    let Some((lo, hi)) = outer.filter(|(lo, hi)| lo.iter().chain(hi.iter()).all(|v| v.is_finite())) else { return Some((x, 0.0)) };
+    let Some((lo, hi)) = outer.filter(|(lo, hi)| lo.iter().chain(hi.iter()).all(|v| v.is_finite())) else { return Some((x, 0.0, y)) };
     let outer_g = if sg > 0.0 { hi[k] - x[k] } else { x[k] - lo[k] }.max(0.0);
     if mode == 2 {
-        return Some((x, outer_g));
+        return Some((x, outer_g, y));
     }
     // L = -y.f + r.x - sum |r_q| D_q, r = c + E'y, y clamped at 0
     let mut r = obj.clone();
@@ -303,7 +327,7 @@ fn engine_bound_mode(mode: u32, e: &Mat, f: &[f64], x0: &[f64], j: usize, outer:
     // must not reach `max`, which drops a NaN and would return 0: it falls back to the outer bound. The cancellation error of L
     // is about 1e-16 times sum |y_i f_i| (about 1e-10 absolute at |y| ~ 1e6); the row screen's 1e-7 (1 + |f|) margin absorbs it.
     let g = if l.is_finite() && x[k].is_finite() { (-l - sg * x[k]).max(0.0).min(outer_g) } else { outer_g };
-    Some((x, g))
+    Some((x, g, y))
 }
 
 /// Measurements for task #118 (feature `box118_diag`): per call of the chain, whether the bound of an objective is beaten by a known
@@ -470,7 +494,57 @@ fn fill_w(e: &Mat, sc: &mut Scr) -> bool {
 }
 
 /// Sets the state from a vertex x: n independent tight rows (greedy Gram-Schmidt), W, R.
-fn init_state(e: &Mat, f: &[f64], x: &[f64], sc: &mut Scr) -> bool {
+fn gs_add(e: &Mat, r: usize, sc: &mut Scr) -> bool {
+    let n = e.cols;
+    sc.gv.clear();
+    sc.gv.extend_from_slice(e.row(r));
+    let v = &mut sc.gv[..];
+    for u in sc.gs.chunks_exact(n) {
+        let p = dot(v, u);
+        for (vk, uk) in v.iter_mut().zip(u) {
+            *vk -= p * uk;
+        }
+    }
+    let nv = crate::linalg::norm(v);
+    if nv > 1e-6 {
+        for vk in v.iter_mut() {
+            *vk /= nv;
+        }
+        sc.gs.extend_from_slice(v);
+        sc.t.push(r);
+        true
+    } else {
+        false
+    }
+}
+
+/// Repair (bit 1 of `chain_thin`): completes the basis `sc.t` (fewer than n independent tight rows) with the rows of positive engine
+/// multiplier `y` (largest first; `y` empty at a start vertex), then with the rows of smallest slack. The vertex of the completed basis
+/// is not x (the added rows are not tight), so the caller recomputes it from the basis and checks it.
+fn complete_basis(e: &Mat, f: &[f64], x: &[f64], y: &[f64], sc: &mut Scr) {
+    let n = e.cols;
+    let mut cand: Vec<(u8, f64, usize)> = Vec::new();
+    for r in 0..e.rows {
+        if sc.t.contains(&r) {
+            continue;
+        }
+        let yr = y.get(r).copied().unwrap_or(0.0);
+        if yr > 1e-12 {
+            cand.push((0, -yr, r));
+        } else {
+            cand.push((1, f[r] - dot(e.row(r), x), r));
+        }
+    }
+    cand.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal)).then(a.2.cmp(&b.2)));
+    for (_, _, r) in cand {
+        if sc.t.len() == n {
+            break;
+        }
+        gs_add(e, r, sc);
+    }
+}
+
+fn init_state(e: &Mat, f: &[f64], x: &[f64], y: &[f64], sc: &mut Scr) -> bool {
     let n = e.cols;
     sc.gs.clear();
     sc.t.clear();
@@ -478,26 +552,13 @@ fn init_state(e: &Mat, f: &[f64], x: &[f64], sc: &mut Scr) -> bool {
         if (dot(e.row(r), x) - f[r]).abs() > 1e-9 * (1.0 + f[r].abs()) {
             continue;
         }
-        sc.gv.clear();
-        sc.gv.extend_from_slice(e.row(r));
-        let v = &mut sc.gv[..];
-        for u in sc.gs.chunks_exact(n) {
-            let p = dot(v, u);
-            for (vk, uk) in v.iter_mut().zip(u) {
-                *vk -= p * uk;
-            }
+        if gs_add(e, r, sc) && sc.t.len() == n {
+            break;
         }
-        let nv = crate::linalg::norm(v);
-        if nv > 1e-6 {
-            for vk in v.iter_mut() {
-                *vk /= nv;
-            }
-            sc.gs.extend_from_slice(v);
-            sc.t.push(r);
-            if sc.t.len() == n {
-                break;
-            }
-        }
+    }
+    let completed = sc.t.len() < n && chain_thin() & 1 != 0;
+    if completed {
+        complete_basis(e, f, x, y, sc);
     }
     if sc.t.len() < n {
         #[cfg(feature = "degen_profile")]
@@ -517,7 +578,27 @@ fn init_state(e: &Mat, f: &[f64], x: &[f64], sc: &mut Scr) -> bool {
     }
     fill_r(e, &sc.w, &mut sc.r);
     sc.x.clear();
-    sc.x.extend_from_slice(x);
+    if completed {
+        // the vertex of the completed basis: x = W b_T, which must satisfy every row (up to the slack margin) or the start is not valid
+        sc.x.resize(n, 0.0);
+        for i in 0..n {
+            let bi = f[sc.t[i]];
+            for q in 0..n {
+                sc.x[q] += bi * sc.w[q * n + i];
+            }
+        }
+        let feasible = sc.x.iter().all(|v| v.is_finite()) && (0..e.rows).all(|j| f[j] - dot(e.row(j), &sc.x) >= -1e-8 * (1.0 + f[j].abs()));
+        if !feasible {
+            #[cfg(feature = "degen_profile")]
+            crate::degprof::set_cfr(5);
+            sc.valid = false;
+            return false;
+        }
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::cnt(73, 1);
+    } else {
+        sc.x.extend_from_slice(x);
+    }
     sc.since_refresh = 0;
     sc.s_stale = true;
     sc.valid = true;
@@ -602,6 +683,21 @@ fn certify(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64, outer: (&[f64], 
         g += r.abs() * sc.alpha[q];
     }
     if !(g <= 1e-6 * (1.0 + (sg * sc.x[k]).abs())) {
+        // Repair (bit 2 of `chain_thin`): a gap above the cap is a valid but weak bound, and the cap only decides whether the chain is
+        // worth continuing. Sound by the header's argument: every x' of the polytope satisfies sg x'_k <= sg x_k + g (the certificate,
+        // valid for any basis and any y, which is why a large g is allowed) and, since the outer box contains the polytope,
+        // sg x'_k <= sg x_k + outer_g with outer_g = hi_k - x_k (maximum) or x_k - lo_k (minimum). So min(g, outer_g) is a valid gap.
+        // The box widened by it is never tighter than the truth, so the screening only loses power and no row the later stages need
+        // is removed (the same argument `engine_bound` uses for its multipliers). The slack check above is not relaxed: the vertex is
+        // still verified feasible, and a NaN g still fails.
+        if chain_thin() & 2 != 0 && !g.is_nan() {
+            let outer_g = if sg > 0.0 { outer.1[k] - sc.x[k] } else { sc.x[k] - outer.0[k] }.max(0.0);
+            if outer_g.is_finite() {
+                #[cfg(feature = "degen_profile")]
+                crate::degprof::cnt(74, 1);
+                return Some(g.min(outer_g));
+            }
+        }
         #[cfg(feature = "degen_profile")]
         {
             crate::degprof::set_cfr(2);
@@ -856,9 +952,13 @@ pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, 
         gaps.resize(2 * n, 0.0);
         got.clear();
         got.resize(2 * n, false);
+        let bit4 = chain_thin() & 4 != 0;
+        let mut init_fails = 0u32;
+        let mut last: Vec<f64> = Vec::new();
         if let (true, Some(x0)) = (chain, start) {
-            if !init_state(e, f, x0, sc) {
+            if !init_state(e, f, x0, &[], sc) {
                 stats.init_failures += 1;
+                init_fails += 1;
                 #[cfg(feature = "degen_profile")]
                 crate::degprof::note_init_fail(0);
             }
@@ -874,6 +974,10 @@ pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, 
                 match optimise(e, f, sc, k, sg, ob, &mut stats.steps) {
                     (Some(g), resolved) => {
                         pts[j * n..(j + 1) * n].copy_from_slice(&sc.x);
+                        if bit4 {
+                            last.clear();
+                            last.extend_from_slice(&sc.x);
+                        }
                         got[j] = true;
                         #[cfg(feature = "box118_diag")]
                         {
@@ -894,13 +998,19 @@ pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, 
                 stats.engine_lps += 1;
                 #[cfg(feature = "radius_split")]
                 let _bp_eng = crate::bprof::now();
-                let (x, g) = engine_bound(e, f, center, j, outer)?;
+                let x0: &[f64] = if bit4 && !last.is_empty() { &last } else { center };
+                let (x, g, y) = engine_bound_y(e, f, x0, j, outer)?;
                 #[cfg(feature = "radius_split")]
                 crate::bprof::add(crate::bprof::BOX_FB, _bp_eng);
-                if chain && !init_state(e, f, &x, sc) {
+                if chain && !(bit4 && init_fails >= 2) && !init_state(e, f, &x, &y, sc) {
                     stats.init_failures += 1;
+                    init_fails += 1;
                     #[cfg(feature = "degen_profile")]
                     crate::degprof::note_init_fail(1);
+                }
+                if bit4 {
+                    last.clear();
+                    last.extend_from_slice(&x);
                 }
                 pts[j * n..(j + 1) * n].copy_from_slice(&x);
                 got[j] = true;
