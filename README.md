@@ -612,6 +612,10 @@ Details: `docs/review/changes/mplcp-layer1.md`, `bench/results/mplcp_layer1.md`.
 
 Measured, no exact lever above 5%. On pop_059, pop_014, pop_009 and pop_021 mplcp's search costs 1.3x to 2.9x the winner's candidate tests per region while its builds are 3% to 13% cheaper; pop_009's time gap is cycles per instruction, not instructions. An empty-member memo saves 5.8% of the instructions on pop_021 and 0 to 0.5% on the others but is not exact (region sets differ on 6 of 163 problems); it is not in the tree and lives on tag `small-search-memo-2faa6b5`. Details: `bench/results/mplcp_small_search.md`, `docs/review/changes/small-search.md`.
 
+### Saturated rank-1 facets and reason-4 refusals (sat-census)
+
+Measured with a counter build (feature `sat_census`, kept on tag `sat-census-50ed796`, not on main), no change to the default path. On the 163 gate problems 1,581,956 facets reach the rank-1 machinery in a saturated region (|A| = rank = nx) with every A+{c}-{j} already in Seen, and the full path ends with something not in Seen on 2 of them (masses4_N5); a skip before the scan would save 5.1%, 2.0%, 3.8%, 3.8%, 21% of the instructions of pop_059, pop_014, pop_009, pop_021, pop_010 and nothing on the 13 two-parameter problems (never saturated), but is not exact on the row-scaled walk-scale variants (2,610 of 498,001 pre-scan-positive facets end with new sets). pop_059's 38 walks (17.7% of its solve) are reason-1 refusals (36 of 38 with two vanishing rows), not reason 4 (pop_059 has none); reason 4 is 152 facets on masses and a few pop problems, the z entries are 1e-8 to 1e-4 (tableau rounding of a structurally zero row), and the walk returns sets that are not A+{c}-{j} on 81 of 114 forced facets. Details: `bench/results/mplcp_sat_census.md`.
+
 ## How it is fast
 
 <details>

@@ -379,6 +379,8 @@ rank-1 call is not redundant (dropping it loses regions on row-scaled problems);
 
 Measured, no exact lever above 5% (small-search): the search and per-facet scan (`adjacent`, `rank1_inner`) cost 1.3x to 2.9x parametric_daqp's candidate tests per region on pop_059, pop_014, pop_009, pop_021; an empty-member memo in `rank1_members_flat` is not exact and is on tag `small-search-memo-2faa6b5` (`bench/results/mplcp_small_search.md`).
 
+Counter build `sat_census`, on tag `sat-census-50ed796`, not on main (`src/algorithms/mplcp_sat.rs`, cfg-gated hooks in `adjacent`, `rank1_inner`, `expand_candidates`, `solve_with_dedupe`; `census_reason!` variant in `src/census.rs`): per-facet saturation, A+{c}-{j} in Seen, outcome class, new sets and instructions (`perf_event_open`); results `bench/results/mplcp_sat_census.md`, run record `bench/sat_census/`.
+
 ## 8. Unverified in this map
 
 - Exact meaning of `CERT` modes 5 and 6 (referenced in `cert_active`, not documented at the setter).
