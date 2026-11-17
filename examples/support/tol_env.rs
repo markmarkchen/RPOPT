@@ -20,7 +20,7 @@ pub fn load(path: &std::path::Path, tol: rpopt::Tolerances) -> rpopt::program::M
         let r = p.remove_implied_rows_eps(eps);
         let idx: Vec<usize> = r.removed.iter().map(|x| x.k).collect();
         let worst = r.removed.iter().map(|x| x.bound).fold(0.0, f64::max);
-        eprintln!("DEPROWS removed {} of {m} ms {:.3} undecided {} uncertified {} maxbound {:.2e} rows {:?}", idx.len(), t.elapsed().as_secs_f64() * 1e3, r.undecided, r.uncertified, worst, idx);
+        eprintln!("DEPROWS removed {} of {m} ms {:.3} undecided {} uncertified {} maxbound {:.2e} rows {:?} boxR {:.3e}", idx.len(), t.elapsed().as_secs_f64() * 1e3, r.undecided, r.uncertified, worst, idx, r.box_r);
         let supp: Vec<String> = r.removed.iter().map(|x| format!("{}:{}", x.k, x.support.iter().map(|(j, _)| j.to_string()).collect::<Vec<_>>().join(","))).collect();
         eprintln!("DEPSUPP {}", supp.join(" "));
     }

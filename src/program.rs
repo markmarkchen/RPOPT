@@ -115,11 +115,14 @@ fn flat(v: &[Vec<f64>]) -> Vec<f64> {
 
 /// One row found implied by `MpProgram::implied_rows_cert`: its index `k` in `A`, the certificate `support` (rows of the (x, θ) polytope, `A` rows first and
 /// then `A_t` rows, with their multipliers: `[A_k, -F_k] = sum l_j [A_j, -F_j]`), the verified residual `max_i |...|`, `gap = sum l_j b_j - b_k` and the bound
-/// `n resid 1e4 + max(0, gap)` on how far a point of the box can violate row k.
+/// `n resid R + max(0, gap)` on how far a point of the box |z_i| <= R can violate row k; all against the final kept rows (composed over chained removals).
 #[derive(Clone, Debug)]
 pub struct ImpliedRow {
     pub k: usize,
+    /// The composed certificate against the final kept rows (no removed row in it).
     pub support: Vec<(usize, f64)>,
+    /// The certificate of the step that removed the row (may use rows removed later).
+    pub direct: Vec<(usize, f64)>,
     pub resid: f64,
     pub gap: f64,
     pub bound: f64,
@@ -131,6 +134,15 @@ pub struct ImpliedRows {
     pub rows: Vec<ImpliedRow>,
     pub undecided: usize,
     pub uncertified: usize,
+    /// Half-width R of the Farkas box that the bounds refer to: `max(1e4, 100 offset)`.
+    pub box_r: f64,
+}
+
+/// `max_i |a_k,i - sum_j l_j a_j,i|` and `sum_j l_j b_j - b_k` for a certificate `(j, l_j)` against the rows of the (x, theta) polytope.
+fn certificate_check(pa: &Mat, pb: &[f64], k: usize, cert: impl Iterator<Item = (usize, f64)> + Clone) -> (f64, f64) {
+    let resid = (0..pa.cols).map(|r| (pa[(k, r)] - cert.clone().map(|(j, l)| l * pa[(j, r)]).sum::<f64>()).abs()).fold(0.0, f64::max);
+    let gap = cert.map(|(j, l)| l * pb[j]).sum::<f64>() - pb[k];
+    (resid, gap)
 }
 
 /// Result of `MpProgram::remove_implied_rows`: the removed rows with their certificates, `kept[new_index]` = index in the program before the removal.
@@ -140,6 +152,7 @@ pub struct Removal {
     pub kept: Vec<usize>,
     pub undecided: usize,
     pub uncertified: usize,
+    pub box_r: f64,
 }
 
 impl MpProgram {
@@ -736,8 +749,10 @@ impl MpProgram {
     /// and `sum_j l_j b_j - b_k <= eps_k`. A row whose certificate does not verify is kept and counted in `uncertified`.
     ///
     /// Exactness. The infeasibility of the LP is certified inside the box of the Farkas test (half-width `max(1e4, 100 offset)` per variable, `lp_core`), so
-    /// "implied" means that no point of that box violates row k by the margin; the verified `l` is a box-free proof up to `bound = n resid 1e4 + max(0, gap)`
-    /// (reported per row). A removed row relaxes the feasible set by at most its margin, and the relaxations can add up (row k accepted through a
+    /// "implied" means that no point of that box violates row k by the margin; the verified `l` is valid for |z_i| <= R (R = `ImpliedRows::box_r`, the Farkas box `max(1e4, 100 offset)`, offset taken over all rows of the polytope, so R is at least the box the LP used): the row can be
+    /// violated by at most `bound = n resid R + max(0, gap)` there. The certificate is sign-cleaned (`l_j >= 0` on inequality rows enforced before the check) and
+    /// composed over chained removals (a support row removed later is replaced by its own certificate, in descending k), so `support`, `resid`, `gap` and
+    /// `bound` are against the final kept rows (reported per row). A removed row relaxes the feasible set by at most its margin, and the relaxations can add up (row k accepted through a
     /// certificate that uses a row j removed later: implied within `eps_k + l_j eps_j`). The effective margin is `eps` plus or minus the Farkas band
     /// `1e-9 (1 + |b|)` weighted by the ray (at `eps = 1e-9` 2 of 42 injected rows were missed).
     ///
@@ -795,15 +810,57 @@ impl MpProgram {
                     continue;
                 }
             };
-            let resid = (0..n).map(|r| (pa[(k, r)] - rows.iter().enumerate().map(|(c, &i)| lam[c] * pa[(i, r)]).sum::<f64>()).abs()).fold(0.0, f64::max);
-            let gap = rows.iter().enumerate().map(|(c, &i)| lam[c] * pb[i]).sum::<f64>() - pb[k];
+            // sign clean-up (review 2, R1): the certificate is checked, not trusted, so l_j >= 0 on inequality rows is enforced here
+            let mut lam = lam;
+            for (c, l) in lam.iter_mut().enumerate() {
+                if !eq.contains(&c) && *l < 0.0 {
+                    *l = 0.0;
+                }
+                if l.abs() < 1e-12 {
+                    *l = 0.0;
+                }
+            }
+            let (resid, gap) = certificate_check(&pa, &pb, k, rows.iter().enumerate().map(|(c, &i)| (i, lam[c])));
             if !(resid <= 1e-9 && gap <= eps_k) {
                 out.uncertified += 1;
                 continue;
             }
             alive[k] = false;
-            let support = rows.iter().enumerate().filter(|(c, _)| lam[*c].abs() > 1e-12).map(|(c, &i)| (i, lam[c])).collect();
-            out.rows.push(ImpliedRow { k, support, resid, gap, bound: resid * 1e4 * n as f64 + gap.max(0.0) });
+            let support: Vec<(usize, f64)> = rows.iter().enumerate().filter(|(c, _)| lam[*c] != 0.0).map(|(c, &i)| (i, lam[c])).collect();
+            out.rows.push(ImpliedRow { k, direct: support.clone(), support, resid, gap, bound: 0.0 });
+        }
+        // composed certificates (review 2, R3): descending k, a support row removed later (j > k) is replaced by its own composed certificate, and
+        // resid, gap and bound are recomputed against the final kept rows in plain arithmetic
+        let mut offset = 0.0f64;
+        for i in 0..pa.rows {
+            let amx = pa.row(i).iter().fold(0.0f64, |a, v| a.max(v.abs()));
+            if amx > 0.0 {
+                offset = offset.max(pb[i].abs() / amx);
+            }
+        }
+        out.box_r = 1e4f64.max(100.0 * offset);
+        let mut composed: std::collections::HashMap<usize, Vec<(usize, f64)>> = std::collections::HashMap::new();
+        for idx in (0..out.rows.len()).rev() {
+            let mut acc: std::collections::BTreeMap<usize, f64> = std::collections::BTreeMap::new();
+            for &(j, l) in &out.rows[idx].direct {
+                match composed.get(&j) {
+                    Some(inner) => {
+                        for &(i, v) in inner {
+                            *acc.entry(i).or_insert(0.0) += l * v;
+                        }
+                    }
+                    None => *acc.entry(j).or_insert(0.0) += l,
+                }
+            }
+            let sup: Vec<(usize, f64)> = acc.into_iter().filter(|(_, v)| v.abs() > 1e-12).collect();
+            let k = out.rows[idx].k;
+            let (resid, gap) = certificate_check(&pa, &pb, k, sup.iter().cloned());
+            let row = &mut out.rows[idx];
+            row.resid = resid;
+            row.gap = gap;
+            row.bound = n as f64 * resid * out.box_r + gap.max(0.0);
+            row.support = sup.clone();
+            composed.insert(k, sup);
         }
         out
     }
@@ -831,7 +888,7 @@ impl MpProgram {
             self.equality_indices = new_eq;
             self.invalidate();
         }
-        Removal { removed: found.rows, kept, undecided: found.undecided, uncertified: found.uncertified }
+        Removal { removed: found.rows, kept, undecided: found.undecided, uncertified: found.uncertified, box_r: found.box_r }
     }
 
     /// `remove_implied_rows_eps(1e-8)`.

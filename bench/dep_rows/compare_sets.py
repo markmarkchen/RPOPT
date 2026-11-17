@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # compare_sets.py <hash dir>: per problem, the dep=0 run against the dep=1 run of region_hash.
 #   regions equal, LFREE hash equal (law and facet rows, label free), and the label rule: the sets of the dep=0 run with the removed rows deleted
-#   equal (as a sorted list) the sets of the dep=1 run mapped back to the numbering of the program with all rows (DEPROWS line of the dep=1 err gives the removed rows).
+#   equal (as a sorted list of distinct sets, both sides deduplicated with set()) the sets of the dep=1 run mapped back to the numbering of the program with all rows (DEPROWS line of the dep=1 err gives the removed rows; DEPSUPP gives the composed supports).
+#   The rule is an empirical check: (S minus removed) union supp is tight but need not be the basis the reduced run reports when the support has more rows than the basis.
 import glob, os, re, sys
 D = sys.argv[1]
 names = sorted({os.path.basename(f)[:-len('.d0.out')] for f in glob.glob(D + '/*.d0.out')})
@@ -45,28 +46,27 @@ for n in names:
             out.add(j)
             todo.extend(supp.get(j, []))
         return out
-    def lab(s):
-        # label rule: S' = (S minus removed) union supp(lambda_k) for the removed k in S (closed under later removals)
+    def label(s):
+        # label rule: S' = (S minus removed) union supp(lambda_k) for the removed k in S (the support is composed already; the closure is kept for old DEPSUPP files)
         base = {x for x in s if x not in removed}
         for x in s:
             if x in removed:
                 base |= {y for y in closure(supp.get(x, [])) if y not in removed}
         return tuple(sorted(base))
-    s0r = sorted(set(lab(s) for s in s0))
-    s0plain = sorted(tuple(x for x in s if x not in removed) for s in s0)
+    s0r = sorted(set(label(s) for s in s0))
     s1m = sorted(set(tuple(kept[x] for x in s) for s in s1))
-    lab = s0r == s1m
+    labok = s0r == s1m
     verb = sorted(s0) == sorted(s1)
     reg = o0[0] == o1[0]
     lf = o0[1] == o1[1]
     note = ""
-    if not lab:
+    if not labok:
         note = f"{len(set(s0r) - set(s1m))} sets only in d0 (after deletion), {len(set(s1m) - set(s0r))} only in d1"
-    print(f"| {n} | {len(removed)} | {o0[0]} / {o1[0]} | {'yes' if lf else 'NO'} | {'yes' if lab else 'NO'} | {'yes' if verb else 'no'} | {note} |")
+    print(f"| {n} | {len(removed)} | {o0[0]} / {o1[0]} | {'yes' if lf else 'NO'} | {'yes' if labok else 'NO'} | {'yes' if verb else 'no'} | {note} |")
     tot['n'] += 1
     tot['reg'] += reg
     tot['lf'] += lf
-    tot['lab'] += lab
+    tot['lab'] += labok
     tot['verb'] += verb
 print()
 print(f"problems {tot['n']}: regions equal {tot['reg']}, LFREE equal {tot['lf']}, label rule equal {tot['lab']}, verbatim equal {tot['verb']}")

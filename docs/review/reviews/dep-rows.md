@@ -27,3 +27,26 @@ F11 (low). Cost O(m^2 n) copying; fine to a few thousand rows; for larger m use 
 F12 (low, docs). Equality rows never exercised; only lambda = (1,1) sums; timings of the 68 not repeated; gate binaries built with default 1e-9 plus RPOPT_DEP_EPS=1e-8. Keep in "not settled". No em dashes.
 
 Order of work: F1, F2 tests, F4 wording, F3 (lambda returned and verified, or rule marked not implemented), F5/F6/F8 sentences. Default stays off; turning it on needs the pop_045/pop_028 point-location check and a lead decision on the three counts.
+
+
+# Review 2: dep-rows (20b53d1..d5e9e54), Fable, 2026-11-17
+
+Verdict: merge as an option, default off, after two small fixes (R1, R2). Read only. The dual-LP certificate is the right object and F1 is fixed correctly. Default path untouched: the src/ diff is program.rs only, and only examples and tests call the new functions (lp_census.rs now loads through tol_env::load, off without RPOPT_DEP_ROWS=1). No em dashes in the added lines scanned.
+
+## Fix before merge
+- R1 (medium), src/program.rs:798-805: the sign of lambda is not verified. The check at :800 tests residual and gap only; l_j >= 0 on inequality rows rests on the LP honouring -l_j <= 0 (:785), so the verification is not independent of the LP on the one condition that makes the combination an implication. A multiplier -t on an inequality row adds t * slack_j to the violation, not in the reported bound (slack up to about n * 1e4 + |b_j|). Fix: before :798 set lam[c] = max(lam[c], 0) on the positions in ineq, drop entries below 1e-12, then compute resid and gap from that cleaned vector, which is also the one stored (also closes resid computed from the full lam while support is filtered at :805).
+- R2 (medium), tests/dep_rows.rs:114-124: the equality test does not exercise a negative multiplier. Rows are tested in index order, so rows 1 and 2 (x1 <= 1, x2 <= 1) go first, each through the equality row with multiplier +1; row 4 is then kept; the assert is only !removed.is_empty(). Free sign on equality rows is untested, and this is the only test that leaves lp_small. Fix: order rows as equality, -x1 <= 1, x2 <= 1, -x2 <= 1, x1 <= 1; assert removed[0].k == 1, its support contains (0, l) with l < 0, every other support entry positive.
+
+## Fix in the same commit if cheap, required before default on
+- R3 (medium), program.rs:806, doc :739-741, mplcp_dep_rows.md:107: bound is not box-free and not against the final set. n * resid * 1e4 holds only for |z_i| <= 1e4; only the gap term is box-free; "the verified l is a box-free proof up to bound" contradicts that, and the Farkas box is max(1e4, 100 offset), so the bound is understated when offset > 100. The support is checked against the rows alive at the time (:761), correct per step; if a support row j > k is removed later, row k's certificate is not valid against the final set and no composed certificate or bound is returned; the 8.6e-7 "largest bound" is per step. Fix: after the loop, go through removed rows in descending k, substitute the composed certificates of later-removed support rows (they exist, j > k), recompute resid and gap against the final kept rows in plain arithmetic, report that as bound; reword "box-free" to "valid for |z_i| <= R". A verified certificate can admit points violating row k by more than the stated bound in three cases: negative multiplier (R1), points outside the 1e4 box, chained removals.
+- R4 (low to medium), tests still missing, in order of value: assert l > 0 on the support in the A_i + A_j test (:83-86); a chain test where row k's support row is itself removed later, checking the composed certificate and the label closure; in the A_t test (:94) assert the support contains an index >= m; the Undecided fixture; a_cut_beyond_the_farkas_box_is_kept (:145) does not exercise F5 (the violated copy is feasible, the LP finds the point, no ray or box involved): rename it or say so. "Outside 1e-6: the looser one goes" is right; the first review's "none" was wrong.
+
+## Label rule (bench/dep_rows/compare_sets.py)
+- R5 (low), :48-58: rule, closure over later removals, skip of theta-row indices (j >= mrows) and the kept map are correct. Both sides deduplicated with set() (intended), but the header at :4 still says "as a sorted list"; lab is a function at :48 rebound to a bool at :58 (rename one); s0plain (:56) unused; say the rule is an empirical check ((S minus removed) union supp is tight but need not be the basis the reduced run reports when the support has more rows than the basis).
+
+## Docs
+- R6 (low), mplcp_dep_rows.md:157: "The 28 problems whose removals are unchanged by F1 were timed with the first build; the 12 ..." does not add up (68 - 12 = 56; 28 is the count without a goal-status winner).
+- R7 (low), :159 and Answer 8: sweep summary (median 0.965, 60 of 68, 28 below 0.95) is over the 68 pre-F1 problems, 8 of which now have no removal (pop_034, pop_078, pop_099 marked): give figures over the 60, or say the 8 are no-ops.
+- README, changes/dep-rows.md and Answers 6-9 agree on 60 problems, 174 rows, 58 identical, pop_059 and pop_045 only.
+
+Default on: not yet. With R1 to R3 applied (sign-clean certificate, composed bound against the final set, box wording) it is sound enough to turn on if the user accepts the two changed counts and a relaxation of at most the reported bound.
