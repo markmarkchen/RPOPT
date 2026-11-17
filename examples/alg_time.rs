@@ -47,7 +47,10 @@ fn main() {
     let alg = MpqpAlgorithm::from_name(&args[1]).expect("algorithm");
     let reps: usize = args[2].parse().unwrap();
     for f in &args[3..] {
+        let t_load = Instant::now();
         let p = Arc::new(tol_env::load(std::path::Path::new(f), tol));
+        let load_ms = t_load.elapsed().as_secs_f64() * 1e3;
+        let pre_ms = p.removal().map_or(0.0, |r| r.seconds * 1e3);
         let n = solve_mpqp_with(&p, alg, &opts).critical_regions.len();
         let mut ts: Vec<f64> = (0..reps)
             .map(|_| {
@@ -58,6 +61,7 @@ fn main() {
             .collect();
         ts.sort_by(|a, b| a.total_cmp(b));
         let name = std::path::Path::new(f).file_stem().unwrap().to_string_lossy().to_string();
-        println!("{name} {} {n} {:.3}", args[1], ts[ts.len() / 2]);
+        // columns 1 to 4 as before (name, algorithm, regions, median solve ms); then the load (JSON, base processing, presolve) and the presolve alone, both ms, once
+        println!("{name} {} {n} {:.3} load_ms {load_ms:.3} presolve_ms {pre_ms:.3}", args[1], ts[ts.len() / 2]);
     }
 }
