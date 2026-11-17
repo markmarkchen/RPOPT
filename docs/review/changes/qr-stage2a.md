@@ -72,7 +72,7 @@ Multiplier signs keep the data route's thresholds (`REFINED_ZERO`, `MU_NONZERO`,
   |(I - Q Q') b_c|^2 / |b_c|^2 with two orthogonalization passes (stage 0: structural zeros 1e-30 to 1e-38, nonzero minima equal to the data route's, 0 disagreements on 1.8 M decisions; the QR agrees with the data route at 1e-8 relative on the unit tests).
 - mu = R^-1 Q' b_c solves B_A' mu = proj(b_c): the same normal equations without forming the Gram matrix (unit tests against `refined_dependency` and `kkt_lambda`).
 - Thresholds, classes and the multiplier judgement are the data route's, so a decision changes only where the two rho values differ across a threshold. In the gate it changes none of the region sets on 156 of 157 problems and adds one stray to the 157th.
-- A failure is visible: `data_fallback` counts every decision the data route still had to take with the switch on (0), `state_mismatch` every disagreement of the QR active set with the tableau (0).
+- A failure is visible: `data_fallback` counts every decision the data route still had to take with the switch on (0), `state_mismatch` every zero pivot of the rank-1 gate whose multipliers could not be formed from the QR active set (0).
 - The old behaviour stays one switch away and bit-identical (157 of 157 hashes), including the first pass of `rank1_inner` and Case 1 of `adjacent`.
 
 ## 5. Gate (details and tables in the results file)

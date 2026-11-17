@@ -115,6 +115,7 @@ the order of `z`, retries once in greedy order, then refuses (Lean has a 3-pair 
 | `MEASURE_ZERO` (2381) | 1e-9 | pivot measure at or below: structural zero (rank-1 Case 2) | 517-519, 653, 1700, 2109-2117, 2618-2669, 2833 |
 | `MEASURE_NONZERO` (2382) | 1e-6 | pivot measure above: nonzero (Case 1); between the two: the band | 794-859, 1703, 2120, 2609-2681, 2843 |
 | `MEASURE_RHO_MAX` (~2400) | 1e-3 | `rank1_case2` and `adjacent` (branch `tve <= PTOL`) ask `refined_dependency` for measures up to this (tableau noise of a structural zero seen to 1e-4 on masses4_N5); above: nonzero without asking. A cost cap, not a tolerance on the answer (rho of the rows is an upper bound of the true minimum). `adjacent` uses it on the branch `tve <= PTOL` (review F3) | `rank1_case2` gap test (~1716), `adjacent` `hi` (~2671) |
+| `DEP_TOL` (`mplcp_qr.rs`) | 1e-12 | a row added to the QR basis whose residual is at or below this fraction of its norm is dependent on the active rows: the update is refused and the region decides from the data route (`data_fallback`) | `QrBasis::add_row` |
 | `RHO_ZERO` (2330) | 1e-19 | dependency residual at or below: dependency to a relative residual of about 3e-10 (zero pivot) | 1702-1758, 2104-2148, 2639-2646 |
 | `RHO_NONZERO` (2333) | 1e-18 | residual at or above: nonzero pivot; between: undecided | 2104-2149, 2639-2647 |
 | `MU_ZERO` (2379) | 1e-9 | multiplier `nu` (units `sqrt(M_cc/M_jj)`) at or below: zero | 1677-1850, 2180-2198 |

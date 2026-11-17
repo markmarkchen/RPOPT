@@ -2143,10 +2143,14 @@ fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
 /// 5 symmetry or law, 6 band multiplier, 7 tie, 8 constant tie, 9 empty P-, 10 LP undecided).
 static R1_REFUSED: [std::sync::atomic::AtomicUsize; 12] = [const { std::sync::atomic::AtomicUsize::new(0) }; 12];
 
+#[cfg_attr(not(feature = "radius_split"), allow(unused_variables))]
 fn r1_refused(code: u8) {
+    // counted only in the profiling build: the default build pays nothing
+    #[cfg(feature = "radius_split")]
     R1_REFUSED[(code as usize).min(11)].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Counts only under `radius_split`; zeros otherwise.
 pub fn r1_refusals() -> [usize; 12] {
     std::array::from_fn(|i| R1_REFUSED[i].load(std::sync::atomic::Ordering::Relaxed))
 }
@@ -2199,6 +2203,10 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
                 qr_decided = true;
             }
             None => {
+                if rho <= RHO_ZERO {
+                    // a zero pivot whose multipliers could not be formed: the QR active set and the tableau disagree
+                    decide::qr_mismatch();
+                }
                 // nonzero or undecided: not a rank-1 facet of this form
                 { crate::census_reason!(3); return Err(3); }
             }

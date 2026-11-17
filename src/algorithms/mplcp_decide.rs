@@ -385,6 +385,11 @@ pub(crate) fn qr_note(rho: f64, zero: bool) {
     QRC[k].fetch_add(1, Relaxed);
 }
 
+/// Counts a disagreement of the QR active set with the tableau's z rows (a zero pivot whose multipliers could not be formed).
+pub(crate) fn qr_mismatch() {
+    QRC[5].fetch_add(1, Relaxed);
+}
+
 pub fn qr_counts() -> [u64; 7] {
     std::array::from_fn(|i| QRC[i].load(Relaxed))
 }
