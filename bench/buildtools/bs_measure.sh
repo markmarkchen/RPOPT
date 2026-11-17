@@ -10,7 +10,8 @@
 #SBATCH --error=/home/hsuhsing/rpopt/build-speed/logs/%x_%j.err
 # Build-time measurement of one profile, in a private node-local directory:
 #   sbatch --export=ALL,PROFILE=gate,LINKER=default bs_measure.sh
-# PROFILE: gate | ab | release.  LINKER: default | gold | mold | lld (RUSTFLAGS, so deps rebuild too).
+# PROFILE: gate | ab | release.  LINKER: default | gold | mold | lld (RUSTFLAGS, so deps rebuild too; an exported RUSTFLAGS replaces
+# the flags of .cargo/config.toml, hence target-cpu=native is repeated here).
 # Cold build, then a build after a one-line change in src/algorithms/mplcp.rs; both with --timings.
 set -euo pipefail
 set +u; source /etc/profile.d/modules.sh; set -u
@@ -22,9 +23,9 @@ mkdir -p "$B"; trap 'rm -rf "$B"' EXIT
 cp -r "$R/src/main" "$B/src"; cd "$B/src"
 export CARGO_BUILD_JOBS=$SLURM_CPUS_PER_TASK CARGO_TARGET_DIR=$B/target
 case $L in
-  gold) export RUSTFLAGS="-C link-arg=-fuse-ld=gold" ;;
-  mold) export RUSTFLAGS="-C link-arg=-B$R/tools/mold/libexec/mold" ;;
-  lld)  export RUSTFLAGS="-C link-arg=-fuse-ld=lld" ;;
+  gold) export RUSTFLAGS="-C target-cpu=native -C link-arg=-fuse-ld=gold" ;;
+  mold) export RUSTFLAGS="-C target-cpu=native -C link-arg=-B$R/tools/mold/libexec/mold" ;;
+  lld)  export RUSTFLAGS="-C target-cpu=native -C link-arg=-fuse-ld=lld" ;;
 esac
 EX="--example region_hash --example mplcp_bench"
 echo "node $(hostname -s) load $(cut -d' ' -f1-3 /proc/loadavg) profile $P linker $L"

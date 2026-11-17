@@ -881,16 +881,26 @@ mpMILP. Problems are given as matrices or as JSON (see `bench/mpc_problems.py`).
 
 Builds and test runs on the Negishi cluster (measurements in `bench/results/build_speed.md`):
 
-- **Profiles.** `release` (fat LTO) is for headline timings and standings. `gate` (no LTO, incremental) is for tests and
-  every untimed check; Rust does not reorder float arithmetic, so results do not depend on LTO. `ab` (thin LTO, 16 codegen
-  units, incremental) is for A/B timing: build both source versions with `ab` and compare. The roughly 4% absolute
-  slowdown cancels in the ratio, which agreed with `release` to under 1 point on three problems (A/A 0.99 to 1.00).
-  Effects below about 2%, and any absolute number, need `release`.
-- **Cached builds.** `bench/build/build_cached.sh <src-dir> <profile> <features|-> <example>...` (copy at
+- **Profiles.** `release` (fat LTO) is for headline timings, standings and merge decisions. `gate` (no LTO, incremental) is
+  for tests and every untimed check; Rust does not reorder float arithmetic, so results do not depend on LTO. `ab` (thin
+  LTO, 16 codegen units, incremental) screens A/B timing: build both source versions with `ab` and compare. The roughly 4%
+  absolute slowdown (1.02 to 1.07 on three problems) cancels in the ratio, which agreed with `release` to within 1 point
+  on three problems (A/A 0.995 to 1.002). Effects below about 2% need `release`.
+- **Cached builds.** `bench/buildtools/build_cached.sh <abs-src-dir> <profile> <features|-> <example>...` (copy at
   `~/rpopt/ci/build_cached.sh` on Negishi, run inside an sbatch job; `build_job.sbatch` is the wrapper) checks the binary
   cache, and otherwise extracts a snapshot of the compiled dependencies and builds only the `rpopt` crate and the requested
-  examples in a private node-local directory. After a one-line change gate and ab rebuild in 22 to 32 s (56 to 73 s cold);
-  release takes about 135 s (fat LTO of every example, no incremental state).
+  examples in a private node-local directory, keeping `-C target-cpu=native` from `.cargo/config.toml`. After a one-line
+  change gate and ab rebuild in 23 to 32 s (56 to 67 s cold); release takes about 133 s (fat LTO of every example, no
+  incremental state). Examples that use `env!("CARGO_MANIFEST_DIR")` (`io_bench`, `dp_bench`, `pl_*_bench`) cannot find
+  `bench/` from a cached binary: run them from a checkout with plain cargo.
+- **Usage rule.**
+  1. Build only through `sbatch ~/rpopt/ci/build_job.sbatch <abs-src> <profile> <features|-> <examples>`: absolute paths,
+     your own `-J` name.
+  2. `gate` for tests and untimed checks; `ab` to screen A/B timing, both sides from the same script and profile.
+  3. Any number that is reported, merged on, or under 5%: confirm with `release`, with an A/A pair.
+  4. Never compare a `build_cached` binary with one built another way; if in doubt compare md5 and flags
+     (`objdump -d <bin> | grep -c ymm`, in a job: tens of thousands means `target-cpu=native`).
+  5. If a result looks odd, rebuild with `BC_NO_SNAPSHOT=1` before trusting it.
 
 ## Project layout
 
