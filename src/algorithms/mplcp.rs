@@ -2131,6 +2131,8 @@ pub const SC_COLW: u32 = 8;
 pub const SC_DEFAULT: u32 = SC_GNORM | SC_AKEY | SC_PMEAS | SC_COLW;
 static SEARCH_CUT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
 
+/// Sets the search-cut mask. Set it between solves only: the mask is process-global, and a change while a region is being expanded (bit 3 switched on
+/// after the region's cache was formed without columns) would make the column lookup of `rank1_inner` index an empty list.
 pub fn set_search_cut(mask: u32) {
     SEARCH_CUT.store(mask, std::sync::atomic::Ordering::Relaxed);
 }
@@ -2171,8 +2173,23 @@ impl ACache {
     fn ensure(&mut self, p: &Plcp, tab: &Tab, sn: &Seen) {
         let epoch = REGION_EPOCH.with(|c| c.get());
         if self.epoch == epoch && epoch != 0 {
+            // the cache is keyed on the thread epoch alone: a caller outside `expand_candidates`, or with another tableau in the same epoch, would read
+            // the previous region's values, so debug builds recompute and compare
+            #[cfg(debug_assertions)]
+            {
+                let mut fresh = ACache::default();
+                fresh.fill(p, tab, sn, epoch);
+                debug_assert!(
+                    fresh.key == self.key && fresh.alen == self.alen && fresh.bits == self.bits && fresh.zrows == self.zrows && fresh.colw == self.colw,
+                    "ACache hit does not match the tableau in use (stale per-region cache)"
+                );
+            }
             return;
         }
+        self.fill(p, tab, sn, epoch);
+    }
+
+    fn fill(&mut self, p: &Plcp, tab: &Tab, sn: &Seen, epoch: u64) {
         let n = p.n;
         self.bits.clear();
         self.bits.resize(sn.words(), 0);
@@ -2192,6 +2209,8 @@ impl ACache {
                 self.alen += 1;
                 self.zrows.push(i);
                 if want_colw {
+                    // eager: looked up for every z row of the region on the first cached call, including from `toggle_known`, which never looked up
+                    // the column; `col_of` unwraps, which holds because the complement of a z row in the basis is a column variable of the region tableau
                     self.colw.push(tab.col_of(x - n));
                 }
             }
@@ -3772,6 +3791,14 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
             gcache.push(row_gnorm(nt, rr));
         }
         *gcache_epoch = epoch;
+    }
+    // the cache is keyed on the thread epoch alone (see `ACache::ensure`): debug builds check it against the tableau in use
+    #[cfg(debug_assertions)]
+    if gc_use {
+        for i in 0..n {
+            let rr: &[f64] = tab.law_row(i, &mut lbuf);
+            debug_assert!(gcache[i].to_bits() == row_gnorm(nt, rr).to_bits(), "gcache hit does not match the tableau in use (stale per-region cache)");
+        }
     }
     let gcs: &[f64] = &gcache[..];
     for i in 0..n {
@@ -6112,6 +6139,8 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
     #[cfg(feature = "radius_split")]
     let _ov_setup = std::time::Instant::now();
     let mut cands = vec![];
+    // every function that reads `A_CACHE` or `gcache` (adjacent, toggle_known, all_neighbours_known, rank1_case2) must stay under this bump:
+    // call them only from here, with this region's tableau
     REGION_EPOCH.with(|c| c.set(c.get() + 1));
     // Entry facet skip. A child reached by a Case-1 Toggle pivot (principal pivot of one z row v with
     // its complement) shares with its parent the facet {parent e_k θ = f_k}. In Case 1 the neighbour

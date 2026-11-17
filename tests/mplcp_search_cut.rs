@@ -1,5 +1,5 @@
-//! The search-cut switches of `mplcp` (`set_search_cut`, `MPLCP_SEARCH_CUT`) remove work of the neighbour search that decides nothing: with any
-//! combination of them on, a solve must return the regions of the code without them bit for bit (active sets, facet rows and offsets, Chebyshev radius),
+//! The search-cut switches of `mplcp` (`set_search_cut`, `MPLCP_SEARCH_CUT`) remove work of the neighbour search that decides nothing: with the masks 1, 2, 4, 10 and 15 (bit 3 needs bit 1,
+//! so mask 8 equals mask 0) a solve must return the regions of the code without them bit for bit (active sets, facet rows and offsets, Chebyshev radius),
 //! in the same order.
 use rpopt::algorithms::mplcp::{set_search_cut, solve, Method, SC_AKEY, SC_COLW, SC_DEFAULT, SC_GNORM, SC_PMEAS};
 use rpopt::program::MpProgram;

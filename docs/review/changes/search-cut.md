@@ -69,4 +69,19 @@ Soundness check by test: `tests/mplcp_search_cut.rs`; by gate: sections 5 and 6 
 
 ## Review (Fable, merge)
 
-To be filled by the reviewer.
+Full review: `docs/review/reviews/search-cut.md`. Verdict: merge. All four bits found exact (same expressions in the same order, no interior mutability between the facets of a region, invalidation by structure only); no stale-cache use found; no rayon call beneath `expand_candidates`, the parallel path was not run with the switch on.
+
+Findings and what was done on branch `search-cut-fix`:
+
+| # | finding | action |
+|---|---|---|
+| 1 | cache validity rests on the thread epoch alone | `debug_assert` in `ACache::ensure` (recompute and compare key, size, bits, z rows, columns) and at the `gcache` read (bitwise norms); comment at the epoch bump that every cached function must stay under it |
+| 2 | stray `.bak` files and `test_task.sh-e` | deleted |
+| 3 | `agg.py`, `callers.py`, `lines.py` not in `bench/search_cut/` | not kept; the results file says so |
+| 4 | "every combination" overstated | reworded to masks 1, 2, 4, 10, 15 against 0; bit 3 needs bit 1, so mask 8 equals mask 0 |
+| 5 | README line, Review section | done |
+| 6 | mask change mid-solve | `set_search_cut` doc comment: set between solves only |
+| 7 | eager `col_of` in `ensure` | comment |
+| 8 | MAP line numbers of rows 4a, 4b, 4d | corrected |
+
+Follow-up (recommended by the review, not done here): delete the old paths and the switch before QR step 2b resumes, re-measure instructions, replace the mask-0 test with a stored reference.
