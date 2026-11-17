@@ -99,11 +99,14 @@ pub struct SolveOptions {
     pub seed: u64,
     /// samples for the initial active-set search of the graph algorithm
     pub graph_samples: usize,
+    /// tolerance groups for this solve (`zero`, `margin`, `radius`, `floor`; see `tolerances.rs`). `None` keeps the program's own (the defaults unless it was built with
+    /// `MpProgram::new_opts_tol`). The `pre` group acts when the program is built and is not read here.
+    pub tolerances: Option<crate::tolerances::Tolerances>,
 }
 
 impl Default for SolveOptions {
     fn default() -> Self {
-        SolveOptions { seed: 0, graph_samples: 100 }
+        SolveOptions { seed: 0, graph_samples: 100, tolerances: None }
     }
 }
 
@@ -114,6 +117,15 @@ pub fn solve_mpqp(program: &Arc<MpProgram>, algorithm: MpqpAlgorithm) -> Solutio
 
 pub fn solve_mpqp_with(program: &Arc<MpProgram>, algorithm: MpqpAlgorithm, opts: &SolveOptions) -> Solution {
     use MpqpAlgorithm::*;
+    // per-solve tolerances: a copy of the program that carries them (no copy when they equal the program's, so the defaults take the old path unchanged)
+    let tol_program;
+    let program = match opts.tolerances {
+        Some(t) if crate::tolerances::Tolerances { pre: program.tol.pre, ..t } != program.tol => {
+            tol_program = Arc::new(program.with_tolerances(t));
+            &tol_program
+        }
+        _ => program,
+    };
     let regions = match algorithm {
         Combinatorial => combinatorial(program, false),
         CombinatorialParallel => combinatorial(program, true),

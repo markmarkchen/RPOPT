@@ -59,6 +59,10 @@ struct Plcp {
     xe: Mat,
     /// Euclidean radius of the parameter box (every region lies within it), or -1 when the box is unbounded or unknown
     coord_bound: f64,
+    /// radius-group factor (`MpProgram::radius_u`, 1.0 at the defaults): facet radii are compared with 1e-9 of it
+    tu: f64,
+    /// `floor` group: the scale of the ratio-cut tests (`Tol::floor_scale`)
+    tfl: crate::tolerances::Tol,
     /// constraint rows that have a positive multiple among the other rows of [M | q | R] (twin and duplicate constraints):
     /// exactly the places where a tableau has structural zeros that a fresh factorization fills with rounding noise
     /// computed on first use (only the tableau rebuild path needs it)
@@ -228,7 +232,7 @@ impl Plcp {
                 }
             }
         }
-        Some(Plcp { n, nt, m, q, r, ineq, eq, pos, xe, coord_bound, twin: Default::default(), arows, aqi, kq, kc: kcv, kh, kb, kf, m_diag_unreduced, unit: Default::default(), gfloor: Default::default() })
+        Some(Plcp { n, nt, m, q, r, ineq, eq, pos, xe, coord_bound, tu: program.radius_u(), tfl: program.tol.floor, twin: Default::default(), arows, aqi, kq, kc: kcv, kh, kb, kf, m_diag_unreduced, unit: Default::default(), gfloor: Default::default() })
     }
 
     /// Full active set (equalities first) of the z-basic rows.
@@ -983,7 +987,7 @@ fn walk_one(p: &Plcp, tab: &mut Tab, e: usize, fpoly: Facet, depth: usize, centr
                     continue;
                 }
                 let rj = &rs[pj * ww..(pj + 1) * ww];
-                let gsc = 1.0 + rmax[pj].max(rmax[pl]);
+                let gsc = p.tfl.floor_scale(rmax[pj].max(rmax[pl]));
                 let gq_zero = (1..1 + d1).all(|k| (rj[k] - rl[k]).abs() <= ZTOL * gsc);
                 if gq_zero {
                     lexv.clear();
@@ -1096,7 +1100,7 @@ fn walk_one(p: &Plcp, tab: &mut Tab, e: usize, fpoly: Facet, depth: usize, centr
                     }
                     crate::census_lap!(cm, Census);
                     match ball {
-                        Some(s) if s.x[d1] > 1e-9 => {
+                        Some(s) if s.x[d1] > 1e-9 * p.tu => {
                             bcentre = Some(s.x[..d1].to_vec());
                             bwit = bcentre.clone();
                         }
@@ -2167,7 +2171,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             for bb in a + 1..pm.len() {
                 let la = &lam[a * w..(a + 1) * w];
                 let lb = &lam[bb * w..(bb + 1) * w];
-                let sc = 1.0 + (0..w).fold(0.0f64, |m, k| m.max((mu[bb] * la[k]).abs()).max((mu[a] * lb[k]).abs()));
+                let sc = p.tfl.floor_scale((0..w).fold(0.0f64, |m, k| m.max((mu[bb] * la[k]).abs()).max((mu[a] * lb[k]).abs())));
                 if (0..w).all(|k| (mu[bb] * la[k] - mu[a] * lb[k]).abs() <= ZTOL * sc) {
                     { crate::census_reason!(7); return Err(7); }
                 }
@@ -2209,7 +2213,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         .collect();
     // mu_k lambda_j - mu_j lambda_k as (g0, g_q) for the pair (a, b)
     let cut = |a: usize, bb: usize| -> Vec<f64> { (0..w).map(|k| mu[bb] * lam[a][k] - mu[a] * lam[bb][k]).collect() };
-    let scale = |a: usize, bb: usize| 1.0 + (0..w).fold(0.0f64, |m, k| m.max((mu[bb] * lam[a][k]).abs()).max((mu[a] * lam[bb][k]).abs()));
+    let scale = |a: usize, bb: usize| p.tfl.floor_scale((0..w).fold(0.0f64, |m, k| m.max((mu[bb] * lam[a][k]).abs()).max((mu[a] * lam[bb][k]).abs())));
     let (ef, ff) = facet_polytope(&nb, g, b, e_all, f_all, d1);
     let to_theta = |cf: &[f64]| -> Vec<f64> { (0..nt).map(|k| nb.iter().zip(cf).map(|(v, x)| v[k] * x).sum::<f64>() - g[k] * b).collect() };
     // the region centre projected onto the facet, in facet coordinates, as a first witness candidate
@@ -2324,7 +2328,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             { crate::census_reason!(10); return Err(10); }
         }
         match ball {
-            Some(s) if s.x[d1] > 1e-9 => {
+            Some(s) if s.x[d1] > 1e-9 * p.tu => {
                 #[cfg(feature = "radius_split")]
                 crate::bprof::r1add(11, 1);
                 let cf = s.x[..d1].to_vec();
@@ -2434,7 +2438,7 @@ fn rank1_members_flat(p: &Plcp, tab: &Tab, g: &[f64], b: f64, e_all: &Mat, f_all
                 let (la, lb) = (&lam[lo * w..(lo + 1) * w], &lam[hi * w..(hi + 1) * w]);
                 let dk = |k: usize| mu[hi] * la[k] - mu[lo] * lb[k];
                 let nrm = (1..w).map(|k| dk(k) * dk(k)).sum::<f64>().sqrt();
-                let sc = 1.0 + (0..w).fold(0.0f64, |mx, k| mx.max((mu[hi] * la[k]).abs()).max((mu[lo] * lb[k]).abs()));
+                let sc = p.tfl.floor_scale((0..w).fold(0.0f64, |mx, k| mx.max((mu[hi] * la[k]).abs()).max((mu[lo] * lb[k]).abs())));
                 let d0 = dk(0);
                 if nrm <= ZTOL * sc {
                     ps[s] = 2;
@@ -2502,7 +2506,7 @@ fn rank1_members_flat(p: &Plcp, tab: &Tab, g: &[f64], b: f64, e_all: &Mat, f_all
         if cheap && p.coord_bound >= 0.0 {
             #[cfg(feature = "radius_split")]
             crate::bprof::r1add(15, 1);
-            if two_row_empty(e2, f2, base_rows, p.coord_bound) {
+            if two_row_empty(e2, f2, base_rows, p.coord_bound, p.tu) {
                 #[cfg(feature = "radius_split")]
                 crate::bprof::r1add(16, 1);
                 crate::census_bump!(R1EmptyMember, 1);
@@ -2532,7 +2536,7 @@ fn rank1_members_flat(p: &Plcp, tab: &Tab, g: &[f64], b: f64, e_all: &Mat, f_all
             { crate::census_reason!(10); return Err(10); }
         }
         match ball {
-            Some(s) if s.x[d1] > 1e-9 => {
+            Some(s) if s.x[d1] > 1e-9 * p.tu => {
                 #[cfg(feature = "radius_split")]
                 crate::bprof::r1add(11, 1);
                 let cf = &s.x[..d1];
@@ -2566,23 +2570,23 @@ fn rank1_members_flat(p: &Plcp, tab: &Tab, g: &[f64], b: f64, e_all: &Mat, f_all
 /// A ball (x, r) in the polytope has e_i x + r <= f_i and e_i x >= -|e_i|_1 bound, so r <= f_i + |e_i|_1 bound; for two rows e_i x + e_j x + 2r <= f_i + f_j and
 /// (e_i + e_j) x >= -|e_i + e_j|_1 bound, so 2r <= f_i + f_j + |e_i + e_j|_1 bound. A bound of 5e-10 on r (half the radius the LP calls empty) is certified;
 /// strictly infeasible polytopes are included (r bound negative). Tests every cut row (index >= `base`) alone and against every earlier row.
-fn two_row_empty(e: &Mat, f: &[f64], base: usize, bound: f64) -> bool {
+fn two_row_empty(e: &Mat, f: &[f64], base: usize, bound: f64, tu: f64) -> bool {
     let d = e.cols;
-    const R: f64 = 5e-10;
+    let r_cut = 5e-10 * tu;
     for i in base..e.rows {
         let ri = e.row(i);
         let l1: f64 = ri.iter().map(|v| v.abs()).sum();
-        if f[i] + l1 * bound < R {
+        if f[i] + l1 * bound < r_cut {
             return true;
         }
         for j in 0..i {
             let gap = f[i] + f[j];
-            if gap >= 2.0 * R {
+            if gap >= 2.0 * r_cut {
                 continue; // gap + |.|_1 bound >= 2R: no proof from this pair
             }
             let rj = e.row(j);
             let res: f64 = (0..d).map(|t| (ri[t] + rj[t]).abs()).sum();
-            if gap + res * bound < 2.0 * R {
+            if gap + res * bound < 2.0 * r_cut {
                 return true;
             }
         }
@@ -3798,7 +3802,7 @@ fn rank1_census(p: &Plcp, tab: &Tab, work: &Tab, ef: &Mat, ff: &[f64], d1: usize
         for b in a + 1..pm.len() {
             let (ia, ib) = (pm[a], pm[b]);
             let diff: Vec<f64> = (0..w).map(|k| mu[b] * lam(ia)[k] - mu[a] * lam(ib)[k]).collect();
-            let sc = 1.0 + (0..w).fold(0.0f64, |m, k| m.max((mu[b] * lam(ia)[k]).abs()).max((mu[a] * lam(ib)[k]).abs()));
+            let sc = p.tfl.floor_scale((0..w).fold(0.0f64, |m, k| m.max((mu[b] * lam(ia)[k]).abs()).max((mu[a] * lam(ib)[k]).abs())));
             if diff.iter().all(|v| v.abs() <= 1e-9 * sc) {
                 tie = true;
             }
@@ -4936,7 +4940,8 @@ fn outside_centre(program: &MpProgram, cr: &CriticalRegion, ce: &[f64]) -> (Opti
         match centre_margin(program, &c) {
             Margin::Infeasible => return (Some((c, None)), false),
             Margin::Undecided => undecided = true,
-            Margin::Value(t) if t < -1e-9 => {
+            // the margin group (`MpProgram::margin_u`, 1.0 at the defaults): the cut is 1e-9 times it (B3)
+            Margin::Value(t) if t < -1e-9 * program.margin_u() => {
                 if worst.as_ref().map_or(true, |w| w.1.map_or(false, |m| t < m)) {
                     worst = Some((c, Some(t)));
                 }
@@ -5943,7 +5948,7 @@ fn qp_agrees(program: &MpProgram, cr: &CriticalRegion, centre: &[f64]) -> bool {
         return true;
     }
     let x = cr.evaluate(centre);
-    x.len() == out.sol.len() && x.iter().zip(&out.sol).all(|(a, b)| (a - b).abs() <= 1e-6 * (1.0 + b.abs()))
+    x.len() == out.sol.len() && x.iter().zip(&out.sol).all(|(a, b)| (a - b).abs() <= 1e-6 * (program.margin_u() + b.abs()))
 }
 
 /// Largest relative violation, at the region's centre, of "the active constraints are tight under
@@ -5958,7 +5963,7 @@ fn tight_residual(program: &MpProgram, cr: &CriticalRegion, centre: &[f64]) -> f
         let ai = program.a.row(i);
         let ax: f64 = (0..nx).map(|j| ai[j] * x[j]).sum();
         let rhs: f64 = program.b[i] + (0..nt).map(|t| program.f[(i, t)] * centre[t]).sum::<f64>();
-        let sc = 1.0 + rhs.abs() + (0..nx).map(|j| (ai[j] * x[j]).abs()).sum::<f64>();
+        let sc = program.margin_u() + rhs.abs() + (0..nx).map(|j| (ai[j] * x[j]).abs()).sum::<f64>();
         worst = worst.max((ax - rhs).abs() / sc);
     }
     worst
@@ -6261,7 +6266,7 @@ fn qp_verdict_inner(program: &MpProgram, cr: &CriticalRegion, centre: &[f64]) ->
         return Qp::Agree;
     }
     let x = cr.evaluate(centre);
-    if x.len() == out.sol.len() && x.iter().zip(&out.sol).all(|(a, b)| (a - b).abs() <= 1e-6 * (1.0 + b.abs())) {
+    if x.len() == out.sol.len() && x.iter().zip(&out.sol).all(|(a, b)| (a - b).abs() <= 1e-6 * (program.margin_u() + b.abs())) {
         Qp::Agree
     } else {
         Qp::Disagree
@@ -6776,7 +6781,7 @@ fn lp_plcp(program: &MpProgram) -> Plcp {
         }
     }
     let m_diag_unreduced: Vec<f64> = (0..n).map(|i| m[i * n + i].abs()).collect();
-    Plcp { n, nt, m, q, r, ineq: vec![], eq: vec![], pos: vec![], xe: Mat::zeros(0, 0), coord_bound: -1.0, twin: Default::default(), arows: Mat::zeros(0, 0), aqi: Mat::zeros(0, 0), kq: Mat::zeros(0, 0), kc: vec![], kh: Mat::zeros(0, 0), kb: vec![], kf: Mat::zeros(0, 0), m_diag_unreduced, unit: Default::default(), gfloor: Default::default() }
+    Plcp { n, nt, m, q, r, ineq: vec![], eq: vec![], pos: vec![], xe: Mat::zeros(0, 0), coord_bound: -1.0, tu: program.radius_u(), tfl: program.tol.floor, twin: Default::default(), arows: Mat::zeros(0, 0), aqi: Mat::zeros(0, 0), kq: Mat::zeros(0, 0), kc: vec![], kh: Mat::zeros(0, 0), kb: vec![], kf: Mat::zeros(0, 0), m_diag_unreduced, unit: Default::default(), gfloor: Default::default() }
 }
 
 /// State of the depth-first form of Algorithm 1 (pairs are decided one by one; `choice[j]` is
@@ -6955,7 +6960,7 @@ fn permuted(p: &Plcp, perm: &[usize]) -> Plcp {
             m[a * n + b] = p.m[i * n + j];
         }
     }
-    Plcp { n, nt, m, q, r, ineq: p.ineq.clone(), eq: p.eq.clone(), pos: p.pos.clone(), xe: p.xe.clone(), coord_bound: p.coord_bound, twin: Default::default(), arows: Mat::zeros(0, 0), aqi: Mat::zeros(0, 0), kq: Mat::zeros(0, 0), kc: vec![], kh: Mat::zeros(0, 0), kb: vec![], kf: Mat::zeros(0, 0), m_diag_unreduced: perm.iter().map(|&i| p.m_diag_unreduced[i]).collect(), unit: Default::default(), gfloor: Default::default() }
+    Plcp { n, nt, m, q, r, ineq: p.ineq.clone(), eq: p.eq.clone(), pos: p.pos.clone(), xe: p.xe.clone(), coord_bound: p.coord_bound, tu: p.tu, tfl: p.tfl, twin: Default::default(), arows: Mat::zeros(0, 0), aqi: Mat::zeros(0, 0), kq: Mat::zeros(0, 0), kc: vec![], kh: Mat::zeros(0, 0), kb: vec![], kf: Mat::zeros(0, 0), m_diag_unreduced: perm.iter().map(|&i| p.m_diag_unreduced[i]).collect(), unit: Default::default(), gfloor: Default::default() }
 }
 
 /// Herceg et al. (2015) Algorithm 1: enumerates the feasible complementary bases of the pLCP and

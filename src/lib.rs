@@ -40,6 +40,7 @@ pub mod solution;
 pub mod solution_io;
 pub mod solver;
 pub mod stats;
+pub mod tolerances;
 pub mod trimming;
 pub mod utils;
 
@@ -47,6 +48,7 @@ pub use algorithms::{solve_mpqp, solve_mpqp_with, MpqpAlgorithm, SolveOptions};
 pub use critical_region::CriticalRegion;
 pub use linalg::Mat;
 pub use program::MpProgram;
+pub use tolerances::{Tol, Tolerances};
 pub use io::Error;
 pub use solution::Solution;
 pub use solution_io::Format;

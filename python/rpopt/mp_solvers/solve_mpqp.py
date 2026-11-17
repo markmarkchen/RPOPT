@@ -42,11 +42,13 @@ _RUST_NAME = {
 }
 
 
-def solve_mpqp(problem, algorithm=mpqp_algorithm.combinatorial, seed=0, graph_samples=100):
+def solve_mpqp(problem, algorithm=mpqp_algorithm.combinatorial, seed=0, graph_samples=100, tolerances=None):
     """Solve an MPLP_Program / MPQP_Program explicitly.
 
     :param algorithm: an ``mpqp_algorithm`` member or its name as a string (``"geometric"``).
     :param seed: seed of the random initialisation of graph / geometric / combinatorial_graph.
+    :param tolerances: optional dict ``{group: (abs, rel)}`` over the defaults, groups ``zero``, ``margin``, ``radius``, ``floor``
+        (the ``pre`` group acts when the program is built: pass ``tolerances=`` to ``MPLP_Program`` / ``MPQP_Program``).
     :return: a Solution. The GIL is released while solving.
     """
     name = algorithm.name if isinstance(algorithm, mpqp_algorithm) else str(algorithm)
@@ -54,4 +56,4 @@ def solve_mpqp(problem, algorithm=mpqp_algorithm.combinatorial, seed=0, graph_sa
         if name in mpqp_algorithm.__members__:
             raise NotImplementedError(f"RPOPT does not implement mpqp_algorithm.{name}")
         raise ValueError(f"unknown algorithm {name!r}; available: {sorted(_RUST_NAME)}")
-    return _rpopt.solve(problem, _RUST_NAME[name], seed, graph_samples)
+    return _rpopt.solve(problem, _RUST_NAME[name], seed, graph_samples, tolerances)

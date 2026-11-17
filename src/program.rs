@@ -10,6 +10,7 @@
 
 use crate::linalg::{dot, is_full_rank_rows, min_eigenvalue_sym, pinv, Cholesky, Lu, Mat};
 use crate::solver::{Solver, SolverOutput};
+use crate::tolerances::Tolerances;
 use crate::utils::*;
 use rand::Rng;
 use serde::{Deserialize, Serialize};
@@ -78,6 +79,14 @@ pub struct MpProgram {
     qp_factor: OnceLock<Option<crate::solver::qp::QpFactor>>,
     #[serde(skip)]
     theta_bbox: OnceLock<Option<(Vec<f64>, Vec<f64>)>>,
+    /// Theta box unit (longest finite side) and b unit (median nonzero |b_i|), for the relative parts of `tol`
+    #[serde(skip)]
+    tol_theta: OnceLock<f64>,
+    #[serde(skip)]
+    tol_b: OnceLock<f64>,
+    /// tolerance groups (`tolerances.rs`); the default is today's constants
+    #[serde(skip)]
+    pub tol: Tolerances,
 }
 
 /// Raw problem data in PPOPT's JSON layout (also what `bench/mpc_problems.py` writes).
@@ -150,6 +159,25 @@ impl MpProgram {
         post_process: bool,
         merge_duplicates: bool,
     ) -> Self {
+        Self::new_opts_tol(a, b, c, h, q, a_t, b_t, f, equality_indices, post_process, merge_duplicates, Tolerances::default())
+    }
+
+    /// `new_opts` with the tolerance groups of `tol`. The `pre` group acts in the preprocessing of this call; `SolveOptions::tolerances` sets the others per solve.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new_opts_tol(
+        a: Mat,
+        b: Vec<f64>,
+        c: Vec<f64>,
+        h: Mat,
+        q: Option<Mat>,
+        a_t: Mat,
+        b_t: Vec<f64>,
+        f: Mat,
+        equality_indices: Vec<usize>,
+        post_process: bool,
+        merge_duplicates: bool,
+        tol: Tolerances,
+    ) -> Self {
         let nt = f.cols;
         let mut p = MpProgram {
             a,
@@ -170,6 +198,9 @@ impl MpProgram {
             xtheta: OnceLock::new(),
             qp_factor: OnceLock::new(),
             theta_bbox: OnceLock::new(),
+            tol_theta: OnceLock::new(),
+            tol_b: OnceLock::new(),
+            tol,
         };
         p.base_processing(merge_duplicates);
         p.warnings = p.compute_warnings();
@@ -202,6 +233,9 @@ impl MpProgram {
             xtheta: OnceLock::new(),
             qp_factor: OnceLock::new(),
             theta_bbox: OnceLock::new(),
+            tol_theta: OnceLock::new(),
+            tol_b: OnceLock::new(),
+            tol: Tolerances::default(),
         }
     }
 
@@ -212,6 +246,11 @@ impl MpProgram {
 
     /// `from_problem_data` with the duplicate-row merge switched on or off.
     pub fn from_problem_data_opts(d: &ProblemData, merge_duplicates: bool) -> Self {
+        Self::from_problem_data_tol(d, merge_duplicates, Tolerances::default())
+    }
+
+    /// `from_problem_data_opts` with the tolerance groups of `tol` (see `new_opts_tol`).
+    pub fn from_problem_data_tol(d: &ProblemData, merge_duplicates: bool, tol: Tolerances) -> Self {
         let a = Mat::from_rows(&d.a);
         let nx = a.cols;
         let f = Mat::from_rows(&d.f);
@@ -219,7 +258,7 @@ impl MpProgram {
         let h = if d.h.is_empty() { Mat::zeros(nx, nt) } else { Mat::from_rows(&d.h) };
         let a_t = Mat::from_rows(&d.a_t);
         let q = d.q.as_ref().map(|q| Mat::from_rows(q));
-        MpProgram::new_opts(a, flat(&d.b), flat(&d.c), h, q, a_t, flat(&d.b_t), f, d.equality_indices.clone(), true, merge_duplicates)
+        MpProgram::new_opts_tol(a, flat(&d.b), flat(&d.c), h, q, a_t, flat(&d.b_t), f, d.equality_indices.clone(), true, merge_duplicates, tol)
     }
 
     pub fn from_json_file(path: &std::path::Path) -> std::io::Result<Self> {
@@ -228,9 +267,14 @@ impl MpProgram {
 
     /// `from_json_file` with the duplicate-row merge switched on or off (off keeps twin rows).
     pub fn from_json_file_opts(path: &std::path::Path, merge_duplicates: bool) -> std::io::Result<Self> {
+        Self::from_json_file_tol(path, merge_duplicates, Tolerances::default())
+    }
+
+    /// `from_json_file_opts` with the tolerance groups of `tol` (see `new_opts_tol`).
+    pub fn from_json_file_tol(path: &std::path::Path, merge_duplicates: bool, tol: Tolerances) -> std::io::Result<Self> {
         let txt = std::fs::read_to_string(path)?;
         let d: ProblemData = serde_json::from_str(&txt).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-        Ok(Self::from_problem_data_opts(&d, merge_duplicates))
+        Ok(Self::from_problem_data_tol(&d, merge_duplicates, tol))
     }
 
     pub fn is_qp(&self) -> bool {
@@ -267,6 +311,61 @@ impl MpProgram {
         self.xtheta = OnceLock::new();
         self.qp_factor = OnceLock::new();
         self.theta_bbox = OnceLock::new();
+        self.tol_theta = OnceLock::new();
+        self.tol_b = OnceLock::new();
+    }
+
+    /// The tolerance groups of this program.
+    pub fn tolerances(&self) -> &Tolerances {
+        &self.tol
+    }
+
+    /// A copy of the program with the `zero`, `margin`, `radius` and `floor` groups of `t`. The `pre` group acts when the program is built (it moved rows already), so the
+    /// copy keeps this program's `pre`; build with `new_opts_tol` to set it.
+    pub fn with_tolerances(&self, t: Tolerances) -> MpProgram {
+        let mut p = self.clone();
+        p.tol = Tolerances { pre: self.tol.pre, ..t };
+        p.tol_theta = OnceLock::new();
+        p.tol_b = OnceLock::new();
+        p
+    }
+
+    /// Longest finite side of the Theta box (1 when the box is missing or no side is finite), cached.
+    fn theta_unit(&self) -> f64 {
+        *self.tol_theta.get_or_init(|| match self.theta_bbox() {
+            Some((lo, hi)) => crate::tolerances::sane(lo.iter().zip(hi).map(|(l, h)| h - l).filter(|w| w.is_finite()).fold(0.0, f64::max)),
+            None => 1.0,
+        })
+    }
+
+    /// Theta unit of the `zero` group's rows: the Theta box unit when `radius.rel` is set, else 1 (the box is not computed at the defaults).
+    pub fn tol_theta(&self) -> f64 {
+        if self.tol.radius.rel == 0.0 {
+            1.0
+        } else {
+            self.theta_unit()
+        }
+    }
+
+    /// Factor of the `radius` group: `max(abs, rel x theta unit) / 1e-8`, exactly 1.0 at the defaults. A cutoff `c` of the group is `c x radius_u()`.
+    pub fn radius_u(&self) -> f64 {
+        if self.tol.radius.rel == 0.0 {
+            self.tol.radius.abs / crate::tolerances::RADIUS_ABS
+        } else {
+            self.tol.radius.unit(crate::tolerances::RADIUS_ABS, self.theta_unit())
+        }
+    }
+
+    /// Factor of the `margin` group: `max(abs, rel x b unit) / 1e-9` (b unit: median nonzero |b_i|), exactly 1.0 at the defaults.
+    pub fn margin_u(&self) -> f64 {
+        if self.tol.margin.rel == 0.0 {
+            return self.tol.margin.abs / crate::tolerances::MARGIN_ABS;
+        }
+        // the median of the nonzero |b_i|, not the maximum: one constraint scaled by 1e6 must not set the unit of the others
+        *self.tol_b.get_or_init(|| {
+            let m = crate::tolerances::median_pos(self.b.iter().map(|x| x.abs()).collect()).unwrap_or(1.0);
+            self.tol.margin.unit(crate::tolerances::MARGIN_ABS, m)
+        })
     }
 
     /// Bounding box of the parameter set {A_t θ <= b_t} (2 n_t LPs, cached). Constraint processing
@@ -400,7 +499,7 @@ impl MpProgram {
             self.reorder_rows(&order);
             self.equality_indices = (0..self.equality_indices.len()).collect();
         }
-        self.process_program_constraints(1e-6);
+        self.process_program_constraints(self.tol.pre.abs);
         self.scale_constraints();
         if merge_duplicates {
             self.remove_duplicate_rows();
@@ -424,7 +523,19 @@ impl MpProgram {
             } else {
                 self.a.clone()
             };
-            let (keep, moved) = get_indices_of_zero_rows(&probe, epsilon);
+            let pre = self.tol.pre;
+            let (keep, moved) = if pre.rel != 0.0 {
+                // cutoff per row max(abs, rel x scale): pass 0 moves a row whose norm [A_i, -F_i] is at most that for scale |b_i| (an all-zero row included), pass 1 a row
+                // whose ||A_i|| is at most that for scale ||[A_i, F_i]||. With rel = 0 the PPOPT rule (absolute `epsilon` on the probe's row norm) below.
+                let (mut kept, mut removed) = (vec![], vec![]);
+                for i in 0..probe.rows {
+                    let scale = if pass == 0 { self.b[i].abs() } else { (dot(self.a.row(i), self.a.row(i)) + dot(self.f.row(i), self.f.row(i))).sqrt() };
+                    if crate::linalg::norm(probe.row(i)) <= pre.threshold(scale) { removed.push(i) } else { kept.push(i) }
+                }
+                (kept, removed)
+            } else {
+                get_indices_of_zero_rows(&probe, epsilon)
+            };
             if moved.is_empty() {
                 continue;
             }

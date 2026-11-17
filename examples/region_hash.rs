@@ -3,10 +3,13 @@
 //! leaves the regions identical. RPOPT_HASH_SCALE=1e6 hashes the rows coarser; `sets` hashes only the sorted active sets.
 //!
 //!   region_hash <algorithm> <problem.json>...
-use rpopt::algorithms::{solve_mpqp, MpqpAlgorithm};
+use rpopt::algorithms::{solve_mpqp_with, MpqpAlgorithm, SolveOptions};
 use rpopt::program::MpProgram;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
+
+#[path = "support/tol_env.rs"]
+mod tol_env;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -131,10 +134,12 @@ fn main() {
     if let Some(b) = std::env::var("MPLCP_TAB_BUDGET").ok().and_then(|v| v.parse().ok()) {
         rpopt::algorithms::mplcp::set_tab_budget(b);
     }
+    // RPOPT_TOL=<group.abs=x,group.rel=x,...>: tolerance groups (default: today's constants), see examples/support/tol_env.rs
+    let tol = tol_env::from_env();
     // RPOPT_HASH_SCALE: rounding scale of E and f (default 1e9)
     let scale: f64 = std::env::var("RPOPT_HASH_SCALE").ok().and_then(|v| v.parse().ok()).unwrap_or(1e9);
     for f in &args[2..] {
-        let p = Arc::new(MpProgram::from_json_file(std::path::Path::new(f)).unwrap());
+        let p = Arc::new(MpProgram::from_json_file_tol(std::path::Path::new(f), true, tol).unwrap());
         // RPOPT_CANON=1: active sets are mapped to the lowest-index row of each group of duplicated constraints (so that the
         // solve with and without MPLCP_NO_DEDUPE compare); RPOPT_SETS_OUT=<file>: the sorted sets are also written there
         // The preprocessing merge of duplicate rows (ported from RPOPT) renumbers the processed rows. Under RPOPT_CANON the
@@ -166,7 +171,7 @@ fn main() {
         rpopt::boxlp::reset_gap_hist();
         rpopt::algorithms::mplcp::layer1_reset_counts();
         let t0 = std::time::Instant::now();
-        let sol = solve_mpqp(&p, alg);
+        let sol = solve_mpqp_with(&p, alg, &SolveOptions { tolerances: Some(tol), ..Default::default() });
         let dt = t0.elapsed().as_secs_f64();
         // RPOPT_BOX_STATS=1: the fallback statistics of the box chain
         if std::env::var("RPOPT_BOX_STATS").is_ok() {

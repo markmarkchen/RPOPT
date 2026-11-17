@@ -3,10 +3,13 @@
 //!   alg_time <algorithm> <reps> <problem.json>...
 //! Prints `name algorithm regions median_ms` per problem. Used for A/B timing of a change to a
 //! shared builder on solvers other than mplcp.
-use rpopt::algorithms::{solve_mpqp, MpqpAlgorithm};
+use rpopt::algorithms::{solve_mpqp_with, MpqpAlgorithm, SolveOptions};
 use rpopt::program::MpProgram;
 use std::sync::Arc;
 use std::time::Instant;
+
+#[path = "support/tol_env.rs"]
+mod tol_env;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -38,15 +41,18 @@ fn main() {
     if std::env::var("KEEP_ROWS").map_or(false, |v| v == "0") {
         rpopt::solver::lp::set_keep_rows(false);
     }
+    // RPOPT_TOL=<group.abs=x,group.rel=x,...>: tolerance groups (default: today's constants), see examples/support/tol_env.rs
+    let tol = tol_env::from_env();
+    let opts = SolveOptions { tolerances: Some(tol), ..Default::default() };
     let alg = MpqpAlgorithm::from_name(&args[1]).expect("algorithm");
     let reps: usize = args[2].parse().unwrap();
     for f in &args[3..] {
-        let p = Arc::new(MpProgram::from_json_file(std::path::Path::new(f)).unwrap());
-        let n = solve_mpqp(&p, alg).critical_regions.len();
+        let p = Arc::new(MpProgram::from_json_file_tol(std::path::Path::new(f), true, tol).unwrap());
+        let n = solve_mpqp_with(&p, alg, &opts).critical_regions.len();
         let mut ts: Vec<f64> = (0..reps)
             .map(|_| {
                 let t = Instant::now();
-                let _ = solve_mpqp(&p, alg);
+                let _ = solve_mpqp_with(&p, alg, &opts);
                 t.elapsed().as_secs_f64() * 1e3
             })
             .collect();

@@ -8,15 +8,20 @@
 //!   `obj:<s>`      objective (Q, c, H, and the theta-only terms) times s
 //!   `row:<f>:<s>`  one constraint row (A_i, b_i, F_i) times s; 0 < f < 1 picks row floor(f * rows)
 //!   `allrows:<s>`  every row (A, b, F) times s
+//!   `budget1`      the unscaled problem with a walk budget of 1 pivot
 //!   `xs:<s>`       x = s x' (A columns, Q, c, H rescaled consistently)
 //!   `theta:<s>`    theta' = s theta (F, H, A_t, c_t, Q_t rescaled; the regions are in theta')
+//! `SV_DUMP=1` makes any variant write its own solve like `base`; `RPOPT_TOL=<group.abs=x,group.rel=x,...>` sets the tolerance groups (`rpopt::Tolerances`; `relative` = task #129's TOL_SCALE=1).
 //! `base` writes one line `set<TAB>centre` per region. A variant writes `LOST`/`GAINED` lines with the QP verdict at the region
 //! centre (taken in base theta units) and prints one `RESULT` line with the counters of `walk_scale`.
-use rpopt::algorithms::{solve_mpqp, MpqpAlgorithm};
+use rpopt::algorithms::{solve_mpqp_with, MpqpAlgorithm, SolveOptions};
 use rpopt::linalg::Mat;
 use rpopt::program::MpProgram;
 use std::collections::BTreeMap;
 use std::sync::Arc;
+
+#[path = "support/tol_env.rs"]
+mod tol_env;
 
 fn scaled(m: &Mat, k: f64) -> Mat {
     let mut m = m.clone();
@@ -31,7 +36,8 @@ fn parse_set(s: &str) -> Vec<usize> {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     rpopt::algorithms::mplcp::layer1_env_init();
-    let p = MpProgram::from_json_file(std::path::Path::new(&args[1])).unwrap();
+    let tol = tol_env::from_env();
+    let p = MpProgram::from_json_file_tol(std::path::Path::new(&args[1]), true, tol).unwrap();
     let variant = args[2].as_str();
     let parts: Vec<&str> = variant.split(':').collect();
     let mut theta_div = 1.0; // theta' = s theta, so base theta = variant theta / s
@@ -41,6 +47,11 @@ fn main() {
     };
     let sv = |v: &[f64], k: f64| v.iter().map(|x| x * k).collect::<Vec<f64>>();
     let q = match parts[0] {
+        "budget1" => {
+            // a walk budget of 1 pivot (as walk_scale): the variant that the facet-pair gate lists with the scaled ones
+            rpopt::algorithms::mplcp::set_walk_budget(1);
+            mk(p.a.clone(), p.b.clone(), p.c.clone(), p.h.clone(), p.q.clone(), p.a_t.clone(), p.f.clone(), p.c_c, p.c_t.clone(), p.q_t.clone())
+        }
         "base" | "same" => mk(p.a.clone(), p.b.clone(), p.c.clone(), p.h.clone(), p.q.clone(), p.a_t.clone(), p.f.clone(), p.c_c, p.c_t.clone(), p.q_t.clone()),
         "obj" => {
             let s: f64 = parts[1].parse().unwrap();
@@ -78,9 +89,11 @@ fn main() {
     };
     let qa = Arc::new(q);
     let t0 = std::time::Instant::now();
-    let sol = solve_mpqp(&qa, MpqpAlgorithm::Mplcp);
+    let sol = solve_mpqp_with(&qa, MpqpAlgorithm::Mplcp, &SolveOptions { tolerances: Some(tol), ..Default::default() });
     let dt = t0.elapsed().as_secs_f64();
-    let is_base = variant == "base";
+    // SV_DUMP=1: a variant solve is written like a base solve (sets and centres in base theta units), so that a solve with other tolerances (`RPOPT_TOL`) can be compared with it
+    let dump = std::env::var("SV_DUMP").map_or(false, |v| v == "1");
+    let is_base = variant == "base" || dump;
     let mut crs: Vec<(Vec<usize>, &rpopt::critical_region::CriticalRegion)> = sol
         .critical_regions
         .iter()
@@ -102,7 +115,7 @@ fn main() {
     if is_base {
         let mut out = String::new();
         for (a, r) in &crs {
-            let cs = r.chebyshev().map(|(c, _)| c.iter().map(|x| format!("{x:.17e}")).collect::<Vec<_>>().join(",")).unwrap_or_default();
+            let cs = r.chebyshev().map(|(c, _)| c.iter().map(|x| format!("{:.17e}", x / theta_div)).collect::<Vec<_>>().join(",")).unwrap_or_default();
             out.push_str(&format!("{a:?}\t{cs}\n"));
         }
         std::fs::write(&args[3], out).unwrap();

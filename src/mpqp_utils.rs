@@ -103,13 +103,18 @@ fn lambda_omega_feasible(program: &MpProgram, law: &crate::program::ControlLaw) 
         e.rows = 0;
         e.data.clear();
         f.clear();
-        let mut push = |row: &mut dyn Iterator<Item = f64>, rhs: f64| -> bool {
+        // the zero-row cuts follow the units of the lambda rows and of the parameter rows (`tolerances::ZeroRows`)
+        let ru = program.tol_theta();
+        let inf = |r: &[f64]| r.iter().fold(0.0f64, |a, v| a.max(v.abs()));
+        let ul = crate::tolerances::class_unit(&program.tol.zero, (neq..k).map(|ii| (inf(law.a_l.row(ii)), law.b_l[ii])), ru);
+        let uo = crate::tolerances::class_unit(&program.tol.zero, (0..program.a_t.rows).map(|i| (inf(program.a_t.row(i)), program.b_t[i])), ru);
+        let mut push = |row: &mut dyn Iterator<Item = f64>, rhs: f64, unit: f64| -> bool {
             let start = e.data.len();
             e.data.extend(row);
             let r = &mut e.data[start..];
-            if r.iter().all(|v| v.abs() <= 1e-8) {
+            if r.iter().all(|v| v.abs() <= 1e-8 * unit / ru) {
                 e.data.truncate(start);
-                return rhs >= -1e-8;
+                return rhs >= -1e-8 * unit;
             }
             let nrm = crate::linalg::norm(r);
             for v in r.iter_mut() {
@@ -120,12 +125,12 @@ fn lambda_omega_feasible(program: &MpProgram, law: &crate::program::ControlLaw) 
             true
         };
         for ii in neq..k {
-            if !push(&mut law.a_l.row(ii).iter().map(|v| -v), law.b_l[ii]) {
+            if !push(&mut law.a_l.row(ii).iter().map(|v| -v), law.b_l[ii], ul) {
                 return None;
             }
         }
         for i in 0..program.a_t.rows {
-            if !push(&mut program.a_t.row(i).iter().copied(), program.b_t[i]) {
+            if !push(&mut program.a_t.row(i).iter().copied(), program.b_t[i], uo) {
                 return None;
             }
         }
@@ -195,8 +200,9 @@ pub fn gen_cr_from_kkt(program: &MpProgram, active_set: &[usize], kkt: KktRegion
     let n_inactive = inactive.len();
     let n_omega = program.a_t.rows;
     let nt = program.num_t();
-
-    let kept_rows = numerically_nonzero_rows(&e_all);
+    let ru = program.tol_theta();
+    let zr = crate::tolerances::ZeroRows::new(&program.tol.zero, &e_all, &f_all, n_lambda, n_inactive, ru);
+    let kept_rows = zr.kept.clone();
     // position of each original row in the reduced system
     let mut pos = vec![usize::MAX; e_all.rows];
     for (p, &r) in kept_rows.iter().enumerate() {
@@ -219,7 +225,7 @@ pub fn gen_cr_from_kkt(program: &MpProgram, active_set: &[usize], kkt: KktRegion
     }
     // a numerically zero row with a negative right hand side makes the region empty
     for r in 0..e_all.rows {
-        if pos[r] == usize::MAX && f_all[r] < -1e-8 {
+        if pos[r] == usize::MAX && f_all[r] < -1e-8 * zr.unit(r) {
             return None;
         }
     }
@@ -253,7 +259,7 @@ pub fn gen_cr_from_kkt(program: &MpProgram, active_set: &[usize], kkt: KktRegion
     }
     match _bp_cheb {
         Some(s) => {
-            if check_full_dim && s.x[nt] <= 1e-8 {
+            if check_full_dim && s.x[nt] <= 1e-8 * program.radius_u() {
                 return None;
             }
             cheb_radius = Some(s.x[nt]);
@@ -894,7 +900,9 @@ pub fn gen_cr_from_law_hinted(program: &MpProgram, active_set: &[usize], law: cr
     let KktRegion { mut law, e: e_all, f: f_all, n_lambda, inactive, point: _ } = kkt_region_from_law(program, active_set, law);
     program.complete_primal_law(active_set, &mut law);
 
-    let kept_rows = numerically_nonzero_rows(&e_all);
+    let ru = program.tol_theta();
+    let zr = crate::tolerances::ZeroRows::new(&program.tol.zero, &e_all, &f_all, n_lambda, inactive.len(), ru);
+    let kept_rows = zr.kept.clone();
     let mut pos = vec![usize::MAX; e_all.rows];
     for (p, &r) in kept_rows.iter().enumerate() {
         pos[r] = p;
@@ -910,7 +918,7 @@ pub fn gen_cr_from_law_hinted(program: &MpProgram, active_set: &[usize], law: cr
     }
     crate::stats::lp(1);
     for r in 0..e_all.rows {
-        if pos[r] == usize::MAX && f_all[r] < -1e-8 {
+        if pos[r] == usize::MAX && f_all[r] < -1e-8 * zr.unit(r) {
             return None;
         }
     }
@@ -921,13 +929,13 @@ pub fn gen_cr_from_law_hinted(program: &MpProgram, active_set: &[usize], law: cr
     let mut start_r = start;
     start_r.push(0.0);
     let s = chebyshev_ball_from_or_cold(&e, &f, &start_r)?;
-    if s.x[nt] <= 1e-8 {
+    if s.x[nt] <= 1e-8 * program.radius_u() {
         return None;
     }
     let cheb_radius = Some(s.x[nt]);
     let center: Vec<f64> = s.x[..nt].to_vec();
 
-    let dropped_zero = (0..e_all.rows).any(|r| pos[r] == usize::MAX && f_all[r].abs() <= 1e-8);
+    let dropped_zero = (0..e_all.rows).any(|r| pos[r] == usize::MAX && f_all[r].abs() <= 1e-8 * zr.unit(r));
     gen_cr_from_prepared(program, active_set, true, Prepared { law, n_lambda, inactive, pos, e, f, kept_rows_len: kept_rows.len(), center, cheb_radius, dropped_zero })
 }
 

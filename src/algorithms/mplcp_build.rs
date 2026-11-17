@@ -145,7 +145,7 @@ pub(super) fn facet_pair_counts() -> [u64; 10] {
 /// wherever the box sits relative to the origin. The bound is (f_i + f_j + that sum) / 2. INFINITY when the box is missing or infinite where s is nonzero.
 /// `facet`: only pairs (a row near +a, a row near -a) of the parent facet normal a are tried (O(rows)); None tries every pair of near-opposite rows.
 /// The nearness (1e-6 on the dot product) only picks which pairs to try; the bound is valid for any pair.
-fn pair_bound(e: &Mat, f: &[f64], facet: Option<&[f64]>, bx: Option<&(Vec<f64>, Vec<f64>)>) -> f64 {
+fn pair_bound(e: &Mat, f: &[f64], facet: Option<&[f64]>, bx: Option<&(Vec<f64>, Vec<f64>)>, ru: f64) -> f64 {
     let Some((lo, hi)) = bx else { return f64::INFINITY };
     let nt = e.cols;
     let near = 1.0 - 1e-6;
@@ -158,7 +158,7 @@ fn pair_bound(e: &Mat, f: &[f64], facet: Option<&[f64]>, bx: Option<&(Vec<f64>, 
                 continue;
             }
             // the LPs that produced the box are accurate to about 1e-9 of its coordinates: pad both sides
-            let (l, h) = (lo[k] - 1e-9 * (1.0 + lo[k].abs()), hi[k] + 1e-9 * (1.0 + hi[k].abs()));
+            let (l, h) = (lo[k] - 1e-9 * (ru + lo[k].abs()), hi[k] + 1e-9 * (ru + hi[k].abs()));
             if l.is_nan() || h.is_nan() {
                 return f64::INFINITY;
             }
@@ -216,8 +216,11 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let tableau_law = law.is_some();
     #[cfg(feature = "lp_census")]
     let _tb = crate::census_diag::t0();
-    use crate::utils::{numerically_nonzero_rows, remove_duplicate_rows};
+    use crate::utils::remove_duplicate_rows;
     let nt = program.num_t();
+    // radius-group factor (`MpProgram::radius_u`, 1.0 at the defaults): the radius and margin cuts below are multiples of it
+    let ru = program.radius_u();
+    let thin = THIN_RADIUS * ru;
     #[cfg(feature = "radius_split")]
     let _bp_law = crate::bprof::now();
     let law = match law {
@@ -240,7 +243,9 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let n_inactive = inactive.len();
     let n_omega = program.a_t.rows;
 
-    let kept_rows = numerically_nonzero_rows(&e_all);
+    // zero-row and rhs cuts relative to the unit of the row's class (B1; see `tolerances::ZeroRows`); at the defaults the absolute 1e-8, -1e-8, -1e-6
+    let zr = crate::tolerances::ZeroRows::new(&program.tol.zero, &e_all, &f_all, n_lambda, n_inactive, program.tol_theta());
+    let kept_rows = zr.kept.clone();
     #[cfg(feature = "mplcp_trace")]
     {
         super::trace::clear_rstar();
@@ -250,7 +255,7 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     for (p, &r) in kept_rows.iter().enumerate() {
         pos[r] = p;
     }
-    let dropped_zero = (0..e_all.rows).any(|r| pos[r] == usize::MAX && f_all[r].abs() <= 1e-8);
+    let dropped_zero = (0..e_all.rows).any(|r| pos[r] == usize::MAX && f_all[r].abs() <= 1e-8 * zr.unit(r));
     let mut e = e_all.select_rows(&kept_rows);
     let mut f: Vec<f64> = kept_rows.iter().map(|&r| f_all[r]).collect();
     for i in 0..e.rows {
@@ -266,15 +271,15 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     crate::bprof::add(crate::bprof::LAW_KKT, _bp_law);
     crate::stats::lp(1);
     for r in 0..e_all.rows {
-        if pos[r] == usize::MAX && f_all[r] < -1e-8 {
+        if pos[r] == usize::MAX && f_all[r] < -1e-8 * zr.unit(r) {
             #[cfg(feature = "mplcp_trace")]
             super::trace::note(&format!("zero row {r} with rhs {:.2e} < -1e-8: region empty", f_all[r]));
             // a row that vanishes in exact arithmetic reads about -3e-8 from the noise of a tableau law; under the active-set law it is empty only well
             // beyond that
-            if !tableau_law && f_all[r] >= -1e-6 {
+            if !tableau_law && f_all[r] >= -1e-6 * zr.unit(r) {
                 src(0);
             }
-            refuse(if tableau_law { Refusal::Thin } else if f_all[r] < -1e-6 { Refusal::Empty } else { Refusal::Undecided });
+            refuse(if tableau_law { Refusal::Thin } else if f_all[r] < -1e-6 * zr.unit(r) { Refusal::Empty } else { Refusal::Undecided });
             if tableau_law {
                 class(0);
             }
@@ -323,15 +328,15 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
             fpc(0);
         }
         if fp_mode == 3 {
-            fp_bound = pair_bound(&e, &f, None, program.theta_bbox());
+            fp_bound = pair_bound(&e, &f, None, program.theta_bbox(), ru);
         } else if let Some((a, _)) = facet {
             if fp_count {
                 fpc(1);
             }
-            fp_bound = pair_bound(&e, &f, Some(a), program.theta_bbox());
+            fp_bound = pair_bound(&e, &f, Some(a), program.theta_bbox(), ru);
         }
     }
-    let fp_fired = fp_bound <= THIN_RADIUS * f64::from_bits(FP_FRAC.load(std::sync::atomic::Ordering::Relaxed));
+    let fp_fired = fp_bound <= thin * f64::from_bits(FP_FRAC.load(std::sync::atomic::Ordering::Relaxed));
     if fp_fired {
         if fp_count {
             fpc(2);
@@ -352,11 +357,11 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let warm_raw = cheb_from(&e, &f, &start_r);
     #[cfg(feature = "mplcp_trace")]
     super::trace::note(&format!("warm Chebyshev radius {}", warm_raw.as_ref().map_or("none (LP failed)".to_string(), |s| format!("{:.3e}", s.x[nt]))));
-    if fp_fired && warm_raw.as_ref().is_some_and(|s| s.x[nt] > THIN_RADIUS) {
+    if fp_fired && warm_raw.as_ref().is_some_and(|s| s.x[nt] > thin) {
         fpc(8);
         eprintln!("FPWARM bound {fp_bound:.3e} warm_radius {:.3e} tableau_law {tableau_law} aset {:?}", warm_raw.as_ref().map_or(0.0, |s| s.x[nt]), active_set);
     }
-    let warm = warm_raw.filter(|s| s.x[nt] > THIN_RADIUS);
+    let warm = warm_raw.filter(|s| s.x[nt] > thin);
     let s = match warm {
         Some(s) => s,
         None => {
@@ -377,7 +382,7 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
                     }
                 }
                 match &cold {
-                    Some(s) if s.x[nt] > THIN_RADIUS => fpc(5),
+                    Some(s) if s.x[nt] > thin => fpc(5),
                     Some(_) => fpc(6),
                     None if cold_status == crate::solver::lp::LpStatus::Infeasible => fpc(6),
                     None => fpc(7),
@@ -403,7 +408,7 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
                 return None;
             };
             COLD_RADIUS.with(|c| c.set(s.x[nt]));
-            if s.x[nt] <= THIN_RADIUS {
+            if s.x[nt] <= thin {
                 #[cfg(feature = "mplcp_trace")]
                 {
                     super::trace::note("cold radius <= 1e-8: rejected by the radius threshold");
@@ -411,9 +416,9 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
                 }
                 refuse(if !tableau_law {
                     Refusal::Empty
-                } else if s.x[nt] < 1e-12 {
+                } else if s.x[nt] < 1e-12 * ru {
                     flat_or_infeasible()
-                } else if s.x[nt] < 1e-9 {
+                } else if s.x[nt] < 1e-9 * ru {
                     Refusal::Empty
                 } else {
                     class(5);
@@ -452,7 +457,7 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     #[cfg(feature = "radius_split")]
     let (_bp_cl, _bp_cllp) = (crate::bprof::now(), crate::bprof::lp_mark());
     let _rbox = crate::solver::lp::row_box(&blo, &bhi);
-    let clip_res = clip_flags(&e, &f, &order, &blo, &bhi, want_verts);
+    let clip_res = clip_flags(&e, &f, &order, &blo, &bhi, want_verts, ru);
     #[cfg(feature = "lp_census")]
     {
         crate::census_diag::lap(crate::census_diag::s::PF_CLIP_NS, _tclip);
@@ -666,6 +671,7 @@ pub(super) fn chain_stats() -> (u64, u64, u64, bool) {
 /// box's optimal vertices; the box only screens rows and every later stage is exact. Returns the
 /// region, its centre and the box's 2n points (flattened) for the region's own children.
 fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::Prepared, parent_box: Option<&[f64]>, entry: Option<&(Vec<f64>, f64)>, guard: &ChainGuard) -> Option<Built> {
+    let ru = program.radius_u();
     use crate::utils::remove_duplicate_rows;
     let crate::mpqp_utils::Prepared { law, n_lambda, inactive, pos, e, f, kept_rows_len, center, cheb_radius, dropped_zero } = prep;
     let nt = program.num_t();
@@ -686,7 +692,7 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
     let mut boxflat: Option<Vec<f64>> = None;
     let flags: Vec<bool> = {
         crate::census_purpose!(Redundancy);
-        let reject_by = |a: &[f64], fp: f64, lo: &[f64], hi: &[f64]| -> bool { crate::mpqp_utils::box_max_pub(a, lo, hi) < fp - 1e-7 * (1.0 + fp.abs()) };
+        let reject_by = |a: &[f64], fp: f64, lo: &[f64], hi: &[f64]| -> bool { crate::mpqp_utils::box_max_pub(a, lo, hi) < fp - 1e-7 * (ru + fp.abs()) };
         let mut live_pos = vec![usize::MAX; e.rows];
         let mut live: Vec<usize> = vec![];
         for p in 0..e.rows {
@@ -739,7 +745,7 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             }
             let a = el.row(lp_);
             let fp = fl[lp_];
-            let tol = 1e-9 * (1.0 + fp.abs());
+            let tol = 1e-9 * (ru + fp.abs());
             if let Some((lo, hi, pts)) = &bbox {
                 if reject_by(a, fp, lo, hi) {
                     return false;
@@ -750,7 +756,7 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             }
             let sft = fp - crate::linalg::dot(a, &center);
             let q: Vec<f64> = center.iter().zip(a).map(|(ci, ai)| ci + sft * ai).collect();
-            let inside = (0..el.rows).all(|i| i == lp_ || crate::linalg::dot(el.row(i), &q) <= fl[i] + 1e-9 * (1.0 + fl[i].abs()));
+            let inside = (0..el.rows).all(|i| i == lp_ || crate::linalg::dot(el.row(i), &q) <= fl[i] + 1e-9 * (ru + fl[i].abs()));
             if inside && (crate::linalg::dot(a, &q) - fp).abs() <= tol {
                 #[cfg(feature = "radius_split")]
                 crate::boxdiag::bump(crate::boxdiag::PROJ_ROWS, 1);
@@ -865,7 +871,7 @@ fn cheb_from(a: &Mat, b: &[f64], x0: &[f64]) -> Option<crate::solver::lp::LpSolu
     Some(crate::solver::lp::LpSolution { x, obj, dual: vec![], slack: vec![], active_set: vec![] })
 }
 
-fn clip_flags(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &[f64], want: bool) -> Option<(Vec<i8>, Vec<f64>)> {
+fn clip_flags(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &[f64], want: bool, ru: f64) -> Option<(Vec<i8>, Vec<f64>)> {
     crate::census_bump!(ClipCalls, 1);
     if lo.iter().chain(hi).any(|v| !v.is_finite()) {
         crate::census_bump!(ClipInfBox, 1);
@@ -878,10 +884,10 @@ fn clip_flags(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &[f64], want:
     let budget = CLIP_BUDGET.load(AO::Relaxed);
     let mut work = 0u64;
     let r = match e.cols {
-        2 => clip_n::<2>(e, f, order, lo, hi, want, budget, &mut work),
-        3 => clip_n::<3>(e, f, order, lo, hi, want, budget, &mut work),
-        4 => clip_n::<4>(e, f, order, lo, hi, want, budget, &mut work),
-        5 => clip_n::<5>(e, f, order, lo, hi, want, budget, &mut work),
+        2 => clip_n::<2>(e, f, order, lo, hi, want, budget, &mut work, ru),
+        3 => clip_n::<3>(e, f, order, lo, hi, want, budget, &mut work, ru),
+        4 => clip_n::<4>(e, f, order, lo, hi, want, budget, &mut work, ru),
+        5 => clip_n::<5>(e, f, order, lo, hi, want, budget, &mut work, ru),
         // 6 parameters and more take the LP path: on 6 parameters the clip needs hundreds of vertices
         // (up to 40 ms per region on masses3_N4, and as much again when it hits the 600-vertex guard
         // and fails), while the LP path takes about 0.1 ms; at 5 parameters the clip is still faster.
@@ -925,7 +931,7 @@ fn dotn<const N: usize>(a: &[f64], x: &[f64; N]) -> f64 {
 
 /// Vertex clipping of the box by the rows: per row 1 when it is tight at a vertex of box ∩ region,
 /// 0 when it clears every vertex by 1e-7 (relative), -1 when undecided.
-fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &[f64], want: bool, budget: u64, work: &mut u64) -> Option<(Vec<i8>, Vec<f64>)> {
+fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &[f64], want: bool, budget: u64, work: &mut u64, ru: f64) -> Option<(Vec<i8>, Vec<f64>)> {
     let m = e.rows;
     let mut pts: Vec<[f64; N]> = Vec::with_capacity(64);
     let mut tight: Vec<u128> = Vec::with_capacity(64);
@@ -943,12 +949,13 @@ fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &
     // one bit per distinct hyperplane: rows equal to a box face or to an earlier processed row
     // share its bit (looked up only for the rows that reach the cutting stage)
     let mut bit: Vec<usize> = (0..m).collect();
+    // the offset is hashed in theta units; `ru` is the radius-group factor, 1.0 at the defaults
     let hkey = |a: &[f64], fr: f64| -> [i64; 7] {
         let mut k = [0i64; 7];
         for (o, v) in k.iter_mut().zip(a) {
-            *o = (v * 1e8).round() as i64;
+            *o = (v * 1e8).round() as i64; // unit normals
         }
-        k[6] = (fr * 1e8).round() as i64;
+        k[6] = (fr / ru * 1e8).round() as i64;
         k
     };
     let mut seen: crate::fxhash::FxHashMap<[i64; 7], usize> = crate::fxhash::FxHashMap::with_capacity_and_hasher(2 * N + 16, Default::default());
@@ -974,7 +981,7 @@ fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &
     for &r in order {
         let a = e.row(r);
         let fr = f[r];
-        let tol = 1e-8 * (1.0 + fr.abs());
+        let tol = 1e-8 * (ru + fr.abs());
         // every vertex is inside the running bounding box: a row clearing it by more than tol
         // neither cuts nor touches a vertex
         let mut mx = 0.0;
@@ -1048,7 +1055,7 @@ fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &
                         for k in 0..N {
                             d = d.max((q[k] - px[k]).abs());
                         }
-                        if d <= 1e-9 {
+                        if d <= 1e-9 * ru {
                             ntight[idx] |= bits;
                             dup = true;
                             break;
@@ -1089,7 +1096,7 @@ fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &
     for r in 0..m {
         let a = e.row(r);
         let fp = f[r];
-        let sc = 1.0 + fp.abs();
+        let sc = ru + fp.abs();
         let mut mx = 0.0;
         for k in 0..N {
             mx += if a[k] > 0.0 { a[k] * cur_hi[k] } else { a[k] * cur_lo[k] };
