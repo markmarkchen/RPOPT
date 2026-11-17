@@ -251,3 +251,18 @@ pub fn glreset() {
         e.store(0, Relaxed);
     }
 }
+
+// Cost of the rank-1 call of mplcp by decision path (stage 2 of the redesign, feature `radius_split`): path 0 = tableau or data route decided, path 1 = QR decided.
+// 0 rank-1 calls that reached the gate, 1 ns of the decision (`decide::dependency`), 2 ns from the decision to the member list (zcol check, multipliers, laws, Seen
+// lookups, lambda), 3 ns of the member loop proper (`rank1_members_flat`), 4 members tested, 5 law rows read (the tableau's, or the KKT rows), 6 positive
+// multipliers, 7 calls that reached the member loop
+pub const NQC: usize = 8;
+#[allow(clippy::declare_interior_mutable_const)]
+const ZQC: [AtomicU64; NQC] = [Z; NQC];
+static QRCOST: [[AtomicU64; NQC]; 2] = [ZQC; 2];
+pub fn qrcost_add(path: usize, slot: usize, v: u64) {
+    QRCOST[path][slot].fetch_add(v, Relaxed);
+}
+pub fn qrcost_get(path: usize) -> [u64; NQC] {
+    std::array::from_fn(|i| QRCOST[path][i].load(Relaxed))
+}

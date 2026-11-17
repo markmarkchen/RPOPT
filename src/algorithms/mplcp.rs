@@ -33,6 +33,9 @@ pub use probe::margin_probe;
 #[path = "mplcp_build.rs"]
 mod build;
 
+#[path = "mplcp_qr.rs"]
+mod qr;
+
 #[path = "mplcp_decide.rs"]
 mod decide;
 pub use decide::{env_init as layer1_env_init, report as layer1_report, audit_ratios as layer1_audit_ratios, audit_table as layer1_audit_table, s1_counts as layer1_s1_counts, local_stats as layer1_local_stats, nonfinite_count as layer1_nonfinite, audit_counts as layer1_audit_counts, decision_counts as layer1_decision_counts, error_stats as layer1_error_stats, layer1, reset_counts as layer1_reset_counts, set_layer1, set_layer1_audit, set_layer1_params};
@@ -84,6 +87,21 @@ struct Plcp {
     unit: std::sync::OnceLock<Vec<f64>>,
     /// `row_grad_floor` of each variable 0..2n, computed on first use
     gfloor: std::sync::OnceLock<Vec<f64>>,
+    /// rows b_i = L^-1 a_i of the QR path (stage 2 of the redesign), formed once when the switch `set_qr_decisions` is on; `None` with the switch off, with
+    /// equality rows or an mpLP (those regions keep the tableau path)
+    qrd: Option<std::sync::Arc<qr::QrData>>,
+}
+
+/// Stage 2, step 1 of the mplcp redesign: pivot decisions (Case 1 of `adjacent`, the rank-1 gate of `rank1_inner`) from a QR factorization of the
+/// active rows instead of the Gram tableau. Default off; read when a `Plcp` is formed, so set it before `solve`.
+static QR_DECISIONS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_qr_decisions(on: bool) {
+    QR_DECISIONS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn qr_decisions() -> bool {
+    QR_DECISIONS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// Rows of [M | q | R] that are a positive multiple of another row (within 1e-9 of the row's largest entry).
@@ -232,7 +250,11 @@ impl Plcp {
                 }
             }
         }
-        Some(Plcp { n, nt, m, q, r, ineq, eq, pos, xe, coord_bound, tu: program.radius_u(), tfl: program.tolerances().floor, twin: Default::default(), arows, aqi, kq, kc: kcv, kh, kb, kf, m_diag_unreduced, unit: Default::default(), gfloor: Default::default() })
+        let mut plcp = Plcp { n, nt, m, q, r, ineq, eq, pos, xe, coord_bound, tu: program.radius_u(), tfl: program.tolerances().floor, twin: Default::default(), arows, aqi, kq, kc: kcv, kh, kb, kf, m_diag_unreduced, unit: Default::default(), gfloor: Default::default(), qrd: None };
+        if qr_decisions() && plcp.eq.is_empty() {
+            plcp.qrd = qr::QrData::new(&plcp).map(std::sync::Arc::new);
+        }
+        Some(plcp)
     }
 
     /// Full active set (equalities first) of the z-basic rows.
@@ -268,9 +290,23 @@ struct Tab {
     row_var: Vec<usize>,
     col_var: Vec<usize>,
     pend: Option<Pend>,
+    /// QR factorization of the active rows (the z-basic rows), carried with the tableau when the QR decisions are on (see `qr`); `None` otherwise, and
+    /// for the walk's work tableau
+    qr: Option<Box<qr::QrState>>,
 }
 
 impl Tab {
+    /// The QR state after the principal pivot (r, c) of this tableau (which has not been pivoted yet): one add or drop of the row variable's pair.
+    /// `None` when the added row is dependent on the active rows (the child then decides from the data route, as with the switch off).
+    #[inline]
+    fn qr_toggled(&self, q: &qr::QrState, r: usize, c: usize) -> Option<Box<qr::QrState>> {
+        let n = q.data.n;
+        let var = self.row_var[r];
+        debug_assert_eq!(self.col_var[c], comp(var, n), "a QR basis follows principal pivots only");
+        let mut s = q.clone();
+        if s.toggle(var, n) { Some(Box::new(s)) } else { None }
+    }
+
     /// Entry (i, k) of T (with the deferred pivot, if any, applied).
     #[inline]
     fn tv(&self, i: usize, k: usize) -> f64 {
@@ -375,7 +411,7 @@ impl Tab {
         let mut row_var = self.row_var.clone();
         let mut col_var = self.col_var.clone();
         std::mem::swap(&mut row_var[r], &mut col_var[c]);
-        Tab { n, nc, w, t, rho, row_var, col_var, pend: None }
+        Tab { n, nc, w, t, rho, row_var, col_var, pend: None, qr: None }
     }
 
     /// Applies the pending pivot to the values.
@@ -657,10 +693,18 @@ impl Basis for Tab {
     }
     #[inline]
     fn principal_child(&self, r: usize, c: usize) -> Tab {
-        self.pivoted(r, c)
+        let mut t = self.pivoted(r, c);
+        if let Some(q) = &self.qr {
+            t.qr = self.qr_toggled(q, r, c);
+        }
+        t
     }
     #[inline]
     fn pivot_here(&mut self, r: usize, c: usize) {
+        if let Some(q) = self.qr.take() {
+            // the row variable before the pivot decides: a slack enters the active set, a multiplier leaves it
+            self.qr = self.qr_toggled(&q, r, c);
+        }
         self.pivot(r, c)
     }
     fn pivot_law_row(&self, r: usize, c: usize) -> Vec<f64> {
@@ -674,10 +718,10 @@ impl Basis for Tab {
         }
     }
     fn len_bytes(&self) -> usize {
-        (self.t.len() + self.rho.len()) * 8 + (self.row_var.len() + self.col_var.len()) * 8
+        (self.t.len() + self.rho.len()) * 8 + (self.row_var.len() + self.col_var.len()) * 8 + self.qr.as_ref().map_or(0, |q| q.bytes())
     }
     fn heap_bytes(&self) -> usize {
-        (self.t.capacity() + self.rho.capacity() + self.row_var.capacity() + self.col_var.capacity()) * 8
+        (self.t.capacity() + self.rho.capacity() + self.row_var.capacity() + self.col_var.capacity()) * 8 + self.qr.as_ref().map_or(0, |q| q.bytes())
     }
     #[inline]
     fn local_error(&self, p: &Plcp, r: usize) -> f64 {
@@ -714,6 +758,15 @@ fn pivot_floor(p: &Plcp, i: usize) -> f64 {
 /// 3-pair counterexample where both tried orders refuse a basis that the order 1, 3, 2 accepts, so a refusal means
 /// "not found with these two orders" (the callers fall back, see `TabSrc::resolve`), not "singular".
 fn tableau_for(p: &Plcp, z: &[usize]) -> Option<Tab> {
+    let mut tab = tableau_for_gram(p, z)?;
+    if let Some(d) = &p.qrd {
+        tab.qr = qr::QrState::from_rows(d, z).map(Box::new);
+    }
+    Some(tab)
+}
+
+/// The Gram part of `tableau_for`: the tableau alone.
+fn tableau_for_gram(p: &Plcp, z: &[usize]) -> Option<Tab> {
     let (n, nt) = (p.n, p.nt);
     let w = 1 + nt;
     let fresh = || {
@@ -722,7 +775,7 @@ fn tableau_for(p: &Plcp, z: &[usize]) -> Option<Tab> {
             rho[i * w] = p.q[i];
             rho[i * w + 1..i * w + 1 + nt].copy_from_slice(&p.r[i * nt..(i + 1) * nt]);
         }
-        Tab { n, nc: n, w, t: p.m.clone(), rho, row_var: (0..n).collect(), col_var: (n..2 * n).collect(), pend: None }
+        Tab { n, nc: n, w, t: p.m.clone(), rho, row_var: (0..n).collect(), col_var: (n..2 * n).collect(), pend: None, qr: None }
     };
     let mut tab = fresh();
     let mut ok = true;
@@ -2067,15 +2120,36 @@ fn facet_polytope(nb: &[Vec<f64>], g: &[f64], b: f64, e_all: &Mat, f_all: &[f64]
 #[allow(clippy::too_many_arguments)]
 fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usize], pv: &[usize], e_all: &Mat, f_all: &[f64], seen: Option<&Seen>, region_centre: Option<&[f64]>, refine: bool) -> Option<Vec<Nbr>> {
     let can_layer = decide::layer1() && decide::part(1) && refine && p.arows.rows > 0 && PIVDD_ON.load(std::sync::atomic::Ordering::Relaxed);
-    match rank1_inner(p, tab, g, b, gam, zrows, pv, e_all, f_all, seen, region_centre, refine, false) {
+    // a region with a QR factorization of its active rows (stage 2) takes the layer's decision on the first pass: the structural zero and the multipliers
+    // come from the factors, and the tableau's symmetry test (reason 5) is not run; the retry below would repeat the same call
+    let qr_first = can_layer && tab.qr.is_some();
+    match rank1_inner(p, tab, g, b, gam, zrows, pv, e_all, f_all, seen, region_centre, refine, qr_first) {
         Ok(v) => Some(v),
-        Err(r) if can_layer && (r == 3 || r == 5) => {
+        Err(r) if can_layer && !qr_first && (r == 3 || r == 5) => {
             let res = rank1_inner(p, tab, g, b, gam, zrows, pv, e_all, f_all, seen, region_centre, refine, true);
             decide::note_fallback(r as usize, res.is_ok());
+            if let Err(r2) = &res {
+                r1_refused(*r2);
+            }
             res.ok()
         }
-        Err(_) => None,
+        Err(r) => {
+            r1_refused(r);
+            None
+        }
     }
+}
+
+/// Rank-1 calls refused (the facet goes to the walk) by the code `rank1_inner` returned (0 none recorded, 1 shape, 2 slack row, 3 pivot, 4 z column of row c,
+/// 5 symmetry or law, 6 band multiplier, 7 tie, 8 constant tie, 9 empty P-, 10 LP undecided).
+static R1_REFUSED: [std::sync::atomic::AtomicUsize; 12] = [const { std::sync::atomic::AtomicUsize::new(0) }; 12];
+
+fn r1_refused(code: u8) {
+    R1_REFUSED[(code as usize).min(11)].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn r1_refusals() -> [usize; 12] {
+    std::array::from_fn(|i| R1_REFUSED[i].load(std::sync::atomic::Ordering::Relaxed))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2085,6 +2159,9 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     crate::census_t0!(cm);
     #[cfg(feature = "radius_split")]
     let mut _r1t = std::time::Instant::now();
+    // cost of the call by decision path (see `bprof::qrcost_add`): entry to the multipliers, then to the member list, then the member loop
+    #[cfg(feature = "radius_split")]
+    let (_qrp, mut _qrt) = (tab.qr.is_some() as usize, std::time::Instant::now());
     if d1 == 0 || zrows.len() != 1 || pv.len() != 1 || pv[0] != zrows[0] {
         { crate::census_reason!(1); return Err(1); }
     }
@@ -2312,6 +2389,12 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             zeroed_pos.push(ai);
         }
     }
+    #[cfg(feature = "radius_split")]
+    {
+        crate::bprof::qrcost_add(_qrp, 0, 1);
+        crate::bprof::qrcost_add(_qrp, 1, _qrt.elapsed().as_nanos() as u64);
+        _qrt = std::time::Instant::now();
+    }
     // Safeguard: when no multiplier is positive but some positive one was decided zero, "no neighbour across the facet" would be wrong if one of them is a
     // true tiny multiplier (it would be the only member). The recomputation from the original data decides: all exactly zero (rounding level) means a
     // boundary facet, anything else goes to the walk.
@@ -2465,7 +2548,19 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         if pm.len() < 2 {
             null_basis_into(g, nbf);
         }
-        return rank1_members_flat(p, tab, g, b, e_all, f_all, pm, mu, lam, nbf, e2, f2, pc, pf, ps, &members, region_centre, var, r1c & R1C_CHEAP != 0);
+        #[cfg(feature = "radius_split")]
+        {
+            crate::bprof::qrcost_add(_qrp, 2, _qrt.elapsed().as_nanos() as u64);
+            crate::bprof::qrcost_add(_qrp, 4, members.len() as u64);
+            crate::bprof::qrcost_add(_qrp, 5, if pm.len() >= 2 { pm.len() as u64 } else { 0 });
+            crate::bprof::qrcost_add(_qrp, 6, pm.len() as u64);
+            crate::bprof::qrcost_add(_qrp, 7, 1);
+            _qrt = std::time::Instant::now();
+        }
+        let _res = rank1_members_flat(p, tab, g, b, e_all, f_all, pm, mu, lam, nbf, e2, f2, pc, pf, ps, &members, region_centre, var, r1c & R1C_CHEAP != 0);
+        #[cfg(feature = "radius_split")]
+        crate::bprof::qrcost_add(_qrp, 3, _qrt.elapsed().as_nanos() as u64);
+        return _res;
     }
     let nb = null_basis(g);
     let lam: Vec<Vec<f64>> = pm
@@ -4856,7 +4951,7 @@ impl Tab {
 
     /// A tableau of the given shape with zero values (the buffers of the walk's work tableau).
     fn with_shape(n: usize, nc: usize, w: usize) -> Tab {
-        Tab { n, nc, w, t: vec![0.0; n * nc], rho: vec![0.0; n * w], row_var: vec![0; n], col_var: vec![0; nc], pend: None }
+        Tab { n, nc, w, t: vec![0.0; n * nc], rho: vec![0.0; n * w], row_var: vec![0; n], col_var: vec![0; nc], pend: None, qr: None }
     }
 
     /// The walk's work tableau of the facet with normal `g` (the caller's `gam` = ρ-gradients dotted with g), offset `b` and null basis `nb`,
@@ -4887,7 +4982,7 @@ impl Tab {
 
     /// A tableau with no rows, for a region that has none (its children are all built without a parent pivot).
     fn empty() -> Tab {
-        Tab { n: 0, nc: 0, w: 0, t: vec![], rho: vec![], row_var: vec![], col_var: vec![], pend: None }
+        Tab { n: 0, nc: 0, w: 0, t: vec![], rho: vec![], row_var: vec![], col_var: vec![], pend: None, qr: None }
     }
 }
 
@@ -7167,7 +7262,7 @@ fn lp_plcp(program: &MpProgram) -> Plcp {
         }
     }
     let m_diag_unreduced: Vec<f64> = (0..n).map(|i| m[i * n + i].abs()).collect();
-    Plcp { n, nt, m, q, r, ineq: vec![], eq: vec![], pos: vec![], xe: Mat::zeros(0, 0), coord_bound: -1.0, tu: program.radius_u(), tfl: program.tolerances().floor, twin: Default::default(), arows: Mat::zeros(0, 0), aqi: Mat::zeros(0, 0), kq: Mat::zeros(0, 0), kc: vec![], kh: Mat::zeros(0, 0), kb: vec![], kf: Mat::zeros(0, 0), m_diag_unreduced, unit: Default::default(), gfloor: Default::default() }
+    Plcp { n, nt, m, q, r, ineq: vec![], eq: vec![], pos: vec![], xe: Mat::zeros(0, 0), coord_bound: -1.0, tu: program.radius_u(), tfl: program.tolerances().floor, twin: Default::default(), arows: Mat::zeros(0, 0), aqi: Mat::zeros(0, 0), kq: Mat::zeros(0, 0), kc: vec![], kh: Mat::zeros(0, 0), kb: vec![], kf: Mat::zeros(0, 0), m_diag_unreduced, unit: Default::default(), gfloor: Default::default(), qrd: None }
 }
 
 /// State of the depth-first form of Algorithm 1 (pairs are decided one by one; `choice[j]` is
@@ -7346,7 +7441,7 @@ fn permuted(p: &Plcp, perm: &[usize]) -> Plcp {
             m[a * n + b] = p.m[i * n + j];
         }
     }
-    Plcp { n, nt, m, q, r, ineq: p.ineq.clone(), eq: p.eq.clone(), pos: p.pos.clone(), xe: p.xe.clone(), coord_bound: p.coord_bound, tu: p.tu, tfl: p.tfl, twin: Default::default(), arows: Mat::zeros(0, 0), aqi: Mat::zeros(0, 0), kq: Mat::zeros(0, 0), kc: vec![], kh: Mat::zeros(0, 0), kb: vec![], kf: Mat::zeros(0, 0), m_diag_unreduced: perm.iter().map(|&i| p.m_diag_unreduced[i]).collect(), unit: Default::default(), gfloor: Default::default() }
+    Plcp { n, nt, m, q, r, ineq: p.ineq.clone(), eq: p.eq.clone(), pos: p.pos.clone(), xe: p.xe.clone(), coord_bound: p.coord_bound, tu: p.tu, tfl: p.tfl, twin: Default::default(), arows: Mat::zeros(0, 0), aqi: Mat::zeros(0, 0), kq: Mat::zeros(0, 0), kc: vec![], kh: Mat::zeros(0, 0), kb: vec![], kf: Mat::zeros(0, 0), m_diag_unreduced: perm.iter().map(|&i| p.m_diag_unreduced[i]).collect(), unit: Default::default(), gfloor: Default::default(), qrd: None }
 }
 
 /// Herceg et al. (2015) Algorithm 1: enumerates the feasible complementary bases of the pLCP and

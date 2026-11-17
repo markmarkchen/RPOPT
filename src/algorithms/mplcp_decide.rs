@@ -375,6 +375,14 @@ pub fn fallback_counts() -> [u64; 4] {
     [FALLBACK[0].load(Relaxed), FALLBACK[1].load(Relaxed), FALLBACK[2].load(Relaxed), FALLBACK[3].load(Relaxed)]
 }
 
+/// Decisions of the QR path (stage 2): [0] structural zero (rho <= RHO_ZERO), [1] nonzero from rho, [2] undecided, [3] nonzero by the cheap tableau proof with a
+/// QR basis present, [4] data-route fallbacks (the QR switch is on, the basis has no factorization), [5] QR and tableau disagree on the active rows, [6] ns in the QR decision.
+static QRC: [AtomicU64; 7] = [ZERO; 7];
+
+pub fn qr_counts() -> [u64; 7] {
+    std::array::from_fn(|i| QRC[i].load(Relaxed))
+}
+
 /// A usable input: finite and either zero or normal (a subnormal is rounding debris, not a value).
 fn usable(x: f64) -> bool {
     x.is_finite() && (x == 0.0 || x.is_normal())
@@ -423,6 +431,9 @@ pub fn reset_counts() {
     for a in COUNT.iter().chain(NANOS.iter()).chain(AUDIT_N.iter()).chain(ERR_HIST.iter()).chain(AUD_N.iter()).chain(AUD_Z.iter()).chain(AUD_U.iter()).chain(RATIO_PIV.iter()).chain(RATIO_MULT.iter()).chain(S1.iter()).chain(CHEAP_CMP.iter()).chain(FALLBACK.iter()) {
         a.store(0, Relaxed);
     }
+    for a in QRC.iter() {
+        a.store(0, Relaxed);
+    }
     ERR_N.store(0, Relaxed);
     NONFINITE.store(0, Relaxed);
     ERR_NS.store(0, Relaxed);
@@ -461,6 +472,8 @@ pub(crate) struct Dep {
     /// the scale-free pivot measure and the local error it was judged against
     pub measure: f64,
     pub err: f64,
+    /// the decision was taken from the QR factorization of the active rows (stage 2 of the redesign)
+    pub qr: bool,
 }
 
 /// Is the pivot of exchanging row `c` zero, and if so what are the multipliers of the dependency? The one decision for Case 1 (toggle or not, which
@@ -475,6 +488,12 @@ pub(crate) fn dependency(p: &Plcp, tab: &Tab, c: usize, kk: usize) -> Dep {
     // 1. the pivot part alone (O(1)); a clear one needs only a health probe of two entries of row c
     let pp = pivot_part(p, tab, c, kk);
     let floor = nonzero_floor();
+    // with a QR factorization of the active rows (switch `set_qr_decisions`) the rows are not asked: the pivot residual and the multipliers come from it
+    if let Some(q) = tab.qr.as_deref() {
+        if let Some(d) = dependency_qr(p, tab, q, c, kk, pp, floor) {
+            return d;
+        }
+    }
     let cheap = cheap_path(p, tab, c, kk, pp, floor);
     if AUDIT.load(Relaxed) {
         let (mf, ef) = tab.measure_and_error(p, c, kk);
@@ -494,6 +513,81 @@ pub(crate) fn dependency(p: &Plcp, tab: &Tab, c: usize, kk: usize) -> Dep {
     }
 }
 
+/// The decision on row c from the QR factorization of the active rows (stage 2, step 1). Same classes and thresholds as the data route
+/// (`RHO_ZERO`, `RHO_NONZERO` on rho = |r_c|^2 / |b_c|^2, the multipliers mu = R^-1 Q' b_c judged as `dependency_rows` judges the recomputed ones), but
+/// rho is formed from the projection residual, so a structural zero reads about eps^2 at every conditioning.
+/// - a pivot part above the floor that clears the health probe of its row is nonzero without the factors (the cheap proof, as without the QR);
+/// - otherwise rho decides, and the full pivot measure (an O(n) column read) is not formed: it is a function of the same residual
+///   (every slack entry of the column is b_i . r_c, at most |r_c| |b_i|), so rho at the factor's accuracy decides what it could add.
+/// `None` when the QR state and the tableau disagree (the caller then asks the rows).
+fn dependency_qr(p: &Plcp, tab: &Tab, q: &super::qr::QrState, c: usize, kk: usize, pp: f64, floor: f64) -> Option<Dep> {
+    let n = p.n;
+    let var = tab.rvar(c);
+    if var >= n {
+        return None;
+    }
+    if usable(pp) && pp > floor {
+        let probe = probe_error(p, tab, c);
+        if clears(pp, probe) {
+            QRC[3].fetch_add(1, Relaxed);
+            note(Kind::PivotZero, Path::Tableau, 0);
+            return Some(Dep { class: PivotClass::Nonzero, path: Path::Tableau, rho: None, rows: vec![], mult: vec![], measure: pp, err: probe, qr: false });
+        }
+    }
+    let t0 = Instant::now();
+    let (rho, mu) = q.rho_mu(var, super::RHO_ZERO);
+    let class = if !rho.is_finite() {
+        PivotClass::Undecided
+    } else if rho <= super::RHO_ZERO {
+        PivotClass::Zero
+    } else if rho >= super::RHO_NONZERO {
+        PivotClass::Nonzero
+    } else {
+        PivotClass::Undecided
+    };
+    let path = if class == PivotClass::Undecided { Path::Undecided } else { Path::Data };
+    if class != PivotClass::Zero {
+        QRC[if class == PivotClass::Nonzero { 1 } else { 2 }].fetch_add(1, Relaxed);
+        let ns = t0.elapsed().as_nanos() as u64;
+        QRC[6].fetch_add(ns, Relaxed);
+        note(Kind::PivotZero, path, ns);
+        return Some(Dep { class, path, rho: Some(rho), rows: vec![], mult: vec![], measure: if usable(pp) { pp } else { 0.0 }, err: f64::NAN, qr: true });
+    }
+    let rows: Vec<usize> = (0..n).filter(|&i| tab.rvar(i) >= n && tab.rvar(i) < 2 * n).collect();
+    if rows.len() != q.basis.k() || mu.len() != rows.len() {
+        QRC[5].fetch_add(1, Relaxed);
+        return None;
+    }
+    let mcc = p.m[var * n + var].max(1e-300);
+    let mut mult = Vec::with_capacity(rows.len());
+    for &i in &rows {
+        let j = tab.rvar(i) - n;
+        let Some(a) = q.basis.active.iter().position(|&x| x == j) else {
+            QRC[5].fetch_add(1, Relaxed);
+            return None;
+        };
+        let x = mu[a];
+        let nu = x.abs() / (mcc / p.m[j * n + j].max(1e-300)).sqrt();
+        let sign = if nu <= REFINED_ZERO {
+            Sign::Zero
+        } else if x > 0.0 {
+            Sign::Pos
+        } else {
+            Sign::Neg
+        };
+        mult.push(Mult { sign, mu: x, nu, band: nu > REFINED_ZERO && nu < MU_NONZERO });
+    }
+    // the measure of a structural zero decides the 1e-5 / 1e-8 bound of the z-column check of the rank-1 gate (`zrelax`): the full measure, as before
+    let (m, _) = measure_argmax(p, tab, c, kk);
+    let m = if usable(m) { m } else { 0.0 };
+    QRC[0].fetch_add(1, Relaxed);
+    let ns = t0.elapsed().as_nanos() as u64;
+    QRC[6].fetch_add(ns, Relaxed);
+    note(Kind::PivotZero, Path::Data, ns);
+    note(Kind::MultSign, Path::Data, 0);
+    Some(Dep { class, path, rho: Some(rho), rows, mult, measure: m, err: f64::NAN, qr: true })
+}
+
 /// Steps 1 to 3 of the cheap decision: `Ok(Dep)` when the tableau proves the pivot nonzero, `Err((measure, err))` when the rows must decide
 /// (`err` is NaN when no error was computed: it cannot change the outcome below the floor).
 fn cheap_path(p: &Plcp, tab: &Tab, c: usize, kk: usize, pp: f64, floor: f64) -> Result<Dep, (f64, f64)> {
@@ -502,7 +596,7 @@ fn cheap_path(p: &Plcp, tab: &Tab, c: usize, kk: usize, pp: f64, floor: f64) -> 
         if AUDIT.load(Relaxed) {
             audit_pivot(p, tab, c, m, err);
         }
-        Dep { class: PivotClass::Nonzero, path: Path::Tableau, rho: None, rows: vec![], mult: vec![], measure: m, err }
+        Dep { class: PivotClass::Nonzero, path: Path::Tableau, rho: None, rows: vec![], mult: vec![], measure: m, err, qr: false }
     };
     let mut probe = f64::NAN;
     if usable(pp) && pp > floor {
@@ -587,7 +681,7 @@ pub(crate) fn dependency_m(p: &Plcp, tab: &Tab, c: usize, kk: usize, m: f64, err
         if AUDIT.load(Relaxed) {
             audit_pivot(p, tab, c, m, err);
         }
-        return Dep { class: PivotClass::Nonzero, path: Path::Tableau, rho: None, rows: vec![], mult: vec![], measure: m, err };
+        return Dep { class: PivotClass::Nonzero, path: Path::Tableau, rho: None, rows: vec![], mult: vec![], measure: m, err, qr: false };
     }
     dependency_rows(p, tab, c, kk, m, err)
 }
@@ -598,12 +692,16 @@ fn dependency_rows(p: &Plcp, tab: &Tab, c: usize, kk: usize, m: f64, err: f64) -
     let var = tab.rvar(c);
     let m = if usable(m) { m } else { NONFINITE.fetch_add(1, Relaxed); 0.0 };
     let err = if err.is_nan() && AUDIT.load(Relaxed) { tab.local_error(p, c) } else { err };
-    let none = |class, path, rho| Dep { class, path, rho, rows: vec![], mult: vec![], measure: m, err };
+    let none = |class, path, rho| Dep { class, path, rho, rows: vec![], mult: vec![], measure: m, err, qr: false };
     if p.arows.rows == 0 || var >= n {
         let class = classify_pivot(p, tab, c, kk);
         let path = if class == PivotClass::Undecided { Path::Undecided } else { Path::Tableau };
         note(Kind::PivotZero, path, 0);
         return none(class, path, None);
+    }
+    if p.qrd.is_some() {
+        // the QR switch is on but this basis has no factorization (a dependent row was refused): the data route answers
+        QRC[4].fetch_add(1, Relaxed);
     }
     let t0 = Instant::now();
     let rows: Vec<usize> = (0..n).filter(|&i| tab.rvar(i) >= n && tab.rvar(i) < 2 * n).collect();
@@ -647,7 +745,7 @@ fn dependency_rows(p: &Plcp, tab: &Tab, c: usize, kk: usize, m: f64, err: f64) -
     let ns = t0.elapsed().as_nanos() as u64;
     note(Kind::PivotZero, Path::Data, ns);
     note(Kind::MultSign, Path::Data, 0);
-    Dep { class, path, rho: Some(rho), rows, mult, measure: m, err }
+    Dep { class, path, rho: Some(rho), rows, mult, measure: m, err, qr: false }
 }
 
 /// Is the tableau entry `value`, of scale-free size `measure`, trusted? The primitive for a test that only a tableau can answer (the blocking rate in
@@ -688,6 +786,9 @@ fn audit_pivot(p: &Plcp, tab: &Tab, c: usize, m: f64, err: f64) {
 /// Reads the switches of the layer from the environment (for the examples): `MPLCP_LAYER1=0|1`, `MPLCP_L1_AUDIT=1`, `MPLCP_L1_FLOOR=<x>`,
 /// `MPLCP_L1_K=<x>`, `MPLCP_L1_EMIN=<x>`.
 pub fn env_init() {
+    if std::env::var("MPLCP_QR").map_or(false, |v| v != "0") {
+        super::set_qr_decisions(true);
+    }
     if let Ok(v) = std::env::var("MPLCP_LAYER1") {
         set_layer1(v != "0");
     }
@@ -720,6 +821,19 @@ pub fn report() -> String {
     }
     let fb = fallback_counts();
     let _ = writeln!(o, "L1 fallback reason3 tried {} decided {} reason5 tried {} decided {}", fb[0], fb[1], fb[2], fb[3]);
+    let qc = qr_counts();
+    let _ = writeln!(o, "L1 qr decisions zero {} nonzero {} undecided {} cheap_tableau_nonzero {} data_fallback {} state_mismatch {} qr_ns {}", qc[0], qc[1], qc[2], qc[3], qc[4], qc[5], qc[6]);
+    let rc = super::r1_refusals();
+    let _ = writeln!(o, "L1 rank1_refused_by_code (0 none, 1 shape, 2 slack, 3 pivot, 4 zcol, 5 symmetry or law, 6 band, 7 tie, 8 const tie, 9 empty P-, 10 lp) {:?}", rc);
+    #[cfg(feature = "radius_split")]
+    {
+        let names = ["r1_calls", "decision_ns", "pre_member_ns", "member_ns", "members", "law_rows", "pm_total", "calls_with_members"];
+        for (path, label) in [(0usize, "tableau_or_data"), (1, "qr")] {
+            let v = crate::bprof::qrcost_get(path);
+            let parts: Vec<String> = names.iter().zip(v.iter()).map(|(n, x)| format!("{n} {x}")).collect();
+            let _ = writeln!(o, "L1 r1cost path {label} {}", parts.join(" "));
+        }
+    }
     let (ln, mis) = local_stats();
     let _ = writeln!(o, "L1 local_estimates {ln} misaligned {mis} nonfinite {}", nonfinite_count());
     let ch = cheap_counts();
