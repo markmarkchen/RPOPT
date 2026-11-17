@@ -500,11 +500,18 @@ fn init_state(e: &Mat, f: &[f64], x: &[f64], sc: &mut Scr) -> bool {
         }
     }
     if sc.t.len() < n {
+        #[cfg(feature = "degen_profile")]
+        {
+            crate::degprof::set_cfr(5);
+            crate::degprof::set_initd((n - sc.t.len()) as u64);
+        }
         sc.valid = false;
         return false;
     }
     let ok = fill_w(e, sc);
     if !ok {
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::set_cfr(6);
         sc.valid = false;
         return false;
     }
@@ -523,6 +530,8 @@ fn rebuild_state(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64) -> bool {
     let (m, n) = (e.rows, e.cols);
     let ok = fill_w(e, sc);
     if !ok {
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::set_cfr(3);
         return false;
     }
     fill_r(e, &sc.w, &mut sc.r);
@@ -541,7 +550,12 @@ fn rebuild_state(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64) -> bool {
     sc.s.clear();
     sc.s.extend((0..m).map(|j| f[j] - dot(e.row(j), &sc.x)));
     sc.s_stale = false;
-    !sc.s.iter().enumerate().any(|(j, &sj)| sj < -1e-8 * (1.0 + f[j].abs()))
+    let feasible = !sc.s.iter().enumerate().any(|(j, &sj)| sj < -1e-8 * (1.0 + f[j].abs()));
+    #[cfg(feature = "degen_profile")]
+    if !feasible {
+        crate::degprof::set_cfr(4);
+    }
+    feasible
 }
 
 /// The optimum check from the state: recomputes the vertex and the slacks, then the certified gap g of the bound (see the header).
@@ -560,6 +574,8 @@ fn certify(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64, outer: (&[f64], 
     for j in 0..m {
         let sj = f[j] - dot(e.row(j), &sc.x);
         if sj < -1e-8 * (1.0 + f[j].abs()) {
+            #[cfg(feature = "degen_profile")]
+            crate::degprof::set_cfr(1);
             return None;
         }
         sc.s[j] = sj;
@@ -586,6 +602,11 @@ fn certify(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64, outer: (&[f64], 
         g += r.abs() * sc.alpha[q];
     }
     if !(g <= 1e-6 * (1.0 + (sg * sc.x[k]).abs())) {
+        #[cfg(feature = "degen_profile")]
+        {
+            crate::degprof::set_cfr(2);
+            crate::degprof::gap_fail(g / (1e-6 * (1.0 + (sg * sc.x[k]).abs())));
+        }
         return None;
     }
     Some(g)
@@ -600,6 +621,8 @@ fn optimise(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64, outer: (&[f64],
         // rebuild W and R from the basis rows
         let ok = fill_w(e, sc);
         if !ok {
+            #[cfg(feature = "degen_profile")]
+            crate::degprof::note_exit(2);
             return (None, false);
         }
         fill_r(e, &sc.w, &mut sc.r);
@@ -643,12 +666,25 @@ fn optimise(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64, outer: (&[f64],
             if let Some(g) = certify(e, f, sc, k, sg, outer) {
                 return (Some(g), resolved);
             }
+            #[cfg(feature = "degen_profile")]
+            {
+                let r = crate::degprof::cfr() as usize;
+                crate::degprof::cnt(64 + r, 1); // cf_slack (65), cf_gap (66)
+                if rebuilt {
+                    crate::degprof::note_exit(r - 1);
+                    if r == 2 {
+                        crate::degprof::gap_exit(crate::degprof::last_gap());
+                    }
+                }
+            }
             if rebuilt {
                 return (None, resolved);
             }
             // the updates may have drifted: rebuild from the basis rows once and look again
             rebuilt = true;
             if !rebuild_state(e, f, sc, k, sg) {
+                #[cfg(feature = "degen_profile")]
+                crate::degprof::note_exit(crate::degprof::cfr() as usize - 1);
                 return (None, false);
             }
             resolved = true;
@@ -681,6 +717,8 @@ fn optimise(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64, outer: (&[f64],
             }
         }
         if best == usize::MAX {
+            #[cfg(feature = "degen_profile")]
+            crate::degprof::note_exit(4);
             return (None, false);
         }
         if bt < 1e-12 {
@@ -690,6 +728,8 @@ fn optimise(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64, outer: (&[f64],
         }
         let ali = sc.r[best * n + li];
         if ali.abs() < 1e-11 {
+            #[cfg(feature = "degen_profile")]
+            crate::degprof::note_exit(5);
             return (None, false);
         }
         sc.alpha.copy_from_slice(&sc.r[best * n..(best + 1) * n]);
@@ -736,6 +776,8 @@ fn optimise(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64, outer: (&[f64],
         *steps += 1;
         rebuilt = false;
     }
+    #[cfg(feature = "degen_profile")]
+    crate::degprof::note_exit(6);
     (None, false)
 }
 
@@ -817,6 +859,8 @@ pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, 
         if let (true, Some(x0)) = (chain, start) {
             if !init_state(e, f, x0, sc) {
                 stats.init_failures += 1;
+                #[cfg(feature = "degen_profile")]
+                crate::degprof::note_init_fail(0);
             }
         }
         for &j in &order {
@@ -855,6 +899,8 @@ pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, 
                 crate::bprof::add(crate::bprof::BOX_FB, _bp_eng);
                 if chain && !init_state(e, f, &x, sc) {
                     stats.init_failures += 1;
+                    #[cfg(feature = "degen_profile")]
+                    crate::degprof::note_init_fail(1);
                 }
                 pts[j * n..(j + 1) * n].copy_from_slice(&x);
                 got[j] = true;

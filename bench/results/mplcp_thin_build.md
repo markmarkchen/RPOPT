@@ -1,50 +1,128 @@
 # Why a thin region costs 2.2 to 2.4 times a normal one to build (mplcp, masses problems)
 
-Measurement only. Hooks are behind the cargo feature `degen_profile` (default path unchanged; `cargo check` passes with and without it). Branch `thin-diag`. Scripts and raw outputs: `bench/thin_diag/` (`sync.sh`, `build.sbatch`, `task.sbatch`, `cg_build.sbatch`, `manifest.txt`, `analyze.py`, `cg_split.py`), `bench/results/mplcp_thin_build_raw/` (`prof/` job outputs, `log/` per-region logs, `cg/` callgrind, `tables.md`, `tables.json`).
+Measurement only. Hooks are behind the cargo feature `degen_profile` (default path unchanged; `cargo check` passes with and without it). Branch `thin-diag`. Scripts and raw outputs: `bench/thin_diag/` (`exits_sync.sh`, `exits_task.sbatch`, `exits_manifest.txt`, `exits_analyze.py` for the exit counters; `sync.sh`, `build.sbatch`, `task.sbatch`, `cg_build.sbatch`, `manifest.txt`, `analyze.py`, `cg_split.py`), `bench/results/mplcp_thin_build_raw/` (`prof/` job outputs, `log/` per-region logs, `cg/` callgrind, `tables.md`, `tables.json`).
 
 Setup: masses5_N3, masses4_N4, masses4_N3; one 1-CPU task per (problem, alternation), 3 alternations, `taskset` pinned, order shuffled; each task runs plain mplcp twice (the A/A pair), plain parametric_daqp, then `degen_profile` for mplcp and parametric_daqp (3, 3 and 5 repetitions, plus one logged solve each). Nodes a001 and a002 (AMD EPYC 7763). The plain binary is the masses-profile `alg_time` (same default path). The instrumented build is release with line tables and `target-cpu=native`. Tasks took 4:01, 1:55 and 0:51 at most. Tables are medians over the 3 alternations; times are TSC cycles of the instrumented run converted to us. Overhead of the instrumentation: instrumented mplcp is x1.03 (masses5_N3), x1.01 and x1.01 of plain; A/A ratio of the two plain runs 0.98 to 1.00 (range 0.97 to 1.005). Callgrind: masses3_N2, 4 repetitions, `--toggle-collect='*build_cand*'`, so only the builds are counted (630 M instructions).
 
 ## Answer
 
-1. **The thin premium is almost entirely LP-engine work, and it is not caused by more steps, more rows or more LPs.** Per build, thin (radius below 1e-6) against normal (1e-4 to 1e-2):
-   - the box chain falls back to the engine in 5.0 objectives against 0.02 and fails to start at a vertex 5.0 times against 0.01 (masses5_N3), so it runs 10.5 engine LPs against 0.84, and these cost 653 simplex iterations against 37;
-   - the per-row LPs take 28.7 iterations each against 14.5 (the number of per-row LPs is 37.5 against 36.4);
-   - the warm Chebyshev LP takes 159 iterations against 50.
-   The number of box-chain steps is the same (102 against 102), the thin regions keep fewer rows (36.3 against 42.3 facets, not more), and the number of candidate rows is the same (83).
-2. **Hypothesis shares of the premium** (648, 468 and 318 us per build on masses5_N3, masses4_N4, masses4_N3; each component is costed at the normal bucket's unit cost, so the shares add up to 100% with the unattributed rest, under 1%):
+1. **The thin premium is simplex iterations (about 56%) plus failed box-chain objectives (about 43%); it is not more steps, more rows or more row LPs.** Per build, thin (radius below 1e-6) against normal (1e-4 to 1e-2), masses5_N3:
+   - the box chain falls back to the engine in 5.0 objectives against 0.02 and fails to start at a vertex 5.0 times against 0.01, so it runs 10.5 engine LPs against 0.84. An engine box LP takes 62.2 iterations on a thin build against 43.6 on a normal one (1.4x; 653 iterations per build against 37);
+   - the per-row LPs take 28.7 iterations each against 14.5 (their number is 37.5 against 36.4);
+   - the warm Chebyshev LP takes 159 iterations against 50;
+   - thin regions keep fewer rows (36.3 against 42.3 facets, not more), and the number of candidate rows is the same (83).
+   **The step count is unchanged (102 against 102) because two effects cancel**: on a thin region the chain finishes only about 3 of its objectives, and most of its steps are spent in objectives that then fail (the steps of a failed `optimise` are counted too). The unchanged count says nothing about the chain being healthy.
+2. **Split of the premium** (masses5_N3: 648 us per build, thin minus normal; Fable review of this report, recomputed from `tables.json` and the logs; each component costed at the normal bucket's unit cost):
 
-| hypothesis | masses5_N3 | masses4_N4 | masses4_N3 |
-|---|---|---|---|
-| (a) more box-chain steps | 0% | 0% | -1% |
-| (b) more per-row LPs | 1% | 8% | 6% |
-| (c) more iterations per LP (per-row LPs and the warm Chebyshev LP, net of a lower cost per iteration) | 54% | 43% | 37% |
-| (d) more rows kept | 0% | 0% | 0% |
-| (e) something else: box chain fallbacks and failed starts, engine LPs of the chain (45% to 51%), the chain's own steps (10% to 13%), the facet-pair bound (1%) | 45% | 49% | 58% |
+| component | us | share |
+|---|---|---|
+| more engine LPs in the chain (10.5 against 0.84, at the normal per-LP cost) | 190 | 29% |
+| the chain's own wasted work (steps of failed objectives, rebuilds, init attempts) | 87 | 13% |
+| more iterations per engine box LP (62.2 against 43.6) | 80 | 12% |
+| per-row LPs (more iterations per LP; their number is nearly the same) | 227 | 35% |
+| warm Chebyshev LP (159 against 50 iterations) | 57 | 9% |
+| rest (facet-pair bound, law, assembly) | 7 | 1% |
 
-   Reading (c) and (e) together: **about 90% of the premium is simplex iterations on near-degenerate LPs**, spread over three places: the engine fallbacks inside the box chain (11.2%, 10.9% and 12.0% of the solve, the largest single item), the per-row LPs (excess 8.8%, 7.3%, 5.6%) and the warm Chebyshev LP (2.2%, 2.4%, 2.6%). Hypothesis (e) is a specific mechanism: on a thin region the rank-one chain's verification fails at near-degenerate vertices, so the objective is handed to the full engine, which then needs about 60 iterations per LP.
+   Iterations are about 56% of the premium (12 + 35 + 9), chain failures about 43% (29 + 13). The earlier version of this report put about 90% on iterations; that counted the extra engine LPs as iterations, and the extra LPs are a count effect of two guards in `boxlp.rs`, not of slower pivoting. masses4_N4 and masses4_N3 were not recomputed in this form (earlier hypothesis shares: (c) 43% and 37%, (e) 49% and 58%).
+   **Two radius regimes hide in the average of "5 fallbacks and 5 failed starts"** (masses5_N3, alt 0 log, per build):
+
+| final radius | fallbacks | failed starts | engine LPs (of objectives) | steps |
+|---|---|---|---|---|
+| 1e-8 to 1e-7 | 3.5 | 8.1 | 11.9 of 13.3 | 69 |
+| 1e-7 to 1e-6 | 6.3 | 2.3 | 9.3 | 131 |
+| 1e-6 to 1e-5 | 4.3 | 0.1 | 5.2 | 134 |
+
+   At the thinnest radii the chain mostly cannot start (failed starts, no vertex found at the engine optimum); one radius decade up it mostly starts and then fails in `optimise`. The failing condition itself was not measured in the first run (one `fallbacks` counter for five exits of `optimise`, one `init_failures` counter for two exits of `init_state`); the section "Why the chain gives up" below measures it.
 3. **parametric_daqp builds the same thin sets without a premium of this size, but not cheaper.** On the sets both find, its shared builder (`gen_cr_from_kkt`, a cold Chebyshev LP, then `lp_flags` row LPs, no box chain) costs 1037 us for the 612 thin sets against 708 us for normal sets on masses5_N3 (x1.46, against x2.1 for mplcp on the same sets: 1111 against 524 us), 670 against 459 (x1.46) on masses4_N4 and 464 against 333 (x1.39) on masses4_N3. It runs the same number of LPs (52 against 49 per build) but with more iterations per build (2117 against 1294, x1.64): the LP-iteration effect (c) is shared, the box-chain effect (e) is mplcp's own. On the thin sets pd finds, the two builders cost about the same (mplcp 1111 us against pd 1037 us, 10.2 against 9.3 Minstr); pd's normal-set builds cost more than mplcp's (708 against 524 us). It finds only 612 of 2224 thin sets on masses5_N3 (5273 mplcp regions in total, 3868 for pd), 2182 of 5937 on masses4_N4 and 387 of 1009 on masses4_N3, so its thin premium covers a quarter to a third of the thin regions only.
 
 ## Fixes, ranked
 
-Bounds are shares of the instrumented solve (masses5_N3, masses4_N4, masses4_N3). "Excess" is thin builds times the thin minus normal cost; "all" is the whole cost of that phase over all successful builds. None was implemented, so none is measured; "exact" says whether the region sets could change.
+Bounds are shares of the instrumented solve (masses5_N3, masses4_N4, masses4_N3). "Excess" is thin builds times the thin minus normal cost; "all" is the whole cost of that phase over all successful builds. None was implemented, so none is measured; "exact" says whether the region sets could change. Corrected after the Fable review (`docs/review/reviews/thin-diag.md`).
 
 ### mplcp only
 
-1. **Cheaper or avoided engine fallbacks in the box chain on thin regions** (`boxlp::box_chain_cut` and its engine calls; 10 to 11 engine LPs of about 60 iterations each per thin build). Options: start the engine LP at the chain's last vertex instead of the region centre; or, when the warm Chebyshev radius is already below about 1e-6, do not chain all 2n objectives and let the per-row stage decide the rows. Bound: engine part of the chain, excess 11.2%, 10.9%, 12.0%; the whole engine part over all builds 15.2%, 14.0%, 15.8%. Exact if the start point changes only (the chain only screens rows and every later stage is exact; ties at optimal vertices may change which rows are screened, not the sets; must be checked on region sets); not exact in the sense of unchanged flags for the skip variant, though the sets should still match, since the per-row stage proves every row.
-2. **Warm-start the per-row redundancy LPs from the nearest chain vertex** instead of the Chebyshev centre (`build_region` test closure, `lp_row_binds(.., &center)`), and give the chain points a stronger role: per thin build about 37 rows need an LP, of which about 30 prove redundancy (36 rows are kept, 29 of them already found at chain points; `rej_chain` 14, `proj` 0.7). Bound: per-row LP excess 8.8%, 7.3%, 5.6% (all per-row LPs 37.1%, 35.7%, 31.0% of the solve). Exact (same proofs, same undecided rule).
+1. **Make the chain survive thin regions** (`boxlp::box_chain_cut` and `optimise`; 10 to 11 engine LPs per thin build). Bound: engine part of the chain, excess 11.2%, 10.9%, 12.0% of the solve (whole engine part 15.2%, 14.0%, 15.8%); with the per-LP setup taken out (fit below) the chain's engine part is 286 us rather than 309 us per thin build and the chain's own excess 87 us rather than 68 us. Realistic 4% to 6%. The repair depends on the failing condition, which the section "Why the chain gives up" measures. Three candidates:
+   - (i) if the gap cap in `certify` (`g <= 1e-6 (1 + |x_k|)`, `boxlp.rs:588`) is the cause: accept the bound with g capped by the outer gap, as `engine_bound` does (`boxlp.rs:305`); sound by the header's own argument (a larger g only costs screening power);
+   - (ii) if the failed start is the cause: build the basis in `init_state` from the rows with positive engine multipliers first (the engine returns them via `lp_point_dual_from`);
+   - (iii) otherwise the cheap variant: start the engine LP at the previous objective's accepted point (the API takes a point, not a basis: `solve_from` uses x0 as a shift of the origin, `lp_core.rs:969-971`; a vertex start has n zero right-hand sides, so the first pivots are degenerate; after a failed `optimise` the chain's vertex may be infeasible, hence the previous accepted point), and stop calling `init_state` after two failures in one call. Bounds stay certified by `engine_bound`. Gain unmeasured, estimated 2% to 4%.
+   Gate for any of them: region sets identical on 163 + 50 walk (`region_hash` may differ by tie rows only, as in #151), zero genuine drops in the box118_diag row audit, QP check of any set difference, paired 1-CPU timing with A/A.
+   **The skip variant (do not chain at all when the warm radius is below about 1e-6) is dropped**: the box decides 42.7 rows per thin build (13.9 rejected, 28.8 tight at points); at 13.6 us per row LP that is 580 us against the chain's 503 us, about 3% slower (4.4% with 45.5 rows). pd without a chain is 74 us cheaper on the shared thin sets, so the range is -3% to +4%: no gain worth a change.
+2. **Warm-start the per-row redundancy LPs from the nearest chain vertex** (`build_region` test closure, `lp_row_binds(.., &center)`). `lp_row_binds` accepts any x0 (`lp.rs:112-118`), and the Farkas box is re-centred on it (`lp.rs:116`), valid for any point inside the declared box; the verdict is the same in exact arithmetic, but it may flip near tolerance on thin regions (Undecided keeps the row), so gate on sets. A vertex start has n zero right-hand sides (degenerate first pivots), and about 30 of the 37 row LPs per thin build prove infeasibility (redundancy), which a nearer start does not shorten. Bound: per-row LP excess 8.8%, 7.3%, 5.6% (all per-row LPs 37.1%, 35.7%, 31.0%). **Realistic 0% to 3%.**
 3. **Warm Chebyshev LP started with a positive radius** (`cheb_from`, starts at the facet point with r = 0, 159 iterations against 50). Bound: excess 2.2%, 2.4%, 2.6% (all 5.3%, 5.9%, 6.8%). Exact up to the centre of the ball (the centre feeds the chain start; check sets).
 4. **The chain's own steps and rebuilds** (excess 2.6%, 2.6%, 3.0%; all chain-own work 16.0%, 13.5%, 17.5%). `rebuilt` is 0.7 to 1.2 per thin build against 0.01. Exact.
 5. Facet-pair bound (`cert_bound`): 5 to 6 us on thin builds, 1% of the premium. Not worth a change.
 6. Replacing the thin builds by parametric_daqp's builder: pd costs 7% less on the 612 thin sets it finds (masses5_N3), so at most 7% of 45% = 3% of the solve, and it would not cover the other 1612 thin sets. Not recommended.
 
-Items 1 to 3 together are 22.2%, 20.6% and 20.2% of the solve as an upper bound, which is nearly the whole premium (25.0%, 23.6%, 23.5% of the solve); a realistic fraction is half.
+Items 1 to 3 together are 22.2%, 20.6% and 20.2% of the solve as an upper bound (the premium is 25.0%, 23.6%, 23.5% of the solve); **realistic 4% to 6% for item 1 and 0% to 3% for item 2, so 5% to 10% in all**, not half of the bound.
+
+**Setup plus slope.** The cost of an LP is not proportional to its iterations: a fit over the buckets gives 1.85 us of setup per LP plus 0.41 us per iteration. Costing the chain's engine LPs at a flat per-iteration price over-stated them by about 7% (309 us against 286 us), and the chain's own excess is 87 us, not 68 us.
 
 ### Shared (also speed up parametric_daqp and combinatorial)
 
-One line each; to be taken up after the mplcp work.
-- **S1. Fewer simplex iterations on near-degenerate LPs in the engine** (`lp_core::rev::iterate`, 32% of the builds' instructions on masses3_N2: pricing, the Bland switch, stall rule). Bound for mplcp: the three LP items above, 22% of the solve. Effect on parametric_daqp: its thin builds have 1.64 times the iterations of normal ones; at normal iteration cost the thin excess is 6.4%, 5.6% and 5.4% of its solve (612, 2182 and 387 thin sets found). Combinatorial: not measured here; it uses the same builder, so a similar bound of up to about 5% is expected on problems with thin regions.
+One line each; to be taken up after the mplcp work, as the user asked.
+- **S1. Fewer simplex iterations on near-degenerate LPs in the engine** (`lp_core::rev::iterate`, 32% of the builds' instructions on masses3_N2). The engine uses Dantzig pricing, a textbook ratio test with a 1e-12 tie window (largest pivot among ties), Bland's rule after 30 degenerate pivots (`bland_after`), a 1000-iteration stall rule; no perturbation, Harris ratio test or steepest edge (`lp_rev.rs:463`, `:556-575`; `lp_core.rs:103`). **The shared bound is about 14% of the mplcp solve, not 22%**: moving thin to normal iteration counts saves 8.8% (row LPs) + 3.1% (box LPs) + 2.2% (warm Chebyshev) on masses5_N3, and the realistic part is 4% to 6% for mplcp. For parametric_daqp the thin builds have 1.64 times the iterations of normal ones; the bound is 6.4%, 5.6% and 5.4% of its solve (612, 2182 and 387 thin sets found), realistic 2% to 3%. Steps near 1e-7 are not degenerate by the 1e-12 test, so perturbation would not help them; a better pricing rule (devex) might. Whether short-step pivots dominate is measured below.
 - **S2. `propagate_box`, `unique_hyperplane_flags`, `remove_duplicate_rows`, allocator and libc inside the builds**: 3.8%, 2.6%, 0.7% and about 4.8% of the builds' instructions on masses3_N2, about 12% of build time, so up to about 9% of the mplcp solve. pd and combinatorial run the same functions in `gen_cr_from_prepared`; the profile gave `lp_flags` 72 to 76% of their time, so this adds up to a similar few percent for them.
 - **S3. Per-LP setup of the row LPs** (`lp_row_binds`, `LocalKey::with` 2.3%, `rev::run` 3.6% of build instructions): up to about 6% of the mplcp solve and of the same order for the two others, which run roughly the same number of row LPs (50 per build in pd).
+
+## Why the chain gives up (exit counters)
+
+Second run, same hooks plus exit counters behind `degen_profile` (default path unchanged). `fallbacks` is split by the seven exits of `boxlp::optimise`, `init_failures` by the two exits of `init_state` and by the call site (the chain's start vertex, or the optimum of an engine LP), and `rev::iterate` counts pivots by step length and Bland switches. One 1-CPU task per problem (30 s, 48 s and 15 s), `gate` profile via `build_job.sbatch`, one repetition plus the per-region log solve; these are counts, so one repetition is enough. Same radius buckets as above; the split between the engine LPs of the chain (class `box`), the per-row LPs (`row`) and the warm Chebyshev LP (`warm`) is by LP call site. Raw outputs: `bench/results/mplcp_thin_exits_raw/` (`prof/`, `log/`, `tables.md` with all three problems); scripts `bench/thin_diag/exits_{sync.sh,task.sbatch,manifest.txt,analyze.py}`. The seven exits sum to `fallbacks` in every bucket of every problem.
+
+### Exits of `optimise` and `init_state`
+
+Share of the bucket's fallbacks (failed objectives) by exit. The exits are: *gap* = `certify` finds g above the cap `1e-6 (1 + |x_k|)` after the one rebuild; *reb_inf* = the state rebuilt from the basis rows has a row violated by more than 1e-8 (relative), so a first `certify` failed (by slack or gap) and the rebuild did not repair it; *reb_sing* = singular basis in a rebuild or refresh. The exits `slack` (second certify fails by slack), `no blocking row`, `singular pivot` (|pivot| < 1e-11) and `iteration guard` are 0 in every bucket of every problem (the rebuild reproduces the slacks, so a slack failure always ends in *reb_inf* or is repaired).
+
+| problem | bucket | builds | fallbacks per build | gap | reb_inf | reb_sing | failed starts per build | failed start at the engine optimum, fewer than n independent tight rows | at the chain's start vertex | mean deficit (rows) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| masses5_N3 | <1e-6 | 2224 | 4.99 | 43% | 56% | 0.5% | 4.99 | 99% | 1% | 1.41 |
+| masses5_N3 | 1e-6..1e-4 | 1710 | 2.62 | 43% | 56% | 1% | 0.05 | 96% | 4% | 1.49 |
+| masses5_N3 | 1e-4..1e-2 | 898 | 0.02 | 0% | 100% | 0% | 0.01 | 100% | 0% | 1.12 |
+| masses4_N4 | <1e-6 | 5937 | 6.56 | 59% | 41% | 0.2% | 4.38 | 99% | 1% | 1.30 |
+| masses4_N4 | 1e-6..1e-4 | 5742 | 1.63 | 56% | 44% | 0.1% | 0.02 | 85% | 15% | 1.30 |
+| masses4_N3 | <1e-6 | 1009 | 5.80 | 60% | 40% | 0.2% | 4.19 | 99% | 1% | 1.32 |
+| masses4_N3 | 1e-6..1e-4 | 1000 | 1.48 | 56% | 44% | 0.1% | 0.04 | 95% | 5% | 1.75 |
+
+- **Every failed start has one cause: fewer than n independent tight rows** (within 1e-9 relative, Gram-Schmidt norm above 1e-6) **at the optimum of an engine LP**; the singular-W exit never fires. The engine returns a vertex that is optimal to its own tolerance, and on a thin region 1 or 2 of its n basis rows are slacker than 1e-9 (mean deficit 1.3 to 1.5 rows). On a thin build 5.0 of the 10.5 engine LPs are followed by such a failure, and the next objective then needs another engine LP: engine LPs equal fallbacks plus failed starts (4.99 + 4.99 = 9.98 of 10.50 on masses5_N3 thin).
+- **Fallbacks split about evenly between the gap cap and the rebuild** (43% to 60% and 40% to 56%). There were 8369 certify failures by slack on masses5_N3 thin and 6321 rebuild exits (*reb_inf* plus *reb_sing*), and the run did not record which certify failure (slack or gap) preceded each rebuild exit, so the split of *reb_inf* by origin is open. The gap failure repeats after the rebuild (the rebuild does not change the basis, so g stays the same): 9262 gap failures for 4783 gap exits.
+- The thin buckets (below 1e-6) fail most, the next decade fails 2.6 and 1.6 times per build, and normal regions almost never (0.02): the same two regimes as above, now with the same two causes in both.
+
+### g against its cap
+
+Ratio g over its cap at a failed `certify` (quartiles 25% / 50% / 75%; "exit" = the failures that ended the objective; logged solve, per failure).
+
+| problem | bucket | all gap failures | gap exits |
+|---|---|---|---|
+| masses5_N3 | <1e-6 | 14.5 / 107 / 976 (n = 9262) | 13.5 / 90 / 857 (n = 4783) |
+| masses5_N3 | 1e-6..1e-4 | 2.1 / 5.0 / 17.6 (n = 5283) | 2.2 / 5.2 / 17.4 (n = 1937) |
+| masses4_N4 | <1e-6 | 8.5 / 57 / 512 (n = 44977) | 8.3 / 56 / 492 (n = 22926) |
+| masses4_N4 | 1e-6..1e-4 | 1.9 / 3.9 / 11.6 (n = 15388) | 2.0 / 4.2 / 12.0 (n = 5266) |
+| masses4_N3 | <1e-6 | 9.9 / 65 / 541 (n = 7105) | 9.3 / 61 / 498 (n = 3483) |
+| masses4_N3 | 1e-6..1e-4 | 1.9 / 4.1 / 11.7 (n = 2480) | 2.0 / 4.5 / 12.0 (n = 834) |
+
+g is not marginally over the cap: the median is 4 to 5 times the cap one decade above the thinnest regions and 57 to 107 times below 1e-6 (largest 3.8e6). A cap of 1e-6 (1 + |x_k|) is an absolute tolerance, and the certified gap of a thin region's basis (an ill-conditioned basis has large multipliers) is simply larger than it. So the gap exit is a refusal of a valid but weak bound, not a numerical accident.
+
+### Pivots by LP class
+
+Non-DEGEN pivots of the revised engine (`piv`), the share with step below 1e-9 and below 1e-12, switches to Bland's rule per LP, and the share of pivots made under Bland's rule; masses5_N3 (masses4_N4 and masses4_N3 are in `tables.md` and within a few points). The step is the ratio-test value in the LP's own scaling.
+
+| bucket | class | LPs per build | pivots per LP | step < 1e-9 | step < 1e-12 | Bland switches per LP | pivots under Bland |
+|---|---|---|---|---|---|---|---|
+| <1e-6 | box (engine LPs of the chain) | 10.50 | 58.9 | 65% | 65% | 0.40 | 17% |
+| 1e-4..1e-2 | box | 0.84 | 41.8 | 53% | 53% | 0.06 | 2% |
+| <1e-6 | warm Chebyshev | 1.00 | 138.0 | 71% | 64% | 0.60 | 2% |
+| 1e-4..1e-2 | warm Chebyshev | 1.00 | 47.3 | 45% | 45% | 0.07 | 2% |
+| <1e-6 | per-row | 37.50 | 28.7 (iterations) | no non-DEGEN pivots | | 0.21 | |
+| 1e-4..1e-2 | per-row | 36.38 | 14.5 (iterations) | no non-DEGEN pivots | | 0.03 | |
+
+- **Engine box LPs and the warm Chebyshev LP: short-step pivots dominate, and they are exact degenerate steps.** For the box LPs, 65% of pivots on thin regions (53% on normal) have a step below 1e-12, the same as below 1e-9; the excess per LP over a normal region is 17 pivots, of which 16 are short. For the warm LP, 71% (45% on normal): the excess is 91 pivots, of which 77 are short. So the first reading of the review (steps near 1e-7, not degenerate by the 1e-12 test) is not what happens: the extra pivots are steps of 1e-12 or less. Bland's rule is switched on 0.40 times per thin box LP and 0.60 times per thin warm LP (0.06 and 0.07 on normal), and 17% of the thin box pivots run under it.
+- **Per-row LPs are not a short-step question.** They are feasibility LPs with a zero objective: 79% (thin), 91% and 92% (normal) of their iterations are DEGEN-phase pivots (every step is zero by construction, the ratio test only picks the largest pivot), and no row LP makes a non-DEGEN pivot; the remaining 8% to 21% of the iterations make no pivot in the revised engine (the exit iteration of a phase, or the dense tableau path after a stall, not split). The thin premium of the row LPs (28.7 against 14.5 iterations) is therefore more DEGEN pivots, and an anti-degeneracy rule for the objective LPs (perturbation, lexicographic ratio test) would not touch them; a better pivot choice in the DEGEN phase might.
+
+### What the data supports
+
+- **(ii) the failed start is the first repair.** 99% of the failed starts are at the optimum of an engine LP with 1 or 2 rows too few, and each costs a further engine LP: removing them removes about 5 of the 10.5 engine LPs per thin build (the 4.99 failed starts). Seeding `init_state` from the rows with positive engine multipliers (the basis the engine just proved optimal) instead of rows tight within 1e-9 attacks exactly this exit. It is not blocked by the gap cap, since the multiplier rows are a basis by construction.
+- **(i) the gap cap is the second repair.** It is 43% to 60% of the fallbacks, with g 4 to 100 times its cap at the median. Accepting g capped by the outer gap, as `engine_bound` does, is sound by the header's own argument; the cost is a weaker screen on those objectives, so a gate on the number of rows the box rejects (`rej_chain`) is needed, and it would not remove the *reb_inf* exits.
+- **Neither repair touches the 40% to 56% of fallbacks that end in *reb_inf*** (the rebuilt vertex violates a row by more than 1e-8): that is a conditioning failure of the basis, and the engine fallback is the right answer there. So (ii) plus (i) together remove at most the failed starts and about half of the fallbacks; the cheap variant (iii) (start the engine LP at the previous accepted point, stop after two init failures) is only worth building for the remaining *reb_inf* part, and its gain is still unmeasured.
+- **Shared engine lever:** yes for the box and warm LPs, no for the per-row LPs. Their excess pivots are exact zero steps with frequent Bland switches, which is what perturbation or a lexicographic ratio test (not devex) addresses, and Bland's rule after 30 degenerate pivots is a cost in itself (17% of thin box pivots). For the per-row LPs, which carry the largest single share of the premium (35%), the DEGEN-phase pivot choice is the only engine lever; the near-term lever there remains fix 2.
 
 ## Where the code runs: mplcp only against shared
 
