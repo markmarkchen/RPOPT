@@ -29,6 +29,7 @@ if [ -n "$WITH_TESTS" ]; then
     cp "$(ls -t $T/gate/deps/$n-* | grep -v '\.d$' | head -1)" $W/bin/$TAG/tests/$n
   done
 fi
+[ -n "${NO_RELEASE:-}" ] && { md5sum $W/bin/$TAG/tests/*; exit 0; }
 timeout 25m cargo build --release --example region_hash
 cp $T/release/examples/region_hash $W/bin/$TAG/release/
 md5sum $W/bin/$TAG/*/*

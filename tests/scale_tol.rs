@@ -154,8 +154,8 @@ fn radius_reaches_the_builder_cut() {
     assert_eq!(regions(&p, Some(Tolerances { radius: Tol::new(1e-7, 0.0), ..Default::default() })), 1);
     assert_eq!(regions(&p, Some(Tolerances { radius: Tol::new(0.0, 1e-7), ..Default::default() })), 1);
     assert_eq!(regions(&p, Some(Tolerances { radius: Tol::new(0.0, 1e-8), ..Default::default() })), 3);
-    // a lower cut keeps a thinner region: width 1.2e-8 (radius 6e-9) is cut at the default and kept with abs 1e-9
-    let q = thin_program(1.2e-8);
+    // a lower cut keeps a thinner region: width 8e-9 is cut at the default and kept with abs 1e-9 (one parameter: the 1-D builder compares the width with the cut)
+    let q = thin_program(8e-9);
     assert_eq!(regions(&q, None), 1);
     assert_eq!(regions(&q, Some(Tolerances { radius: Tol::new(1e-9, 0.0), ..Default::default() })), 3);
     // the program's own setting works as well as the option
