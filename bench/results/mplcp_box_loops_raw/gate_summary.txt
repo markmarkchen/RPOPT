@@ -1,0 +1,3 @@
+mplcp: problems 161, identical (hash line and sorted sets) 161, different 0, DNF on both 0, DNF on one 0, missing 0
+combinatorial_graph: problems 157, identical (hash line and sorted sets) 156, different 0, DNF on both 1, DNF on one 0, missing 0
+walk_scale: variants 50, identical (RESULT line and sorted sets) 50, different 0, DNF both 0, missing 0

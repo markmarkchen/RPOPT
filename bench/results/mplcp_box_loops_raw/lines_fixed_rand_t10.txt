@@ -1,0 +1,20 @@
+Ir    112,440 Bc   112,440 Bcm   12,363 D1mr       0 | for q in 0..n {
+Ir    505,265 Bc   167,945 Bcm   16,673 D1mr       0 | if a[q] != 0.0 {
+Ir    227,740 Bc    56,935 Bcm   16,095 D1mr       0 | if r > 0.0 {
+Ir    432,191 Bc   258,641 Bcm   19,928 D1mr       0 | if aq == 0.0 {
+Ir    242,300 Bc   242,300 Bcm   24,236 D1mr       0 | for q in 0..n {
+Ir    241,800 Bc   241,800 Bcm   29,018 D1mr       0 | for i in 0..n {
+Ir    221,796 Bc   203,313 Bcm   18,508 D1mr       0 | for i in 0..n {
+Ir  3,187,585 Bc         0 Bcm        0 D1mr       4 | nc += (rj[li] < -1e-11) as usize;
+Ir    473,916 Bc   244,988 Bcm   16,217 D1mr       0 | for &jj in &sc.cand[..nc] {
+Ir    686,784 Bc   228,928 Bcm   31,993 D1mr       0 | if tt < bt - tol {
+Ir  1,912,551 Bc         0 Bcm        0 D1mr       0 | *sj += bt * rjl;
+Ir  2,550,068 Bc         0 Bcm        0 D1mr       0 | nz += (rjl != 0.0) as usize;
+Ir  1,501,093 Bc   495,011 Bcm   16,656 D1mr       0 | for &jj in &sc.cand[..nz] {
+Ir  1,915,804 Bc         0 Bcm        0 D1mr       0 | let rj = &mut sc.r[jj as usize * n..(jj as usize + 1) * n];
+Ir  1,436,853 Bc         0 Bcm        0 D1mr       0 | let c = rj[li] / ali;
+Ir  6,705,314 Bc         0 Bcm        0 D1mr       0 | *x -= c * a;
+Ir    337,260 Bc   176,660 Bcm   15,308 D1mr       0 | for wq in sc.w.chunks_exact_mut(n) {
+Ir    551,546 Bc   198,226 Bcm   32,899 D1mr       0 | if wl != 0.0 {
+Ir  1,721,636 Bc         0 Bcm        0 D1mr       0 | *x -= c * a;
+Ir  3,176,492 Bc         0 Bcm        0 D1mr     116 | <counts for unidentified lines in ppopt_rs/src/boxlp.rs>

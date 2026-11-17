@@ -1,0 +1,16 @@
+node a012 load 76.41 78.56 78.23
+fin 1 0.002
+main0b 1 0.002
+main0 1 0.002
+main0b 2 0.003
+fin 2 0.002
+main0 2 0.002
+main0b 3 0.003
+fin 3 0.002
+main0 3 0.002
+fin 4 0.002
+main0b 4 0.002
+main0 4 0.002
+main0 5 0.002
+main0b 5 0.002
+fin 5 0.002
