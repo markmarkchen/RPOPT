@@ -13,7 +13,10 @@ Measurement only, no solver change. Question: where does `mplcp` still lose to t
 ## Caveats
 
 - **The improvement against goal status 4 is largely measurement, not code.** In this run `mplcp` is a median 0.96 of its goal-status-4 time on the target set (range 0.83 to 1.16), but the same competitors are a median 1.09 times their stored times (42 problems where the winner is unchanged). The stored times come from another run, other nodes and loads (cross-run noise); the in-task ratios here are the better estimate, and the move from 22 to 38 problems at or below 1 is largely that gap. The nodes were loaded (median load 76), and a competitor timed in the same task shares the node and the moment with `mplcp`.
-- **A/A over the target set:** median 1.000, range 0.910 to 1.013. The low outliers are rand_t10_x5_m20_s0 (0.910, 4 tasks, node load up to 120) and masses5_N3 (0.953, 9 tasks). Ratios from 0.93 to 1.07 are "within noise".
+- **A/A over the target set:** median 1.000, range 0.910 to 1.013. The low outliers are rand_t10_x5_m20_s0 (0.910, 4 tasks, node load up to 120) and masses5_N3 (0.953 over its 3 A/A pair tasks of 2 solves each). Ratios from 0.93 to 1.07 are "within noise".
+- **Task counts.** For the seven problems above 5 s, the tasks column counts all pair tasks (9 or 12); each ratio and the A/A rest on 3 tasks only.
+- **Competitor set.** It was chosen from stored times within 10% of the winner, but competitors moved by more than that across runs (rand_t10_x5_m20_s0: the stored winner `parametric_daqp` is now 0.678 and `graph` 0.786). Seven rows had a single competitor (pop_009, pop_014, pop_083, pop_049, pop_053, pop_081, pop_028); this matters for the rows near 1 (pop_086 0.996, pop_097 0.962, pop_073 0.958), where an untimed solver could be the better reference.
+- **Region counts.** masses4_N4 has 16,342 regions here against 16,343 in goal status 4 (presumably a sliver changed by lemke-regress); the other counts are unchanged.
 - pop_081 (4 regions, 0.07 to 0.08 ms) and the other sub-millisecond problems are rounded to 0.01 ms by `alg_time`; a ratio of 1.19 there is about one unit.
 - `parametric_daqp` misses thin regions on the `masses` problems (rule of goal status 4), so (2) is the reference there; the table shows (1) as well.
 
@@ -75,11 +78,11 @@ Target set, comparison (2): at or below 1: 38 of 46 (GS4: 22); at or below 1.07:
 
 Target set, comparison (1): at or below 1: 35 of 46 (GS4: 21); at or below 1.07: 37 (GS4: 30); below 0.93: 30 (GS4: 5); geometric mean 0.957 (GS4 1.075); median 0.895 (GS4 1.019)
 
-Of the 46 problems, 38 are at or below 1 against the best complete-partition solver and 8 are above 1.0: six above 1.07 (pop_059 1.38, pop_081 1.19 (rounding), pop_014 1.18, pop_009 1.13, pop_021 1.10, masses5_N3 1.08) and two within noise (masses4_N3 1.05, pop_010 1.04).
+Of the 46 problems, 38 are at or below 1 against the best complete-partition solver and 8 are above 1.0: five above 1.07 (pop_059 1.38, pop_081 1.19 (rounding), pop_014 1.18, pop_009 1.13, pop_021 1.10) and three within noise (masses5_N3 1.08, whose own A/A is 0.953, masses4_N3 1.05, pop_010 1.04).
 
 ## Combined standing (labelled)
 
-The 46 target problems are measured in this run; the other 65 problems keep their goal-status-4 ratios (stored competitor times, cross-run caveat). The combined count mixes the two methods: it is a standing, not one measurement, and the 22 to 38 jump in the target set flatters it (see Caveats).
+The 46 target problems are measured in this run; the other 65 problems keep their goal-status-4 ratios (stored competitor times, cross-run caveat). The combined count mixes the two methods: it is a standing, not one measurement, and the 22 to 38 jump in the target set flatters it (see Caveats). Comparison (1) is staler than (2): the target set was chosen by ratio (2), so masses3_N4 (1.005), masses5_N2 (1.209) and masses6_N2 (1.090) keep their stored (1) ratios, and the count of 97 is conservative.
 
 - comparison (1): at or below 1: 97 of 111 (GS4 83); at or below 1.07: 100 (GS4 93); below 0.93: 91 (GS4 66); geometric mean 0.662 (GS4 0.695)
 - comparison (2): at or below 1: 103 of 111 (GS4 87); at or below 1.07: 105 (GS4 97); below 0.93: 98 (GS4 70); geometric mean 0.643 (GS4 0.674)
@@ -111,7 +114,7 @@ The 46 target problems are measured in this run; the other 65 problems keep thei
 | 4 | pop_014 | 19 | 0.48 | parametric_daqp | 1.184 | 1.187 | above |
 | 4 | pop_009 | 63 | 1.87 | parametric_daqp | 1.127 | 1.147 | above |
 | 7 | pop_021 | 679 | 78.93 | combinatorial_graph | 1.101 | 1.238 | above |
-| 10 | masses5_N3 | 5273 | 6196.62 | combinatorial | 1.083 | 1.246 | above |
+| 10 | masses5_N3 | 5273 | 6196.62 | combinatorial | 1.083 | 1.246 | within its A/A noise (0.953) |
 | 8 | masses4_N3 | 2954 | 1429.46 | combinatorial | 1.047 | 1.138 | within noise |
 | 8 | pop_010 | 36 | 5.56 | parametric_daqp | 1.040 | 1.171 | within noise |
 
@@ -249,16 +252,16 @@ Gap = census time of `mplcp` minus that of the winner, split by phase (census ms
 
 | problem | ratio (2) | winner | phase that holds the gap | numbers |
 |---|---:|---|---|---|
-| pop_059 | 1.38 | parametric_daqp | neighbour search | 1.15 ms against 0.16 (+0.99 of the 0.89 ms total gap); construction (row generation + other) 0.83 against 0.94 |
+| pop_059 | 1.38 | parametric_daqp | search (census, unconfirmed) | 1.15 ms against 0.16 (+0.99 of the 0.89 ms total gap); construction (row generation + other) 0.83 against 0.94 |
 | pop_081 | 1.19 | parametric_daqp | none resolved (4 regions, 0.07 ms, about one rounding unit) | 0.29 against 0.22 ms: tableau update + rest 0.10 against 0.02, other construction 0.04, search 0.03 against 0.01 |
-| pop_014 | 1.18 | parametric_daqp | neighbour search | 0.40 against 0.14 ms, offset by construction 0.51 against 0.74; total 1.12 against 1.08 |
-| pop_009 | 1.13 | parametric_daqp | neighbour search (55% of the gap), then other construction (32%) | search 1.45 against 0.21 ms; construction 1.99 against 1.28; total 4.05 against 1.80 |
-| pop_021 | 1.10 | combinatorial_graph | neighbour search | 34.3 ms (38%) against 3.7 ms; offset by the box LPs (26.7 against 37.4) and row generation (2.5 against 11.5); total 90.1 against 71.3 |
-| masses5_N3 | 1.08 | combinatorial | other construction | 4,071 ms (59% of 6,948), whose LPs are not in the box and per-row columns; the rest of `mplcp` (search 875, box 611, per-row 894, Chebyshev 337) is smaller than combinatorial's LP columns (box 2,518, per-row 1,806, Chebyshev 936) |
-| masses4_N3 | 1.05 (noise) | combinatorial | other construction | 810 ms (54% of 1,501), search 224 ms; combinatorial 1,544 ms in the census, so the census gap is nil and the 5% is within noise |
-| pop_010 | 1.04 (noise) | parametric_daqp | neighbour search | 2.22 ms against 0.12, offset by row generation and box LPs (about 1.0 ms each) |
+| pop_014 | 1.18 | parametric_daqp | search (census, unconfirmed) | search 0.40 against 0.14 ms (other construction 0.45), offset by construction 0.51 against 0.74; total 1.12 against 1.08 |
+| pop_009 | 1.13 | parametric_daqp | search and other construction (census, unconfirmed) | search 1.45 against 0.21 ms (36% of `mplcp`); other construction 1.75 ms (43%); total 4.05 against 1.80 |
+| pop_021 | 1.10 | combinatorial_graph | search (census, unconfirmed) | 34.3 ms (38%) against 3.7 ms; offset by the box LPs (26.7 against 37.4) and row generation (2.5 against 11.5); total 90.1 against 71.3 |
+| masses5_N3 | 1.08 (noise) | combinatorial | other construction (census column, cause not re-verified) | 4,071 ms (59% of 6,948), whose LPs are not in the box and per-row columns; the rest of `mplcp` (search 875, box 611, per-row 894, Chebyshev 337) is smaller than combinatorial's LP columns (box 2,518, per-row 1,806, Chebyshev 936) |
+| masses4_N3 | 1.05 (noise) | combinatorial | other construction (census column, cause not re-verified) | 810 ms (54% of 1,501), search 224 ms; combinatorial 1,544 ms in the census, so the census gap is nil and the 5% is within noise |
+| pop_010 | 1.04 (noise) | parametric_daqp | search (census, unconfirmed) | 2.22 ms against 0.12, offset by row generation and box LPs (about 1.0 ms each) |
 
-Reading: on the small POP problems at 4 to 8 parameters (1 to 80 ms, 20 to 680 regions) the gap is the neighbour search, which takes 33% to 51% of `mplcp`'s time against 2% to 13% for the other solvers' candidate tests, while `mplcp`'s LP columns are equal or smaller. On the `masses` problems at 8 and 10 parameters it is "other construction" (54% to 59% of `mplcp`), and there `mplcp` is at 1.05 to 1.08 against the complete-partition reference. The next lever is therefore the search on small problems (a proof that a facet has nothing across it before the member loop, already named in `handoff_search_cut.md`) and the construction part of the `masses` family. Against `parametric_daqp` (incomplete) `mplcp` stays 1.5 to 1.9 times slower on masses4_N3, masses4_N4 and masses5_N3, which the rule discounts.
+Reading: on the small POP problems the census points at the neighbour search (33% to 51% of `mplcp`'s census time against 2% to 13% for the winners' candidate tests), but this is an indication, not a measurement. The census is one cold solve with two clock reads per LP call and many short timed sections; it inflates `mplcp` by 1.14 to 2.3 times against the release timing on these problems and the winners by 1.0 to 1.1, and the census gap is 2 to 10 times the release gap on pop_009, pop_010 and pop_021 (release gap against census gap, ms: pop_009 0.21 and 2.25, pop_014 0.07 and 0.04, pop_059 0.50 and 0.89, pop_010 0.22 and 1.07, pop_021 7.3 and 18.8). Its search column includes the Case-2 DAQP and LP time, where the uninstrumented callgrind split of `mplcp_search_cut.md` (search code outside the kernels) gives 14% to 26% on pop_021 and pop_010. At 4 parameters (pop_059, pop_014, pop_009) "other construction" is as large as the search (32% to 43%), and `mplcp`'s construction (row generation + other) is 0.83, 0.51 and 1.99 ms against 0.94, 0.74 and 1.28 ms for the winner, so the LP columns are not simply equal or smaller. A callgrind inclusive split of `mplcp` and the winner on these five problems is needed before choosing a lever; it is in progress as a separate task ("small-search"). The pre-filter for rank-1 calls that end before the member loop, the obvious candidate, was measured and not built on main (`bench/results/mplcp_r1_prefilter.md`: ceiling 1.7% to 4.0% of the solve before lookups, at most about 1% to 3% net). On the `masses` problems at 8 and 10 parameters the census column "other construction" holds 54% to 59% of `mplcp` (cause not re-verified), and there `mplcp` is at 1.05 to 1.08 against the complete-partition reference, within noise. Against `parametric_daqp` (incomplete) `mplcp` stays 1.5 to 1.9 times slower on masses4_N3, masses4_N4 and masses5_N3, which the rule discounts.
 
 ## Nodes and load
 Nodes (34): a001 (7), a004 (9), a005 (10), a008 (12), a009 (1), a013 (21), a014 (4), a017 (4), a019 (24), a020 (22), a021 (22), a022 (9), a025 (2), a026 (2), a029 (2), a030 (9), a031 (6), a032 (4), a033 (1), a034 (7), a036 (17), a037 (12), a040 (2), a042 (2), a043 (1), a044 (5), a045 (5), a047 (6), a050 (3), a051 (9), a053 (8), a054 (1), a055 (4), a058 (2)

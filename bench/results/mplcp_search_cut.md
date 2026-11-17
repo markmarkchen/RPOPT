@@ -1,5 +1,7 @@
 # mplcp search-cut: what the neighbour search computes for nothing (branch `search-cut`, base main `d62077a`)
 
+**Note (search-cut-cleanup):** the switch `MPLCP_SEARCH_CUT` and the mask-0 path measured here no longer exist; see `docs/review/changes/search-cut-cleanup.md`.
+
 Lever A of `mplcp_build_analysis.md`: the serial loss to the winner is an instruction excess outside the LP kernels and outside the region builds, in the neighbour search (`adjacent`, `rank1_inner`, `rank1_members_flat`) and the bookkeeping around it. This note splits that code function by function, lists what it computes and whether the result changes a decision, and removes the work that decides nothing, bit for bit. Everything ran on Negishi (AMD EPYC 7763), serial, 1 CPU per task, `--exclude=a420`, builds in node-local `/tmp`. Scripts and manifests: `bench/search_cut/`. Change note: `docs/review/changes/search-cut.md`.
 
 ## Answer

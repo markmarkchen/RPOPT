@@ -1,0 +1,419 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1540" height="1200" viewBox="0 0 1540 1200" font-family="Helvetica,Arial,sans-serif" font-size="12">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="20" y="26" font-size="18" font-weight="bold">Time profile by phase, main 13aff10 (census solves, 1 CPU; ms include the census clock reads)</text>
+<text x="20" y="64" fill="#444">Each panel has its own scale: the axis ends at 2.2 x the mplcp time, longer bars are clipped (white zigzag) and labelled with the true time.</text>
+<rect x="20" y="38" width="12" height="12" fill="#1f77b4"/><text x="37" y="49">neighbour search / candidate tests</text>
+<rect x="267" y="38" width="12" height="12" fill="#ff7f0e"/><text x="284" y="49">row generation</text>
+<rect x="388" y="38" width="12" height="12" fill="#2ca02c"/><text x="405" y="49">bounding-box LPs</text>
+<rect x="522" y="38" width="12" height="12" fill="#d62728"/><text x="539" y="49">per-row redundancy tests</text>
+<rect x="706" y="38" width="12" height="12" fill="#9467bd"/><text x="723" y="49">Chebyshev LP</text>
+<rect x="815" y="38" width="12" height="12" fill="#8c564b"/><text x="832" y="49">other construction</text>
+<rect x="961" y="38" width="12" height="12" fill="#aaaaaa"/><text x="978" y="49">tableau update + rest</text>
+<text x="20" y="96" font-weight="bold" font-size="14">sys3x2_N5</text>
+<text x="137" y="132" text-anchor="end">mplcp</text>
+<rect x="145.0" y="114" width="21.9" height="26" fill="#1f77b4"><title>mplcp neighbour search / candidate tests: 3.8 ms</title></rect>
+<rect x="166.9" y="114" width="19.2" height="26" fill="#ff7f0e"><title>mplcp row generation: 3.3 ms</title></rect>
+<rect x="186.1" y="114" width="17.8" height="26" fill="#9467bd"><title>mplcp Chebyshev LP: 3.1 ms</title></rect>
+<rect x="203.9" y="114" width="44.9" height="26" fill="#8c564b"><title>mplcp other construction: 7.7 ms</title></rect>
+<rect x="248.9" y="114" width="16.6" height="26" fill="#aaaaaa"><title>mplcp tableau update + rest: 2.8 ms</title></rect>
+<text x="270.5" y="132">20.6 ms</text>
+<text x="137" y="176" text-anchor="end">graph</text>
+<rect x="145.0" y="158" width="196.9" height="26" fill="#1f77b4"><title>graph neighbour search / candidate tests: 33.7 ms</title></rect>
+<rect x="341.9" y="158" width="68.1" height="26" fill="#ff7f0e"><title>graph row generation: 15.8 ms</title></rect>
+<path d="M404.0 158 l6 6 l-6 6 l6 6 l-6 4" stroke="#fff" stroke-width="3" fill="none"/>
+<text x="415.0" y="176">227 ms (clipped)</text>
+<text x="137" y="220" text-anchor="end">combinatorial_graph</text>
+<rect x="145.0" y="202" width="265.0" height="26" fill="#1f77b4"><title>combinatorial_graph neighbour search / candidate tests: 113.6 ms</title></rect>
+<path d="M404.0 202 l6 6 l-6 6 l6 6 l-6 4" stroke="#fff" stroke-width="3" fill="none"/>
+<text x="415.0" y="220">753 ms (clipped)</text>
+<text x="137" y="264" text-anchor="end">parametric_daqp</text>
+<rect x="145.0" y="246" width="265.0" height="26" fill="#1f77b4"><title>parametric_daqp neighbour search / candidate tests: 299.2 ms</title></rect>
+<path d="M404.0 246 l6 6 l-6 6 l6 6 l-6 4" stroke="#fff" stroke-width="3" fill="none"/>
+<text x="415.0" y="264">458 ms (clipped)</text>
+<text x="137" y="308" text-anchor="end">geometric</text>
+<rect x="145.0" y="290" width="64.5" height="26" fill="#1f77b4"><title>geometric neighbour search / candidate tests: 11.1 ms</title></rect>
+<rect x="209.5" y="290" width="91.4" height="26" fill="#ff7f0e"><title>geometric row generation: 15.6 ms</title></rect>
+<rect x="300.9" y="290" width="17.5" height="26" fill="#9467bd"><title>geometric Chebyshev LP: 3.0 ms</title></rect>
+<rect x="318.4" y="290" width="65.3" height="26" fill="#aaaaaa"><title>geometric tableau update + rest: 11.2 ms</title></rect>
+<text x="388.7" y="308">40.9 ms</text>
+<text x="137" y="352" text-anchor="end">combinatorial</text>
+<rect x="145.0" y="334" width="265.0" height="26" fill="#1f77b4"><title>combinatorial neighbour search / candidate tests: 5956.8 ms</title></rect>
+<path d="M404.0 334 l6 6 l-6 6 l6 6 l-6 4" stroke="#fff" stroke-width="3" fill="none"/>
+<text x="415.0" y="352">16,727 ms (clipped)</text>
+<text x="20" y="414" fill="#444">regions: mplcp 973, graph 973, daqp 973</text>
+<text x="515" y="96" font-weight="bold" font-size="14">rand_t8_x5_m20_s0</text>
+<text x="632" y="132" text-anchor="end">mplcp</text>
+<rect x="640.0" y="114" width="23.6" height="26" fill="#1f77b4"><title>mplcp neighbour search / candidate tests: 95.5 ms</title></rect>
+<rect x="663.6" y="114" width="3.3" height="26" fill="#ff7f0e"><title>mplcp row generation: 13.2 ms</title></rect>
+<rect x="666.9" y="114" width="47.8" height="26" fill="#2ca02c"><title>mplcp bounding-box LPs: 193.2 ms</title></rect>
+<rect x="714.7" y="114" width="22.7" height="26" fill="#d62728"><title>mplcp per-row redundancy tests: 91.8 ms</title></rect>
+<rect x="737.4" y="114" width="8.3" height="26" fill="#9467bd"><title>mplcp Chebyshev LP: 33.6 ms</title></rect>
+<rect x="745.7" y="114" width="11.6" height="26" fill="#8c564b"><title>mplcp other construction: 46.7 ms</title></rect>
+<rect x="757.2" y="114" width="3.2" height="26" fill="#aaaaaa"><title>mplcp tableau update + rest: 13.1 ms</title></rect>
+<text x="765.5" y="132">487 ms</text>
+<text x="632" y="176" text-anchor="end">graph</text>
+<rect x="640.0" y="158" width="3.5" height="26" fill="#1f77b4"><title>graph neighbour search / candidate tests: 14.1 ms</title></rect>
+<rect x="643.5" y="158" width="19.0" height="26" fill="#ff7f0e"><title>graph row generation: 77.0 ms</title></rect>
+<rect x="662.5" y="158" width="92.8" height="26" fill="#2ca02c"><title>graph bounding-box LPs: 375.3 ms</title></rect>
+<rect x="755.3" y="158" width="19.2" height="26" fill="#d62728"><title>graph per-row redundancy tests: 77.5 ms</title></rect>
+<rect x="774.5" y="158" width="7.5" height="26" fill="#9467bd"><title>graph Chebyshev LP: 30.2 ms</title></rect>
+<rect x="782.0" y="158" width="8.1" height="26" fill="#aaaaaa"><title>graph tableau update + rest: 32.8 ms</title></rect>
+<text x="795.1" y="176">607 ms</text>
+<text x="632" y="220" text-anchor="end">combinatorial_graph</text>
+<rect x="640.0" y="202" width="6.2" height="26" fill="#1f77b4"><title>combinatorial_graph neighbour search / candidate tests: 25.0 ms</title></rect>
+<rect x="646.2" y="202" width="18.4" height="26" fill="#ff7f0e"><title>combinatorial_graph row generation: 74.5 ms</title></rect>
+<rect x="664.6" y="202" width="93.1" height="26" fill="#2ca02c"><title>combinatorial_graph bounding-box LPs: 376.4 ms</title></rect>
+<rect x="757.7" y="202" width="19.4" height="26" fill="#d62728"><title>combinatorial_graph per-row redundancy tests: 78.4 ms</title></rect>
+<rect x="777.1" y="202" width="7.6" height="26" fill="#9467bd"><title>combinatorial_graph Chebyshev LP: 30.6 ms</title></rect>
+<rect x="784.6" y="202" width="8.1" height="26" fill="#aaaaaa"><title>combinatorial_graph tableau update + rest: 32.7 ms</title></rect>
+<text x="797.7" y="220">617 ms</text>
+<text x="632" y="264" text-anchor="end">parametric_daqp</text>
+<rect x="640.0" y="246" width="6.5" height="26" fill="#1f77b4"><title>parametric_daqp neighbour search / candidate tests: 26.5 ms</title></rect>
+<rect x="646.5" y="246" width="18.7" height="26" fill="#ff7f0e"><title>parametric_daqp row generation: 75.6 ms</title></rect>
+<rect x="665.2" y="246" width="92.0" height="26" fill="#2ca02c"><title>parametric_daqp bounding-box LPs: 372.1 ms</title></rect>
+<rect x="757.3" y="246" width="19.1" height="26" fill="#d62728"><title>parametric_daqp per-row redundancy tests: 77.4 ms</title></rect>
+<rect x="776.4" y="246" width="10.1" height="26" fill="#9467bd"><title>parametric_daqp Chebyshev LP: 40.7 ms</title></rect>
+<rect x="786.5" y="246" width="3.5" height="26" fill="#aaaaaa"><title>parametric_daqp tableau update + rest: 14.3 ms</title></rect>
+<text x="795.0" y="264">607 ms</text>
+<text x="632" y="308" text-anchor="end">geometric</text>
+<rect x="640.0" y="290" width="265.0" height="26" fill="#1f77b4"><title>geometric neighbour search / candidate tests: 1303.9 ms</title></rect>
+<path d="M899.0 290 l6 6 l-6 6 l6 6 l-6 4" stroke="#fff" stroke-width="3" fill="none"/>
+<text x="910.0" y="308">2,850 ms (clipped)</text>
+<text x="632" y="352" text-anchor="end">combinatorial</text>
+<rect x="640.0" y="334" width="4.6" height="26" fill="#1f77b4"><title>combinatorial neighbour search / candidate tests: 18.6 ms</title></rect>
+<rect x="644.6" y="334" width="21.2" height="26" fill="#ff7f0e"><title>combinatorial row generation: 85.8 ms</title></rect>
+<rect x="665.8" y="334" width="96.0" height="26" fill="#2ca02c"><title>combinatorial bounding-box LPs: 388.1 ms</title></rect>
+<rect x="761.8" y="334" width="19.8" height="26" fill="#d62728"><title>combinatorial per-row redundancy tests: 80.0 ms</title></rect>
+<rect x="781.6" y="334" width="11.5" height="26" fill="#9467bd"><title>combinatorial Chebyshev LP: 46.4 ms</title></rect>
+<rect x="793.1" y="334" width="7.8" height="26" fill="#aaaaaa"><title>combinatorial tableau update + rest: 31.5 ms</title></rect>
+<text x="805.8" y="352">650 ms</text>
+<text x="515" y="414" fill="#444">regions: mplcp 4,111, graph 4,111, daqp 4,105</text>
+<text x="1010" y="96" font-weight="bold" font-size="14">rand_t12_x5_m20_s0</text>
+<text x="1127" y="132" text-anchor="end">mplcp</text>
+<rect x="1135.0" y="114" width="22.7" height="26" fill="#1f77b4"><title>mplcp neighbour search / candidate tests: 306.8 ms</title></rect>
+<rect x="1157.7" y="114" width="3.0" height="26" fill="#ff7f0e"><title>mplcp row generation: 40.2 ms</title></rect>
+<rect x="1160.6" y="114" width="46.2" height="26" fill="#2ca02c"><title>mplcp bounding-box LPs: 625.5 ms</title></rect>
+<rect x="1206.8" y="114" width="23.8" height="26" fill="#d62728"><title>mplcp per-row redundancy tests: 321.8 ms</title></rect>
+<rect x="1230.6" y="114" width="8.5" height="26" fill="#9467bd"><title>mplcp Chebyshev LP: 115.7 ms</title></rect>
+<rect x="1239.1" y="114" width="12.5" height="26" fill="#8c564b"><title>mplcp other construction: 168.7 ms</title></rect>
+<rect x="1251.6" y="114" width="3.9" height="26" fill="#aaaaaa"><title>mplcp tableau update + rest: 52.7 ms</title></rect>
+<text x="1260.5" y="132">1,631 ms</text>
+<text x="1127" y="176" text-anchor="end">graph</text>
+<rect x="1135.0" y="158" width="2.2" height="26" fill="#1f77b4"><title>graph neighbour search / candidate tests: 29.7 ms</title></rect>
+<rect x="1137.2" y="158" width="17.4" height="26" fill="#ff7f0e"><title>graph row generation: 235.2 ms</title></rect>
+<rect x="1154.6" y="158" width="134.9" height="26" fill="#2ca02c"><title>graph bounding-box LPs: 1827.4 ms</title></rect>
+<rect x="1289.5" y="158" width="6.1" height="26" fill="#d62728"><title>graph per-row redundancy tests: 82.1 ms</title></rect>
+<rect x="1295.6" y="158" width="7.4" height="26" fill="#9467bd"><title>graph Chebyshev LP: 100.0 ms</title></rect>
+<rect x="1302.9" y="158" width="10.0" height="26" fill="#aaaaaa"><title>graph tableau update + rest: 135.1 ms</title></rect>
+<text x="1317.9" y="176">2,409 ms</text>
+<text x="1127" y="220" text-anchor="end">combinatorial_graph</text>
+<rect x="1135.0" y="202" width="4.9" height="26" fill="#1f77b4"><title>combinatorial_graph neighbour search / candidate tests: 65.9 ms</title></rect>
+<rect x="1139.9" y="202" width="18.2" height="26" fill="#ff7f0e"><title>combinatorial_graph row generation: 246.0 ms</title></rect>
+<rect x="1158.0" y="202" width="134.9" height="26" fill="#2ca02c"><title>combinatorial_graph bounding-box LPs: 1826.2 ms</title></rect>
+<rect x="1292.9" y="202" width="6.3" height="26" fill="#d62728"><title>combinatorial_graph per-row redundancy tests: 85.5 ms</title></rect>
+<rect x="1299.2" y="202" width="7.5" height="26" fill="#9467bd"><title>combinatorial_graph Chebyshev LP: 101.6 ms</title></rect>
+<rect x="1306.7" y="202" width="11.6" height="26" fill="#aaaaaa"><title>combinatorial_graph tableau update + rest: 157.0 ms</title></rect>
+<text x="1323.3" y="220">2,482 ms</text>
+<text x="1127" y="264" text-anchor="end">parametric_daqp</text>
+<rect x="1135.0" y="246" width="4.2" height="26" fill="#1f77b4"><title>parametric_daqp neighbour search / candidate tests: 56.4 ms</title></rect>
+<rect x="1139.2" y="246" width="18.5" height="26" fill="#ff7f0e"><title>parametric_daqp row generation: 250.8 ms</title></rect>
+<rect x="1157.7" y="246" width="132.2" height="26" fill="#2ca02c"><title>parametric_daqp bounding-box LPs: 1790.7 ms</title></rect>
+<rect x="1289.9" y="246" width="5.7" height="26" fill="#d62728"><title>parametric_daqp per-row redundancy tests: 77.2 ms</title></rect>
+<rect x="1295.6" y="246" width="9.3" height="26" fill="#9467bd"><title>parametric_daqp Chebyshev LP: 126.1 ms</title></rect>
+<rect x="1304.9" y="246" width="5.8" height="26" fill="#aaaaaa"><title>parametric_daqp tableau update + rest: 78.5 ms</title></rect>
+<text x="1315.7" y="264">2,380 ms</text>
+<text x="1127" y="308" text-anchor="end">geometric</text>
+<rect x="1135.0" y="290" width="265.0" height="26" fill="#1f77b4"><title>geometric neighbour search / candidate tests: 31874.7 ms</title></rect>
+<path d="M1394.0 290 l6 6 l-6 6 l6 6 l-6 4" stroke="#fff" stroke-width="3" fill="none"/>
+<text x="1405.0" y="308">54,255 ms (clipped)</text>
+<text x="1127" y="352" text-anchor="end">combinatorial</text>
+<rect x="1135.0" y="334" width="4.9" height="26" fill="#1f77b4"><title>combinatorial neighbour search / candidate tests: 67.0 ms</title></rect>
+<rect x="1139.9" y="334" width="14.8" height="26" fill="#ff7f0e"><title>combinatorial row generation: 200.4 ms</title></rect>
+<rect x="1154.7" y="334" width="133.7" height="26" fill="#2ca02c"><title>combinatorial bounding-box LPs: 1810.5 ms</title></rect>
+<rect x="1288.4" y="334" width="6.0" height="26" fill="#d62728"><title>combinatorial per-row redundancy tests: 81.0 ms</title></rect>
+<rect x="1294.4" y="334" width="9.3" height="26" fill="#9467bd"><title>combinatorial Chebyshev LP: 126.0 ms</title></rect>
+<rect x="1303.7" y="334" width="3.6" height="26" fill="#aaaaaa"><title>combinatorial tableau update + rest: 48.4 ms</title></rect>
+<text x="1312.3" y="352">2,333 ms</text>
+<text x="1010" y="414" fill="#444">regions: mplcp 6,143, graph 6,143, daqp 6,061</text>
+<text x="20" y="451" font-weight="bold" font-size="14">pop_017</text>
+<text x="137" y="487" text-anchor="end">mplcp</text>
+<rect x="145.0" y="469" width="34.1" height="26" fill="#1f77b4"><title>mplcp neighbour search / candidate tests: 130.7 ms</title></rect>
+<rect x="179.1" y="469" width="3.8" height="26" fill="#ff7f0e"><title>mplcp row generation: 14.4 ms</title></rect>
+<rect x="182.8" y="469" width="29.8" height="26" fill="#2ca02c"><title>mplcp bounding-box LPs: 114.2 ms</title></rect>
+<rect x="212.7" y="469" width="29.5" height="26" fill="#d62728"><title>mplcp per-row redundancy tests: 113.0 ms</title></rect>
+<rect x="242.1" y="469" width="6.8" height="26" fill="#9467bd"><title>mplcp Chebyshev LP: 26.2 ms</title></rect>
+<rect x="249.0" y="469" width="13.3" height="26" fill="#8c564b"><title>mplcp other construction: 50.8 ms</title></rect>
+<rect x="262.3" y="469" width="3.2" height="26" fill="#aaaaaa"><title>mplcp tableau update + rest: 12.3 ms</title></rect>
+<text x="270.5" y="487">462 ms</text>
+<text x="137" y="531" text-anchor="end">graph</text>
+<rect x="145.0" y="513" width="7.8" height="26" fill="#1f77b4"><title>graph neighbour search / candidate tests: 30.0 ms</title></rect>
+<rect x="152.8" y="513" width="21.4" height="26" fill="#ff7f0e"><title>graph row generation: 82.0 ms</title></rect>
+<rect x="174.2" y="513" width="49.5" height="26" fill="#2ca02c"><title>graph bounding-box LPs: 189.7 ms</title></rect>
+<rect x="223.8" y="513" width="25.0" height="26" fill="#d62728"><title>graph per-row redundancy tests: 96.0 ms</title></rect>
+<rect x="248.8" y="513" width="5.5" height="26" fill="#9467bd"><title>graph Chebyshev LP: 21.1 ms</title></rect>
+<rect x="254.3" y="513" width="17.8" height="26" fill="#aaaaaa"><title>graph tableau update + rest: 68.2 ms</title></rect>
+<text x="277.1" y="531">487 ms</text>
+<text x="137" y="575" text-anchor="end">combinatorial_graph</text>
+<rect x="145.0" y="557" width="17.3" height="26" fill="#1f77b4"><title>combinatorial_graph neighbour search / candidate tests: 66.4 ms</title></rect>
+<rect x="162.3" y="557" width="21.1" height="26" fill="#ff7f0e"><title>combinatorial_graph row generation: 80.9 ms</title></rect>
+<rect x="183.4" y="557" width="50.5" height="26" fill="#2ca02c"><title>combinatorial_graph bounding-box LPs: 193.6 ms</title></rect>
+<rect x="234.0" y="557" width="26.3" height="26" fill="#d62728"><title>combinatorial_graph per-row redundancy tests: 100.8 ms</title></rect>
+<rect x="260.3" y="557" width="5.7" height="26" fill="#9467bd"><title>combinatorial_graph Chebyshev LP: 21.9 ms</title></rect>
+<rect x="266.0" y="557" width="11.7" height="26" fill="#aaaaaa"><title>combinatorial_graph tableau update + rest: 44.7 ms</title></rect>
+<text x="282.7" y="575">508 ms</text>
+<text x="137" y="619" text-anchor="end">parametric_daqp</text>
+<rect x="145.0" y="601" width="15.1" height="26" fill="#1f77b4"><title>parametric_daqp neighbour search / candidate tests: 58.0 ms</title></rect>
+<rect x="160.1" y="601" width="21.8" height="26" fill="#ff7f0e"><title>parametric_daqp row generation: 83.4 ms</title></rect>
+<rect x="181.9" y="601" width="48.7" height="26" fill="#2ca02c"><title>parametric_daqp bounding-box LPs: 186.7 ms</title></rect>
+<rect x="230.6" y="601" width="24.5" height="26" fill="#d62728"><title>parametric_daqp per-row redundancy tests: 93.8 ms</title></rect>
+<rect x="255.1" y="601" width="7.7" height="26" fill="#9467bd"><title>parametric_daqp Chebyshev LP: 29.3 ms</title></rect>
+<rect x="262.8" y="601" width="5.1" height="26" fill="#aaaaaa"><title>parametric_daqp tableau update + rest: 19.5 ms</title></rect>
+<text x="272.9" y="619">471 ms</text>
+<text x="137" y="663" text-anchor="end">geometric</text>
+<rect x="145.0" y="645" width="189.1" height="26" fill="#1f77b4"><title>geometric neighbour search / candidate tests: 724.5 ms</title></rect>
+<rect x="334.1" y="645" width="22.4" height="26" fill="#ff7f0e"><title>geometric row generation: 85.6 ms</title></rect>
+<rect x="356.5" y="645" width="50.0" height="26" fill="#2ca02c"><title>geometric bounding-box LPs: 191.5 ms</title></rect>
+<rect x="406.4" y="645" width="3.6" height="26" fill="#d62728"><title>geometric per-row redundancy tests: 98.5 ms</title></rect>
+<path d="M404.0 645 l6 6 l-6 6 l6 6 l-6 4" stroke="#fff" stroke-width="3" fill="none"/>
+<text x="415.0" y="663">3,376 ms (clipped)</text>
+<text x="137" y="707" text-anchor="end">combinatorial</text>
+<rect x="145.0" y="689" width="5.9" height="26" fill="#1f77b4"><title>combinatorial neighbour search / candidate tests: 22.6 ms</title></rect>
+<rect x="150.9" y="689" width="24.1" height="26" fill="#ff7f0e"><title>combinatorial row generation: 92.4 ms</title></rect>
+<rect x="175.0" y="689" width="49.2" height="26" fill="#2ca02c"><title>combinatorial bounding-box LPs: 188.4 ms</title></rect>
+<rect x="224.2" y="689" width="26.0" height="26" fill="#d62728"><title>combinatorial per-row redundancy tests: 99.8 ms</title></rect>
+<rect x="250.2" y="689" width="14.7" height="26" fill="#9467bd"><title>combinatorial Chebyshev LP: 56.3 ms</title></rect>
+<rect x="264.9" y="689" width="10.8" height="26" fill="#aaaaaa"><title>combinatorial tableau update + rest: 41.5 ms</title></rect>
+<text x="280.7" y="707">501 ms</text>
+<text x="20" y="769" fill="#444">regions: mplcp 4,142, graph 4,142, daqp 4,106</text>
+<text x="515" y="451" font-weight="bold" font-size="14">pop_005</text>
+<text x="632" y="487" text-anchor="end">mplcp</text>
+<rect x="640.0" y="469" width="18.0" height="26" fill="#1f77b4"><title>mplcp neighbour search / candidate tests: 277.3 ms</title></rect>
+<rect x="658.0" y="469" width="4.1" height="26" fill="#ff7f0e"><title>mplcp row generation: 62.8 ms</title></rect>
+<rect x="662.0" y="469" width="29.8" height="26" fill="#2ca02c"><title>mplcp bounding-box LPs: 459.6 ms</title></rect>
+<rect x="691.8" y="469" width="47.0" height="26" fill="#d62728"><title>mplcp per-row redundancy tests: 724.3 ms</title></rect>
+<rect x="738.8" y="469" width="6.3" height="26" fill="#9467bd"><title>mplcp Chebyshev LP: 96.8 ms</title></rect>
+<rect x="745.1" y="469" width="12.4" height="26" fill="#8c564b"><title>mplcp other construction: 191.6 ms</title></rect>
+<rect x="757.5" y="469" width="3.0" height="26" fill="#aaaaaa"><title>mplcp tableau update + rest: 45.7 ms</title></rect>
+<text x="765.5" y="487">1,858 ms</text>
+<text x="632" y="531" text-anchor="end">graph</text>
+<rect x="640.0" y="513" width="14.2" height="26" fill="#1f77b4"><title>graph neighbour search / candidate tests: 218.6 ms</title></rect>
+<rect x="654.2" y="513" width="20.4" height="26" fill="#ff7f0e"><title>graph row generation: 314.9 ms</title></rect>
+<rect x="674.6" y="513" width="46.4" height="26" fill="#2ca02c"><title>graph bounding-box LPs: 715.3 ms</title></rect>
+<rect x="721.0" y="513" width="42.1" height="26" fill="#d62728"><title>graph per-row redundancy tests: 650.2 ms</title></rect>
+<rect x="763.1" y="513" width="5.0" height="26" fill="#9467bd"><title>graph Chebyshev LP: 77.0 ms</title></rect>
+<rect x="768.1" y="513" width="18.2" height="26" fill="#aaaaaa"><title>graph tableau update + rest: 281.0 ms</title></rect>
+<text x="791.3" y="531">2,257 ms</text>
+<text x="632" y="575" text-anchor="end">combinatorial_graph</text>
+<rect x="640.0" y="557" width="94.3" height="26" fill="#1f77b4"><title>combinatorial_graph neighbour search / candidate tests: 1454.6 ms</title></rect>
+<rect x="734.3" y="557" width="20.5" height="26" fill="#ff7f0e"><title>combinatorial_graph row generation: 316.6 ms</title></rect>
+<rect x="754.8" y="557" width="46.7" height="26" fill="#2ca02c"><title>combinatorial_graph bounding-box LPs: 719.7 ms</title></rect>
+<rect x="801.5" y="557" width="42.2" height="26" fill="#d62728"><title>combinatorial_graph per-row redundancy tests: 651.1 ms</title></rect>
+<rect x="843.7" y="557" width="5.1" height="26" fill="#9467bd"><title>combinatorial_graph Chebyshev LP: 79.1 ms</title></rect>
+<rect x="848.8" y="557" width="54.8" height="26" fill="#aaaaaa"><title>combinatorial_graph tableau update + rest: 845.9 ms</title></rect>
+<text x="908.6" y="575">4,067 ms</text>
+<text x="632" y="619" text-anchor="end">parametric_daqp</text>
+<rect x="640.0" y="601" width="63.8" height="26" fill="#1f77b4"><title>parametric_daqp neighbour search / candidate tests: 984.9 ms</title></rect>
+<rect x="703.8" y="601" width="20.8" height="26" fill="#ff7f0e"><title>parametric_daqp row generation: 320.7 ms</title></rect>
+<rect x="724.6" y="601" width="46.3" height="26" fill="#2ca02c"><title>parametric_daqp bounding-box LPs: 713.6 ms</title></rect>
+<rect x="770.9" y="601" width="41.8" height="26" fill="#d62728"><title>parametric_daqp per-row redundancy tests: 644.2 ms</title></rect>
+<rect x="812.7" y="601" width="7.2" height="26" fill="#9467bd"><title>parametric_daqp Chebyshev LP: 110.8 ms</title></rect>
+<rect x="819.8" y="601" width="10.8" height="26" fill="#aaaaaa"><title>parametric_daqp tableau update + rest: 167.2 ms</title></rect>
+<text x="835.7" y="619">2,942 ms</text>
+<text x="632" y="663" text-anchor="end">geometric</text>
+<rect x="640.0" y="645" width="71.2" height="26" fill="#1f77b4"><title>geometric neighbour search / candidate tests: 1099.0 ms</title></rect>
+<rect x="711.2" y="645" width="21.7" height="26" fill="#ff7f0e"><title>geometric row generation: 335.5 ms</title></rect>
+<rect x="733.0" y="645" width="47.0" height="26" fill="#2ca02c"><title>geometric bounding-box LPs: 724.3 ms</title></rect>
+<rect x="779.9" y="645" width="42.5" height="26" fill="#d62728"><title>geometric per-row redundancy tests: 655.2 ms</title></rect>
+<rect x="822.4" y="645" width="7.5" height="26" fill="#9467bd"><title>geometric Chebyshev LP: 115.9 ms</title></rect>
+<rect x="829.9" y="645" width="75.1" height="26" fill="#aaaaaa"><title>geometric tableau update + rest: 2417.6 ms</title></rect>
+<path d="M899.0 645 l6 6 l-6 6 l6 6 l-6 4" stroke="#fff" stroke-width="3" fill="none"/>
+<text x="910.0" y="663">5,347 ms (clipped)</text>
+<text x="632" y="707" text-anchor="end">combinatorial</text>
+<rect x="640.0" y="689" width="89.4" height="26" fill="#1f77b4"><title>combinatorial neighbour search / candidate tests: 1378.5 ms</title></rect>
+<rect x="729.4" y="689" width="37.6" height="26" fill="#ff7f0e"><title>combinatorial row generation: 579.8 ms</title></rect>
+<rect x="767.0" y="689" width="46.7" height="26" fill="#2ca02c"><title>combinatorial bounding-box LPs: 720.9 ms</title></rect>
+<rect x="813.7" y="689" width="43.4" height="26" fill="#d62728"><title>combinatorial per-row redundancy tests: 670.0 ms</title></rect>
+<rect x="857.1" y="689" width="47.9" height="26" fill="#9467bd"><title>combinatorial Chebyshev LP: 778.2 ms</title></rect>
+<path d="M899.0 689 l6 6 l-6 6 l6 6 l-6 4" stroke="#fff" stroke-width="3" fill="none"/>
+<text x="910.0" y="707">5,252 ms (clipped)</text>
+<text x="515" y="769" fill="#444">regions: mplcp 10,289, graph 10,287, daqp 10,273</text>
+<text x="1010" y="451" font-weight="bold" font-size="14">masses3_N4</text>
+<text x="1127" y="487" text-anchor="end">mplcp</text>
+<rect x="1135.0" y="469" width="22.2" height="26" fill="#1f77b4"><title>mplcp neighbour search / candidate tests: 171.5 ms</title></rect>
+<rect x="1157.2" y="469" width="5.1" height="26" fill="#ff7f0e"><title>mplcp row generation: 39.5 ms</title></rect>
+<rect x="1162.3" y="469" width="27.6" height="26" fill="#2ca02c"><title>mplcp bounding-box LPs: 214.0 ms</title></rect>
+<rect x="1189.9" y="469" width="45.6" height="26" fill="#d62728"><title>mplcp per-row redundancy tests: 352.7 ms</title></rect>
+<rect x="1235.5" y="469" width="6.8" height="26" fill="#9467bd"><title>mplcp Chebyshev LP: 52.7 ms</title></rect>
+<rect x="1242.3" y="469" width="11.3" height="26" fill="#8c564b"><title>mplcp other construction: 87.4 ms</title></rect>
+<rect x="1253.6" y="469" width="1.9" height="26" fill="#aaaaaa"><title>mplcp tableau update + rest: 14.5 ms</title></rect>
+<text x="1260.5" y="487">932 ms</text>
+<text x="1127" y="531" text-anchor="end">graph</text>
+<rect x="1135.0" y="513" width="11.0" height="26" fill="#1f77b4"><title>graph neighbour search / candidate tests: 84.9 ms</title></rect>
+<rect x="1146.0" y="513" width="14.8" height="26" fill="#ff7f0e"><title>graph row generation: 114.9 ms</title></rect>
+<rect x="1160.8" y="513" width="46.7" height="26" fill="#2ca02c"><title>graph bounding-box LPs: 361.6 ms</title></rect>
+<rect x="1207.5" y="513" width="49.5" height="26" fill="#d62728"><title>graph per-row redundancy tests: 383.1 ms</title></rect>
+<rect x="1257.0" y="513" width="7.9" height="26" fill="#9467bd"><title>graph Chebyshev LP: 61.0 ms</title></rect>
+<rect x="1264.9" y="513" width="16.8" height="26" fill="#aaaaaa"><title>graph tableau update + rest: 129.8 ms</title></rect>
+<text x="1286.7" y="531">1,135 ms</text>
+<text x="1127" y="575" text-anchor="end">combinatorial_graph</text>
+<rect x="1135.0" y="557" width="46.3" height="26" fill="#1f77b4"><title>combinatorial_graph neighbour search / candidate tests: 358.3 ms</title></rect>
+<rect x="1181.3" y="557" width="16.0" height="26" fill="#ff7f0e"><title>combinatorial_graph row generation: 124.2 ms</title></rect>
+<rect x="1197.3" y="557" width="48.7" height="26" fill="#2ca02c"><title>combinatorial_graph bounding-box LPs: 376.7 ms</title></rect>
+<rect x="1246.0" y="557" width="50.5" height="26" fill="#d62728"><title>combinatorial_graph per-row redundancy tests: 391.3 ms</title></rect>
+<rect x="1296.5" y="557" width="8.9" height="26" fill="#9467bd"><title>combinatorial_graph Chebyshev LP: 68.9 ms</title></rect>
+<rect x="1305.4" y="557" width="25.4" height="26" fill="#aaaaaa"><title>combinatorial_graph tableau update + rest: 196.9 ms</title></rect>
+<text x="1335.9" y="575">1,516 ms</text>
+<text x="1127" y="619" text-anchor="end">parametric_daqp</text>
+<rect x="1135.0" y="601" width="30.1" height="26" fill="#1f77b4"><title>parametric_daqp neighbour search / candidate tests: 232.7 ms</title></rect>
+<rect x="1165.1" y="601" width="12.6" height="26" fill="#ff7f0e"><title>parametric_daqp row generation: 97.8 ms</title></rect>
+<rect x="1177.7" y="601" width="39.0" height="26" fill="#2ca02c"><title>parametric_daqp bounding-box LPs: 301.9 ms</title></rect>
+<rect x="1216.7" y="601" width="37.6" height="26" fill="#d62728"><title>parametric_daqp per-row redundancy tests: 291.1 ms</title></rect>
+<rect x="1254.3" y="601" width="7.1" height="26" fill="#9467bd"><title>parametric_daqp Chebyshev LP: 54.8 ms</title></rect>
+<rect x="1261.4" y="601" width="5.4" height="26" fill="#aaaaaa"><title>parametric_daqp tableau update + rest: 41.9 ms</title></rect>
+<text x="1271.8" y="619">1,020 ms</text>
+<text x="1127" y="663" text-anchor="end">geometric</text>
+<rect x="1135.0" y="645" width="265.0" height="26" fill="#1f77b4"><title>geometric neighbour search / candidate tests: 222247.5 ms</title></rect>
+<path d="M1394.0 645 l6 6 l-6 6 l6 6 l-6 4" stroke="#fff" stroke-width="3" fill="none"/>
+<text x="1405.0" y="663">387,633 ms (clipped)</text>
+<text x="1127" y="707" text-anchor="end">combinatorial</text>
+<rect x="1135.0" y="689" width="13.8" height="26" fill="#1f77b4"><title>combinatorial neighbour search / candidate tests: 106.8 ms</title></rect>
+<rect x="1148.8" y="689" width="18.6" height="26" fill="#ff7f0e"><title>combinatorial row generation: 144.1 ms</title></rect>
+<rect x="1167.4" y="689" width="41.1" height="26" fill="#2ca02c"><title>combinatorial bounding-box LPs: 317.9 ms</title></rect>
+<rect x="1208.5" y="689" width="41.7" height="26" fill="#d62728"><title>combinatorial per-row redundancy tests: 323.1 ms</title></rect>
+<rect x="1250.2" y="689" width="25.5" height="26" fill="#9467bd"><title>combinatorial Chebyshev LP: 197.1 ms</title></rect>
+<rect x="1275.7" y="689" width="16.1" height="26" fill="#aaaaaa"><title>combinatorial tableau update + rest: 124.4 ms</title></rect>
+<text x="1296.8" y="707">1,214 ms</text>
+<text x="1010" y="769" fill="#444">regions: mplcp 3,643, graph 3,642, daqp 3,431</text>
+<text x="20" y="806" font-weight="bold" font-size="14">masses4_N3</text>
+<text x="137" y="842" text-anchor="end">mplcp</text>
+<rect x="145.0" y="824" width="18.0" height="26" fill="#1f77b4"><title>mplcp neighbour search / candidate tests: 223.7 ms</title></rect>
+<rect x="163.0" y="824" width="2.8" height="26" fill="#ff7f0e"><title>mplcp row generation: 34.9 ms</title></rect>
+<rect x="165.8" y="824" width="12.9" height="26" fill="#2ca02c"><title>mplcp bounding-box LPs: 160.8 ms</title></rect>
+<rect x="178.7" y="824" width="13.5" height="26" fill="#d62728"><title>mplcp per-row redundancy tests: 168.6 ms</title></rect>
+<rect x="192.2" y="824" width="7.5" height="26" fill="#9467bd"><title>mplcp Chebyshev LP: 93.2 ms</title></rect>
+<rect x="199.7" y="824" width="65.0" height="26" fill="#8c564b"><title>mplcp other construction: 809.7 ms</title></rect>
+<rect x="264.7" y="824" width="0.8" height="26" fill="#aaaaaa"><title>mplcp tableau update + rest: 9.9 ms</title></rect>
+<text x="270.5" y="842">1,501 ms</text>
+<text x="137" y="886" text-anchor="end">graph</text>
+<rect x="145.0" y="868" width="4.2" height="26" fill="#1f77b4"><title>graph neighbour search / candidate tests: 52.1 ms</title></rect>
+<rect x="149.2" y="868" width="9.8" height="26" fill="#ff7f0e"><title>graph row generation: 122.3 ms</title></rect>
+<rect x="159.0" y="868" width="60.1" height="26" fill="#2ca02c"><title>graph bounding-box LPs: 748.4 ms</title></rect>
+<rect x="219.1" y="868" width="54.2" height="26" fill="#d62728"><title>graph per-row redundancy tests: 675.2 ms</title></rect>
+<rect x="273.3" y="868" width="9.7" height="26" fill="#9467bd"><title>graph Chebyshev LP: 121.1 ms</title></rect>
+<rect x="283.0" y="868" width="6.1" height="26" fill="#aaaaaa"><title>graph tableau update + rest: 75.6 ms</title></rect>
+<text x="294.0" y="886">1,795 ms</text>
+<text x="137" y="930" text-anchor="end">combinatorial_graph</text>
+<rect x="145.0" y="912" width="9.2" height="26" fill="#1f77b4"><title>combinatorial_graph neighbour search / candidate tests: 114.6 ms</title></rect>
+<rect x="154.2" y="912" width="10.6" height="26" fill="#ff7f0e"><title>combinatorial_graph row generation: 131.9 ms</title></rect>
+<rect x="164.8" y="912" width="64.9" height="26" fill="#2ca02c"><title>combinatorial_graph bounding-box LPs: 809.2 ms</title></rect>
+<rect x="229.7" y="912" width="48.8" height="26" fill="#d62728"><title>combinatorial_graph per-row redundancy tests: 608.6 ms</title></rect>
+<rect x="278.6" y="912" width="15.8" height="26" fill="#9467bd"><title>combinatorial_graph Chebyshev LP: 196.7 ms</title></rect>
+<rect x="294.4" y="912" width="5.5" height="26" fill="#aaaaaa"><title>combinatorial_graph tableau update + rest: 68.5 ms</title></rect>
+<text x="304.9" y="930">1,930 ms</text>
+<text x="137" y="974" text-anchor="end">parametric_daqp</text>
+<rect x="145.0" y="956" width="4.8" height="26" fill="#1f77b4"><title>parametric_daqp neighbour search / candidate tests: 59.2 ms</title></rect>
+<rect x="149.8" y="956" width="6.1" height="26" fill="#ff7f0e"><title>parametric_daqp row generation: 76.0 ms</title></rect>
+<rect x="155.9" y="956" width="36.9" height="26" fill="#2ca02c"><title>parametric_daqp bounding-box LPs: 459.6 ms</title></rect>
+<rect x="192.7" y="956" width="24.3" height="26" fill="#d62728"><title>parametric_daqp per-row redundancy tests: 302.9 ms</title></rect>
+<rect x="217.0" y="956" width="5.6" height="26" fill="#9467bd"><title>parametric_daqp Chebyshev LP: 69.7 ms</title></rect>
+<rect x="222.6" y="956" width="1.8" height="26" fill="#aaaaaa"><title>parametric_daqp tableau update + rest: 22.9 ms</title></rect>
+<text x="229.5" y="974">990 ms</text>
+<text x="137" y="1018" text-anchor="end">geometric</text>
+<rect x="145.0" y="1000" width="265.0" height="26" fill="#1f77b4"><title>geometric neighbour search / candidate tests: 187524.6 ms</title></rect>
+<path d="M404.0 1000 l6 6 l-6 6 l6 6 l-6 4" stroke="#fff" stroke-width="3" fill="none"/>
+<text x="415.0" y="1018">279,370 ms (clipped)</text>
+<text x="137" y="1062" text-anchor="end">combinatorial</text>
+<rect x="145.0" y="1044" width="2.8" height="26" fill="#1f77b4"><title>combinatorial neighbour search / candidate tests: 35.1 ms</title></rect>
+<rect x="147.8" y="1044" width="9.6" height="26" fill="#ff7f0e"><title>combinatorial row generation: 119.0 ms</title></rect>
+<rect x="157.4" y="1044" width="51.4" height="26" fill="#2ca02c"><title>combinatorial bounding-box LPs: 640.1 ms</title></rect>
+<rect x="208.7" y="1044" width="37.8" height="26" fill="#d62728"><title>combinatorial per-row redundancy tests: 470.6 ms</title></rect>
+<rect x="246.5" y="1044" width="18.6" height="26" fill="#9467bd"><title>combinatorial Chebyshev LP: 231.7 ms</title></rect>
+<rect x="265.1" y="1044" width="3.8" height="26" fill="#aaaaaa"><title>combinatorial tableau update + rest: 47.1 ms</title></rect>
+<text x="273.9" y="1062">1,544 ms</text>
+<text x="20" y="1124" fill="#444">regions: mplcp 2,954, graph 2,891, daqp 2,292</text>
+<text x="515" y="806" font-weight="bold" font-size="14">masses5_N3</text>
+<text x="632" y="842" text-anchor="end">mplcp</text>
+<rect x="640.0" y="824" width="15.2" height="26" fill="#1f77b4"><title>mplcp neighbour search / candidate tests: 874.9 ms</title></rect>
+<rect x="655.2" y="824" width="2.4" height="26" fill="#ff7f0e"><title>mplcp row generation: 139.3 ms</title></rect>
+<rect x="657.6" y="824" width="10.6" height="26" fill="#2ca02c"><title>mplcp bounding-box LPs: 611.3 ms</title></rect>
+<rect x="668.2" y="824" width="15.5" height="26" fill="#d62728"><title>mplcp per-row redundancy tests: 894.2 ms</title></rect>
+<rect x="683.7" y="824" width="5.8" height="26" fill="#9467bd"><title>mplcp Chebyshev LP: 337.3 ms</title></rect>
+<rect x="689.5" y="824" width="70.6" height="26" fill="#8c564b"><title>mplcp other construction: 4070.8 ms</title></rect>
+<rect x="760.1" y="824" width="0.4" height="26" fill="#aaaaaa"><title>mplcp tableau update + rest: 20.4 ms</title></rect>
+<text x="765.5" y="842">6,948 ms</text>
+<text x="632" y="886" text-anchor="end">graph</text>
+<rect x="640.0" y="868" width="2.3" height="26" fill="#1f77b4"><title>graph neighbour search / candidate tests: 133.4 ms</title></rect>
+<rect x="642.3" y="868" width="7.3" height="26" fill="#ff7f0e"><title>graph row generation: 421.3 ms</title></rect>
+<rect x="649.6" y="868" width="65.6" height="26" fill="#2ca02c"><title>graph bounding-box LPs: 3784.7 ms</title></rect>
+<rect x="715.2" y="868" width="75.5" height="26" fill="#d62728"><title>graph per-row redundancy tests: 4353.8 ms</title></rect>
+<rect x="790.7" y="868" width="17.4" height="26" fill="#9467bd"><title>graph Chebyshev LP: 1006.6 ms</title></rect>
+<rect x="808.2" y="868" width="5.4" height="26" fill="#aaaaaa"><title>graph tableau update + rest: 309.0 ms</title></rect>
+<text x="818.5" y="886">10,008 ms</text>
+<text x="632" y="930" text-anchor="end">combinatorial_graph</text>
+<rect x="640.0" y="912" width="4.8" height="26" fill="#1f77b4"><title>combinatorial_graph neighbour search / candidate tests: 279.7 ms</title></rect>
+<rect x="644.8" y="912" width="6.8" height="26" fill="#ff7f0e"><title>combinatorial_graph row generation: 391.5 ms</title></rect>
+<rect x="651.6" y="912" width="70.6" height="26" fill="#2ca02c"><title>combinatorial_graph bounding-box LPs: 4070.7 ms</title></rect>
+<rect x="722.2" y="912" width="51.2" height="26" fill="#d62728"><title>combinatorial_graph per-row redundancy tests: 2953.9 ms</title></rect>
+<rect x="773.4" y="912" width="24.0" height="26" fill="#9467bd"><title>combinatorial_graph Chebyshev LP: 1383.3 ms</title></rect>
+<rect x="797.4" y="912" width="2.8" height="26" fill="#aaaaaa"><title>combinatorial_graph tableau update + rest: 159.3 ms</title></rect>
+<text x="805.2" y="930">9,238 ms</text>
+<text x="632" y="974" text-anchor="end">parametric_daqp</text>
+<rect x="640.0" y="956" width="1.8" height="26" fill="#1f77b4"><title>parametric_daqp neighbour search / candidate tests: 104.6 ms</title></rect>
+<rect x="641.8" y="956" width="3.1" height="26" fill="#ff7f0e"><title>parametric_daqp row generation: 180.2 ms</title></rect>
+<rect x="644.9" y="956" width="27.9" height="26" fill="#2ca02c"><title>parametric_daqp bounding-box LPs: 1612.1 ms</title></rect>
+<rect x="672.9" y="956" width="17.8" height="26" fill="#d62728"><title>parametric_daqp per-row redundancy tests: 1028.5 ms</title></rect>
+<rect x="690.7" y="956" width="4.1" height="26" fill="#9467bd"><title>parametric_daqp Chebyshev LP: 237.6 ms</title></rect>
+<rect x="694.8" y="956" width="0.7" height="26" fill="#aaaaaa"><title>parametric_daqp tableau update + rest: 42.8 ms</title></rect>
+<text x="700.6" y="974">3,206 ms</text>
+<text x="632" y="1018" text-anchor="end">geometric</text>
+<text x="640" y="1018" fill="#666">no result (see text)</text>
+<text x="632" y="1062" text-anchor="end">combinatorial</text>
+<rect x="640.0" y="1044" width="1.1" height="26" fill="#1f77b4"><title>combinatorial neighbour search / candidate tests: 65.5 ms</title></rect>
+<rect x="641.1" y="1044" width="4.8" height="26" fill="#ff7f0e"><title>combinatorial row generation: 279.5 ms</title></rect>
+<rect x="646.0" y="1044" width="43.7" height="26" fill="#2ca02c"><title>combinatorial bounding-box LPs: 2518.3 ms</title></rect>
+<rect x="689.6" y="1044" width="31.3" height="26" fill="#d62728"><title>combinatorial per-row redundancy tests: 1805.5 ms</title></rect>
+<rect x="720.9" y="1044" width="16.2" height="26" fill="#9467bd"><title>combinatorial Chebyshev LP: 935.8 ms</title></rect>
+<rect x="737.2" y="1044" width="1.5" height="26" fill="#aaaaaa"><title>combinatorial tableau update + rest: 85.2 ms</title></rect>
+<text x="743.6" y="1062">5,690 ms</text>
+<text x="515" y="1124" fill="#444">regions: mplcp 5,273, graph 5,076, daqp 3,504</text>
+<text x="1010" y="806" font-weight="bold" font-size="14">pop_002</text>
+<text x="1127" y="842" text-anchor="end">mplcp</text>
+<rect x="1135.0" y="824" width="6.6" height="26" fill="#1f77b4"><title>mplcp neighbour search / candidate tests: 3748.5 ms</title></rect>
+<rect x="1141.6" y="824" width="4.4" height="26" fill="#ff7f0e"><title>mplcp row generation: 2511.7 ms</title></rect>
+<rect x="1145.9" y="824" width="28.4" height="26" fill="#2ca02c"><title>mplcp bounding-box LPs: 16218.5 ms</title></rect>
+<rect x="1174.3" y="824" width="53.4" height="26" fill="#d62728"><title>mplcp per-row redundancy tests: 30510.1 ms</title></rect>
+<rect x="1227.7" y="824" width="7.9" height="26" fill="#9467bd"><title>mplcp Chebyshev LP: 4491.8 ms</title></rect>
+<rect x="1235.5" y="824" width="10.9" height="26" fill="#8c564b"><title>mplcp other construction: 6237.5 ms</title></rect>
+<rect x="1246.4" y="824" width="9.0" height="26" fill="#aaaaaa"><title>mplcp tableau update + rest: 5164.8 ms</title></rect>
+<text x="1260.5" y="842">68,883 ms</text>
+<text x="1127" y="886" text-anchor="end">graph</text>
+<rect x="1135.0" y="868" width="6.5" height="26" fill="#1f77b4"><title>graph neighbour search / candidate tests: 3717.6 ms</title></rect>
+<rect x="1141.5" y="868" width="17.2" height="26" fill="#ff7f0e"><title>graph row generation: 9845.7 ms</title></rect>
+<rect x="1158.7" y="868" width="56.0" height="26" fill="#2ca02c"><title>graph bounding-box LPs: 32023.8 ms</title></rect>
+<rect x="1214.7" y="868" width="49.1" height="26" fill="#d62728"><title>graph per-row redundancy tests: 28096.3 ms</title></rect>
+<rect x="1263.8" y="868" width="6.7" height="26" fill="#9467bd"><title>graph Chebyshev LP: 3855.7 ms</title></rect>
+<rect x="1270.6" y="868" width="12.7" height="26" fill="#aaaaaa"><title>graph tableau update + rest: 7235.3 ms</title></rect>
+<text x="1288.2" y="886">84,774 ms</text>
+<text x="1127" y="930" text-anchor="end">combinatorial_graph</text>
+<rect x="1135.0" y="912" width="122.0" height="26" fill="#1f77b4"><title>combinatorial_graph neighbour search / candidate tests: 69763.4 ms</title></rect>
+<rect x="1257.0" y="912" width="18.8" height="26" fill="#ff7f0e"><title>combinatorial_graph row generation: 10751.0 ms</title></rect>
+<rect x="1275.8" y="912" width="58.8" height="26" fill="#2ca02c"><title>combinatorial_graph bounding-box LPs: 33620.8 ms</title></rect>
+<rect x="1334.6" y="912" width="52.3" height="26" fill="#d62728"><title>combinatorial_graph per-row redundancy tests: 29892.1 ms</title></rect>
+<rect x="1386.9" y="912" width="7.2" height="26" fill="#9467bd"><title>combinatorial_graph Chebyshev LP: 4118.6 ms</title></rect>
+<rect x="1394.1" y="912" width="5.9" height="26" fill="#aaaaaa"><title>combinatorial_graph tableau update + rest: 30157.8 ms</title></rect>
+<path d="M1394.0 912 l6 6 l-6 6 l6 6 l-6 4" stroke="#fff" stroke-width="3" fill="none"/>
+<text x="1405.0" y="930">178,304 ms (clipped)</text>
+<text x="1127" y="974" text-anchor="end">parametric_daqp</text>
+<rect x="1135.0" y="956" width="79.5" height="26" fill="#1f77b4"><title>parametric_daqp neighbour search / candidate tests: 45460.2 ms</title></rect>
+<rect x="1214.5" y="956" width="16.9" height="26" fill="#ff7f0e"><title>parametric_daqp row generation: 9686.8 ms</title></rect>
+<rect x="1231.4" y="956" width="54.9" height="26" fill="#2ca02c"><title>parametric_daqp bounding-box LPs: 31412.9 ms</title></rect>
+<rect x="1286.4" y="956" width="47.0" height="26" fill="#d62728"><title>parametric_daqp per-row redundancy tests: 26859.6 ms</title></rect>
+<rect x="1333.3" y="956" width="9.8" height="26" fill="#9467bd"><title>parametric_daqp Chebyshev LP: 5586.3 ms</title></rect>
+<rect x="1343.1" y="956" width="8.2" height="26" fill="#aaaaaa"><title>parametric_daqp tableau update + rest: 4693.5 ms</title></rect>
+<text x="1356.3" y="974">123,699 ms</text>
+<text x="1127" y="1018" text-anchor="end">geometric</text>
+<text x="1135" y="1018" fill="#666">no result (see text)</text>
+<text x="1127" y="1062" text-anchor="end">combinatorial</text>
+<text x="1135" y="1062" fill="#666">no result (see text)</text>
+<text x="1010" y="1124" fill="#444">regions: mplcp 321,026, graph 321,026, daqp 317,175</text>
+</svg>

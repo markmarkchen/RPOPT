@@ -14,7 +14,18 @@ GROUPS = [(['cand'], 'neighbour search / candidate tests', '#1f77b4'), (['rowgen
           (['tab', 'rest'], 'tableau update + rest', '#aaaaaa')]
 
 
+CSV = None
+if pdir.endswith('.csv'):
+    # chart only, from mplcp_goal_status_5_profile.csv (columns: problem,solver,source,regions,total_ms,<phase>_ms ...,case2_ms,walk_ms)
+    import csv
+    CSV = {}
+    for r in csv.DictReader(open(pdir)):
+        CSV[(r['solver'], r['problem'])] = ({'total': float(r['total_ms']) * 1e6, **{k[:-3]: float(v) * 1e6 for k, v in r.items() if k.endswith('_ms') and k != 'total_ms'}}, int(r['regions']))
+
+
 def load(s, p):
+    if CSV is not None:
+        return CSV.get((s, p), (None, None))
     f = os.path.join(pdir, '%s.%s.json' % (s, p))
     if os.path.exists(f):
         j = json.loads(open(f).read().strip().splitlines()[-1])
@@ -22,7 +33,7 @@ def load(s, p):
     return None, None
 
 
-W, H = 1500, 1200
+W, H = 1540, 1200
 svg = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" font-family="Helvetica,Arial,sans-serif" font-size="12">' % (W, H, W, H),
        '<rect width="100%" height="100%" fill="#ffffff"/>',
        '<text x="20" y="26" font-size="18" font-weight="bold">Time profile by phase, main 13aff10 (census solves, 1 CPU; ms include the census clock reads)</text>',
@@ -64,6 +75,8 @@ for idx, p in enumerate(PROBLEMS):
 svg.append('</svg>')
 open(out, 'w').write('\n'.join(svg))
 
+if CSV is not None:
+    sys.exit(0)
 # extra pairs
 EXTRA = [('pop_059', 'parametric_daqp'), ('pop_081', 'parametric_daqp'), ('pop_014', 'parametric_daqp'), ('pop_009', 'parametric_daqp'), ('pop_021', 'combinatorial_graph'), ('pop_010', 'parametric_daqp')]
 print('| problem | solver | regions | census ms | ' + ' | '.join(g[1] for g in GROUPS) + ' |')

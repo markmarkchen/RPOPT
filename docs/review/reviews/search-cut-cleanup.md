@@ -1,0 +1,18 @@
+# Review: search-cut cleanup (r1-prefilter 077542d + 3536c82 on 14837de), Fable, 2026-11-17
+
+Verdict: MERGE AFTER NAMED FIXES. The code is exact; the fixes are one dead branch and doc numbers. Read only, nothing run.
+
+## Checks
+1. Exactness holds. toggle_known (mplcp.rs:1870) and all_neighbours_known (1891) are the old SC_AKEY bodies line for line; ACache::fill (2094) pushes colw unconditionally (mask 15); pm_cell / pmeas_of (2217) are the old SC_PMEAS path; gc_use = epoch != 0 (3682) and a_cut = seen.is_some() (2330) are the old conditions with the mask term true; c_cut = a_cut is the mask-15 value and ccols is filled in exactly the branch where it is read (2337-2339, 2408). No search_cut, set_search_cut or SC_* left in src/, examples/, tests/.
+2. Debug asserts present and unchanged: ACache::ensure (2080-2088) compares key, alen, bits, zrows, colw; the gcache read (3692-3697) bit for bit; epoch-bump comment kept at 6038-6040. Not exercised in this gate (gate profile only).
+3. Stored-reference test sound: hashing matches examples/region_hash.rs; three of five references confirmed in bench/results/solution_archive_manifest_1feb98b3ced6.csv:10,12,109 (masses2_N4, sys3x2_N3, pop_073); fails on any set change and on any row change at 1e-9; fast (five small solves).
+
+## Findings, ranked
+1. Dead branch (fix), mplcp.rs:2562-2578: `else if let Some(sn) = seen` is unreachable (a_cut == seen.is_some()); it is the old mask-0 key and bit-set rebuild. Delete it, make 2553 `if let Some(sn) = seen`, drop c_cut (2331, 2338, 2408, an alias of a_cut); change-note row for rank1_inner then needs no "bit 3" wording.
+2. Results numbers (fix), bench/results/mplcp_r1_prefilter.md: line 35 5,366 should be 5,364 (712 + 4,652); line 74 and handoff_r1_prefilter.md:7 "3% to 13%" should be 7% to 15% (7.2 / 15.1 / 11.4 / 8.3); line 69 net figures are the optimistic end only: say "at most about 1% to 3%, zero or negative at the upper lookup cost" (only rand_t10 supports about 3%); section 4 header "entry to member list, all exits" disagrees with the per-call figures that only work for the all_known class (section 2 label); pop_073 "100%" caught is 352 of 356 (99%). Conclusion stands, more strongly.
+3. README.md:162 "ceiling about 3%" disagrees with the results file (ceiling 1.7% to 4.0% before lookups, at most 1% to 3% net): write the net figure.
+4. MAP line numbers (fix), rows 4a, 4b, 4d and others: adjacent 3753 -> 3649; rank1_case2 2261 -> 2160; vanish_row 3555 -> 3451; refined_dependency 3363 -> 3259; facet_polytope 2223 -> 2122; toggle_known 1515 and expand_candidates 4170 already stale (1870, 6034).
+5. Reference predates lp-stall (merge note): branch on 14837de, main 13aff10. lp-stall did not touch mplcp.rs and none of the five test problems is among its six row-differing runs, but lp-stall's row hashes were gated at 1e-6 and the test compares at 1e-9, so the hash assert on merged main is unverified until it runs. Expect a README:162 conflict.
+6. Test detail (low), tests/mplcp_search_cut.rs: line 36 lacks the sort_unstable + dedup that region_hash applies; header should say constants must be regenerated from region_hash after a legitimate change, and DefaultHasher and usize width make them toolchain and 64-bit specific; the old test also checked region order, to_bits and the Chebyshev radius (change note should say); could move into tests/all/.
+7. Stale switch mentions (low): docs/review/changes/search-cut.md:16 and bench/results/mplcp_search_cut.md:88,106 describe MPLCP_SEARCH_CUT as current (add a pointer to search-cut-cleanup.md); bench/search_cut/cg_task.sh:19 still exports it.
+8. No em dashes. 9. No unused fields or imports.
