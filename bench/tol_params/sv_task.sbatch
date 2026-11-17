@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=tp_sv
+#SBATCH --job-name=tpf_sv
 #SBATCH -A rkhir
 #SBATCH -p cpu
 #SBATCH --cpus-per-task=1

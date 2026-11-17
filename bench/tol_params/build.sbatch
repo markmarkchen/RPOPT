@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=tp_build
+#SBATCH --job-name=tpf_build
 #SBATCH --dependency=singleton
 #SBATCH -A rkhir
 #SBATCH -p cpu
@@ -14,7 +14,7 @@ set -euo pipefail
 W=/scratch/negishi/hsuhsing/tolparams
 TAG=$1
 WITH_TESTS=${2:-}
-T=/tmp/$USER-tp-$SLURM_JOB_ID
+T=/tmp/$USER-tpf-$SLURM_JOB_ID
 trap 'rm -rf "$T"' EXIT
 export CARGO_TARGET_DIR=$T
 export CARGO_BUILD_JOBS=$SLURM_CPUS_PER_TASK
@@ -28,6 +28,9 @@ if [ -n "$WITH_TESTS" ]; then
   for n in scale_tol mplcp_certificate mplcp_facet_pair mplcp_rows weakly_active duplicate_rows; do
     cp "$(ls -t $T/gate/deps/$n-* | grep -v '\.d$' | head -1)" $W/bin/$TAG/tests/$n
   done
+  # the unit tests of the library (the dedupe test of mplcp)
+  LIBEXE=$(timeout 20m cargo test --profile gate --no-run --lib 2>&1 | sed -n 's/.*Executable unittests src\/lib.rs (\(.*\))/\1/p' | head -1)
+  cp "$LIBEXE" $W/bin/$TAG/tests/lib
 fi
 [ -n "${NO_RELEASE:-}" ] && { md5sum $W/bin/$TAG/tests/*; exit 0; }
 timeout 25m cargo build --release --example region_hash

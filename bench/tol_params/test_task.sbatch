@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=tp_test
+#SBATCH --job-name=tpf_test
 #SBATCH -A rkhir
 #SBATCH -p cpu
 #SBATCH --cpus-per-task=1
@@ -12,5 +12,5 @@ W=/scratch/negishi/hsuhsing/tolparams
 out=$2; mkdir -p "$out"  # manifest and outdir: absolute paths
 set -- $(sed -n "$((SLURM_ARRAY_TASK_ID + 1))p" "$1")
 b=$1; t=$2
-cd "$W/src/tol"
-if "$W/bin/tol/tests/$b" --exact "$t" --test-threads=1 > "$out/$b.${t//::/_}.log" 2>&1; then echo "PASS $b $t" > "$out/$b.${t//::/_}.res"; else echo "FAIL $b $t" > "$out/$b.${t//::/_}.res"; fi
+cd "$W/src/fix"
+if "$W/bin/fix/tests/$b" --exact "$t" --test-threads=1 > "$out/$b.${t//::/_}.log" 2>&1; then echo "PASS $b $t" > "$out/$b.${t//::/_}.res"; else echo "FAIL $b $t" > "$out/$b.${t//::/_}.res"; fi

@@ -1,8 +1,9 @@
 """Default-identity check: main against tol outputs of region_hash (hash_task.sbatch) and walk_scale (ws_task.sbatch).
-usage: python3 compare.py <out root>   prints per set: compared, identical, differing, missing; and every difference."""
+usage: python3 compare.py <out root> [<baseline tag> <candidate tag>]   prints per set: compared, identical, differing, missing; and every difference."""
 import os, re, sys, filecmp
 
 root = sys.argv[1]
+A, B = (sys.argv[2], sys.argv[3]) if len(sys.argv) > 3 else ("main", "tol")  # baseline and candidate tags
 SKIP = {"solve_s", "rss_peak_mb", "peak_parents", "peak_parent_mb", "tab_bytes"}
 
 
@@ -22,7 +23,7 @@ def same_bytes(a, b):
 for alg in sorted(os.listdir(root)):
     if alg in ("ws", "tests", "sv", "time"):
         continue
-    m, t = f"{root}/{alg}/main", f"{root}/{alg}/tol"
+    m, t = f"{root}/{alg}/{A}", f"{root}/{alg}/{B}"
     if not (os.path.isdir(m) and os.path.isdir(t)):
         continue
     names = sorted(f[:-4] for f in os.listdir(t) if f.endswith(".out"))
@@ -35,7 +36,7 @@ for alg in sorted(os.listdir(root)):
             bad.append(n)
     print(f"{alg}: tol {len(names)}, main missing {len(miss)}, identical {len(names) - len(bad) - len(miss)}, differing {len(bad)} {bad} {miss}")
 
-m, t = f"{root}/ws/main", f"{root}/ws/tol"
+m, t = f"{root}/ws/{A}", f"{root}/ws/{B}"
 if os.path.isdir(t):
     names = sorted(f[:-4] for f in os.listdir(t) if f.endswith(".res"))
     bad = []
