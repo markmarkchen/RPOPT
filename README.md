@@ -616,6 +616,10 @@ Measured, no exact lever above 5%. On pop_059, pop_014, pop_009 and pop_021 mplc
 
 Measured with a counter build (feature `sat_census`, kept on tag `sat-census-50ed796`, not on main), no change to the default path. On the 163 gate problems 1,581,956 facets reach the rank-1 machinery in a saturated region (|A| = rank = nx) with every A+{c}-{j} already in Seen, and the full path ends with something not in Seen on 2 of them (masses4_N5); a skip before the scan would save 5.1%, 2.0%, 3.8%, 3.8%, 21% of the instructions of pop_059, pop_014, pop_009, pop_021, pop_010 and nothing on the 13 two-parameter problems (never saturated), but is not exact on the row-scaled walk-scale variants (2,610 of 498,001 pre-scan-positive facets end with new sets). pop_059's 38 walks (17.7% of its solve) are reason-1 refusals (36 of 38 with two vanishing rows), not reason 4 (pop_059 has none); reason 4 is 152 facets on masses and a few pop problems, the z entries are 1e-8 to 1e-4 (tableau rounding of a structurally zero row), and the walk returns sets that are not A+{c}-{j} on 81 of 114 forced facets. Details: `bench/results/mplcp_sat_census.md`.
 
+### Multi-row reason-1 facets (multirow)
+ The code (`MPLCP_MULTIROW`, feature `multirow_dump`) is kept on tag `multirow-1dbc3b4` and is not on main.
+Measured, bar missed. The walks on pop_059 (36 of 38) and pop_045 (17 of 23) are facets with two vanishing rows; the sets the walk returns are always `A + U - S` with U in the vanishing slack rows and S in A (Lean `basis_change_in_Z`). `MPLCP_MULTIROW=1` (default off) skips the walk when every such set is already in Seen: complete, region sets identical on the 14 pilot problems, but it skips 0 of 36 facets on pop_059 and 0 of 17 on pop_045, because 33% (pop_059) to 94% (pop_029) of the candidates are non-regions that no facet ever generated. An exact test per unknown candidate costs about a walk; see `bench/results/mplcp_multirow.md`.
+
 ## How it is fast
 
 <details>

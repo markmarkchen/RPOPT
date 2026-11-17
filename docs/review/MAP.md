@@ -381,6 +381,8 @@ Measured, no exact lever above 5% (small-search): the search and per-facet scan 
 
 Counter build `sat_census`, on tag `sat-census-50ed796`, not on main (`src/algorithms/mplcp_sat.rs`, cfg-gated hooks in `adjacent`, `rank1_inner`, `expand_candidates`, `solve_with_dedupe`; `census_reason!` variant in `src/census.rs`): per-facet saturation, A+{c}-{j} in Seen, outcome class, new sets and instructions (`perf_event_open`); results `bench/results/mplcp_sat_census.md`, run record `bench/sat_census/`.
 
+Multi-row reason-1 facets (multirow, not merged: code on tag `multirow-1dbc3b4`; did not reach the bar): `adjacent` offers a facet with two or more vanishing rows, no row in the vanishing gap and `d1 > 0` to `multirow_known` (`MPLCP_MULTIROW=1`; 2 audits against the walk) before the walk; the test skips the walk when every set `A - S + U` (S in A, U in the vanishing slack rows, at most nx rows) is in Seen, which the Lean `basis_change_in_Z` makes complete. It skips 0 of 36 facets on pop_059 and 0 of 17 on pop_045 (a third to four fifths of the candidates are non-regions, never in Seen). Results `bench/results/mplcp_multirow.md`, argument `docs/review/changes/multirow.md`.
+
 ## 8. Unverified in this map
 
 - Exact meaning of `CERT` modes 5 and 6 (referenced in `cert_active`, not documented at the setter).
