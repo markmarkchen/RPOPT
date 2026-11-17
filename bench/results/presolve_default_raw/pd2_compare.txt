@@ -1,0 +1,44 @@
+### combinatorial
+* off == main: 55 of 55 pairs bit-identical
+* on == fa99d0b3: 55 of 55 pairs equal (sets and region counts)
+* context, on vs off of this branch: sets verbatim equal 53 of 55
+
+### combinatorial_graph
+* off == main: 60 of 60 pairs bit-identical
+* on == fa99d0b3: 60 of 60 pairs equal (sets and region counts)
+* context, on vs off of this branch: sets verbatim equal 58 of 60
+
+### geometric
+* off == main: 59 of 59 pairs bit-identical
+* on == fa99d0b3: 59 of 59 pairs equal (sets and region counts)
+* context, on vs off of this branch: sets verbatim equal 58 of 59
+
+### graph
+* off == main: 60 of 60 pairs bit-identical
+* on == fa99d0b3: 60 of 60 pairs equal (sets and region counts)
+* context, on vs off of this branch: sets verbatim equal 58 of 60
+
+### mplcp
+* off == main: 157 of 157 pairs bit-identical
+* on == fa99d0b3: 157 of 157 pairs equal (sets and region counts)
+* context, on vs off of this branch: sets verbatim equal 155 of 157
+
+### mplp_lex
+* off == main: 58 of 58 pairs bit-identical
+* on == fa99d0b3: 59 of 59 pairs equal (sets and region counts)
+* context, on vs off of this branch: sets verbatim equal 58 of 59
+
+### parametric_daqp
+* off == main: 60 of 60 pairs bit-identical
+* on == fa99d0b3: 60 of 60 pairs equal (sets and region counts)
+* context, on vs off of this branch: sets verbatim equal 55 of 60
+
+### walk variants (mplcp)
+* off == main: 50 of 50 pairs bit-identical
+* on == fa99d0b3: 50 of 50 pairs equal (sets and region counts)
+* context, on vs off of this branch: sets verbatim equal 50 of 50
+
+### dp (di_N8, di_N10, di_N12): on vs off of this branch
+* di_N10: sets equal True; on: dp2023sym regions 11 distinct_sets 11 unmapped 0 candidates 23991 removed_rows 2 rows_before 42; off: dp2023sym regions 11 distinct_sets 11 unmapped 0 candidates 23991 removed_rows 0 rows_before 42
+* di_N12: sets equal True; on: dp2023sym regions 11 distinct_sets 11 unmapped 0 candidates 33008 removed_rows 2 rows_before 50; off: dp2023sym regions 11 distinct_sets 11 unmapped 0 candidates 33008 removed_rows 0 rows_before 50
+* di_N8: sets equal True; on: dp2023sym regions 11 distinct_sets 11 unmapped 0 candidates 13946 removed_rows 2 rows_before 34; off: dp2023sym regions 11 distinct_sets 11 unmapped 0 candidates 13946 removed_rows 0 rows_before 34

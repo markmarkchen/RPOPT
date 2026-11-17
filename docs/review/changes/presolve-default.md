@@ -33,4 +33,19 @@ In `bench/results/presolve_default.md`: the gate on the 163 + 50 for the seven s
 
 * Lean round and Fable review (hand-off).
 * The Python binding is checked by `cargo check` only. The raw examples that call `MpProgram::from_json_file` and index `prog.a` with labels (a few diagnostics: `aset_dump`, `set_audit`, ...) see the reduced rows on the 60 problems; pass `Presolve::off()` there if they need the rows of the labels.
-* A binary-saved solution (`Solution::save`) keeps its original labels but the loaded program is the reduced one without the removal record: `verify_solution` of a loaded solution is wrong on a problem with removed rows.
+* (Fixed in presolve-default-2, see below.) A binary-saved solution used to lose the label map.
+
+## presolve-default-2 (branch `presolve-default-2`, off the merge of main 4b73704c onto fa99d0b3)
+
+Review of presolve-default: `docs/review/reviews/presolve-default.md`. Results: `bench/results/presolve_default2.md`; scripts and manifests: `bench/presolve_default2/`.
+
+| item | change |
+|---|---|
+| Two-stage test | with the presolve on, `new_opts_pre` calls `process_constraints_merged`, then `run_presolve(Some(necessary))`. `necessary_rows`: one LP per inequality row of A against the full system (one scratch matrix, row k overwritten by the reversed row, then restored); a feasible LP means the row is necessary and gets no equality LP and no sequential LP. Candidates run the old code unchanged. `Presolve::off()` runs the old `process_constraints` path |
+| Saved solutions | binary format v2 (tag byte, `kept`, `rows_before` after `equality_indices`), v1 loads as identity; JSON carries `label_map`; `validate` range-checks the labels; `relabel_regions`, `reduced_index`, `num_labels` use the map; `lowrank::compress` maps labels through `from_labels`; a deserialised program is `Presolve::off()`. Mutators drop a stale map |
+| API | `MpProgram::to_labels`, `from_labels`, `has_label_map`; Python `A_full`, `b_full`, `F_full` (ValueError for a loaded solution without the removed rows), `to_labels`, `from_labels` |
+| dp | `solve_mpc_dp` solves on `without_presolve()` when rows were removed (example `dp_sets`) |
+| Other | mpMILP/mpMIQP sub-solves pass `presolve: None`; `Presolve::equivalent`; `reduced_index` by binary search; `alg_time` `presolve_ms` is the real added construction cost (constructor on against off) |
+| Tests | `tests/presolve.rs`: implied row in the middle (kept [0,2,3,4]), parallel solvers, merged against sequential kept set, label conversion, save/load in both formats with `verify_solution` and `compress`, out-of-range label, deserialised program. Not covered: mpLP/mplp_lex, an equality row, approx and mpr, `SolveOptions::presolve` on MI solvers. The off-case check after a round trip compares with the unsaved solution: the implied row is then active together with rows 0 and 3, its dual is not unique, and `verify_solution` of that degenerate LP failed on the loaded solution at first |
+
+Gates (mplcp 163 programs, six other solvers on the 60, 50 walk variants, dp on three): the presolve off equals main bit for bit (N0 against M0) on every pair; the presolve on equals fa99d0b3 (N1 against O1) on every pair, so the two-stage test removes the same rows and gives the same sets. The cost did not become near zero on the programs with removals (section Numbers of `presolve_default2.md`).
