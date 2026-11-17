@@ -9,15 +9,15 @@ Lean 4 and Mathlib proofs of the mathematics behind two RPOPT solvers:
 
 The proofs are at the model level, in exact real arithmetic. They justify the steps the Rust code
 takes, not its floating point execution. Every result listed as proved has no `sorry`, and
-`Audit.lean` prints the axioms of all 345 main theorems: each uses at most `propext`,
+`Audit.lean` prints the axioms of all 397 main theorems: each uses at most `propext`,
 `Classical.choice` and `Quot.sound` (16 use none, 28 only `propext` and `Quot.sound`, 28 only
 `propext`). Modelling assumptions are explicit hypotheses, never axioms.
 
 Rust line numbers refer to main at commit `1e32363`, except in findings 29 to 31 and their rows,
 which use `2b2412f`, in findings 32 to 35 and their rows, which use `05e7aee`, in findings 36 to 38
 and their rows, which use `6a44485`, in findings 39 to 41 and their rows, which use `5ab53dc`, in
-findings 42 to 44 and their rows, which use `d9d8382`, and in findings 45 to 47 and their rows, which use
-`13aff10`.
+findings 42 to 44 and their rows, which use `d9d8382`, in findings 45 to 47 and their rows, which use
+`13aff10`, and in findings 48 to 51 and their rows, which use `ad2c7248`.
 
 ## Build
 
@@ -77,6 +77,7 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | `Optimizations/BoxLoops.lean` | box-loops: the branch-free ratio test, R update and leaving-multiplier choice of the box chain equal the branched loops (the last for any transitive comparison, IEEE `<` included) |
 | `Optimizations/SearchCut.lean` | search-cut: the epoch memo is exact on the code's call structure; the cached XOR key, bits and z rows are the old ones; the handed pivot measure is `rank1_inner`'s |
 | `Optimizations/LpStall.lean` | lp-stall: a revised run with the stall rule is a prefix of the run without it; the branch's answers are main's or the tableau's; at most three runs |
+| `Optimizations/DepRows.lean` | dep-rows: the implied-row certificate bounds the removed row on the box of the final kept polytope, for any LP output; the composition keeps it; exact certificates keep the feasible set, the optimizers, the tight-set partition and the label rule; the original's bases can refine the reduced output |
 | `MplpLex/Certificate.lean` | LP weak duality and the basis certificate |
 | `MplpLex/Pivot.lean` | ratio tests, rank-1 basis update, dual and primal simplex steps |
 | `MplpLex/LexUnique.lean` | uniqueness of the lexico-optimal basis |
@@ -209,6 +210,11 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | LP stall | `branch_undec_eq`, `branch_undec_main_undec` | **(b)** an Undecided branch answer is main's answer | proved |
 | LP stall | `branch_main_or_tab`, `branch_ne_main_iff`, `branch_sound`, `branch_infeasible_sound`, `plateau_marginal_case` | **(c)** every branch answer is main's or the tableau's, and differs from main's only when the rule fired, the tableau decided and main's revised run finished with another answer; a branch Infeasible passes `farkas_retry_exact` | proved (the box an assumption, as in finding 39) |
 | LP stall | `branch_runs_le_three`, `retry_not_stalled` | **(d)** at most three runs per LP, and the retry cannot stall | proved |
+| Dep rows | `cert_sound`, `cert_sound_of_le`, `clean_cert`, `direct_sound` | **(a)** a certificate `l ≥ 0` on the inequality rows (the clean-up makes any LP output one) gives `a_k z ≤ b_k + n resid R + max(gap, 0)` on the box `abs(z_i) ≤ R` of the polytope of its support | proved (the box an assumption, exact sums) |
+| Dep rows | `composePass_spec`, `removal_sound`, `resVec_compose`, `gap_compose` | **(b)** the descending pass keeps every composed vector a certificate against the final kept rows, so each reported bound holds against them; residual and gap compose linearly | proved |
+| Dep rows | `ExactRemoval.feasible_iff`, `exact_tight_iff`, `exact_never_tight`, `labelRule_tight`, `tight_recover` | **(c)** exact certificates (residual 0, `gap ≤ 0`) keep the feasible set; with `gap = 0` row `k` is tight exactly where its support is, with `gap < 0` never; the label rule maps tight sets to tight sets | proved |
+| Dep rows | `isMinOn_iff`, `partition_eq`, `partition_eq_A`, `mult_shift` | **(d)** same optimizers and the same tight-set partition (for `A`-row tight sets, away from the theta rows of the supports); where a removed row is tight the original problem has a segment of multipliers, so its bases can refine the reduced output | proved |
+| Dep rows | `neg_multiplier_unsound`, `outside_box`, `margin_changes_set`, `bound_tight`, `theta_support_boundary` | without the clamp, outside the box, with a gap inside the margin, with sums rounded below the exact ones, or for `A`-row tight sets on the boundary of `Θ`, the claims fail | **counterexample** (why each hypothesis is needed) |
 | B1 | `lp_certificate`, `basis_certificate`, `lp_weak_duality` | primal and dual feasibility (with complementarity) imply optimality | proved |
 | B2 | `rank1_inverse`, `rank1_tableau` | `Lex::pivot` keeps `β = A_B⁻¹` and `T = Aβ` | proved |
 | B2 | `dual_pivot` | phase 1: the ratio test keeps the multipliers dual feasible and drives the leaving one to 0 | proved |
@@ -366,6 +372,7 @@ rather than returns.
 | `EnumBasis.dual`, `LexOpt` | mplp_lex.rs `dual_lex_feasible_bases` (787-900), test `lex_sign(&lam_out) <= 0` (869); `enumeration_applies` (774-783) requires H = 0 | (D) is a property of the basis alone |
 | `EnumBasis.ZCond`, `primalLex_iff_of_interior` | mplp_lex.rs `candidate_ok` (907-989): zero test (943-958), ε-row sign over `B ∪ {j}` (965-985) | (Z) on the identically zero slacks |
 | `fullDim_iff`, `enum_interiors_disjoint` | mplp_lex.rs `enumerate_regions` (993-999), dispatch in `solve` (454-455), `use_enumeration` cost model (759-771) | the enumerated regions are the full-dimensional lexicographic regions, without overlaps |
+| `cert_sound`, `clean_cert`, `composePass_spec`, `removal_sound`, `labelRule_tight` | program.rs (at `ad2c7248`) `implied_rows_cert` (764-866): clean-up 813-822, check 823-827 with `certificate_check` (142-146), composition pass 842-864, bound 861; label rule of `bench/dep_rows/compare_sets.py` | the reported bound of each removed row holds against the final kept rows inside the box; the rule maps tight sets (findings 48 to 51) |
 
 ## Modelling assumptions
 
@@ -417,6 +424,10 @@ All of these appear as explicit hypotheses of the theorems that need them.
   process-wide switches that do not change during a call): checked for `run` (scratch cleared or
   rewritten, `MARGINAL` cleared before each certificate, the Farkas box and band read from the caller's
   guards).
+- **The certificate box and exact sums** (findings 48 and 49). The dep-rows bound holds at points with
+  `abs(z_i) ≤ R` in every coordinate of `z = (x, θ)`, `R = box_r`, and nothing is claimed outside
+  (`outside_box`). Its sums are exact in the model: the computed `resid` and `gap` must not fall below the
+  exact ones (`cert_sound_of_le`), and the code adds no rounding allowance.
 - **LP oracle.** Where an argument uses an LP answer that no certificate checks (the screen's per-row LP,
   the Chebyshev LPs, the `theta_bbox` LPs, the box chain's engine fallbacks), it assumes the LP engine returns
   a true optimum or a true infeasibility verdict (finding 24).
@@ -2294,6 +2305,154 @@ finding 46 one latent condition (no rayon work-stealing beneath `expand_candidat
         1029 says; `rev_off_ne_stalled` covers it.
       - Not modelled: the floating-point objective (the rule's verdict is any function of the state) and
         the tableau (any deterministic answer).
+
+### Round 33: dep-rows (lines at ad2c7248)
+
+One merged milestone, 52 new theorems in `Optimizations/DepRows.lean`; 397 main theorems in `Audit.lean`, no
+`sorry`. The check is sound in exact arithmetic for any LP output, and the composition pass computes exactly the
+composed certificate of the model, so no defect changes a removal or a reported region. Finding 48 is the proof.
+Findings 49 to 51 are low: the bound has no rounding allowance (49), the two maxima drop NaNs (50, latent), and
+three sentences of the documentation claim more than holds (51).
+
+48. **dep-rows: the implied-row certificate is sound against the final kept rows, whatever the LP returned
+    (merged at ad2c7248; `Optimizations/DepRows.lean`).**
+    - *The model.* The rows `a_i`, `b_i` of `xtheta_polytope` (program.rs 522-541): the program rows
+      `[A_i, -F_i]`, the theta rows `[0, A_t]` (indices `m` and up) and the equality rows of `A` (`is_eq`, 776).
+      `InPoly S z`: every row of `S` holds at `z`, an equality row as an equality. A certificate is a vector `l`
+      on all rows, 0 off the code's `(j, l_j)` list. `resVec = a_k - Σ_j l_j a_j`; `resid` is the fold of `max`
+      from 0 over `abs(resVec_r)` (143); `gap = l · b - b_k` (144); `bound = n resid R + max(gap, 0)` (861), with
+      `n = pa.cols` the number of coordinates of `z = (x, θ)`.
+    - *(a) The check.* `cert_sound`: if `l ≥ 0` on the inequality rows and `l` is 0 outside a row set `S`, every
+      `z` of the polytope of `S` with `abs(z_r) ≤ R` has `a_k z ≤ b_k + bound`. Only the sign and the support are
+      used; the LP's status, its Farkas box and its ray do not enter. The proof is `slack_identity`,
+      `s_k = Σ_j l_j s_j - gap - res · z` with `s = b - a z`: every term `l_j s_j` is nonnegative on the polytope
+      (`cert_term_nonneg`; 0 on an equality row whatever the sign of `l_j`), and
+      `res · z ≤ Σ_r abs(res_r) R ≤ n resid R` on the box (`cert_sound_l1` keeps the sharper middle term).
+      `cert_sound_of_le` is the form with any upper estimates `ρ` of the residual entries and `g` of the gap.
+      - The clean-up. `clampIneq` and `clean` are 816-821: a negative `l_j` on an inequality row set to 0, then
+        every `abs(l_j) < 1e-12` set to 0. `clean_cert`: the cleaned vector of any solution of the dual LP over
+        the rows of step `k` (775: alive and not `k`) is a certificate against those rows. The clamp covers every
+        inequality row, the theta rows included (`is_eq` is false from `m` on, 776). `direct_sound`: the check of
+        823-824 (`resid ≤ 1e-9`, `gap ≤ eps_k`) then gives `a_k z ≤ b_k + n 1e-9 R + eps_k` against the rows
+        alive at step `k`.
+      - Why the clamp is needed. `neg_multiplier_unsound` (review R1's case): rows `z ≤ 0` and `-z ≤ 0`, the
+        multiplier `-1` on the first; residual 0 and gap 0, so bound 0 for every `R`, yet `z = -1` is a kept
+        point that violates row 1 by 1. `clean_refuses`: the clamp sets that multiplier to 0, the residual becomes
+        1 and the check keeps the row. A NaN multiplier passes the clamp (`NaN < 0.0` is false) but makes the gap
+        NaN, which fails `gap <= eps_k` (finding 50). No sign is missed.
+    - *(b) The composition.* `subst`, `composeAcc`, `dropSmall` and `composePass` model 842-864: for each support
+      row `j` of the step certificate, the stored composed vector when `composed.get(&j)` is `Some` (847-851),
+      else `e_j` (852), weighted by `l_j` and summed into `acc`; then the entries with `abs(v) ≤ 1e-12` dropped
+      (855). The pass runs over `out.rows` from the last pushed, so on the removed rows in push order it composes
+      the tail first: `composePass (k :: ks)` updates `composePass ks` at `k` (863).
+      - `composePass_spec`: let the removed rows be pushed in increasing index (the loop 771), be inequality rows
+        (772), and let each step certificate be nonnegative on the inequality rows (the clean-up) and supported in
+        the rows alive at its step (775: kept rows, or rows removed later, `k < j`). Then every composed vector is
+        nonnegative on the inequality rows and supported in the final kept rows. In the step, a substituted `j`
+        is a row removed later, so an inequality row with `l_j ≥ 0` whose stored vector is a certificate by
+        induction, and a support row without a stored vector is never removed, since a removed `j > k` has been
+        composed already (`composePass_none` gives the converse).
+      - `removal_sound`: with (a), every removed row `k` has `a_k z ≤ b_k + bound_k` at every point of the box in
+        the polytope of the final kept rows. Inside the box the reduced polytope therefore lies between the
+        original one and the original one with each removed row relaxed by its reported bound.
+      - `resVec_compose`, `gap_compose`: `res_k(Σ_j l_j s_j) = res_k(l) + Σ_j l_j res_j(s_j)` and
+        `gap_k(Σ_j l_j s_j) = gap_k(l) + Σ_j l_j gap_j(s_j)`; a kept row contributes 0 (`single_resVec`,
+        `single_gap`). `exact_compose`: exact steps compose to an exact certificate before the filter.
+      - Checked against the code. `direct` is the support of the cleaned vector (829-830), and the pass reads
+        nothing else of the step. `composed` holds only removed rows, inserted in descending `k` (863), so a lookup
+        is `Some` exactly for the rows removed after `k`: a support row is alive at step `k`, so a removed one has
+        `j > k`, and `j ≠ k` because `k` is not in `rows`. The products `l_j v_i` and their sums are nonnegative on
+        the inequality rows in floating point too (products and sums of nonnegative doubles are nonnegative), so
+        the sign holds bit for bit. `resid`, `gap` and `bound` are recomputed from the filtered vector (857), the
+        one stored and reused for lower rows (862-863), so the filter needs no argument. The pass computes the
+        model's composition. Two remarks, not defects: the composed values are not checked again (the results file
+        says so), and an entry of exactly `1e-12` is kept by the step (819, `< 1e-12` drops) and dropped by the
+        pass (855, `> 1e-12` keeps), which only changes the recomputed values.
+    - *(c) The exact case.* `exact_implied`, `ExactRemoval.feasible_iff`: a zero residual and `gap ≤ 0` for every
+      removed row against the kept rows leave the feasible set unchanged, with no box. `exact_tight_iff`: with
+      `gap = 0`, a point of the kept polytope puts row `k` at equality exactly when it puts every row with
+      `l_j ≠ 0` at equality (an equality row always is); `exact_never_tight`: with `gap < 0` never.
+      `ExactRemoval.tight_iff`: a removed row is tight exactly when its gap is 0 and its support is tight.
+      - The label rule. `labelRule_tight`: `S' = (S \ removed) ∪ supp(l_k)` maps the original tight set to
+        `T \ removed`, the reduced one. `labelRule_sub`: on a basis (a subset of the tight set) it gives a subset
+        of the reduced tight set, not necessarily the basis the reduced run reports (review R5). `tight_recover`:
+        the inverse, `T = T' ∪ {k removed : gap_k = 0, supp(l_k) ⊆ T'}`.
+      - The inexact case. `support_nearly_tight`: where row `k` is tight, each support row has
+        `l_j s_j ≤ gap + n resid R`, so the rule is an approximate statement there, as R5 says.
+        `margin_changes_set`: rows `z ≤ 1` and `z ≤ 1 - δ`; the certificate `(1, 0)` has residual 0 and gap `δ`,
+        so for `δ ≤ eps_k` it passes the check, and `z = 1` is a kept point that the original rows exclude, with
+        violation `δ`, the bound. The exact claims need `gap ≤ 0`; with the code's `eps_k` they hold up to the
+        bound (review F6).
+    - *(d) The partition and the bases.* `isMinOn_iff`: in the exact case the original and the reduced problem
+      have the same minimizers on every slice, for any objective, so the same `x*(θ)`. `partition_eq`: two points
+      have the same original tight set exactly when they have the same reduced tight set `T(θ) \ removed`, for
+      tight sets over all rows of the joint polytope.
+      - `A`-row tight sets (the labels a solver reports). `partition_eq_A` needs that no theta row in the support
+        of a removed row is tight at the points compared, which holds in the interior of `Θ`.
+        `theta_support_boundary` is the counterexample on the boundary: rows `x ≤ 1`, `θ ≤ 1` and the removed
+        `x + θ ≤ 2`, their exact sum; at `(1, 1)` and `(1, 1/2)` the reduced `A`-row tight sets are both `{0}`,
+        the original ones `{0, 2}` and `{0}`. Regions are full-dimensional, so no reported region changes.
+      - Bases. `mult_shift`: where a removed row `k` and its support are tight, every multiplier `ν` of the
+        original problem gives others, `ν + t (e_k - l_A)` for `t ≥ 0` up to the first `ν_j / l_j`, with `l_A`
+        the certificate on the `A` rows (the theta rows have a zero `x` part and drop out of stationarity).
+        `shiftMult_self`: `k` enters with `ν_k + t`; `shiftMult_leaves`: at `t = ν_j / l_j` the row `j` leaves.
+        The ends of the segment are different bases for one tight set, as the pop_059 pair `{2, 14}` and
+        `{9, 14}` that meet where `μ_2 / l_2 = μ_9 / l_9`, while the reduced problem has no row `k` and, with
+        independent kept tight rows, one multiplier. The difference `t (e_k - l_A)` lies in the kernel of the
+        `x` part, as `lcp_multipliers_dependent` requires, and the hypothesis of the second clause of
+        `basis_change_in_Z` (equal multipliers) is what fails. So the original output can refine the reduced one,
+        never the reverse, as the change note says.
+    - *Assumed.* The box `abs(z_i) ≤ R` on every coordinate of `z = (x, θ)`, as in findings 39 and 42. The
+      program does not bound the `x` part, so the bound speaks about a reduced optimizer only where
+      `abs(x*(θ)) ≤ R`. `outside_box`: rows `z₂ ≤ 0` and `r z₁ + z₂ ≤ 0`, the certificate `(1, 0)` with residual
+      `(r, 0)`; outside the box the violation exceeds every bound. The sums are exact in the model (finding 49).
+    - *The LP.* Its verdict only decides which rows go to the certificate; an undecided LP keeps the row
+      (787-790), and a false `Infeasible` can remove a row only when its certificate passes, after which (a)
+      holds as for any other.
+49. **Low: the reported bound has no rounding allowance (program.rs 143-144, 861).**
+    - `farkas_accept` adds `γ absTerms` for the rounding of its sums (finding 39). `certificate_check` computes
+      the residual entries and the gap in floating point, and the bound uses them as exact. What holds is
+      `cert_sound_of_le`: the bound is valid when the computed values are not below the exact ones.
+      `bound_tight` (rows `z ≤ R` and `(1 + r) z ≤ R`, multiplier 1, the point `z = R`) shows that the bound is
+      attained, so no slack absorbs a value rounded down.
+    - The size. A residual entry `a_kr - Σ_j l_j a_jr` is computed with an error of at most about
+      `N u (abs(a_kr) + Σ_j abs(l_j a_jr))` (`N` the support size plus 1, `u = 1.1e-16`), and it enters the bound
+      times `n R`. For unit rows with `l = 1`, a twin after scaling whose residual can round to 0, and `n = 10`,
+      the understatement reaches about `1e-6` at `R = 1e9` (13 of the 60 problems) and `1e-11` at `R = 1e4`, so
+      a reported bound 0 at `R = 1e9` is not a proof of exactness. The gap's error is about
+      `N u Σ_j abs(l_j b_j)`, about `2e-9` at `abs(b) = 1e7` and `N = 2`.
+    - Suggested: add `γ (n R max_r (abs(a_kr) + Σ_j abs(l_j a_jr)) + Σ_j abs(l_j b_j))` with
+      `γ = 1e-15 (N + 4)`, as `farkas_accept` does, or report it next to the bound. The removal itself does not
+      depend on the bound.
+50. **Low, latent: the maxima drop NaNs (program.rs 143, 861).**
+    - `fold(0.0, f64::max)` and `gap.max(0.0)` return the other argument when one is NaN, so a NaN residual
+      entry is skipped and a NaN gap adds 0 to the bound. On finite data with a finite certificate no entry is
+      NaN.
+    - The step's gate is NaN-safe through the gap. A NaN multiplier makes the gap NaN, which fails
+      `gap <= eps_k` (824). An infinite multiplier makes a residual entry infinite (rejected) unless its row is
+      zero, and a zero row with `b_j < 0` (the only case whose gap `-inf` passes) makes the program infeasible,
+      where removing another row changes nothing.
+    - It is not safe on non-finite data. The direct check sums over every alive row, zeros included (823), so an
+      infinite entry in column `r` of any alive row makes entry `r` of every candidate's residual
+      `0 · inf = NaN`, and column `r` is never checked. An infinite `b_j` makes every gap NaN and keeps every
+      row (conservative). `MpProgram` does not check `A`, `b` and `F` for finiteness.
+    - Suggested: treat a non-finite `resid` or `gap` as uncertified, with a maximum that propagates NaN.
+51. **Low, wording (program.rs 752-763; `changes/dep-rows.md`, Exactness; `mplcp_dep_rows.md` section 4).**
+    - "offset taken over all rows of the polytope, so R is at least the box the LP used" (752). The LP's rows
+      include the negated row with right-hand side `-(b_k + eps_k)` (783), and `lp_core` takes its offset over
+      the LP's rows (lp_core.rs 418-449). For `b_k ≥ 0` the LP's assumed box can therefore exceed `box_r` by
+      `100 eps_k / max_r abs(a_kr)` when row `k` sets the largest offset and that offset is above 100. This plays
+      no part in the bound: (a) holds for every `R`, and the LP's box enters nowhere in the certificate.
+    - "implied within `eps_k + l_j eps_j`" (756) is a chain of length 2. In general `gap_compose` gives
+      `gap_k^c = gap_k + Σ_j l_j gap_j^c` over the substituted rows, so a longer chain multiplies the multipliers
+      along it. The reported bound already contains this.
+    - "Removing implied rows leaves the feasible set, the optimal value function, the set of θ for each tight set
+      T(θ) and, for strictly convex Q, x*(θ) unchanged" (760-761, and the same sentence in the change note and in
+      section 4). It holds for exact certificates (`feasible_iff`, `isMinOn_iff`, `partition_eq`). An accepted
+      certificate may have a gap up to `eps_k` and a residual up to `1e-9`, and then the feasible set grows by up
+      to the reported bound (`margin_changes_set`, `outside_box`), as the "relaxes" sentence above it says. The
+      bijection `S' ↦ S' ∪ {k : supp l_k ⊆ S'}` of section 4 needs the theta rows in the tight sets, or points
+      where no theta row of a support is tight (`partition_eq_A`, `theta_support_boundary`).
 
 ## Extending the proofs
 
