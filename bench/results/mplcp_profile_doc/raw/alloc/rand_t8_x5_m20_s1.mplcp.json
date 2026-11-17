@@ -1,0 +1,1 @@
+{"problem":"rand_t8_x5_m20_s1","alg":"mplcp","regions":8737,"allocs":929267,"reallocs":207763,"frees":827218,"bytes":309521670,"peak_live_bytes":44787611,"result_bytes_held":26712300,"le64":574925,"le512":257111,"le4096":97225,"gt4096":7,"vmhwm_kb_before":50048,"vmhwm_kb_after":54504,"solve_ms_counting":1257.632,"regions_check":8737}

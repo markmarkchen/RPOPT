@@ -1,0 +1,1 @@
+{"problem":"pop_010","alg":"combinatorial_graph","regions":36,"allocs":6212,"reallocs":813,"frees":5820,"bytes":1683269,"peak_live_bytes":219848,"result_bytes_held":150616,"le64":4716,"le512":1234,"le4096":260,"gt4096":3,"vmhwm_kb_before":5012,"vmhwm_kb_after":5012,"solve_ms_counting":5.543,"regions_check":36}

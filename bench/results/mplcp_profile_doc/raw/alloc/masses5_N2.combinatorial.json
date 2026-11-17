@@ -1,0 +1,1 @@
+{"problem":"masses5_N2","alg":"combinatorial","regions":369,"allocs":78029,"reallocs":10985,"frees":73973,"bytes":25176303,"peak_live_bytes":2582808,"result_bytes_held":1997912,"le64":22070,"le512":53288,"le4096":834,"gt4096":1838,"vmhwm_kb_before":7124,"vmhwm_kb_after":7124,"solve_ms_counting":184.451,"regions_check":369}

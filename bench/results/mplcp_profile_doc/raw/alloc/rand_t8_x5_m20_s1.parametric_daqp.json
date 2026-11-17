@@ -1,0 +1,1 @@
+{"problem":"rand_t8_x5_m20_s1","alg":"parametric_daqp","regions":8715,"allocs":1115765,"reallocs":170494,"frees":1022693,"bytes":269987623,"peak_live_bytes":29148526,"result_bytes_held":27743080,"le64":785571,"le512":277704,"le4096":52480,"gt4096":11,"vmhwm_kb_before":31096,"vmhwm_kb_after":34964,"solve_ms_counting":1430.183,"regions_check":8715}

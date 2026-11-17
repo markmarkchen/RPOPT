@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# NOTE: Section 10 of the degeneracy note is now a short pointer; the full text lives in Report/rust migration report/profile/mplcp_profile.tex (Section 3). This script predates the move.
 """build_note.py <tables.tex> <flow.tex> <note.tex dir>: rebuilds Section 10 of the degeneracy note.
 Inputs: note_section.tex (this directory), tables.tex (gen_tex.py), flow.tex (gen_flow.py), and the two PNGs from plot.py (copied next to the note).
 Replaces the existing Section 10 and the flowchart styles in degeneracy.tex in place, so it can be run again after a change."""

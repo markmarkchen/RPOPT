@@ -1,0 +1,1 @@
+{"problem":"masses5_N2","alg":"parametric_daqp","regions":303,"allocs":47812,"reallocs":7575,"frees":44482,"bytes":18698689,"peak_live_bytes":1978930,"result_bytes_held":1658608,"le64":4649,"le512":41233,"le4096":562,"gt4096":1369,"vmhwm_kb_before":6360,"vmhwm_kb_after":6360,"solve_ms_counting":136.923,"regions_check":303}

@@ -1,0 +1,2233 @@
+instance,solver,kind,rank,function,Ir_per_solve,pct_of_solve
+pop_014,mplcp,self,1,"rpopt::algorithms::mplcp::build::clip_flags",1341761,37.52
+pop_014,mplcp,self,2,"rpopt::algorithms::mplcp::adjacent",328400,9.18
+pop_014,mplcp,self,3,"rpopt::solver::lp_core::rev::iterate",229850,6.43
+pop_014,mplcp,self,4,"_int_malloc",156125,4.37
+pop_014,mplcp,self,5,"_int_free",141291,3.95
+pop_014,mplcp,self,6,"rpopt::algorithms::mplcp::build::build_region",126905,3.55
+pop_014,mplcp,self,7,"rpopt::algorithms::mplcp::rank1_inner",109127,3.05
+pop_014,mplcp,self,8,"rpopt::utils::unique_hyperplane_flags",78848,2.21
+pop_014,mplcp,self,9,"rpopt::algorithms::mplcp::rank1_members_flat",78030,2.18
+pop_014,mplcp,self,10,"__memcpy_avx_unaligned_erms",76532,2.14
+pop_014,mplcp,self,11,"malloc",62610,1.75
+pop_014,mplcp,self,12,"rpopt::mpqp_utils::clip_flags",56339,1.58
+pop_014,mplcp,self,13,"<rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure",41672,1.17
+pop_014,mplcp,self,14,"hashbrown::map::HashMap<K,V,S,A>::insert",35661,1.00
+pop_014,mplcp,self,15,"free",35029,0.98
+pop_014,mplcp,self,16,"rpopt::algorithms::mplcp::expand_candidates",30915,0.86
+pop_014,mplcp,self,17,"rpopt::program::MpProgram::region_rows",30799,0.86
+pop_014,mplcp,self,18,"rpopt::algorithms::mplcp::Tab::flush",28506,0.80
+pop_014,mplcp,self,19,"rpopt::utils::remove_duplicate_rows",27791,0.78
+pop_014,mplcp,self,20,"realloc",27736,0.78
+pop_014,mplcp,self,21,"core::slice::sort::shared::smallsort::insertion_sort_shift_left",25519,0.71
+pop_014,mplcp,self,22,"rpopt::solver::lp_core::rev::run",24278,0.68
+pop_014,mplcp,self,23,"malloc_consolidate",20735,0.58
+pop_014,mplcp,self,24,"alloc::raw_vec::RawVecInner<A>::finish_grow",20510,0.57
+pop_014,mplcp,self,25,"_int_realloc",20477,0.57
+pop_014,mplcp,inclusive,1,"(below main)",7151647,200.00
+pop_014,mplcp,inclusive,2,"0x000000000001ef10",3575823,100.00
+pop_014,mplcp,inclusive,3,"main",3575823,100.00
+pop_014,mplcp,inclusive,4,"solve_cg::main",3575823,100.00
+pop_014,mplcp,inclusive,5,"solve_cg::run_solve",3575823,100.00
+pop_014,mplcp,inclusive,6,"std::rt::lang_start::{{closure}}",3575823,100.00
+pop_014,mplcp,inclusive,7,"std::rt::lang_start_internal",3575823,100.00
+pop_014,mplcp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",3575823,100.00
+pop_014,mplcp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",3536982,98.91
+pop_014,mplcp,inclusive,10,"rpopt::algorithms::mplcp::solve_with_dedupe",3509408,98.14
+pop_014,mplcp,inclusive,11,"rpopt::algorithms::mplcp::pivot_solve",3453383,96.58
+pop_014,mplcp,inclusive,12,"rpopt::algorithms::mplcp::build_cand",2302177,64.38
+pop_014,mplcp,inclusive,13,"rpopt::algorithms::mplcp::build_checked",2207420,61.73
+pop_014,mplcp,inclusive,14,"rpopt::algorithms::mplcp::build::build_region",2189938,61.24
+pop_014,mplcp,inclusive,15,"rpopt::algorithms::mplcp::build::clip_flags",1466693,41.02
+pop_014,mplcp,inclusive,16,"rpopt::algorithms::mplcp::expand_candidates",838095,23.44
+pop_014,mplcp,inclusive,17,"rpopt::algorithms::mplcp::adjacent",758694,21.22
+pop_014,mplcp,inclusive,18,"rpopt::algorithms::mplcp::rank1_inner",392293,10.97
+pop_014,mplcp,inclusive,19,"rpopt::solver::lp_core::solve_from",260318,7.28
+pop_014,mplcp,inclusive,20,"rpopt::solver::lp_core::rev::solve",257982,7.21
+pop_014,mplcp,inclusive,21,"rpopt::solver::lp_core::rev::run",257098,7.19
+pop_014,mplcp,inclusive,22,"rpopt::solver::lp_core::rev::iterate",229850,6.43
+pop_014,mplcp,inclusive,23,"rpopt::solver::lp::lp_point_from",180680,5.05
+pop_014,mplcp,inclusive,24,"alloc::raw_vec::RawVecInner<A>::finish_grow",177796,4.97
+pop_014,mplcp,inclusive,25,"rpopt::algorithms::mplcp::initial_region",173990,4.87
+pop_014,mplcp,area,,"region build: box chain",13508,0.38
+pop_014,mplcp,area,,"region build: redundancy, Chebyshev, law",1678172,46.93
+pop_014,mplcp,area,,"LP engine (revised simplex)",265659,7.43
+pop_014,mplcp,area,,"DAQP",12262,0.34
+pop_014,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",689885,19.29
+pop_014,mplcp,area,,"linear algebra kernels",30166,0.84
+pop_014,mplcp,area,,"hashing and Seen",45922,1.28
+pop_014,mplcp,area,,"allocation (malloc, free, Vec growth)",537911,15.04
+pop_014,mplcp,area,,"memory copy and set",93819,2.62
+pop_014,mplcp,area,,"setup, queue and bookkeeping",201601,5.64
+pop_014,mplcp,area,,"other",6919,0.19
+pop_014,mplcp,total,,"all",3575823,100
+pop_014,parametric_daqp,self,1,"rpopt::mpqp_utils::clip_flags",1357476,43.53
+pop_014,parametric_daqp,self,2,"rpopt::mpqp_utils::propagate_box",301997,9.68
+pop_014,parametric_daqp,self,3,"rpopt::solver::lp_core::rev::iterate",199019,6.38
+pop_014,parametric_daqp,self,4,"rpopt::algorithms::pdaqp::pdaqp",186959,6.00
+pop_014,parametric_daqp,self,5,"rpopt::algorithms::pdaqp::daqp::Daqp::run",164616,5.28
+pop_014,parametric_daqp,self,6,"_int_malloc",111337,3.57
+pop_014,parametric_daqp,self,7,"rpopt::mpqp_utils::gen_cr_from_kkt",110478,3.54
+pop_014,parametric_daqp,self,8,"_int_free",101461,3.25
+pop_014,parametric_daqp,self,9,"hashbrown::map::HashMap<K,V,S,A>::insert",73984,2.37
+pop_014,parametric_daqp,self,10,"malloc",45688,1.47
+pop_014,parametric_daqp,self,11,"rpopt::solver::lp_small::solve_with",34302,1.10
+pop_014,parametric_daqp,self,12,"rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add",33356,1.07
+pop_014,parametric_daqp,self,13,"rpopt::program::MpProgram::region_rows",30800,0.99
+pop_014,parametric_daqp,self,14,"__memcpy_avx_unaligned_erms",29504,0.95
+pop_014,parametric_daqp,self,15,"rpopt::utils::remove_duplicate_rows",27791,0.89
+pop_014,parametric_daqp,self,16,"realloc",25769,0.83
+pop_014,parametric_daqp,self,17,"free",23911,0.77
+pop_014,parametric_daqp,self,18,"rpopt::solver::lp_core::rev::run",21191,0.68
+pop_014,parametric_daqp,self,19,"rpopt::linalg::Mat::select_rows",20187,0.65
+pop_014,parametric_daqp,self,20,"__memset_avx2_unaligned_erms",19876,0.64
+pop_014,parametric_daqp,self,21,"_int_realloc",19017,0.61
+pop_014,parametric_daqp,self,22,"core::slice::sort::shared::smallsort::insertion_sort_shift_left",18942,0.61
+pop_014,parametric_daqp,self,23,"alloc::raw_vec::RawVecInner<A>::finish_grow",16102,0.52
+pop_014,parametric_daqp,self,24,"rpopt::tolerances::ZeroRows::new",15607,0.50
+pop_014,parametric_daqp,self,25,"malloc_consolidate",11126,0.36
+pop_014,parametric_daqp,inclusive,1,"(below main)",6236730,200.00
+pop_014,parametric_daqp,inclusive,2,"0x000000000001ef10",3118365,100.00
+pop_014,parametric_daqp,inclusive,3,"main",3118365,100.00
+pop_014,parametric_daqp,inclusive,4,"solve_cg::main",3118365,100.00
+pop_014,parametric_daqp,inclusive,5,"solve_cg::run_solve",3118365,100.00
+pop_014,parametric_daqp,inclusive,6,"std::rt::lang_start::{{closure}}",3118365,100.00
+pop_014,parametric_daqp,inclusive,7,"std::rt::lang_start_internal",3118365,100.00
+pop_014,parametric_daqp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",3118365,100.00
+pop_014,parametric_daqp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",3094947,99.25
+pop_014,parametric_daqp,inclusive,10,"rpopt::algorithms::pdaqp::pdaqp",3066868,98.35
+pop_014,parametric_daqp,inclusive,11,"rpopt::mpqp_utils::gen_cr_from_kkt",2430779,77.95
+pop_014,parametric_daqp,inclusive,12,"rpopt::mpqp_utils::clip_flags",1495985,47.97
+pop_014,parametric_daqp,inclusive,13,"rpopt::mpqp_utils::propagate_box",301997,9.68
+pop_014,parametric_daqp,inclusive,14,"rpopt::solver::lp_core::solve_from",225213,7.22
+pop_014,parametric_daqp,inclusive,15,"rpopt::solver::lp_core::rev::solve",223302,7.16
+pop_014,parametric_daqp,inclusive,16,"rpopt::solver::lp_core::rev::run",222583,7.14
+pop_014,parametric_daqp,inclusive,17,"rpopt::algorithms::pdaqp::daqp::Daqp::run",207288,6.65
+pop_014,parametric_daqp,inclusive,18,"rpopt::solver::lp_core::rev::iterate",199019,6.38
+pop_014,parametric_daqp,inclusive,19,"alloc::raw_vec::RawVecInner<A>::finish_grow",150018,4.81
+pop_014,parametric_daqp,inclusive,20,"rpopt::algorithms::pdaqp::daqp::Daqp::resume",143555,4.60
+pop_014,parametric_daqp,inclusive,21,"_int_malloc",129555,4.15
+pop_014,parametric_daqp,inclusive,22,"realloc",121517,3.90
+pop_014,parametric_daqp,inclusive,23,"alloc::raw_vec::RawVec<T,A>::grow_one",118813,3.81
+pop_014,parametric_daqp,inclusive,24,"free",108964,3.49
+pop_014,parametric_daqp,inclusive,25,"_int_free",102986,3.30
+pop_014,parametric_daqp,area,,"region build: box chain",301997,9.68
+pop_014,parametric_daqp,area,,"region build: redundancy, Chebyshev, law",1538077,49.32
+pop_014,parametric_daqp,area,,"LP engine (revised simplex)",266151,8.53
+pop_014,parametric_daqp,area,,"DAQP",205413,6.59
+pop_014,parametric_daqp,area,,"neighbour search (scan, rank-1, members, candidates)",186959,6.00
+pop_014,parametric_daqp,area,,"linear algebra kernels",22738,0.73
+pop_014,parametric_daqp,area,,"hashing and Seen",89847,2.88
+pop_014,parametric_daqp,area,,"allocation (malloc, free, Vec growth)",386502,12.39
+pop_014,parametric_daqp,area,,"memory copy and set",49408,1.58
+pop_014,parametric_daqp,area,,"setup, queue and bookkeeping",67005,2.15
+pop_014,parametric_daqp,area,,"other",4268,0.14
+pop_014,parametric_daqp,total,,"all",3118365,100
+pop_009,mplcp,self,1,"rpopt::algorithms::mplcp::build::clip_flags",5580126,39.82
+pop_009,mplcp,self,2,"rpopt::algorithms::mplcp::adjacent",1327825,9.48
+pop_009,mplcp,self,3,"rpopt::solver::lp_core::rev::iterate",1041345,7.43
+pop_009,mplcp,self,4,"rpopt::algorithms::mplcp::build::build_region",587563,4.19
+pop_009,mplcp,self,5,"_int_malloc",509119,3.63
+pop_009,mplcp,self,6,"_int_free",453070,3.23
+pop_009,mplcp,self,7,"rpopt::algorithms::mplcp::rank1_inner",402379,2.87
+pop_009,mplcp,self,8,"rpopt::utils::unique_hyperplane_flags",385719,2.75
+pop_009,mplcp,self,9,"__memcpy_avx_unaligned_erms",294345,2.10
+pop_009,mplcp,self,10,"rpopt::algorithms::mplcp::rank1_members_flat",268971,1.92
+pop_009,mplcp,self,11,"malloc",192199,1.37
+pop_009,mplcp,self,12,"<rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure",188188,1.34
+pop_009,mplcp,self,13,"rpopt::algorithms::mplcp::Tab::flush",144104,1.03
+pop_009,mplcp,self,14,"hashbrown::map::HashMap<K,V,S,A>::insert",138713,0.99
+pop_009,mplcp,self,15,"rpopt::program::MpProgram::region_rows",128195,0.91
+pop_009,mplcp,self,16,"rpopt::mpqp_utils::clip_flags",127301,0.91
+pop_009,mplcp,self,17,"free",108730,0.78
+pop_009,mplcp,self,18,"rpopt::algorithms::mplcp::expand_candidates",100753,0.72
+pop_009,mplcp,self,19,"rpopt::utils::remove_duplicate_rows",97379,0.69
+pop_009,mplcp,self,20,"realloc",93107,0.66
+pop_009,mplcp,self,21,"rpopt::algorithms::pdaqp::daqp::Daqp::run",91022,0.65
+pop_009,mplcp,self,22,"rpopt::solver::lp_core::rev::run",84357,0.60
+pop_009,mplcp,self,23,"core::slice::sort::shared::smallsort::small_sort_network",83214,0.59
+pop_009,mplcp,self,24,"rpopt::linalg::Mat::select_rows",77871,0.56
+pop_009,mplcp,self,25,"rpopt::tolerances::ZeroRows::new",72435,0.52
+pop_009,mplcp,inclusive,1,"(below main)",28025375,200.00
+pop_009,mplcp,inclusive,2,"0x000000000001ef10",14012687,100.00
+pop_009,mplcp,inclusive,3,"main",14012687,100.00
+pop_009,mplcp,inclusive,4,"solve_cg::main",14012687,100.00
+pop_009,mplcp,inclusive,5,"solve_cg::run_solve",14012687,100.00
+pop_009,mplcp,inclusive,6,"std::rt::lang_start::{{closure}}",14012687,100.00
+pop_009,mplcp,inclusive,7,"std::rt::lang_start_internal",14012687,100.00
+pop_009,mplcp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",14012687,100.00
+pop_009,mplcp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",13901638,99.21
+pop_009,mplcp,inclusive,10,"rpopt::algorithms::mplcp::solve_with_dedupe",13821255,98.63
+pop_009,mplcp,inclusive,11,"rpopt::algorithms::mplcp::pivot_solve",13719066,97.90
+pop_009,mplcp,inclusive,12,"rpopt::algorithms::mplcp::build_cand",9727934,69.42
+pop_009,mplcp,inclusive,13,"rpopt::algorithms::mplcp::build_checked",9318530,66.50
+pop_009,mplcp,inclusive,14,"rpopt::algorithms::mplcp::build::build_region",9260031,66.08
+pop_009,mplcp,inclusive,15,"rpopt::algorithms::mplcp::build::clip_flags",6043996,43.13
+pop_009,mplcp,inclusive,16,"rpopt::algorithms::mplcp::expand_candidates",3290713,23.48
+pop_009,mplcp,inclusive,17,"rpopt::algorithms::mplcp::adjacent",3019163,21.55
+pop_009,mplcp,inclusive,18,"rpopt::algorithms::mplcp::rank1_inner",1573241,11.23
+pop_009,mplcp,inclusive,19,"rpopt::solver::lp_core::solve_from",1146142,8.18
+pop_009,mplcp,inclusive,20,"rpopt::solver::lp_core::rev::solve",1138455,8.12
+pop_009,mplcp,inclusive,21,"rpopt::solver::lp_core::rev::run",1135545,8.10
+pop_009,mplcp,inclusive,22,"rpopt::solver::lp_core::rev::iterate",1041345,7.43
+pop_009,mplcp,inclusive,23,"rpopt::solver::lp::lp_point_from",932239,6.65
+pop_009,mplcp,inclusive,24,"rpopt::algorithms::mplcp::rank1_members_flat",721917,5.15
+pop_009,mplcp,inclusive,25,"alloc::raw_vec::RawVecInner<A>::finish_grow",601662,4.29
+pop_009,mplcp,area,,"region build: box chain",30977,0.22
+pop_009,mplcp,area,,"region build: redundancy, Chebyshev, law",6945635,49.57
+pop_009,mplcp,area,,"LP engine (revised simplex)",1168457,8.34
+pop_009,mplcp,area,,"DAQP",113168,0.81
+pop_009,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",2637340,18.82
+pop_009,mplcp,area,,"linear algebra kernels",93770,0.67
+pop_009,mplcp,area,,"hashing and Seen",171951,1.23
+pop_009,mplcp,area,,"allocation (malloc, free, Vec growth)",1735488,12.39
+pop_009,mplcp,area,,"memory copy and set",362350,2.59
+pop_009,mplcp,area,,"setup, queue and bookkeeping",732456,5.23
+pop_009,mplcp,area,,"other",21094,0.15
+pop_009,mplcp,total,,"all",14012687,100
+pop_009,parametric_daqp,self,1,"rpopt::mpqp_utils::clip_flags",6178595,46.50
+pop_009,parametric_daqp,self,2,"rpopt::mpqp_utils::propagate_box",1547592,11.65
+pop_009,parametric_daqp,self,3,"rpopt::solver::lp_core::rev::iterate",904688,6.81
+pop_009,parametric_daqp,self,4,"rpopt::algorithms::pdaqp::daqp::Daqp::run",640932,4.82
+pop_009,parametric_daqp,self,5,"rpopt::algorithms::pdaqp::pdaqp",567118,4.27
+pop_009,parametric_daqp,self,6,"rpopt::mpqp_utils::gen_cr_from_kkt",487501,3.67
+pop_009,parametric_daqp,self,7,"_int_malloc",365939,2.75
+pop_009,parametric_daqp,self,8,"_int_free",331311,2.49
+pop_009,parametric_daqp,self,9,"hashbrown::map::HashMap<K,V,S,A>::insert",322344,2.43
+pop_009,parametric_daqp,self,10,"rpopt::solver::lp_small::solve_with",175031,1.32
+pop_009,parametric_daqp,self,11,"malloc",143439,1.08
+pop_009,parametric_daqp,self,12,"rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add",140669,1.06
+pop_009,parametric_daqp,self,13,"rpopt::program::MpProgram::region_rows",128196,0.96
+pop_009,parametric_daqp,self,14,"__memcpy_avx_unaligned_erms",122535,0.92
+pop_009,parametric_daqp,self,15,"rpopt::utils::remove_duplicate_rows",97379,0.73
+pop_009,parametric_daqp,self,16,"realloc",90323,0.68
+pop_009,parametric_daqp,self,17,"rpopt::linalg::Mat::select_rows",77871,0.59
+pop_009,parametric_daqp,self,18,"free",74359,0.56
+pop_009,parametric_daqp,self,19,"rpopt::tolerances::ZeroRows::new",72435,0.55
+pop_009,parametric_daqp,self,20,"rpopt::solver::lp_core::rev::run",71616,0.54
+pop_009,parametric_daqp,self,21,"_int_realloc",67339,0.51
+pop_009,parametric_daqp,self,22,"core::slice::sort::shared::smallsort::bidirectional_merge",63567,0.48
+pop_009,parametric_daqp,self,23,"__memset_avx2_unaligned_erms",58971,0.44
+pop_009,parametric_daqp,self,24,"alloc::raw_vec::RawVecInner<A>::finish_grow",51404,0.39
+pop_009,parametric_daqp,self,25,"malloc_consolidate",40885,0.31
+pop_009,parametric_daqp,inclusive,1,"(below main)",26573424,200.00
+pop_009,parametric_daqp,inclusive,2,"0x000000000001ef10",13286712,100.00
+pop_009,parametric_daqp,inclusive,3,"main",13286712,100.00
+pop_009,parametric_daqp,inclusive,4,"solve_cg::main",13286712,100.00
+pop_009,parametric_daqp,inclusive,5,"solve_cg::run_solve",13286712,100.00
+pop_009,parametric_daqp,inclusive,6,"std::rt::lang_start::{{closure}}",13286712,100.00
+pop_009,parametric_daqp,inclusive,7,"std::rt::lang_start_internal",13286712,100.00
+pop_009,parametric_daqp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",13286712,100.00
+pop_009,parametric_daqp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",13178838,99.19
+pop_009,parametric_daqp,inclusive,10,"rpopt::algorithms::pdaqp::pdaqp",13099815,98.59
+pop_009,parametric_daqp,inclusive,11,"rpopt::mpqp_utils::gen_cr_from_kkt",11036833,83.07
+pop_009,parametric_daqp,inclusive,12,"rpopt::mpqp_utils::clip_flags",6718594,50.57
+pop_009,parametric_daqp,inclusive,13,"rpopt::mpqp_utils::propagate_box",1547592,11.65
+pop_009,parametric_daqp,inclusive,14,"rpopt::solver::lp_core::solve_from",991546,7.46
+pop_009,parametric_daqp,inclusive,15,"rpopt::solver::lp_core::rev::solve",985729,7.42
+pop_009,parametric_daqp,inclusive,16,"rpopt::solver::lp_core::rev::run",983544,7.40
+pop_009,parametric_daqp,inclusive,17,"rpopt::solver::lp_core::rev::iterate",904688,6.81
+pop_009,parametric_daqp,inclusive,18,"rpopt::algorithms::pdaqp::daqp::Daqp::run",809846,6.10
+pop_009,parametric_daqp,inclusive,19,"rpopt::algorithms::pdaqp::daqp::Daqp::resume",661633,4.98
+pop_009,parametric_daqp,inclusive,20,"alloc::raw_vec::RawVecInner<A>::finish_grow",524134,3.94
+pop_009,parametric_daqp,inclusive,21,"realloc",440855,3.32
+pop_009,parametric_daqp,inclusive,22,"alloc::raw_vec::RawVec<T,A>::grow_one",404930,3.05
+pop_009,parametric_daqp,inclusive,23,"_int_malloc",403380,3.04
+pop_009,parametric_daqp,inclusive,24,"hashbrown::map::HashMap<K,V,S,A>::insert",379610,2.86
+pop_009,parametric_daqp,inclusive,25,"free",371458,2.80
+pop_009,parametric_daqp,area,,"region build: box chain",1547592,11.65
+pop_009,parametric_daqp,area,,"region build: redundancy, Chebyshev, law",6934348,52.19
+pop_009,parametric_daqp,area,,"LP engine (revised simplex)",1196005,9.00
+pop_009,parametric_daqp,area,,"DAQP",806304,6.07
+pop_009,parametric_daqp,area,,"neighbour search (scan, rank-1, members, candidates)",567118,4.27
+pop_009,parametric_daqp,area,,"linear algebra kernels",80811,0.61
+pop_009,parametric_daqp,area,,"hashing and Seen",378926,2.85
+pop_009,parametric_daqp,area,,"allocation (malloc, free, Vec growth)",1273784,9.59
+pop_009,parametric_daqp,area,,"memory copy and set",181543,1.37
+pop_009,parametric_daqp,area,,"setup, queue and bookkeeping",306736,2.31
+pop_009,parametric_daqp,area,,"other",13545,0.10
+pop_009,parametric_daqp,total,,"all",13286712,100
+pop_059,mplcp,self,1,"rpopt::algorithms::mplcp::build::clip_flags",3764723,38.43
+pop_059,mplcp,self,2,"rpopt::algorithms::mplcp::adjacent",803101,8.20
+pop_059,mplcp,self,3,"rpopt::solver::lp_core::rev::iterate",661478,6.75
+pop_059,mplcp,self,4,"_int_malloc",426469,4.35
+pop_059,mplcp,self,5,"_int_free",371611,3.79
+pop_059,mplcp,self,6,"rpopt::algorithms::mplcp::build::build_region",357664,3.65
+pop_059,mplcp,self,7,"rpopt::algorithms::mplcp::rank1_inner",280843,2.87
+pop_059,mplcp,self,8,"rpopt::algorithms::mplcp::rank1_members_flat",233457,2.38
+pop_059,mplcp,self,9,"rpopt::utils::unique_hyperplane_flags",196716,2.01
+pop_059,mplcp,self,10,"__memcpy_avx_unaligned_erms",193565,1.98
+pop_059,mplcp,self,11,"rpopt::mpqp_utils::clip_flags",162617,1.66
+pop_059,mplcp,self,12,"malloc",160865,1.64
+pop_059,mplcp,self,13,"rpopt::algorithms::mplcp::Tab::flush",133527,1.36
+pop_059,mplcp,self,14,"<rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure",105348,1.08
+pop_059,mplcp,self,15,"rpopt::algorithms::pdaqp::daqp::Daqp::run",101539,1.04
+pop_059,mplcp,self,16,"hashbrown::map::HashMap<K,V,S,A>::insert",97615,1.00
+pop_059,mplcp,self,17,"free",90993,0.93
+pop_059,mplcp,self,18,"rpopt::program::MpProgram::region_rows",84607,0.86
+pop_059,mplcp,self,19,"rpopt::algorithms::mplcp::expand_candidates",74775,0.76
+pop_059,mplcp,self,20,"realloc",70105,0.72
+pop_059,mplcp,self,21,"rpopt::algorithms::mplcp::null_basis_into",66820,0.68
+pop_059,mplcp,self,22,"rpopt::solver::lp_core::rev::run",66755,0.68
+pop_059,mplcp,self,23,"rpopt::utils::remove_duplicate_rows",63310,0.65
+pop_059,mplcp,self,24,"core::slice::sort::shared::smallsort::insertion_sort_shift_left",60395,0.62
+pop_059,mplcp,self,25,"rpopt::algorithms::mplcp::idx_settled",53989,0.55
+pop_059,mplcp,inclusive,1,"(below main)",19593544,200.00
+pop_059,mplcp,inclusive,2,"0x000000000001ef10",9796772,100.00
+pop_059,mplcp,inclusive,3,"main",9796772,100.00
+pop_059,mplcp,inclusive,4,"solve_cg::main",9796772,100.00
+pop_059,mplcp,inclusive,5,"solve_cg::run_solve",9796772,100.00
+pop_059,mplcp,inclusive,6,"std::rt::lang_start::{{closure}}",9796772,100.00
+pop_059,mplcp,inclusive,7,"std::rt::lang_start_internal",9796772,100.00
+pop_059,mplcp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",9796772,100.00
+pop_059,mplcp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",9726885,99.29
+pop_059,mplcp,inclusive,10,"rpopt::algorithms::mplcp::solve_with_dedupe",9662317,98.63
+pop_059,mplcp,inclusive,11,"rpopt::algorithms::mplcp::pivot_solve",9563499,97.62
+pop_059,mplcp,inclusive,12,"rpopt::algorithms::mplcp::build_cand",6571155,67.07
+pop_059,mplcp,inclusive,13,"rpopt::algorithms::mplcp::build_checked",6199163,63.28
+pop_059,mplcp,inclusive,14,"rpopt::algorithms::mplcp::build::build_region",6150769,62.78
+pop_059,mplcp,inclusive,15,"rpopt::algorithms::mplcp::build::clip_flags",4120528,42.06
+pop_059,mplcp,inclusive,16,"rpopt::algorithms::mplcp::expand_candidates",2366556,24.16
+pop_059,mplcp,inclusive,17,"rpopt::algorithms::mplcp::adjacent",2164641,22.10
+pop_059,mplcp,inclusive,18,"rpopt::algorithms::mplcp::rank1_inner",1268173,12.94
+pop_059,mplcp,inclusive,19,"rpopt::solver::lp_core::solve_from",746307,7.62
+pop_059,mplcp,inclusive,20,"rpopt::solver::lp_core::rev::solve",739520,7.55
+pop_059,mplcp,inclusive,21,"rpopt::solver::lp_core::rev::run",736946,7.52
+pop_059,mplcp,inclusive,22,"rpopt::algorithms::mplcp::rank1_members_flat",689755,7.04
+pop_059,mplcp,inclusive,23,"rpopt::solver::lp_core::rev::iterate",661478,6.75
+pop_059,mplcp,inclusive,24,"rpopt::solver::lp::lp_point_from",546670,5.58
+pop_059,mplcp,inclusive,25,"_int_malloc",504832,5.15
+pop_059,mplcp,area,,"region build: box chain",20843,0.21
+pop_059,mplcp,area,,"region build: redundancy, Chebyshev, law",4664070,47.61
+pop_059,mplcp,area,,"LP engine (revised simplex)",758884,7.75
+pop_059,mplcp,area,,"DAQP",126431,1.29
+pop_059,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",1834283,18.72
+pop_059,mplcp,area,,"linear algebra kernels",67012,0.68
+pop_059,mplcp,area,,"hashing and Seen",125108,1.28
+pop_059,mplcp,area,,"allocation (malloc, free, Vec growth)",1416184,14.46
+pop_059,mplcp,area,,"memory copy and set",242473,2.48
+pop_059,mplcp,area,,"setup, queue and bookkeeping",523931,5.35
+pop_059,mplcp,area,,"other",17552,0.18
+pop_059,mplcp,total,,"all",9796772,100
+pop_059,parametric_daqp,self,1,"rpopt::mpqp_utils::clip_flags",4015980,45.87
+pop_059,parametric_daqp,self,2,"rpopt::mpqp_utils::propagate_box",944899,10.79
+pop_059,parametric_daqp,self,3,"rpopt::solver::lp_core::rev::iterate",549193,6.27
+pop_059,parametric_daqp,self,4,"rpopt::algorithms::pdaqp::pdaqp",468166,5.35
+pop_059,parametric_daqp,self,5,"rpopt::algorithms::pdaqp::daqp::Daqp::run",383663,4.38
+pop_059,parametric_daqp,self,6,"rpopt::mpqp_utils::gen_cr_from_kkt",301154,3.44
+pop_059,parametric_daqp,self,7,"_int_malloc",292832,3.34
+pop_059,parametric_daqp,self,8,"_int_free",267558,3.06
+pop_059,parametric_daqp,self,9,"hashbrown::map::HashMap<K,V,S,A>::insert",210679,2.41
+pop_059,parametric_daqp,self,10,"malloc",119379,1.36
+pop_059,parametric_daqp,self,11,"rpopt::solver::lp_small::solve_with",99694,1.14
+pop_059,parametric_daqp,self,12,"__memcpy_avx_unaligned_erms",86355,0.99
+pop_059,parametric_daqp,self,13,"rpopt::program::MpProgram::region_rows",84608,0.97
+pop_059,parametric_daqp,self,14,"rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add",79883,0.91
+pop_059,parametric_daqp,self,15,"realloc",67790,0.77
+pop_059,parametric_daqp,self,16,"rpopt::utils::remove_duplicate_rows",63310,0.72
+pop_059,parametric_daqp,self,17,"free",61888,0.71
+pop_059,parametric_daqp,self,18,"rpopt::solver::lp_core::rev::run",54137,0.62
+pop_059,parametric_daqp,self,19,"rpopt::linalg::Mat::select_rows",52956,0.60
+pop_059,parametric_daqp,self,20,"_int_realloc",50209,0.57
+pop_059,parametric_daqp,self,21,"core::slice::sort::shared::smallsort::insertion_sort_shift_left",47377,0.54
+pop_059,parametric_daqp,self,22,"__memset_avx2_unaligned_erms",44534,0.51
+pop_059,parametric_daqp,self,23,"rpopt::tolerances::ZeroRows::new",42128,0.48
+pop_059,parametric_daqp,self,24,"alloc::raw_vec::RawVecInner<A>::finish_grow",39848,0.46
+pop_059,parametric_daqp,self,25,"malloc_consolidate",35703,0.41
+pop_059,parametric_daqp,inclusive,1,"(below main)",17508824,200.00
+pop_059,parametric_daqp,inclusive,2,"0x000000000001ef10",8754412,100.00
+pop_059,parametric_daqp,inclusive,3,"main",8754412,100.00
+pop_059,parametric_daqp,inclusive,4,"solve_cg::main",8754412,100.00
+pop_059,parametric_daqp,inclusive,5,"solve_cg::run_solve",8754412,100.00
+pop_059,parametric_daqp,inclusive,6,"std::rt::lang_start::{{closure}}",8754412,100.00
+pop_059,parametric_daqp,inclusive,7,"std::rt::lang_start_internal",8754412,100.00
+pop_059,parametric_daqp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",8754412,100.00
+pop_059,parametric_daqp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",8664306,98.97
+pop_059,parametric_daqp,inclusive,10,"rpopt::algorithms::pdaqp::pdaqp",8598057,98.21
+pop_059,parametric_daqp,inclusive,11,"rpopt::mpqp_utils::gen_cr_from_kkt",7135088,81.50
+pop_059,parametric_daqp,inclusive,12,"rpopt::mpqp_utils::clip_flags",4412871,50.41
+pop_059,parametric_daqp,inclusive,13,"rpopt::mpqp_utils::propagate_box",944899,10.79
+pop_059,parametric_daqp,inclusive,14,"rpopt::solver::lp_core::solve_from",616015,7.04
+pop_059,parametric_daqp,inclusive,15,"rpopt::solver::lp_core::rev::solve",611183,6.98
+pop_059,parametric_daqp,inclusive,16,"rpopt::solver::lp_core::rev::run",609368,6.96
+pop_059,parametric_daqp,inclusive,17,"rpopt::solver::lp_core::rev::iterate",549193,6.27
+pop_059,parametric_daqp,inclusive,18,"rpopt::algorithms::pdaqp::daqp::Daqp::run",483930,5.53
+pop_059,parametric_daqp,inclusive,19,"alloc::raw_vec::RawVecInner<A>::finish_grow",398833,4.56
+pop_059,parametric_daqp,inclusive,20,"rpopt::algorithms::pdaqp::daqp::Daqp::resume",359735,4.11
+pop_059,parametric_daqp,inclusive,21,"realloc",327750,3.74
+pop_059,parametric_daqp,inclusive,22,"_int_malloc",323268,3.69
+pop_059,parametric_daqp,inclusive,23,"alloc::raw_vec::RawVec<T,A>::grow_one",322117,3.68
+pop_059,parametric_daqp,inclusive,24,"free",311532,3.56
+pop_059,parametric_daqp,inclusive,25,"_int_free",299069,3.42
+pop_059,parametric_daqp,area,,"region build: box chain",944899,10.79
+pop_059,parametric_daqp,area,,"region build: redundancy, Chebyshev, law",4490471,51.29
+pop_059,parametric_daqp,area,,"LP engine (revised simplex)",730493,8.34
+pop_059,parametric_daqp,area,,"DAQP",481688,5.50
+pop_059,parametric_daqp,area,,"neighbour search (scan, rank-1, members, candidates)",468166,5.35
+pop_059,parametric_daqp,area,,"linear algebra kernels",55860,0.64
+pop_059,parametric_daqp,area,,"hashing and Seen",245673,2.81
+pop_059,parametric_daqp,area,,"allocation (malloc, free, Vec growth)",1019855,11.65
+pop_059,parametric_daqp,area,,"memory copy and set",130961,1.50
+pop_059,parametric_daqp,area,,"setup, queue and bookkeeping",175164,2.00
+pop_059,parametric_daqp,area,,"other",11181,0.13
+pop_059,parametric_daqp,total,,"all",8754412,100
+pop_059,combinatorial_graph,self,1,"rpopt::mpqp_utils::clip_flags",3757985,42.34
+pop_059,combinatorial_graph,self,2,"rpopt::mpqp_utils::propagate_box",937818,10.57
+pop_059,combinatorial_graph,self,3,"rpopt::solver::lp_core::rev::iterate",552981,6.23
+pop_059,combinatorial_graph,self,4,"rpopt::algorithms::combinatorial_graph_bits::{{closure}}",485730,5.47
+pop_059,combinatorial_graph,self,5,"_int_free",392128,4.42
+pop_059,combinatorial_graph,self,6,"rpopt::solver::lp_small::solve_with",384487,4.33
+pop_059,combinatorial_graph,self,7,"_int_malloc",341249,3.84
+pop_059,combinatorial_graph,self,8,"rpopt::mpqp_utils::gen_cr_from_kkt",300427,3.38
+pop_059,combinatorial_graph,self,9,"malloc",177601,2.00
+pop_059,combinatorial_graph,self,10,"rpopt::algorithms::combinatorial_graph",141405,1.59
+pop_059,combinatorial_graph,self,11,"__memcpy_avx_unaligned_erms",129009,1.45
+pop_059,combinatorial_graph,self,12,"hashbrown::map::HashMap<K,V,S,A>::insert",117389,1.32
+pop_059,combinatorial_graph,self,13,"free",100239,1.13
+pop_059,combinatorial_graph,self,14,"realloc",71862,0.81
+pop_059,combinatorial_graph,self,15,"rpopt::utils::remove_duplicate_rows",63310,0.71
+pop_059,combinatorial_graph,self,16,"rpopt::solver::lp_core::rev::run",57948,0.65
+pop_059,combinatorial_graph,self,17,"std::thread::local::LocalKey<T>::with",54600,0.62
+pop_059,combinatorial_graph,self,18,"_int_realloc",52959,0.60
+pop_059,combinatorial_graph,self,19,"rpopt::linalg::Mat::select_rows",52956,0.60
+pop_059,combinatorial_graph,self,20,"calloc",48088,0.54
+pop_059,combinatorial_graph,self,21,"core::slice::sort::shared::smallsort::insertion_sort_shift_left",47407,0.53
+pop_059,combinatorial_graph,self,22,"alloc::raw_vec::RawVecInner<A>::finish_grow",42751,0.48
+pop_059,combinatorial_graph,self,23,"rpopt::tolerances::ZeroRows::new",42128,0.47
+pop_059,combinatorial_graph,self,24,"rpopt::solver::lp_small::verdict",38771,0.44
+pop_059,combinatorial_graph,self,25,"malloc_consolidate",37813,0.43
+pop_059,combinatorial_graph,inclusive,1,"(below main)",17752195,200.00
+pop_059,combinatorial_graph,inclusive,2,"0x000000000001ef10",8876098,100.00
+pop_059,combinatorial_graph,inclusive,3,"main",8876098,100.00
+pop_059,combinatorial_graph,inclusive,4,"solve_cg::main",8876098,100.00
+pop_059,combinatorial_graph,inclusive,5,"solve_cg::run_solve",8876098,100.00
+pop_059,combinatorial_graph,inclusive,6,"std::rt::lang_start::{{closure}}",8876098,100.00
+pop_059,combinatorial_graph,inclusive,7,"std::rt::lang_start_internal",8876098,100.00
+pop_059,combinatorial_graph,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",8876098,100.00
+pop_059,combinatorial_graph,inclusive,9,"rpopt::algorithms::solve_mpqp_with",8778897,98.90
+pop_059,combinatorial_graph,inclusive,10,"rpopt::algorithms::combinatorial_graph",8714876,98.18
+pop_059,combinatorial_graph,inclusive,11,"rpopt::algorithms::combinatorial_graph_bits::{{closure}}",8406915,94.71
+pop_059,combinatorial_graph,inclusive,12,"rpopt::mpqp_utils::gen_cr_from_kkt",6752169,76.07
+pop_059,combinatorial_graph,inclusive,13,"rpopt::mpqp_utils::clip_flags",4154372,46.80
+pop_059,combinatorial_graph,inclusive,14,"rpopt::mpqp_utils::propagate_box",937818,10.57
+pop_059,combinatorial_graph,inclusive,15,"rpopt::solver::lp_core::solve_from",670170,7.55
+pop_059,combinatorial_graph,inclusive,16,"rpopt::solver::lp_core::rev::solve",665163,7.49
+pop_059,combinatorial_graph,inclusive,17,"rpopt::solver::lp_core::rev::run",663282,7.47
+pop_059,combinatorial_graph,inclusive,18,"rpopt::solver::lp_core::rev::iterate",552981,6.23
+pop_059,combinatorial_graph,inclusive,19,"rpopt::solver::lp_small::verdict",540487,6.09
+pop_059,combinatorial_graph,inclusive,20,"rpopt::solver::lp::lp_feasible_point",523852,5.90
+pop_059,combinatorial_graph,inclusive,21,"rpopt::solver::lp_small::solve_with",501716,5.65
+pop_059,combinatorial_graph,inclusive,22,"free",476903,5.37
+pop_059,combinatorial_graph,inclusive,23,"_int_free",431850,4.87
+pop_059,combinatorial_graph,inclusive,24,"alloc::raw_vec::RawVecInner<A>::finish_grow",424504,4.78
+pop_059,combinatorial_graph,inclusive,25,"_int_malloc",368501,4.15
+pop_059,combinatorial_graph,area,,"region build: box chain",937818,10.57
+pop_059,combinatorial_graph,area,,"region build: redundancy, Chebyshev, law",4164122,46.91
+pop_059,combinatorial_graph,area,,"LP engine (revised simplex)",1148090,12.93
+pop_059,combinatorial_graph,area,,"DAQP",0,0.00
+pop_059,combinatorial_graph,area,,"neighbour search (scan, rank-1, members, candidates)",0,0.00
+pop_059,combinatorial_graph,area,,"linear algebra kernels",151477,1.71
+pop_059,combinatorial_graph,area,,"hashing and Seen",152383,1.72
+pop_059,combinatorial_graph,area,,"allocation (malloc, free, Vec growth)",1336902,15.06
+pop_059,combinatorial_graph,area,,"memory copy and set",142528,1.61
+pop_059,combinatorial_graph,area,,"setup, queue and bookkeeping",823387,9.28
+pop_059,combinatorial_graph,area,,"other",19390,0.22
+pop_059,combinatorial_graph,total,,"all",8876098,100
+pop_021,mplcp,self,1,"rpopt::boxlp::box_chain_cut",225279553,31.41
+pop_021,mplcp,self,2,"rpopt::solver::lp_core::rev::iterate",168193945,23.45
+pop_021,mplcp,self,3,"rpopt::algorithms::mplcp::rank1_members_flat",44280495,6.17
+pop_021,mplcp,self,4,"rpopt::algorithms::mplcp::adjacent",34824812,4.86
+pop_021,mplcp,self,5,"rpopt::algorithms::mplcp::build::build_region",25065939,3.49
+pop_021,mplcp,self,6,"rpopt::algorithms::mplcp::rank1_inner",16980177,2.37
+pop_021,mplcp,self,7,"rpopt::solver::lp_core::rev::run",16883167,2.35
+pop_021,mplcp,self,8,"rpopt::algorithms::mplcp::null_basis_into",16387139,2.28
+pop_021,mplcp,self,9,"rpopt::utils::unique_hyperplane_flags",12705374,1.77
+pop_021,mplcp,self,10,"rpopt::algorithms::pdaqp::daqp::Daqp::run",11377490,1.59
+pop_021,mplcp,self,11,"std::thread::local::LocalKey<T>::with",10310776,1.44
+pop_021,mplcp,self,12,"rpopt::boxlp::fill_r",9485700,1.32
+pop_021,mplcp,self,13,"rpopt::mpqp_utils::propagate_box",9122477,1.27
+pop_021,mplcp,self,14,"_int_malloc",8614244,1.20
+pop_021,mplcp,self,15,"_int_free",7723128,1.08
+pop_021,mplcp,self,16,"__memcpy_avx_unaligned_erms",7086642,0.99
+pop_021,mplcp,self,17,"rpopt::linalg::Lu::solve_into",6186785,0.86
+pop_021,mplcp,self,18,"rpopt::program::MpProgram::region_rows",4826937,0.67
+pop_021,mplcp,self,19,"rpopt::boxlp::init_state",4788026,0.67
+pop_021,mplcp,self,20,"rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add",4732970,0.66
+pop_021,mplcp,self,21,"<rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure",4416735,0.62
+pop_021,mplcp,self,22,"rpopt::linalg::Lu::new_with",4372201,0.61
+pop_021,mplcp,self,23,"rpopt::solver::lp_core::rev::certificate::{{closure}}",4251478,0.59
+pop_021,mplcp,self,24,"__memset_avx2_unaligned_erms",4019191,0.56
+pop_021,mplcp,self,25,"rpopt::utils::remove_duplicate_rows",3981940,0.56
+pop_021,mplcp,inclusive,1,"(below main)",1434389786,200.00
+pop_021,mplcp,inclusive,2,"0x000000000001ef10",717194893,100.00
+pop_021,mplcp,inclusive,3,"main",717194893,100.00
+pop_021,mplcp,inclusive,4,"solve_cg::main",717194893,100.00
+pop_021,mplcp,inclusive,5,"solve_cg::run_solve",717194893,100.00
+pop_021,mplcp,inclusive,6,"std::rt::lang_start::{{closure}}",717194893,100.00
+pop_021,mplcp,inclusive,7,"std::rt::lang_start_internal",717194893,100.00
+pop_021,mplcp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",717194893,100.00
+pop_021,mplcp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",715720634,99.79
+pop_021,mplcp,inclusive,10,"rpopt::algorithms::mplcp::solve_with_dedupe",715064842,99.70
+pop_021,mplcp,inclusive,11,"rpopt::algorithms::mplcp::pivot_solve",714348296,99.60
+pop_021,mplcp,inclusive,12,"rpopt::algorithms::mplcp::build_cand",492276696,68.64
+pop_021,mplcp,inclusive,13,"rpopt::algorithms::mplcp::build_checked",482527254,67.28
+pop_021,mplcp,inclusive,14,"rpopt::algorithms::mplcp::build::build_region",481527046,67.14
+pop_021,mplcp,inclusive,15,"rpopt::boxlp::box_chain_cut",277821410,38.74
+pop_021,mplcp,inclusive,16,"rpopt::algorithms::mplcp::expand_candidates",217299133,30.30
+pop_021,mplcp,inclusive,17,"rpopt::algorithms::mplcp::adjacent",213468241,29.76
+pop_021,mplcp,inclusive,18,"rpopt::solver::lp_core::solve_from",203420997,28.36
+pop_021,mplcp,inclusive,19,"rpopt::solver::lp_core::rev::solve",202626981,28.25
+pop_021,mplcp,inclusive,20,"rpopt::solver::lp_core::rev::run",202398588,28.22
+pop_021,mplcp,inclusive,21,"rpopt::algorithms::mplcp::rank1_inner",175477401,24.47
+pop_021,mplcp,inclusive,22,"rpopt::solver::lp_core::rev::iterate",168301948,23.47
+pop_021,mplcp,inclusive,23,"rpopt::algorithms::mplcp::rank1_members_flat",132829053,18.52
+pop_021,mplcp,inclusive,24,"rpopt::solver::lp::lp_row_binds",93419921,13.03
+pop_021,mplcp,inclusive,25,"rpopt::utils::chebyshev_ball",66453021,9.27
+pop_021,mplcp,area,,"region build: box chain",252542477,35.21
+pop_021,mplcp,area,,"region build: redundancy, Chebyshev, law",50384387,7.03
+pop_021,mplcp,area,,"LP engine (revised simplex)",204185126,28.47
+pop_021,mplcp,area,,"DAQP",16299224,2.27
+pop_021,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",124332969,17.34
+pop_021,mplcp,area,,"linear algebra kernels",12670635,1.77
+pop_021,mplcp,area,,"hashing and Seen",487993,0.07
+pop_021,mplcp,area,,"allocation (malloc, free, Vec growth)",29565616,4.12
+pop_021,mplcp,area,,"memory copy and set",11107270,1.55
+pop_021,mplcp,area,,"setup, queue and bookkeeping",14388095,2.01
+pop_021,mplcp,area,,"other",1231101,0.17
+pop_021,mplcp,total,,"all",717194893,100
+pop_021,parametric_daqp,self,1,"rpopt::solver::lp_core::rev::iterate",383419467,65.41
+pop_021,parametric_daqp,self,2,"rpopt::algorithms::pdaqp::daqp::Daqp::run",36100979,6.16
+pop_021,parametric_daqp,self,3,"rpopt::solver::lp_core::rev::run",26664728,4.55
+pop_021,parametric_daqp,self,4,"rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add",16045595,2.74
+pop_021,parametric_daqp,self,5,"rpopt::mpqp_utils::lp_flags",14386205,2.45
+pop_021,parametric_daqp,self,6,"rpopt::boxlp::engine_bound",13278217,2.27
+pop_021,parametric_daqp,self,7,"rpopt::algorithms::pdaqp::pdaqp",9217130,1.57
+pop_021,parametric_daqp,self,8,"rpopt::mpqp_utils::propagate_box",9091574,1.55
+pop_021,parametric_daqp,self,9,"_int_malloc",8715653,1.49
+pop_021,parametric_daqp,self,10,"rpopt::mpqp_utils::gen_cr_from_kkt",8713628,1.49
+pop_021,parametric_daqp,self,11,"_int_free",7568245,1.29
+pop_021,parametric_daqp,self,12,"std::thread::local::LocalKey<T>::with",6695236,1.14
+pop_021,parametric_daqp,self,13,"rpopt::program::MpProgram::region_rows",4819616,0.82
+pop_021,parametric_daqp,self,14,"rpopt::utils::remove_duplicate_rows",3973388,0.68
+pop_021,parametric_daqp,self,15,"__memcpy_avx_unaligned_erms",3330651,0.57
+pop_021,parametric_daqp,self,16,"rpopt::solver::lp_core::rev::certificate::{{closure}}",2922409,0.50
+pop_021,parametric_daqp,self,17,"__memset_avx2_unaligned_erms",2855486,0.49
+pop_021,parametric_daqp,self,18,"malloc",2759832,0.47
+pop_021,parametric_daqp,self,19,"rpopt::solver::lp_core::rev::crash_eq",2365957,0.40
+pop_021,parametric_daqp,self,20,"rpopt::linalg::Mat::select_rows",1905552,0.33
+pop_021,parametric_daqp,self,21,"free",1844139,0.31
+pop_021,parametric_daqp,self,22,"calloc",1700363,0.29
+pop_021,parametric_daqp,self,23,"hashbrown::map::HashMap<K,V,S,A>::insert",1649658,0.28
+pop_021,parametric_daqp,self,24,"rpopt::solver::lp_core::solve_from",1293508,0.22
+pop_021,parametric_daqp,self,25,"rpopt::tolerances::ZeroRows::new",1252544,0.21
+pop_021,parametric_daqp,inclusive,1,"(below main)",1172330060,200.00
+pop_021,parametric_daqp,inclusive,2,"0x000000000001ef10",586165030,100.00
+pop_021,parametric_daqp,inclusive,3,"main",586165030,100.00
+pop_021,parametric_daqp,inclusive,4,"solve_cg::main",586165030,100.00
+pop_021,parametric_daqp,inclusive,5,"solve_cg::run_solve",586165030,100.00
+pop_021,parametric_daqp,inclusive,6,"std::rt::lang_start::{{closure}}",586165030,100.00
+pop_021,parametric_daqp,inclusive,7,"std::rt::lang_start_internal",586165030,100.00
+pop_021,parametric_daqp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",586165030,100.00
+pop_021,parametric_daqp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",585198283,99.84
+pop_021,parametric_daqp,inclusive,10,"rpopt::algorithms::pdaqp::pdaqp",584609187,99.73
+pop_021,parametric_daqp,inclusive,11,"rpopt::mpqp_utils::gen_cr_from_kkt",508433961,86.74
+pop_021,parametric_daqp,inclusive,12,"rpopt::mpqp_utils::lp_flags",429514727,73.28
+pop_021,parametric_daqp,inclusive,13,"rpopt::solver::lp_core::solve_from",428767625,73.15
+pop_021,parametric_daqp,inclusive,14,"rpopt::solver::lp_core::rev::solve",427430980,72.92
+pop_021,parametric_daqp,inclusive,15,"rpopt::solver::lp_core::rev::run",426947134,72.84
+pop_021,parametric_daqp,inclusive,16,"rpopt::solver::lp_core::rev::iterate",383533975,65.43
+pop_021,parametric_daqp,inclusive,17,"rpopt::boxlp::engine_bound",316012458,53.91
+pop_021,parametric_daqp,inclusive,18,"rpopt::solver::lp::lp_row_binds",93620213,15.97
+pop_021,parametric_daqp,inclusive,19,"rpopt::algorithms::pdaqp::daqp::Daqp::run",53492705,9.13
+pop_021,parametric_daqp,inclusive,20,"rpopt::algorithms::pdaqp::daqp::Daqp::solve",36987401,6.31
+pop_021,parametric_daqp,inclusive,21,"rpopt::algorithms::pdaqp::daqp::Daqp::resume",16898660,2.88
+pop_021,parametric_daqp,inclusive,22,"rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add",16046281,2.74
+pop_021,parametric_daqp,inclusive,23,"_int_malloc",9984052,1.70
+pop_021,parametric_daqp,inclusive,24,"std::thread::local::LocalKey<T>::with",9617645,1.64
+pop_021,parametric_daqp,inclusive,25,"rpopt::mpqp_utils::propagate_box",9091574,1.55
+pop_021,parametric_daqp,area,,"region build: box chain",22369791,3.82
+pop_021,parametric_daqp,area,,"region build: redundancy, Chebyshev, law",18189753,3.10
+pop_021,parametric_daqp,area,,"LP engine (revised simplex)",439640152,75.00
+pop_021,parametric_daqp,area,,"DAQP",52714253,8.99
+pop_021,parametric_daqp,area,,"neighbour search (scan, rank-1, members, candidates)",9217130,1.57
+pop_021,parametric_daqp,area,,"linear algebra kernels",1922137,0.33
+pop_021,parametric_daqp,area,,"hashing and Seen",2109107,0.36
+pop_021,parametric_daqp,area,,"allocation (malloc, free, Vec growth)",27485373,4.69
+pop_021,parametric_daqp,area,,"memory copy and set",6186938,1.06
+pop_021,parametric_daqp,area,,"setup, queue and bookkeeping",5462990,0.93
+pop_021,parametric_daqp,area,,"other",867406,0.15
+pop_021,parametric_daqp,total,,"all",586165030,100
+pop_021,combinatorial_graph,self,1,"rpopt::solver::lp_core::rev::iterate",396346986,71.23
+pop_021,combinatorial_graph,self,2,"rpopt::solver::lp_core::rev::run",29653316,5.33
+pop_021,combinatorial_graph,self,3,"rpopt::mpqp_utils::lp_flags",14408236,2.59
+pop_021,combinatorial_graph,self,4,"rpopt::boxlp::engine_bound",13294840,2.39
+pop_021,combinatorial_graph,self,5,"_int_malloc",9799826,1.76
+pop_021,combinatorial_graph,self,6,"rpopt::mpqp_utils::propagate_box",9102203,1.64
+pop_021,combinatorial_graph,self,7,"_int_free",8839513,1.59
+pop_021,combinatorial_graph,self,8,"rpopt::algorithms::combinatorial_graph_bits::{{closure}}",8831490,1.59
+pop_021,combinatorial_graph,self,9,"rpopt::mpqp_utils::gen_cr_from_kkt",8717109,1.57
+pop_021,combinatorial_graph,self,10,"std::thread::local::LocalKey<T>::with",8218974,1.48
+pop_021,combinatorial_graph,self,11,"rpopt::utils::remove_duplicate_rows",3981940,0.72
+pop_021,combinatorial_graph,self,12,"rpopt::solver::lp_core::rev::certificate::{{closure}}",3538663,0.64
+pop_021,combinatorial_graph,self,13,"malloc",3262316,0.59
+pop_021,combinatorial_graph,self,14,"__memcpy_avx_unaligned_erms",3202376,0.58
+pop_021,combinatorial_graph,self,15,"rpopt::solver::lp_core::rev::crash_eq",2716170,0.49
+pop_021,combinatorial_graph,self,16,"__memset_avx2_unaligned_erms",2261144,0.41
+pop_021,combinatorial_graph,self,17,"free",2240176,0.40
+pop_021,combinatorial_graph,self,18,"rpopt::algorithms::combinatorial_graph",2212068,0.40
+pop_021,combinatorial_graph,self,19,"calloc",2186641,0.39
+pop_021,combinatorial_graph,self,20,"rpopt::program::MpProgram::region_rows",1972261,0.35
+pop_021,combinatorial_graph,self,21,"rpopt::linalg::Mat::select_rows",1908604,0.34
+pop_021,combinatorial_graph,self,22,"rpopt::mpqp_utils::lambda_rows_feasible_raw",1432038,0.26
+pop_021,combinatorial_graph,self,23,"rpopt::solver::lp_core::solve_from",1429145,0.26
+pop_021,combinatorial_graph,self,24,"malloc_consolidate",1397974,0.25
+pop_021,combinatorial_graph,self,25,"rpopt::tolerances::ZeroRows::new",1254387,0.23
+pop_021,combinatorial_graph,inclusive,1,"(below main)",1112939258,200.00
+pop_021,combinatorial_graph,inclusive,2,"0x000000000001ef10",556469629,100.00
+pop_021,combinatorial_graph,inclusive,3,"main",556469629,100.00
+pop_021,combinatorial_graph,inclusive,4,"solve_cg::main",556469629,100.00
+pop_021,combinatorial_graph,inclusive,5,"solve_cg::run_solve",556469629,100.00
+pop_021,combinatorial_graph,inclusive,6,"std::rt::lang_start::{{closure}}",556469629,100.00
+pop_021,combinatorial_graph,inclusive,7,"std::rt::lang_start_internal",556469629,100.00
+pop_021,combinatorial_graph,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",556469629,100.00
+pop_021,combinatorial_graph,inclusive,9,"rpopt::algorithms::solve_mpqp_with",555120780,99.76
+pop_021,combinatorial_graph,inclusive,10,"rpopt::algorithms::combinatorial_graph",554533939,99.65
+pop_021,combinatorial_graph,inclusive,11,"rpopt::algorithms::combinatorial_graph_bits::{{closure}}",550598349,98.94
+pop_021,combinatorial_graph,inclusive,12,"rpopt::mpqp_utils::gen_cr_from_kkt",501316035,90.09
+pop_021,combinatorial_graph,inclusive,13,"rpopt::solver::lp_core::solve_from",447790622,80.47
+pop_021,combinatorial_graph,inclusive,14,"rpopt::solver::lp_core::rev::solve",446237290,80.19
+pop_021,combinatorial_graph,inclusive,15,"rpopt::solver::lp_core::rev::run",445702030,80.09
+pop_021,combinatorial_graph,inclusive,16,"rpopt::mpqp_utils::lp_flags",430569984,77.38
+pop_021,combinatorial_graph,inclusive,17,"rpopt::solver::lp_core::rev::iterate",396474356,71.25
+pop_021,combinatorial_graph,inclusive,18,"rpopt::boxlp::engine_bound",316623980,56.90
+pop_021,combinatorial_graph,inclusive,19,"rpopt::solver::lp::lp_row_binds",94002049,16.89
+pop_021,combinatorial_graph,inclusive,20,"rpopt::solver::lp::lp_feasible_point",16087145,2.89
+pop_021,combinatorial_graph,inclusive,21,"rpopt::mpqp_utils::lambda_rows_feasible_raw",12755087,2.29
+pop_021,combinatorial_graph,inclusive,22,"std::thread::local::LocalKey<T>::with",11757950,2.11
+pop_021,combinatorial_graph,inclusive,23,"_int_malloc",11242015,2.02
+pop_021,combinatorial_graph,inclusive,24,"rpopt::solver::lp::lp_feasible",11109268,2.00
+pop_021,combinatorial_graph,inclusive,25,"free",10815773,1.94
+pop_021,combinatorial_graph,area,,"region build: box chain",22397043,4.02
+pop_021,combinatorial_graph,area,,"region build: redundancy, Chebyshev, law",16164986,2.90
+pop_021,combinatorial_graph,area,,"LP engine (revised simplex)",458410337,82.38
+pop_021,combinatorial_graph,area,,"DAQP",0,0.00
+pop_021,combinatorial_graph,area,,"neighbour search (scan, rank-1, members, candidates)",0,0.00
+pop_021,combinatorial_graph,area,,"linear algebra kernels",3615532,0.65
+pop_021,combinatorial_graph,area,,"hashing and Seen",517811,0.09
+pop_021,combinatorial_graph,area,,"allocation (malloc, free, Vec growth)",31658161,5.69
+pop_021,combinatorial_graph,area,,"memory copy and set",5464325,0.98
+pop_021,combinatorial_graph,area,,"setup, queue and bookkeeping",17304316,3.11
+pop_021,combinatorial_graph,area,,"other",937118,0.17
+pop_021,combinatorial_graph,total,,"all",556469629,100
+pop_010,mplcp,self,1,"rpopt::solver::lp_core::rev::iterate",13302900,26.81
+pop_010,mplcp,self,2,"rpopt::boxlp::box_chain_cut",10256467,20.67
+pop_010,mplcp,self,3,"rpopt::algorithms::mplcp::adjacent",7298738,14.71
+pop_010,mplcp,self,4,"rpopt::algorithms::mplcp::build::build_region",1931501,3.89
+pop_010,mplcp,self,5,"rpopt::utils::unique_hyperplane_flags",1687640,3.40
+pop_010,mplcp,self,6,"rpopt::mpqp_utils::propagate_box",1552566,3.13
+pop_010,mplcp,self,7,"rpopt::algorithms::mplcp::rank1_inner",1336628,2.69
+pop_010,mplcp,self,8,"rpopt::solver::lp_core::rev::run",1323915,2.67
+pop_010,mplcp,self,9,"<rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure",1021760,2.06
+pop_010,mplcp,self,10,"__memcpy_avx_unaligned_erms",874774,1.76
+pop_010,mplcp,self,11,"rpopt::algorithms::mplcp::rank1_members_flat",768580,1.55
+pop_010,mplcp,self,12,"__memset_avx2_unaligned_erms",704057,1.42
+pop_010,mplcp,self,13,"rpopt::utils::remove_duplicate_rows",641810,1.29
+pop_010,mplcp,self,14,"_int_malloc",512769,1.03
+pop_010,mplcp,self,15,"std::thread::local::LocalKey<T>::with",493662,0.99
+pop_010,mplcp,self,16,"rpopt::boxlp::fill_r",447233,0.90
+pop_010,mplcp,self,17,"_int_free",423560,0.85
+pop_010,mplcp,self,18,"rpopt::linalg::Lu::solve_into",382406,0.77
+pop_010,mplcp,self,19,"rpopt::boxlp::init_state",315944,0.64
+pop_010,mplcp,self,20,"rpopt::solver::lp_core::rev::crash_eq",308824,0.62
+pop_010,mplcp,self,21,"rpopt::linalg::Lu::new_with",203996,0.41
+pop_010,mplcp,self,22,"rpopt::algorithms::pdaqp::daqp::Daqp::run",202348,0.41
+pop_010,mplcp,self,23,"rpopt::program::MpProgram::region_rows",194924,0.39
+pop_010,mplcp,self,24,"rpopt::algorithms::mplcp::Tab::flush",188352,0.38
+pop_010,mplcp,self,25,"malloc",181461,0.37
+pop_010,mplcp,inclusive,1,"(below main)",99256831,200.00
+pop_010,mplcp,inclusive,2,"0x000000000001ef10",49628416,100.00
+pop_010,mplcp,inclusive,3,"main",49628416,100.00
+pop_010,mplcp,inclusive,4,"solve_cg::main",49628416,100.00
+pop_010,mplcp,inclusive,5,"solve_cg::run_solve",49628416,100.00
+pop_010,mplcp,inclusive,6,"std::rt::lang_start::{{closure}}",49628416,100.00
+pop_010,mplcp,inclusive,7,"std::rt::lang_start_internal",49628416,100.00
+pop_010,mplcp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",49628416,100.00
+pop_010,mplcp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",49552798,99.85
+pop_010,mplcp,inclusive,10,"rpopt::algorithms::mplcp::solve_with_dedupe",49495872,99.73
+pop_010,mplcp,inclusive,11,"rpopt::algorithms::mplcp::pivot_solve",49042980,98.82
+pop_010,mplcp,inclusive,12,"rpopt::algorithms::mplcp::build_cand",34563630,69.64
+pop_010,mplcp,inclusive,13,"rpopt::algorithms::mplcp::build_checked",33794319,68.09
+pop_010,mplcp,inclusive,14,"rpopt::algorithms::mplcp::build::build_region",33764450,68.03
+pop_010,mplcp,inclusive,15,"rpopt::solver::lp_core::solve_from",15688120,31.61
+pop_010,mplcp,inclusive,16,"rpopt::solver::lp_core::rev::solve",15626255,31.49
+pop_010,mplcp,inclusive,17,"rpopt::solver::lp_core::rev::run",15603134,31.44
+pop_010,mplcp,inclusive,18,"rpopt::boxlp::box_chain_cut",13951874,28.11
+pop_010,mplcp,inclusive,19,"rpopt::solver::lp_core::rev::iterate",13302900,26.81
+pop_010,mplcp,inclusive,20,"rpopt::algorithms::mplcp::expand_candidates",12923206,26.04
+pop_010,mplcp,inclusive,21,"rpopt::algorithms::mplcp::adjacent",12602996,25.39
+pop_010,mplcp,inclusive,22,"rpopt::solver::lp::lp_row_binds",10750742,21.66
+pop_010,mplcp,inclusive,23,"rpopt::algorithms::mplcp::rank1_inner",4855395,9.78
+pop_010,mplcp,inclusive,24,"rpopt::boxlp::engine_bound",2550844,5.14
+pop_010,mplcp,inclusive,25,"rpopt::algorithms::mplcp::rank1_members_flat",2102540,4.24
+pop_010,mplcp,area,,"region build: box chain",12780704,25.75
+pop_010,mplcp,area,,"region build: redundancy, Chebyshev, law",4562512,9.19
+pop_010,mplcp,area,,"LP engine (revised simplex)",15913252,32.06
+pop_010,mplcp,area,,"DAQP",249288,0.50
+pop_010,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",10972016,22.11
+pop_010,mplcp,area,,"linear algebra kernels",752174,1.52
+pop_010,mplcp,area,,"hashing and Seen",20488,0.04
+pop_010,mplcp,area,,"allocation (malloc, free, Vec growth)",1671374,3.37
+pop_010,mplcp,area,,"memory copy and set",1579262,3.18
+pop_010,mplcp,area,,"setup, queue and bookkeeping",1067006,2.15
+pop_010,mplcp,area,,"other",60341,0.12
+pop_010,mplcp,total,,"all",49628416,100
+pop_010,parametric_daqp,self,1,"rpopt::solver::lp_core::rev::iterate",29041436,69.35
+pop_010,parametric_daqp,self,2,"rpopt::solver::lp_core::rev::run",2358459,5.63
+pop_010,parametric_daqp,self,3,"rpopt::mpqp_utils::propagate_box",1562614,3.73
+pop_010,parametric_daqp,self,4,"rpopt::mpqp_utils::lp_flags",1309725,3.13
+pop_010,parametric_daqp,self,5,"rpopt::boxlp::engine_bound",777709,1.86
+pop_010,parametric_daqp,self,6,"rpopt::utils::remove_duplicate_rows",641103,1.53
+pop_010,parametric_daqp,self,7,"_int_malloc",598853,1.43
+pop_010,parametric_daqp,self,8,"rpopt::mpqp_utils::gen_cr_from_kkt",518183,1.24
+pop_010,parametric_daqp,self,9,"_int_free",490184,1.17
+pop_010,parametric_daqp,self,10,"std::thread::local::LocalKey<T>::with",443160,1.06
+pop_010,parametric_daqp,self,11,"rpopt::algorithms::pdaqp::pdaqp",437488,1.04
+pop_010,parametric_daqp,self,12,"__memset_avx2_unaligned_erms",434901,1.04
+pop_010,parametric_daqp,self,13,"rpopt::algorithms::pdaqp::daqp::Daqp::run",404294,0.97
+pop_010,parametric_daqp,self,14,"rpopt::solver::lp_core::rev::crash_eq",312238,0.75
+pop_010,parametric_daqp,self,15,"__memcpy_avx_unaligned_erms",199704,0.48
+pop_010,parametric_daqp,self,16,"rpopt::program::MpProgram::region_rows",194926,0.47
+pop_010,parametric_daqp,self,17,"malloc",187533,0.45
+pop_010,parametric_daqp,self,18,"rpopt::solver::lp_core::rev::certificate::{{closure}}",169728,0.41
+pop_010,parametric_daqp,self,19,"rpopt::solver::lp::lp_row_binds",164852,0.39
+pop_010,parametric_daqp,self,20,"rpopt::linalg::Mat::select_rows",152472,0.36
+pop_010,parametric_daqp,self,21,"hashbrown::map::HashMap<K,V,S,A>::insert",146618,0.35
+pop_010,parametric_daqp,self,22,"free",121406,0.29
+pop_010,parametric_daqp,self,23,"rpopt::solver::lp_core::solve_from",107222,0.26
+pop_010,parametric_daqp,self,24,"calloc",101884,0.24
+pop_010,parametric_daqp,self,25,"rpopt::tolerances::ZeroRows::new",95416,0.23
+pop_010,parametric_daqp,inclusive,1,"(below main)",83751341,200.00
+pop_010,parametric_daqp,inclusive,2,"0x000000000001ef10",41875670,100.00
+pop_010,parametric_daqp,inclusive,3,"main",41875670,100.00
+pop_010,parametric_daqp,inclusive,4,"solve_cg::main",41875670,100.00
+pop_010,parametric_daqp,inclusive,5,"solve_cg::run_solve",41875670,100.00
+pop_010,parametric_daqp,inclusive,6,"std::rt::lang_start::{{closure}}",41875670,100.00
+pop_010,parametric_daqp,inclusive,7,"std::rt::lang_start_internal",41875670,100.00
+pop_010,parametric_daqp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",41875670,100.00
+pop_010,parametric_daqp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",41808439,99.84
+pop_010,parametric_daqp,inclusive,10,"rpopt::algorithms::pdaqp::pdaqp",41749310,99.70
+pop_010,parametric_daqp,inclusive,11,"rpopt::mpqp_utils::gen_cr_from_kkt",39550160,94.45
+pop_010,parametric_daqp,inclusive,12,"rpopt::mpqp_utils::lp_flags",33159257,79.19
+pop_010,parametric_daqp,inclusive,13,"rpopt::solver::lp_core::solve_from",32770786,78.26
+pop_010,parametric_daqp,inclusive,14,"rpopt::solver::lp_core::rev::solve",32663564,78.00
+pop_010,parametric_daqp,inclusive,15,"rpopt::solver::lp_core::rev::run",32623414,77.91
+pop_010,parametric_daqp,inclusive,16,"rpopt::solver::lp_core::rev::iterate",29041436,69.35
+pop_010,parametric_daqp,inclusive,17,"rpopt::boxlp::engine_bound",20534088,49.04
+pop_010,parametric_daqp,inclusive,18,"rpopt::solver::lp::lp_row_binds",10936049,26.12
+pop_010,parametric_daqp,inclusive,19,"rpopt::mpqp_utils::propagate_box",1562614,3.73
+pop_010,parametric_daqp,inclusive,20,"calloc",727248,1.74
+pop_010,parametric_daqp,inclusive,21,"rpopt::utils::remove_duplicate_rows",714408,1.71
+pop_010,parametric_daqp,inclusive,22,"_int_malloc",686640,1.64
+pop_010,parametric_daqp,inclusive,23,"std::thread::local::LocalKey<T>::with",612888,1.46
+pop_010,parametric_daqp,inclusive,24,"free",577088,1.38
+pop_010,parametric_daqp,inclusive,25,"_int_free",527920,1.26
+pop_010,parametric_daqp,area,,"region build: box chain",2340323,5.59
+pop_010,parametric_daqp,area,,"region build: redundancy, Chebyshev, law",1416207,3.38
+pop_010,parametric_daqp,area,,"LP engine (revised simplex)",33975658,81.13
+pop_010,parametric_daqp,area,,"DAQP",488810,1.17
+pop_010,parametric_daqp,area,,"neighbour search (scan, rank-1, members, candidates)",437488,1.04
+pop_010,parametric_daqp,area,,"linear algebra kernels",158941,0.38
+pop_010,parametric_daqp,area,,"hashing and Seen",191770,0.46
+pop_010,parametric_daqp,area,,"allocation (malloc, free, Vec growth)",1825791,4.36
+pop_010,parametric_daqp,area,,"memory copy and set",634676,1.52
+pop_010,parametric_daqp,area,,"setup, queue and bookkeeping",350400,0.84
+pop_010,parametric_daqp,area,,"other",55608,0.13
+pop_010,parametric_daqp,total,,"all",41875670,100
+pop_010,combinatorial_graph,self,1,"rpopt::solver::lp_core::rev::iterate",29180576,70.17
+pop_010,combinatorial_graph,self,2,"rpopt::solver::lp_core::rev::run",2379119,5.72
+pop_010,combinatorial_graph,self,3,"rpopt::mpqp_utils::propagate_box",1541138,3.71
+pop_010,combinatorial_graph,self,4,"rpopt::mpqp_utils::lp_flags",1309726,3.15
+pop_010,combinatorial_graph,self,5,"rpopt::boxlp::engine_bound",777594,1.87
+pop_010,combinatorial_graph,self,6,"rpopt::utils::remove_duplicate_rows",642298,1.54
+pop_010,combinatorial_graph,self,7,"_int_malloc",621006,1.49
+pop_010,combinatorial_graph,self,8,"_int_free",555335,1.34
+pop_010,combinatorial_graph,self,9,"rpopt::mpqp_utils::gen_cr_from_kkt",517681,1.24
+pop_010,combinatorial_graph,self,10,"rpopt::algorithms::combinatorial_graph_bits::{{closure}}",469250,1.13
+pop_010,combinatorial_graph,self,11,"std::thread::local::LocalKey<T>::with",444520,1.07
+pop_010,combinatorial_graph,self,12,"rpopt::solver::lp_core::rev::crash_eq",320681,0.77
+pop_010,combinatorial_graph,self,13,"__memset_avx2_unaligned_erms",299300,0.72
+pop_010,combinatorial_graph,self,14,"__memcpy_avx_unaligned_erms",255496,0.61
+pop_010,combinatorial_graph,self,15,"malloc",226773,0.55
+pop_010,combinatorial_graph,self,16,"rpopt::algorithms::combinatorial_graph",220467,0.53
+pop_010,combinatorial_graph,self,17,"rpopt::solver::lp_core::rev::certificate::{{closure}}",170408,0.41
+pop_010,combinatorial_graph,self,18,"rpopt::solver::lp::lp_row_binds",165442,0.40
+pop_010,combinatorial_graph,self,19,"rpopt::linalg::Mat::select_rows",152472,0.37
+pop_010,combinatorial_graph,self,20,"free",143210,0.34
+pop_010,combinatorial_graph,self,21,"calloc",111769,0.27
+pop_010,combinatorial_graph,self,22,"rpopt::solver::lp_core::solve_from",110458,0.27
+pop_010,combinatorial_graph,self,23,"rpopt::tolerances::ZeroRows::new",95416,0.23
+pop_010,combinatorial_graph,self,24,"malloc_consolidate",79538,0.19
+pop_010,combinatorial_graph,self,25,"realloc",71210,0.17
+pop_010,combinatorial_graph,inclusive,1,"(below main)",83175553,200.00
+pop_010,combinatorial_graph,inclusive,2,"0x000000000001ef10",41587776,100.00
+pop_010,combinatorial_graph,inclusive,3,"main",41587776,100.00
+pop_010,combinatorial_graph,inclusive,4,"solve_cg::main",41587776,100.00
+pop_010,combinatorial_graph,inclusive,5,"solve_cg::run_solve",41587776,100.00
+pop_010,combinatorial_graph,inclusive,6,"std::rt::lang_start::{{closure}}",41587776,100.00
+pop_010,combinatorial_graph,inclusive,7,"std::rt::lang_start_internal",41587776,100.00
+pop_010,combinatorial_graph,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",41587776,100.00
+pop_010,combinatorial_graph,inclusive,9,"rpopt::algorithms::solve_mpqp_with",41520628,99.84
+pop_010,combinatorial_graph,inclusive,10,"rpopt::algorithms::combinatorial_graph",41464124,99.70
+pop_010,combinatorial_graph,inclusive,11,"rpopt::algorithms::combinatorial_graph_bits::{{closure}}",40976656,98.53
+pop_010,combinatorial_graph,inclusive,12,"rpopt::mpqp_utils::gen_cr_from_kkt",39394116,94.73
+pop_010,combinatorial_graph,inclusive,13,"rpopt::mpqp_utils::lp_flags",33196640,79.82
+pop_010,combinatorial_graph,inclusive,14,"rpopt::solver::lp_core::solve_from",32940689,79.21
+pop_010,combinatorial_graph,inclusive,15,"rpopt::solver::lp_core::rev::solve",32830232,78.94
+pop_010,combinatorial_graph,inclusive,16,"rpopt::solver::lp_core::rev::run",32788828,78.84
+pop_010,combinatorial_graph,inclusive,17,"rpopt::solver::lp_core::rev::iterate",29180576,70.17
+pop_010,combinatorial_graph,inclusive,18,"rpopt::boxlp::engine_bound",20558982,49.44
+pop_010,combinatorial_graph,inclusive,19,"rpopt::solver::lp::lp_row_binds",10947955,26.32
+pop_010,combinatorial_graph,inclusive,20,"rpopt::mpqp_utils::propagate_box",1541138,3.71
+pop_010,combinatorial_graph,inclusive,21,"calloc",755707,1.82
+pop_010,combinatorial_graph,inclusive,22,"_int_malloc",717610,1.73
+pop_010,combinatorial_graph,inclusive,23,"rpopt::utils::remove_duplicate_rows",715492,1.72
+pop_010,combinatorial_graph,inclusive,24,"free",664690,1.60
+pop_010,combinatorial_graph,inclusive,25,"std::thread::local::LocalKey<T>::with",614928,1.48
+pop_010,combinatorial_graph,area,,"region build: box chain",2318732,5.58
+pop_010,combinatorial_graph,area,,"region build: redundancy, Chebyshev, law",1225186,2.95
+pop_010,combinatorial_graph,area,,"LP engine (revised simplex)",34152846,82.12
+pop_010,combinatorial_graph,area,,"DAQP",0,0.00
+pop_010,combinatorial_graph,area,,"neighbour search (scan, rank-1, members, candidates)",0,0.00
+pop_010,combinatorial_graph,area,,"linear algebra kernels",174098,0.42
+pop_010,combinatorial_graph,area,,"hashing and Seen",48296,0.12
+pop_010,combinatorial_graph,area,,"allocation (malloc, free, Vec growth)",1990828,4.79
+pop_010,combinatorial_graph,area,,"memory copy and set",555010,1.33
+pop_010,combinatorial_graph,area,,"setup, queue and bookkeeping",1062819,2.56
+pop_010,combinatorial_graph,area,,"other",59961,0.14
+pop_010,combinatorial_graph,total,,"all",41587776,100
+pop_081,mplcp,self,1,"rpopt::solver::lp_core::rev::iterate",164319,21.37
+pop_081,mplcp,self,2,"rpopt::boxlp::box_chain_cut",107963,14.04
+pop_081,mplcp,self,3,"rpopt::algorithms::mplcp::build::build_region",46326,6.02
+pop_081,mplcp,self,4,"_int_malloc",38171,4.96
+pop_081,mplcp,self,5,"_int_free",37063,4.82
+pop_081,mplcp,self,6,"rpopt::boxlp::init_state",34787,4.52
+pop_081,mplcp,self,7,"rpopt::solver::lp_core::rev::run",34493,4.49
+pop_081,mplcp,self,8,"rpopt::utils::unique_hyperplane_flags",24221,3.15
+pop_081,mplcp,self,9,"rpopt::utils::remove_duplicate_rows",23113,3.01
+pop_081,mplcp,self,10,"rpopt::boxlp::engine_bound",19355,2.52
+pop_081,mplcp,self,11,"rpopt::algorithms::mplcp::adjacent",17145,2.23
+pop_081,mplcp,self,12,"rpopt::mpqp_utils::propagate_box",16947,2.20
+pop_081,mplcp,self,13,"malloc",16144,2.10
+pop_081,mplcp,self,14,"__memcpy_avx_unaligned_erms",13459,1.75
+pop_081,mplcp,self,15,"rpopt::boxlp::shared_start",12907,1.68
+pop_081,mplcp,self,16,"rpopt::linalg::Lu::solve_into",11072,1.44
+pop_081,mplcp,self,17,"free",10129,1.32
+pop_081,mplcp,self,18,"calloc",8714,1.13
+pop_081,mplcp,self,19,"rpopt::mpqp_utils::lp_flags",8584,1.12
+pop_081,mplcp,self,20,"rpopt::linalg::Mat::select_rows",6352,0.83
+pop_081,mplcp,self,21,"rpopt::mpqp_utils::gen_cr_from_kkt",5881,0.76
+pop_081,mplcp,self,22,"rpopt::linalg::Lu::new_with",5761,0.75
+pop_081,mplcp,self,23,"rpopt::boxlp::fill_r",5477,0.71
+pop_081,mplcp,self,24,"rpopt::program::MpProgram::region_rows",5396,0.70
+pop_081,mplcp,self,25,"rpopt::algorithms::mplcp::expand_candidates",5220,0.68
+pop_081,mplcp,inclusive,1,"(below main)",1537890,200.00
+pop_081,mplcp,inclusive,2,"0x000000000001ef10",768945,100.00
+pop_081,mplcp,inclusive,3,"main",768945,100.00
+pop_081,mplcp,inclusive,4,"solve_cg::main",768945,100.00
+pop_081,mplcp,inclusive,5,"solve_cg::run_solve",768945,100.00
+pop_081,mplcp,inclusive,6,"std::rt::lang_start::{{closure}}",768945,100.00
+pop_081,mplcp,inclusive,7,"std::rt::lang_start_internal",768945,100.00
+pop_081,mplcp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",768945,100.00
+pop_081,mplcp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",763958,99.35
+pop_081,mplcp,inclusive,10,"rpopt::algorithms::mplcp::solve_with_dedupe",759089,98.72
+pop_081,mplcp,inclusive,11,"rpopt::algorithms::mplcp::pivot_solve",732912,95.31
+pop_081,mplcp,inclusive,12,"rpopt::algorithms::mplcp::build_cand",493970,64.24
+pop_081,mplcp,inclusive,13,"rpopt::algorithms::mplcp::build_checked",489290,63.63
+pop_081,mplcp,inclusive,14,"rpopt::algorithms::mplcp::build::build_region",487165,63.36
+pop_081,mplcp,inclusive,15,"rpopt::boxlp::box_chain_cut",283741,36.90
+pop_081,mplcp,inclusive,16,"rpopt::solver::lp_core::solve_from",214481,27.89
+pop_081,mplcp,inclusive,17,"rpopt::solver::lp_core::rev::solve",211551,27.51
+pop_081,mplcp,inclusive,18,"rpopt::solver::lp_core::rev::run",210449,27.37
+pop_081,mplcp,inclusive,19,"rpopt::boxlp::engine_bound",194024,25.23
+pop_081,mplcp,inclusive,20,"rpopt::algorithms::mplcp::initial_region",173010,22.50
+pop_081,mplcp,inclusive,21,"rpopt::solver::lp_core::rev::iterate",164319,21.37
+pop_081,mplcp,inclusive,22,"rpopt::mpqp_utils::gen_cr_from_active_set",129048,16.78
+pop_081,mplcp,inclusive,23,"rpopt::mpqp_utils::gen_cr_from_kkt",124466,16.19
+pop_081,mplcp,inclusive,24,"rpopt::mpqp_utils::lp_flags",85557,11.13
+pop_081,mplcp,inclusive,25,"rpopt::boxlp::init_state",62815,8.17
+pop_081,mplcp,area,,"region build: box chain",200313,26.05
+pop_081,mplcp,area,,"region build: redundancy, Chebyshev, law",110412,14.36
+pop_081,mplcp,area,,"LP engine (revised simplex)",212999,27.70
+pop_081,mplcp,area,,"DAQP",0,0.00
+pop_081,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",32645,4.25
+pop_081,mplcp,area,,"linear algebra kernels",26203,3.41
+pop_081,mplcp,area,,"hashing and Seen",2161,0.28
+pop_081,mplcp,area,,"allocation (malloc, free, Vec growth)",132048,17.17
+pop_081,mplcp,area,,"memory copy and set",16833,2.19
+pop_081,mplcp,area,,"setup, queue and bookkeeping",31415,4.09
+pop_081,mplcp,area,,"other",3917,0.51
+pop_081,mplcp,total,,"all",768945,100
+pop_081,parametric_daqp,self,1,"rpopt::solver::lp_core::rev::iterate",244092,36.89
+pop_081,parametric_daqp,self,2,"rpopt::solver::lp_core::rev::run",59462,8.99
+pop_081,parametric_daqp,self,3,"_int_free",38609,5.84
+pop_081,parametric_daqp,self,4,"rpopt::boxlp::engine_bound",37078,5.60
+pop_081,parametric_daqp,self,5,"_int_malloc",35185,5.32
+pop_081,parametric_daqp,self,6,"rpopt::mpqp_utils::lp_flags",34018,5.14
+pop_081,parametric_daqp,self,7,"rpopt::mpqp_utils::gen_cr_from_kkt",24266,3.67
+pop_081,parametric_daqp,self,8,"rpopt::utils::remove_duplicate_rows",23113,3.49
+pop_081,parametric_daqp,self,9,"rpopt::algorithms::pdaqp::pdaqp",19209,2.90
+pop_081,parametric_daqp,self,10,"rpopt::mpqp_utils::propagate_box",16947,2.56
+pop_081,parametric_daqp,self,11,"malloc",15362,2.32
+pop_081,parametric_daqp,self,12,"rpopt::algorithms::pdaqp::daqp::Daqp::run",10786,1.63
+pop_081,parametric_daqp,self,13,"free",10580,1.60
+pop_081,parametric_daqp,self,14,"calloc",10440,1.58
+pop_081,parametric_daqp,self,15,"__memcpy_avx_unaligned_erms",8509,1.29
+pop_081,parametric_daqp,self,16,"rpopt::linalg::Mat::select_rows",6352,0.96
+pop_081,parametric_daqp,self,17,"rpopt::program::MpProgram::region_rows",5397,0.82
+pop_081,parametric_daqp,self,18,"rpopt::solver::lp_core::solve_from",5300,0.80
+pop_081,parametric_daqp,self,19,"malloc_consolidate",4512,0.68
+pop_081,parametric_daqp,self,20,"realloc",4454,0.67
+pop_081,parametric_daqp,self,21,"rpopt::tolerances::ZeroRows::new",4208,0.64
+pop_081,parametric_daqp,self,22,"__memset_avx2_unaligned_erms",3831,0.58
+pop_081,parametric_daqp,self,23,"alloc::raw_vec::RawVecInner<A>::finish_grow",3807,0.58
+pop_081,parametric_daqp,self,24,"_int_realloc",3257,0.49
+pop_081,parametric_daqp,self,25,"core::slice::sort::shared::smallsort::insertion_sort_shift_left",2964,0.45
+pop_081,parametric_daqp,inclusive,1,"(below main)",1323311,200.00
+pop_081,parametric_daqp,inclusive,2,"0x000000000001ef10",661656,100.00
+pop_081,parametric_daqp,inclusive,3,"main",661656,100.00
+pop_081,parametric_daqp,inclusive,4,"solve_cg::main",661656,100.00
+pop_081,parametric_daqp,inclusive,5,"solve_cg::run_solve",661656,100.00
+pop_081,parametric_daqp,inclusive,6,"std::rt::lang_start::{{closure}}",661656,100.00
+pop_081,parametric_daqp,inclusive,7,"std::rt::lang_start_internal",661656,100.00
+pop_081,parametric_daqp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",661656,100.00
+pop_081,parametric_daqp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",656251,99.18
+pop_081,parametric_daqp,inclusive,10,"rpopt::algorithms::pdaqp::pdaqp",650963,98.38
+pop_081,parametric_daqp,inclusive,11,"rpopt::mpqp_utils::gen_cr_from_kkt",547309,82.72
+pop_081,parametric_daqp,inclusive,12,"rpopt::mpqp_utils::lp_flags",379738,57.39
+pop_081,parametric_daqp,inclusive,13,"rpopt::boxlp::engine_bound",336331,50.83
+pop_081,parametric_daqp,inclusive,14,"rpopt::solver::lp_core::solve_from",330777,49.99
+pop_081,parametric_daqp,inclusive,15,"rpopt::solver::lp_core::rev::solve",325477,49.19
+pop_081,parametric_daqp,inclusive,16,"rpopt::solver::lp_core::rev::run",323483,48.89
+pop_081,parametric_daqp,inclusive,17,"rpopt::solver::lp_core::rev::iterate",244092,36.89
+pop_081,parametric_daqp,inclusive,18,"free",47048,7.11
+pop_081,parametric_daqp,inclusive,19,"_int_malloc",40013,6.05
+pop_081,parametric_daqp,inclusive,20,"_int_free",39908,6.03
+pop_081,parametric_daqp,inclusive,21,"calloc",39611,5.99
+pop_081,parametric_daqp,inclusive,22,"alloc::raw_vec::RawVecInner<A>::finish_grow",28211,4.26
+pop_081,parametric_daqp,inclusive,23,"rpopt::utils::remove_duplicate_rows",26390,3.99
+pop_081,parametric_daqp,inclusive,24,"alloc::raw_vec::RawVec<T,A>::grow_one",22660,3.42
+pop_081,parametric_daqp,inclusive,25,"malloc",21559,3.26
+pop_081,parametric_daqp,area,,"region build: box chain",54025,8.17
+pop_081,parametric_daqp,area,,"region build: redundancy, Chebyshev, law",57413,8.68
+pop_081,parametric_daqp,area,,"LP engine (revised simplex)",347582,52.53
+pop_081,parametric_daqp,area,,"DAQP",12397,1.87
+pop_081,parametric_daqp,area,,"neighbour search (scan, rank-1, members, candidates)",19209,2.90
+pop_081,parametric_daqp,area,,"linear algebra kernels",7395,1.12
+pop_081,parametric_daqp,area,,"hashing and Seen",3295,0.50
+pop_081,parametric_daqp,area,,"allocation (malloc, free, Vec growth)",131181,19.83
+pop_081,parametric_daqp,area,,"memory copy and set",12358,1.87
+pop_081,parametric_daqp,area,,"setup, queue and bookkeeping",12214,1.85
+pop_081,parametric_daqp,area,,"other",4587,0.69
+pop_081,parametric_daqp,total,,"all",661656,100
+masses3_N2,mplcp,self,1,"rpopt::solver::lp_core::rev::iterate",43232135,28.23
+masses3_N2,mplcp,self,2,"rpopt::boxlp::box_chain_cut",39201856,25.60
+masses3_N2,mplcp,self,3,"rpopt::algorithms::mplcp::adjacent",9785877,6.39
+masses3_N2,mplcp,self,4,"rpopt::algorithms::mplcp::build::build_region",7375008,4.82
+masses3_N2,mplcp,self,5,"rpopt::mpqp_utils::propagate_box",4860965,3.17
+masses3_N2,mplcp,self,6,"rpopt::solver::lp_core::rev::run",4689320,3.06
+masses3_N2,mplcp,self,7,"rpopt::boxlp::fill_r",3268138,2.13
+masses3_N2,mplcp,self,8,"rpopt::utils::unique_hyperplane_flags",3230615,2.11
+masses3_N2,mplcp,self,9,"std::thread::local::LocalKey<T>::with",2956770,1.93
+masses3_N2,mplcp,self,10,"rpopt::algorithms::mplcp::rank1_members_flat",2809868,1.83
+masses3_N2,mplcp,self,11,"rpopt::algorithms::mplcp::rank1_inner",2400460,1.57
+masses3_N2,mplcp,self,12,"_int_malloc",1923472,1.26
+masses3_N2,mplcp,self,13,"_int_free",1698609,1.11
+masses3_N2,mplcp,self,14,"__memcpy_avx_unaligned_erms",1662668,1.09
+masses3_N2,mplcp,self,15,"rpopt::linalg::Lu::solve_into",1536078,1.00
+masses3_N2,mplcp,self,16,"rpopt::boxlp::init_state",1449942,0.95
+masses3_N2,mplcp,self,17,"<rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure",1384654,0.90
+masses3_N2,mplcp,self,18,"rpopt::solver::lp_core::rev::certificate::{{closure}}",1213074,0.79
+masses3_N2,mplcp,self,19,"rpopt::program::MpProgram::region_rows",1175506,0.77
+masses3_N2,mplcp,self,20,"rpopt::linalg::Lu::new_with",1157118,0.76
+masses3_N2,mplcp,self,21,"rpopt::algorithms::pdaqp::daqp::Daqp::run",1126540,0.74
+masses3_N2,mplcp,self,22,"rpopt::algorithms::mplcp::Tab::flush",988128,0.65
+masses3_N2,mplcp,self,23,"rpopt::utils::remove_duplicate_rows",873339,0.57
+masses3_N2,mplcp,self,24,"__memset_avx2_unaligned_erms",836772,0.55
+masses3_N2,mplcp,self,25,"rpopt::algorithms::mplcp::null_basis_into",816893,0.53
+masses3_N2,mplcp,inclusive,1,"(below main)",306307295,200.00
+masses3_N2,mplcp,inclusive,2,"0x000000000001ef10",153153648,100.00
+masses3_N2,mplcp,inclusive,3,"main",153153648,100.00
+masses3_N2,mplcp,inclusive,4,"solve_cg::main",153153648,100.00
+masses3_N2,mplcp,inclusive,5,"solve_cg::run_solve",153153648,100.00
+masses3_N2,mplcp,inclusive,6,"std::rt::lang_start::{{closure}}",153153648,100.00
+masses3_N2,mplcp,inclusive,7,"std::rt::lang_start_internal",153153648,100.00
+masses3_N2,mplcp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",153153648,100.00
+masses3_N2,mplcp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",152779660,99.76
+masses3_N2,mplcp,inclusive,10,"rpopt::algorithms::mplcp::solve_with_dedupe",152634474,99.66
+masses3_N2,mplcp,inclusive,11,"rpopt::algorithms::mplcp::pivot_solve",152475553,99.56
+masses3_N2,mplcp,inclusive,12,"rpopt::algorithms::mplcp::build_cand",126112453,82.34
+masses3_N2,mplcp,inclusive,13,"rpopt::algorithms::mplcp::build_checked",123908663,80.90
+masses3_N2,mplcp,inclusive,14,"rpopt::algorithms::mplcp::build::build_region",123722640,80.78
+masses3_N2,mplcp,inclusive,15,"rpopt::boxlp::box_chain_cut",57370522,37.46
+masses3_N2,mplcp,inclusive,16,"rpopt::solver::lp_core::solve_from",53489248,34.93
+masses3_N2,mplcp,inclusive,17,"rpopt::solver::lp_core::rev::solve",53063595,34.65
+masses3_N2,mplcp,inclusive,18,"rpopt::solver::lp_core::rev::run",52989808,34.60
+masses3_N2,mplcp,inclusive,19,"rpopt::solver::lp_core::rev::iterate",43303269,28.27
+masses3_N2,mplcp,inclusive,20,"rpopt::solver::lp::lp_row_binds",32975973,21.53
+masses3_N2,mplcp,inclusive,21,"rpopt::algorithms::mplcp::expand_candidates",24382649,15.92
+masses3_N2,mplcp,inclusive,22,"rpopt::algorithms::mplcp::adjacent",23482812,15.33
+masses3_N2,mplcp,inclusive,23,"rpopt::algorithms::mplcp::rank1_inner",13002270,8.49
+masses3_N2,mplcp,inclusive,24,"rpopt::boxlp::engine_bound",10185618,6.65
+masses3_N2,mplcp,inclusive,25,"rpopt::solver::lp::lp_point_from",9519499,6.22
+masses3_N2,mplcp,area,,"region build: box chain",49817934,32.53
+masses3_N2,mplcp,area,,"region build: redundancy, Chebyshev, law",12900173,8.42
+masses3_N2,mplcp,area,,"LP engine (revised simplex)",53839913,35.15
+masses3_N2,mplcp,area,,"DAQP",1422654,0.93
+masses3_N2,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",19173672,12.52
+masses3_N2,mplcp,area,,"linear algebra kernels",3223522,2.10
+masses3_N2,mplcp,area,,"hashing and Seen",104944,0.07
+masses3_N2,mplcp,area,,"allocation (malloc, free, Vec growth)",6490795,4.24
+masses3_N2,mplcp,area,,"memory copy and set",2499973,1.63
+masses3_N2,mplcp,area,,"setup, queue and bookkeeping",3436708,2.24
+masses3_N2,mplcp,area,,"other",243358,0.16
+masses3_N2,mplcp,total,,"all",153153648,100
+masses3_N2,parametric_daqp,self,1,"rpopt::solver::lp_core::rev::iterate",91004441,66.59
+masses3_N2,parametric_daqp,self,2,"rpopt::solver::lp_core::rev::run",7102758,5.20
+masses3_N2,parametric_daqp,self,3,"rpopt::mpqp_utils::propagate_box",4718755,3.45
+masses3_N2,parametric_daqp,self,4,"rpopt::mpqp_utils::lp_flags",3797463,2.78
+masses3_N2,parametric_daqp,self,5,"rpopt::algorithms::pdaqp::daqp::Daqp::run",3421704,2.50
+masses3_N2,parametric_daqp,self,6,"std::thread::local::LocalKey<T>::with",2722236,1.99
+masses3_N2,parametric_daqp,self,7,"rpopt::boxlp::engine_bound",2464406,1.80
+masses3_N2,parametric_daqp,self,8,"rpopt::algorithms::pdaqp::pdaqp",2265418,1.66
+masses3_N2,parametric_daqp,self,9,"rpopt::mpqp_utils::gen_cr_from_kkt",2229155,1.63
+masses3_N2,parametric_daqp,self,10,"_int_malloc",2167478,1.59
+masses3_N2,parametric_daqp,self,11,"_int_free",1769820,1.29
+masses3_N2,parametric_daqp,self,12,"rpopt::solver::lp_core::rev::certificate::{{closure}}",1147866,0.84
+masses3_N2,parametric_daqp,self,13,"rpopt::program::MpProgram::region_rows",1132080,0.83
+masses3_N2,parametric_daqp,self,14,"rpopt::utils::remove_duplicate_rows",852803,0.62
+masses3_N2,parametric_daqp,self,15,"__memcpy_avx_unaligned_erms",781728,0.57
+masses3_N2,parametric_daqp,self,16,"rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add",768108,0.56
+masses3_N2,parametric_daqp,self,17,"hashbrown::map::HashMap<K,V,S,A>::insert",693548,0.51
+masses3_N2,parametric_daqp,self,18,"malloc",690946,0.51
+masses3_N2,parametric_daqp,self,19,"rpopt::solver::lp_core::rev::crash_eq",689109,0.50
+masses3_N2,parametric_daqp,self,20,"__memset_avx2_unaligned_erms",665503,0.49
+masses3_N2,parametric_daqp,self,21,"rpopt::linalg::Mat::select_rows",469780,0.34
+masses3_N2,parametric_daqp,self,22,"free",442210,0.32
+masses3_N2,parametric_daqp,self,23,"rpopt::solver::lp::lp_row_binds",403445,0.30
+masses3_N2,parametric_daqp,self,24,"calloc",362180,0.27
+masses3_N2,parametric_daqp,self,25,"rpopt::tolerances::ZeroRows::new",351319,0.26
+masses3_N2,parametric_daqp,inclusive,1,"(below main)",273338535,200.00
+masses3_N2,parametric_daqp,inclusive,2,"0x000000000001ef10",136669268,100.00
+masses3_N2,parametric_daqp,inclusive,3,"main",136669268,100.00
+masses3_N2,parametric_daqp,inclusive,4,"solve_cg::main",136669268,100.00
+masses3_N2,parametric_daqp,inclusive,5,"solve_cg::run_solve",136669268,100.00
+masses3_N2,parametric_daqp,inclusive,6,"std::rt::lang_start::{{closure}}",136669268,100.00
+masses3_N2,parametric_daqp,inclusive,7,"std::rt::lang_start_internal",136669268,100.00
+masses3_N2,parametric_daqp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",136669268,100.00
+masses3_N2,parametric_daqp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",136347744,99.76
+masses3_N2,parametric_daqp,inclusive,10,"rpopt::algorithms::pdaqp::pdaqp",136206798,99.66
+masses3_N2,parametric_daqp,inclusive,11,"rpopt::mpqp_utils::gen_cr_from_kkt",126177807,92.32
+masses3_N2,parametric_daqp,inclusive,12,"rpopt::solver::lp_core::solve_from",104355990,76.36
+masses3_N2,parametric_daqp,inclusive,13,"rpopt::solver::lp_core::rev::solve",104014482,76.11
+masses3_N2,parametric_daqp,inclusive,14,"rpopt::solver::lp_core::rev::run",103886772,76.01
+masses3_N2,parametric_daqp,inclusive,15,"rpopt::mpqp_utils::lp_flags",103037003,75.39
+masses3_N2,parametric_daqp,inclusive,16,"rpopt::solver::lp_core::rev::iterate",91150168,66.69
+masses3_N2,parametric_daqp,inclusive,17,"rpopt::boxlp::engine_bound",67436516,49.34
+masses3_N2,parametric_daqp,inclusive,18,"rpopt::solver::lp::lp_row_binds",30443978,22.28
+masses3_N2,parametric_daqp,inclusive,19,"rpopt::mpqp_utils::propagate_box",4718755,3.45
+masses3_N2,parametric_daqp,inclusive,20,"rpopt::algorithms::pdaqp::daqp::Daqp::run",4318148,3.16
+masses3_N2,parametric_daqp,inclusive,21,"std::thread::local::LocalKey<T>::with",3870102,2.83
+masses3_N2,parametric_daqp,inclusive,22,"rpopt::algorithms::pdaqp::daqp::Daqp::resume",3059005,2.24
+masses3_N2,parametric_daqp,inclusive,23,"_int_malloc",2507928,1.84
+masses3_N2,parametric_daqp,inclusive,24,"calloc",2214675,1.62
+masses3_N2,parametric_daqp,inclusive,25,"free",2136226,1.56
+masses3_N2,parametric_daqp,area,,"region build: box chain",7183161,5.26
+masses3_N2,parametric_daqp,area,,"region build: redundancy, Chebyshev, law",4403125,3.22
+masses3_N2,parametric_daqp,area,,"LP engine (revised simplex)",107437762,78.61
+masses3_N2,parametric_daqp,area,,"DAQP",4257916,3.12
+masses3_N2,parametric_daqp,area,,"neighbour search (scan, rank-1, members, candidates)",2265418,1.66
+masses3_N2,parametric_daqp,area,,"linear algebra kernels",478192,0.35
+masses3_N2,parametric_daqp,area,,"hashing and Seen",877439,0.64
+masses3_N2,parametric_daqp,area,,"allocation (malloc, free, Vec growth)",6693298,4.90
+masses3_N2,parametric_daqp,area,,"memory copy and set",1447458,1.06
+masses3_N2,parametric_daqp,area,,"setup, queue and bookkeeping",1433274,1.05
+masses3_N2,parametric_daqp,area,,"other",192224,0.14
+masses3_N2,parametric_daqp,total,,"all",136669268,100
+masses3_N2,combinatorial,self,1,"rpopt::solver::lp_core::rev::iterate",101976081,67.77
+masses3_N2,combinatorial,self,2,"rpopt::solver::lp_core::rev::run",8409836,5.59
+masses3_N2,combinatorial,self,3,"rpopt::mpqp_utils::propagate_box",4860965,3.23
+masses3_N2,combinatorial,self,4,"rpopt::mpqp_utils::lp_flags",3951869,2.63
+masses3_N2,combinatorial,self,5,"std::thread::local::LocalKey<T>::with",3224380,2.14
+masses3_N2,combinatorial,self,6,"_int_malloc",3101018,2.06
+masses3_N2,combinatorial,self,7,"rpopt::mpqp_utils::gen_cr_from_kkt",2722035,1.81
+masses3_N2,combinatorial,self,8,"rpopt::boxlp::engine_bound",2557949,1.70
+masses3_N2,combinatorial,self,9,"_int_free",2513658,1.67
+masses3_N2,combinatorial,self,10,"rpopt::program::MpProgram::region_rows",1693862,1.13
+masses3_N2,combinatorial,self,11,"rpopt::solver::lp_core::rev::certificate::{{closure}}",1349730,0.90
+masses3_N2,combinatorial,self,12,"rpopt::solver::lp_core::rev::crash_eq",991897,0.66
+masses3_N2,combinatorial,self,13,"malloc",950991,0.63
+masses3_N2,combinatorial,self,14,"rpopt::mpqp_utils::gen_cr_from_law_lambda_first",873935,0.58
+masses3_N2,combinatorial,self,15,"rpopt::utils::remove_duplicate_rows",873339,0.58
+masses3_N2,combinatorial,self,16,"__memcpy_avx_unaligned_erms",787141,0.52
+masses3_N2,combinatorial,self,17,"free",635346,0.42
+masses3_N2,combinatorial,self,18,"calloc",580764,0.39
+masses3_N2,combinatorial,self,19,"__memset_avx2_unaligned_erms",578868,0.38
+masses3_N2,combinatorial,self,20,"rpopt::linalg::Mat::select_rows",558810,0.37
+masses3_N2,combinatorial,self,21,"rpopt::tolerances::ZeroRows::new",523863,0.35
+masses3_N2,combinatorial,self,22,"malloc_consolidate",457349,0.30
+masses3_N2,combinatorial,self,23,"rpopt::solver::lp::lp_row_binds",425640,0.28
+masses3_N2,combinatorial,self,24,"rpopt::solver::lp_core::solve_from",391779,0.26
+masses3_N2,combinatorial,self,25,"realloc",365528,0.24
+masses3_N2,combinatorial,inclusive,1,"(below main)",300926396,200.00
+masses3_N2,combinatorial,inclusive,2,"0x000000000001ef10",150463198,100.00
+masses3_N2,combinatorial,inclusive,3,"main",150463198,100.00
+masses3_N2,combinatorial,inclusive,4,"solve_cg::main",150463198,100.00
+masses3_N2,combinatorial,inclusive,5,"solve_cg::run_solve",150463198,100.00
+masses3_N2,combinatorial,inclusive,6,"std::rt::lang_start::{{closure}}",150463198,100.00
+masses3_N2,combinatorial,inclusive,7,"std::rt::lang_start_internal",150463198,100.00
+masses3_N2,combinatorial,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",150463198,100.00
+masses3_N2,combinatorial,inclusive,9,"rpopt::algorithms::solve_mpqp_with",150177825,99.81
+masses3_N2,combinatorial,inclusive,10,"rpopt::algorithms::combinatorial",150034609,99.72
+masses3_N2,combinatorial,inclusive,11,"rpopt::algorithms::combinatorial_mask::{{closure}}",147101578,97.77
+masses3_N2,combinatorial,inclusive,12,"rpopt::algorithms::GroupCtx::check",146132677,97.12
+masses3_N2,combinatorial,inclusive,13,"rpopt::mpqp_utils::gen_cr_from_law_lambda_first",141298753,93.91
+masses3_N2,combinatorial,inclusive,14,"rpopt::mpqp_utils::gen_cr_from_kkt",137545168,91.41
+masses3_N2,combinatorial,inclusive,15,"rpopt::solver::lp_core::rev::solve",117407620,78.03
+masses3_N2,combinatorial,inclusive,16,"rpopt::solver::lp_core::rev::run",117254798,77.93
+masses3_N2,combinatorial,inclusive,17,"rpopt::solver::lp_core::solve_from",114993926,76.43
+masses3_N2,combinatorial,inclusive,18,"rpopt::mpqp_utils::lp_flags",107767230,71.62
+masses3_N2,combinatorial,inclusive,19,"rpopt::solver::lp_core::rev::iterate",102148060,67.89
+masses3_N2,combinatorial,inclusive,20,"rpopt::boxlp::engine_bound",70165834,46.63
+masses3_N2,combinatorial,inclusive,21,"rpopt::solver::lp::lp_row_binds",32239948,21.43
+masses3_N2,combinatorial,inclusive,22,"rpopt::mpqp_utils::propagate_box",4860965,3.23
+masses3_N2,combinatorial,inclusive,23,"std::thread::local::LocalKey<T>::with",4574950,3.04
+masses3_N2,combinatorial,inclusive,24,"rpopt::solver::lp::lp_feasible_point",4273192,2.84
+masses3_N2,combinatorial,inclusive,25,"_int_malloc",3568425,2.37
+masses3_N2,combinatorial,area,,"region build: box chain",7418914,4.93
+masses3_N2,combinatorial,area,,"region build: redundancy, Chebyshev, law",6653484,4.42
+masses3_N2,combinatorial,area,,"LP engine (revised simplex)",121136418,80.51
+masses3_N2,combinatorial,area,,"DAQP",0,0.00
+masses3_N2,combinatorial,area,,"neighbour search (scan, rank-1, members, candidates)",0,0.00
+masses3_N2,combinatorial,area,,"linear algebra kernels",934586,0.62
+masses3_N2,combinatorial,area,,"hashing and Seen",303043,0.20
+masses3_N2,combinatorial,area,,"allocation (malloc, free, Vec growth)",9586222,6.37
+masses3_N2,combinatorial,area,,"memory copy and set",1372528,0.91
+masses3_N2,combinatorial,area,,"setup, queue and bookkeeping",2843558,1.89
+masses3_N2,combinatorial,area,,"other",214444,0.14
+masses3_N2,combinatorial,total,,"all",150463198,100
+masses4_N2,mplcp,self,1,"rpopt::solver::lp_core::rev::iterate",257744876,38.45
+masses4_N2,mplcp,self,2,"rpopt::boxlp::box_chain_cut",149164874,22.25
+masses4_N2,mplcp,self,3,"rpopt::algorithms::mplcp::adjacent",38255847,5.71
+masses4_N2,mplcp,self,4,"rpopt::algorithms::mplcp::build::build_region",20352658,3.04
+masses4_N2,mplcp,self,5,"rpopt::boxlp::fill_r",18412212,2.75
+masses4_N2,mplcp,self,6,"rpopt::mpqp_utils::propagate_box",15482856,2.31
+masses4_N2,mplcp,self,7,"rpopt::solver::lp_core::rev::run",14296462,2.13
+masses4_N2,mplcp,self,8,"rpopt::utils::unique_hyperplane_flags",13028398,1.94
+masses4_N2,mplcp,self,9,"rpopt::linalg::Lu::solve_into",12821424,1.91
+masses4_N2,mplcp,self,10,"__memset_avx2_unaligned_erms",10259985,1.53
+masses4_N2,mplcp,self,11,"std::thread::local::LocalKey<T>::with",9664364,1.44
+masses4_N2,mplcp,self,12,"rpopt::algorithms::mplcp::rank1_inner",8515416,1.27
+masses4_N2,mplcp,self,13,"rpopt::algorithms::mplcp::rank1_members_flat",8263528,1.23
+masses4_N2,mplcp,self,14,"rpopt::linalg::Lu::new_with",8205668,1.22
+masses4_N2,mplcp,self,15,"__memcpy_avx_unaligned_erms",7250208,1.08
+masses4_N2,mplcp,self,16,"rpopt::boxlp::init_state",6274580,0.94
+masses4_N2,mplcp,self,17,"<rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure",4992097,0.74
+masses4_N2,mplcp,self,18,"_int_malloc",4674612,0.70
+masses4_N2,mplcp,self,19,"rpopt::utils::remove_duplicate_rows",4217213,0.63
+masses4_N2,mplcp,self,20,"_int_free",3947971,0.59
+masses4_N2,mplcp,self,21,"rpopt::solver::lp_core::rev::certificate::{{closure}}",3766092,0.56
+masses4_N2,mplcp,self,22,"rpopt::algorithms::pdaqp::daqp::Daqp::run",3671822,0.55
+masses4_N2,mplcp,self,23,"rpopt::solver::lp_core::Tab::iterate",3455630,0.52
+masses4_N2,mplcp,self,24,"rpopt::algorithms::mplcp::null_basis_into",3211051,0.48
+masses4_N2,mplcp,self,25,"rpopt::algorithms::mplcp::Tab::flush",2905145,0.43
+masses4_N2,mplcp,inclusive,1,"(below main)",1340684874,200.00
+masses4_N2,mplcp,inclusive,2,"0x000000000001ef10",670342437,100.00
+masses4_N2,mplcp,inclusive,3,"main",670342437,100.00
+masses4_N2,mplcp,inclusive,4,"solve_cg::main",670342437,100.00
+masses4_N2,mplcp,inclusive,5,"solve_cg::run_solve",670342437,100.00
+masses4_N2,mplcp,inclusive,6,"std::rt::lang_start::{{closure}}",670342437,100.00
+masses4_N2,mplcp,inclusive,7,"std::rt::lang_start_internal",670342437,100.00
+masses4_N2,mplcp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",670342437,100.00
+masses4_N2,mplcp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",669621019,99.89
+masses4_N2,mplcp,inclusive,10,"rpopt::algorithms::mplcp::solve_with_dedupe",669335025,99.85
+masses4_N2,mplcp,inclusive,11,"rpopt::algorithms::mplcp::pivot_solve",669073265,99.81
+masses4_N2,mplcp,inclusive,12,"rpopt::algorithms::mplcp::build_cand",573392708,85.54
+masses4_N2,mplcp,inclusive,13,"rpopt::algorithms::mplcp::build_checked",564629694,84.23
+masses4_N2,mplcp,inclusive,14,"rpopt::algorithms::mplcp::build::build_region",564257832,84.17
+masses4_N2,mplcp,inclusive,15,"rpopt::solver::lp_core::solve_from",296376295,44.21
+masses4_N2,mplcp,inclusive,16,"rpopt::solver::lp_core::rev::solve",290899255,43.40
+masses4_N2,mplcp,inclusive,17,"rpopt::solver::lp_core::rev::run",290718977,43.37
+masses4_N2,mplcp,inclusive,18,"rpopt::boxlp::box_chain_cut",289921347,43.25
+masses4_N2,mplcp,inclusive,19,"rpopt::solver::lp_core::rev::iterate",259966715,38.78
+masses4_N2,mplcp,inclusive,20,"rpopt::solver::lp::lp_row_binds",152845889,22.80
+masses4_N2,mplcp,inclusive,21,"rpopt::algorithms::mplcp::expand_candidates",91869277,13.70
+masses4_N2,mplcp,inclusive,22,"rpopt::algorithms::mplcp::adjacent",89590412,13.36
+masses4_N2,mplcp,inclusive,23,"rpopt::boxlp::engine_bound",87235580,13.01
+masses4_N2,mplcp,inclusive,24,"rpopt::algorithms::mplcp::rank1_inner",47550936,7.09
+masses4_N2,mplcp,inclusive,25,"rpopt::solver::lp::lp_point_from",44894500,6.70
+masses4_N2,mplcp,area,,"region build: box chain",193899708,28.93
+masses4_N2,mplcp,area,,"region build: redundancy, Chebyshev, law",41197684,6.15
+masses4_N2,mplcp,area,,"LP engine (revised simplex)",293984649,43.86
+masses4_N2,mplcp,area,,"DAQP",4748632,0.71
+masses4_N2,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",68357384,10.20
+masses4_N2,mplcp,area,,"linear algebra kernels",22913426,3.42
+masses4_N2,mplcp,area,,"hashing and Seen",210498,0.03
+masses4_N2,mplcp,area,,"allocation (malloc, free, Vec growth)",15339094,2.29
+masses4_N2,mplcp,area,,"memory copy and set",17510837,2.61
+masses4_N2,mplcp,area,,"setup, queue and bookkeeping",11665514,1.74
+masses4_N2,mplcp,area,,"other",515012,0.08
+masses4_N2,mplcp,total,,"all",670342437,100
+masses4_N2,parametric_daqp,self,1,"rpopt::solver::lp_core::rev::iterate",436777069,78.86
+masses4_N2,parametric_daqp,self,2,"rpopt::solver::lp_core::rev::run",19562096,3.53
+masses4_N2,parametric_daqp,self,3,"rpopt::mpqp_utils::propagate_box",13148419,2.37
+masses4_N2,parametric_daqp,self,4,"rpopt::mpqp_utils::lp_flags",8601495,1.55
+masses4_N2,parametric_daqp,self,5,"std::thread::local::LocalKey<T>::with",7899381,1.43
+masses4_N2,parametric_daqp,self,6,"rpopt::boxlp::engine_bound",6566182,1.19
+masses4_N2,parametric_daqp,self,7,"rpopt::algorithms::pdaqp::daqp::Daqp::run",5905313,1.07
+masses4_N2,parametric_daqp,self,8,"_int_malloc",5319044,0.96
+masses4_N2,parametric_daqp,self,9,"rpopt::algorithms::pdaqp::pdaqp",4254488,0.77
+masses4_N2,parametric_daqp,self,10,"rpopt::mpqp_utils::gen_cr_from_kkt",4232099,0.76
+masses4_N2,parametric_daqp,self,11,"__memset_avx2_unaligned_erms",4146056,0.75
+masses4_N2,parametric_daqp,self,12,"_int_free",3679111,0.66
+masses4_N2,parametric_daqp,self,13,"rpopt::utils::remove_duplicate_rows",3599469,0.65
+masses4_N2,parametric_daqp,self,14,"rpopt::solver::lp_core::rev::certificate::{{closure}}",3165108,0.57
+masses4_N2,parametric_daqp,self,15,"core::iter::traits::iterator::Iterator::try_fold",2982845,0.54
+masses4_N2,parametric_daqp,self,16,"rpopt::program::MpProgram::region_rows",2131471,0.38
+masses4_N2,parametric_daqp,self,17,"__memcpy_avx_unaligned_erms",1862676,0.34
+masses4_N2,parametric_daqp,self,18,"rpopt::solver::lp_core::rev::crash_eq",1735445,0.31
+masses4_N2,parametric_daqp,self,19,"rpopt::solver::lp_core::Tab::iterate",1682930,0.30
+masses4_N2,parametric_daqp,self,20,"hashbrown::map::HashMap<K,V,S,A>::insert",1408730,0.25
+masses4_N2,parametric_daqp,self,21,"malloc",1361585,0.25
+masses4_N2,parametric_daqp,self,22,"rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add",1324810,0.24
+masses4_N2,parametric_daqp,self,23,"rpopt::linalg::Mat::select_rows",1120872,0.20
+masses4_N2,parametric_daqp,self,24,"rpopt::solver::lp::lp_row_binds",899639,0.16
+masses4_N2,parametric_daqp,self,25,"free",887897,0.16
+masses4_N2,parametric_daqp,inclusive,1,"(below main)",1107788113,200.00
+masses4_N2,parametric_daqp,inclusive,2,"0x000000000001ef10",553894056,100.00
+masses4_N2,parametric_daqp,inclusive,3,"main",553894056,100.00
+masses4_N2,parametric_daqp,inclusive,4,"solve_cg::main",553894056,100.00
+masses4_N2,parametric_daqp,inclusive,5,"solve_cg::run_solve",553894056,100.00
+masses4_N2,parametric_daqp,inclusive,6,"std::rt::lang_start::{{closure}}",553894056,100.00
+masses4_N2,parametric_daqp,inclusive,7,"std::rt::lang_start_internal",553894056,100.00
+masses4_N2,parametric_daqp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",553894056,100.00
+masses4_N2,parametric_daqp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",553359241,99.90
+masses4_N2,parametric_daqp,inclusive,10,"rpopt::algorithms::pdaqp::pdaqp",553092104,99.86
+masses4_N2,parametric_daqp,inclusive,11,"rpopt::mpqp_utils::gen_cr_from_kkt",532707827,96.18
+masses4_N2,parametric_daqp,inclusive,12,"rpopt::solver::lp_core::solve_from",478267488,86.35
+masses4_N2,parametric_daqp,inclusive,13,"rpopt::solver::lp_core::rev::solve",475066930,85.77
+masses4_N2,parametric_daqp,inclusive,14,"rpopt::solver::lp_core::rev::run",474798528,85.72
+masses4_N2,parametric_daqp,inclusive,15,"rpopt::mpqp_utils::lp_flags",461778888,83.37
+masses4_N2,parametric_daqp,inclusive,16,"rpopt::solver::lp_core::rev::iterate",439759914,79.39
+masses4_N2,parametric_daqp,inclusive,17,"rpopt::boxlp::engine_bound",329979170,59.57
+masses4_N2,parametric_daqp,inclusive,18,"rpopt::solver::lp::lp_row_binds",120216606,21.70
+masses4_N2,parametric_daqp,inclusive,19,"rpopt::mpqp_utils::propagate_box",13148419,2.37
+masses4_N2,parametric_daqp,inclusive,20,"std::thread::local::LocalKey<T>::with",11078673,2.00
+masses4_N2,parametric_daqp,inclusive,21,"rpopt::algorithms::pdaqp::daqp::Daqp::run",7440135,1.34
+masses4_N2,parametric_daqp,inclusive,22,"rpopt::solver::lp::lp_feasible_point",6578499,1.19
+masses4_N2,parametric_daqp,inclusive,23,"_int_malloc",6183626,1.12
+masses4_N2,parametric_daqp,inclusive,24,"rpopt::algorithms::pdaqp::daqp::Daqp::resume",5614290,1.01
+masses4_N2,parametric_daqp,inclusive,25,"calloc",5431282,0.98
+masses4_N2,parametric_daqp,area,,"region build: box chain",19714602,3.56
+masses4_N2,parametric_daqp,area,,"region build: redundancy, Chebyshev, law",10381222,1.87
+masses4_N2,parametric_daqp,area,,"LP engine (revised simplex)",481927848,87.01
+masses4_N2,parametric_daqp,area,,"DAQP",7322953,1.32
+masses4_N2,parametric_daqp,area,,"neighbour search (scan, rank-1, members, candidates)",4254488,0.77
+masses4_N2,parametric_daqp,area,,"linear algebra kernels",1436986,0.26
+masses4_N2,parametric_daqp,area,,"hashing and Seen",1764960,0.32
+masses4_N2,parametric_daqp,area,,"allocation (malloc, free, Vec growth)",14719056,2.66
+masses4_N2,parametric_daqp,area,,"memory copy and set",6009083,1.08
+masses4_N2,parametric_daqp,area,,"setup, queue and bookkeeping",5942971,1.07
+masses4_N2,parametric_daqp,area,,"other",419889,0.08
+masses4_N2,parametric_daqp,total,,"all",553894056,100
+masses4_N2,combinatorial,self,1,"rpopt::solver::lp_core::rev::iterate",533568230,79.50
+masses4_N2,combinatorial,self,2,"rpopt::solver::lp_core::rev::run",24308378,3.62
+masses4_N2,combinatorial,self,3,"rpopt::mpqp_utils::propagate_box",15398737,2.29
+masses4_N2,combinatorial,self,4,"rpopt::mpqp_utils::lp_flags",10028054,1.49
+masses4_N2,combinatorial,self,5,"std::thread::local::LocalKey<T>::with",9886594,1.47
+masses4_N2,combinatorial,self,6,"rpopt::boxlp::engine_bound",7572156,1.13
+masses4_N2,combinatorial,self,7,"_int_malloc",7014743,1.05
+masses4_N2,combinatorial,self,8,"_int_free",5413554,0.81
+masses4_N2,combinatorial,self,9,"rpopt::mpqp_utils::gen_cr_from_kkt",5388686,0.80
+masses4_N2,combinatorial,self,10,"core::iter::traits::iterator::Iterator::try_fold",4521362,0.67
+masses4_N2,combinatorial,self,11,"rpopt::utils::remove_duplicate_rows",4173109,0.62
+masses4_N2,combinatorial,self,12,"rpopt::solver::lp_core::rev::certificate::{{closure}}",3948616,0.59
+masses4_N2,combinatorial,self,13,"rpopt::solver::lp_core::Tab::iterate",3642932,0.54
+masses4_N2,combinatorial,self,14,"__memset_avx2_unaligned_erms",3304729,0.49
+masses4_N2,combinatorial,self,15,"rpopt::program::MpProgram::region_rows",3008103,0.45
+masses4_N2,combinatorial,self,16,"rpopt::solver::lp_core::rev::crash_eq",2619934,0.39
+masses4_N2,combinatorial,self,17,"__memcpy_avx_unaligned_erms",2066173,0.31
+masses4_N2,combinatorial,self,18,"rpopt::mpqp_utils::gen_cr_from_law_lambda_first",2031670,0.30
+masses4_N2,combinatorial,self,19,"malloc",2010620,0.30
+masses4_N2,combinatorial,self,20,"rpopt::linalg::Mat::select_rows",1384170,0.21
+masses4_N2,combinatorial,self,21,"free",1357063,0.20
+masses4_N2,combinatorial,self,22,"calloc",1283115,0.19
+masses4_N2,combinatorial,self,23,"rpopt::tolerances::ZeroRows::new",1180827,0.18
+masses4_N2,combinatorial,self,24,"rpopt::solver::lp::lp_row_binds",1065380,0.16
+masses4_N2,combinatorial,self,25,"rpopt::solver::lp_core::solve_from",987668,0.15
+masses4_N2,combinatorial,inclusive,1,"(below main)",1342269551,200.00
+masses4_N2,combinatorial,inclusive,2,"0x000000000001ef10",671134776,100.00
+masses4_N2,combinatorial,inclusive,3,"main",671134776,100.00
+masses4_N2,combinatorial,inclusive,4,"solve_cg::main",671134776,100.00
+masses4_N2,combinatorial,inclusive,5,"solve_cg::run_solve",671134776,100.00
+masses4_N2,combinatorial,inclusive,6,"std::rt::lang_start::{{closure}}",671134776,100.00
+masses4_N2,combinatorial,inclusive,7,"std::rt::lang_start_internal",671134776,100.00
+masses4_N2,combinatorial,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",671134776,100.00
+masses4_N2,combinatorial,inclusive,9,"rpopt::algorithms::solve_mpqp_with",670556299,99.91
+masses4_N2,combinatorial,inclusive,10,"rpopt::algorithms::combinatorial",670269884,99.87
+masses4_N2,combinatorial,inclusive,11,"rpopt::algorithms::combinatorial_mask::{{closure}}",664061992,98.95
+masses4_N2,combinatorial,inclusive,12,"rpopt::algorithms::GroupCtx::check",662138676,98.66
+masses4_N2,combinatorial,inclusive,13,"rpopt::mpqp_utils::gen_cr_from_law_lambda_first",652787253,97.27
+masses4_N2,combinatorial,inclusive,14,"rpopt::mpqp_utils::gen_cr_from_kkt",644246030,95.99
+masses4_N2,combinatorial,inclusive,15,"rpopt::solver::lp_core::solve_from",583131700,86.89
+masses4_N2,combinatorial,inclusive,16,"rpopt::solver::lp_core::rev::solve",582483642,86.79
+masses4_N2,combinatorial,inclusive,17,"rpopt::solver::lp_core::rev::run",582140856,86.74
+masses4_N2,combinatorial,inclusive,18,"rpopt::mpqp_utils::lp_flags",550613128,82.04
+masses4_N2,combinatorial,inclusive,19,"rpopt::solver::lp_core::rev::iterate",538089592,80.18
+masses4_N2,combinatorial,inclusive,20,"rpopt::boxlp::engine_bound",389118826,57.98
+masses4_N2,combinatorial,inclusive,21,"rpopt::solver::lp::lp_row_binds",148304178,22.10
+masses4_N2,combinatorial,inclusive,22,"rpopt::mpqp_utils::propagate_box",15398737,2.29
+masses4_N2,combinatorial,inclusive,23,"std::thread::local::LocalKey<T>::with",13882298,2.07
+masses4_N2,combinatorial,inclusive,24,"rpopt::solver::lp::lp_feasible_point",12059326,1.80
+masses4_N2,combinatorial,inclusive,25,"calloc",8726378,1.30
+masses4_N2,combinatorial,area,,"region build: box chain",22970893,3.42
+masses4_N2,combinatorial,area,,"region build: redundancy, Chebyshev, law",15575814,2.32
+masses4_N2,combinatorial,area,,"LP engine (revised simplex)",591661584,88.16
+masses4_N2,combinatorial,area,,"DAQP",0,0.00
+masses4_N2,combinatorial,area,,"neighbour search (scan, rank-1, members, candidates)",0,0.00
+masses4_N2,combinatorial,area,,"linear algebra kernels",2877798,0.43
+masses4_N2,combinatorial,area,,"hashing and Seen",637291,0.09
+masses4_N2,combinatorial,area,,"allocation (malloc, free, Vec growth)",20861559,3.11
+masses4_N2,combinatorial,area,,"memory copy and set",5382488,0.80
+masses4_N2,combinatorial,area,,"setup, queue and bookkeeping",10659674,1.59
+masses4_N2,combinatorial,area,,"other",507675,0.08
+masses4_N2,combinatorial,total,,"all",671134776,100
+masses5_N2,mplcp,self,1,"rpopt::solver::lp_core::rev::iterate",679747743,48.10
+masses5_N2,mplcp,self,2,"rpopt::boxlp::box_chain_cut",227467185,16.09
+masses5_N2,mplcp,self,3,"rpopt::algorithms::mplcp::adjacent",65202213,4.61
+masses5_N2,mplcp,self,4,"rpopt::algorithms::mplcp::build::build_region",44026427,3.12
+masses5_N2,mplcp,self,5,"rpopt::solver::lp_core::rev::run",37881848,2.68
+masses5_N2,mplcp,self,6,"rpopt::boxlp::fill_r",33859962,2.40
+masses5_N2,mplcp,self,7,"rpopt::utils::unique_hyperplane_flags",28241769,2.00
+masses5_N2,mplcp,self,8,"rpopt::mpqp_utils::propagate_box",25400744,1.80
+masses5_N2,mplcp,self,9,"rpopt::linalg::Lu::solve_into",21421983,1.52
+masses5_N2,mplcp,self,10,"std::thread::local::LocalKey<T>::with",21216497,1.50
+masses5_N2,mplcp,self,11,"__memset_avx2_unaligned_erms",16886961,1.19
+masses5_N2,mplcp,self,12,"rpopt::solver::lp_core::Tab::iterate",14098570,1.00
+masses5_N2,mplcp,self,13,"rpopt::algorithms::mplcp::rank1_inner",13780454,0.98
+masses5_N2,mplcp,self,14,"__memcpy_avx_unaligned_erms",11986437,0.85
+masses5_N2,mplcp,self,15,"rpopt::boxlp::init_state",11586413,0.82
+masses5_N2,mplcp,self,16,"core::iter::traits::iterator::Iterator::try_fold",11470740,0.81
+masses5_N2,mplcp,self,17,"rpopt::linalg::Lu::new_with",11038730,0.78
+masses5_N2,mplcp,self,18,"rpopt::utils::remove_duplicate_rows",10610187,0.75
+masses5_N2,mplcp,self,19,"rpopt::algorithms::mplcp::null_basis_into",9999325,0.71
+masses5_N2,mplcp,self,20,"rpopt::solver::lp_core::rev::certificate::{{closure}}",9639190,0.68
+masses5_N2,mplcp,self,21,"rpopt::algorithms::mplcp::rank1_members_flat",9394498,0.66
+masses5_N2,mplcp,self,22,"_int_malloc",8746264,0.62
+masses5_N2,mplcp,self,23,"rpopt::solver::lp_core::rev::crash_eq",8353250,0.59
+masses5_N2,mplcp,self,24,"_int_free",8116369,0.57
+masses5_N2,mplcp,self,25,"<rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure",7642398,0.54
+masses5_N2,mplcp,inclusive,1,"(below main)",2826661160,200.00
+masses5_N2,mplcp,inclusive,2,"0x000000000001ef10",1413330580,100.00
+masses5_N2,mplcp,inclusive,3,"main",1413330580,100.00
+masses5_N2,mplcp,inclusive,4,"solve_cg::main",1413330580,100.00
+masses5_N2,mplcp,inclusive,5,"solve_cg::run_solve",1413330580,100.00
+masses5_N2,mplcp,inclusive,6,"std::rt::lang_start::{{closure}}",1413330580,100.00
+masses5_N2,mplcp,inclusive,7,"std::rt::lang_start_internal",1413330580,100.00
+masses5_N2,mplcp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",1413330580,100.00
+masses5_N2,mplcp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",1412500546,99.94
+masses5_N2,mplcp,inclusive,10,"rpopt::algorithms::mplcp::solve_with_dedupe",1412174012,99.92
+masses5_N2,mplcp,inclusive,11,"rpopt::algorithms::mplcp::pivot_solve",1411416398,99.86
+masses5_N2,mplcp,inclusive,12,"rpopt::algorithms::mplcp::build_cand",1267117600,89.65
+masses5_N2,mplcp,inclusive,13,"rpopt::algorithms::mplcp::build_checked",1257480271,88.97
+masses5_N2,mplcp,inclusive,14,"rpopt::algorithms::mplcp::build::build_region",1256989826,88.94
+masses5_N2,mplcp,inclusive,15,"rpopt::solver::lp_core::solve_from",794193786,56.19
+masses5_N2,mplcp,inclusive,16,"rpopt::solver::lp_core::rev::solve",771935058,54.62
+masses5_N2,mplcp,inclusive,17,"rpopt::solver::lp_core::rev::run",771556119,54.59
+masses5_N2,mplcp,inclusive,18,"rpopt::solver::lp_core::rev::iterate",691218483,48.91
+masses5_N2,mplcp,inclusive,19,"rpopt::solver::lp::lp_row_binds",519688333,36.77
+masses5_N2,mplcp,inclusive,20,"rpopt::boxlp::box_chain_cut",482483749,34.14
+masses5_N2,mplcp,inclusive,21,"rpopt::boxlp::engine_bound",157489407,11.14
+masses5_N2,mplcp,inclusive,22,"rpopt::algorithms::mplcp::expand_candidates",137152529,9.70
+masses5_N2,mplcp,inclusive,23,"rpopt::algorithms::mplcp::adjacent",133664636,9.46
+masses5_N2,mplcp,inclusive,24,"rpopt::solver::lp::lp_point_from",102216757,7.23
+masses5_N2,mplcp,inclusive,25,"rpopt::algorithms::mplcp::rank1_inner",64060097,4.53
+masses5_N2,mplcp,area,,"region build: box chain",304331050,21.53
+masses5_N2,mplcp,area,,"region build: redundancy, Chebyshev, law",88505310,6.26
+masses5_N2,mplcp,area,,"LP engine (revised simplex)",779865959,55.18
+masses5_N2,mplcp,area,,"DAQP",5429351,0.38
+masses5_N2,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",113075545,8.00
+masses5_N2,mplcp,area,,"linear algebra kernels",36944303,2.61
+masses5_N2,mplcp,area,,"hashing and Seen",252229,0.02
+masses5_N2,mplcp,area,,"allocation (malloc, free, Vec growth)",31491623,2.23
+masses5_N2,mplcp,area,,"memory copy and set",28874555,2.04
+masses5_N2,mplcp,area,,"setup, queue and bookkeeping",24036280,1.70
+masses5_N2,mplcp,area,,"other",524375,0.04
+masses5_N2,mplcp,total,,"all",1413330580,100
+masses5_N2,parametric_daqp,self,1,"rpopt::solver::lp_core::rev::iterate",987443685,83.15
+masses5_N2,parametric_daqp,self,2,"rpopt::solver::lp_core::rev::run",34611861,2.91
+masses5_N2,parametric_daqp,self,3,"rpopt::mpqp_utils::propagate_box",20358945,1.71
+masses5_N2,parametric_daqp,self,4,"rpopt::mpqp_utils::lp_flags",15968699,1.34
+masses5_N2,parametric_daqp,self,5,"core::iter::traits::iterator::Iterator::try_fold",14577997,1.23
+masses5_N2,parametric_daqp,self,6,"std::thread::local::LocalKey<T>::with",12538283,1.06
+masses5_N2,parametric_daqp,self,7,"rpopt::boxlp::engine_bound",11046756,0.93
+masses5_N2,parametric_daqp,self,8,"rpopt::utils::remove_duplicate_rows",8654930,0.73
+masses5_N2,parametric_daqp,self,9,"rpopt::algorithms::pdaqp::daqp::Daqp::run",8119336,0.68
+masses5_N2,parametric_daqp,self,10,"__memset_avx2_unaligned_erms",7548837,0.64
+masses5_N2,parametric_daqp,self,11,"rpopt::mpqp_utils::gen_cr_from_kkt",6969063,0.59
+masses5_N2,parametric_daqp,self,12,"rpopt::solver::lp_core::rev::certificate::{{closure}}",5826788,0.49
+masses5_N2,parametric_daqp,self,13,"rpopt::solver::lp_core::Tab::iterate",5768220,0.49
+masses5_N2,parametric_daqp,self,14,"_int_malloc",5592806,0.47
+masses5_N2,parametric_daqp,self,15,"rpopt::algorithms::pdaqp::pdaqp",4977735,0.42
+masses5_N2,parametric_daqp,self,16,"_int_free",4488190,0.38
+masses5_N2,parametric_daqp,self,17,"__memcpy_avx_unaligned_erms",3745409,0.32
+masses5_N2,parametric_daqp,self,18,"rpopt::program::MpProgram::region_rows",3198645,0.27
+masses5_N2,parametric_daqp,self,19,"rpopt::solver::lp_core::rev::crash_eq",3125807,0.26
+masses5_N2,parametric_daqp,self,20,"rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add",1829185,0.15
+masses5_N2,parametric_daqp,self,21,"hashbrown::map::HashMap<K,V,S,A>::insert",1662329,0.14
+masses5_N2,parametric_daqp,self,22,"malloc",1630834,0.14
+masses5_N2,parametric_daqp,self,23,"rpopt::linalg::Mat::select_rows",1611038,0.14
+masses5_N2,parametric_daqp,self,24,"rpopt::tolerances::ZeroRows::new",1217181,0.10
+masses5_N2,parametric_daqp,self,25,"rpopt::solver::lp::lp_row_binds",1188291,0.10
+masses5_N2,parametric_daqp,inclusive,1,"(below main)",2375199672,200.00
+masses5_N2,parametric_daqp,inclusive,2,"0x000000000001ef10",1187599836,100.00
+masses5_N2,parametric_daqp,inclusive,3,"main",1187599836,100.00
+masses5_N2,parametric_daqp,inclusive,4,"solve_cg::main",1187599836,100.00
+masses5_N2,parametric_daqp,inclusive,5,"solve_cg::run_solve",1187599836,100.00
+masses5_N2,parametric_daqp,inclusive,6,"std::rt::lang_start::{{closure}}",1187599836,100.00
+masses5_N2,parametric_daqp,inclusive,7,"std::rt::lang_start_internal",1187599836,100.00
+masses5_N2,parametric_daqp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",1187599836,100.00
+masses5_N2,parametric_daqp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",1187027535,99.95
+masses5_N2,parametric_daqp,inclusive,10,"rpopt::algorithms::pdaqp::pdaqp",1186748232,99.93
+masses5_N2,parametric_daqp,inclusive,11,"rpopt::mpqp_utils::gen_cr_from_kkt",1158596789,97.56
+masses5_N2,parametric_daqp,inclusive,12,"rpopt::solver::lp_core::solve_from",1073015530,90.35
+masses5_N2,parametric_daqp,inclusive,13,"rpopt::solver::lp_core::rev::solve",1063302749,89.53
+masses5_N2,parametric_daqp,inclusive,14,"rpopt::solver::lp_core::rev::run",1062962783,89.51
+masses5_N2,parametric_daqp,inclusive,15,"rpopt::mpqp_utils::lp_flags",1027457378,86.52
+masses5_N2,parametric_daqp,inclusive,16,"rpopt::solver::lp_core::rev::iterate",1002021682,84.37
+masses5_N2,parametric_daqp,inclusive,17,"rpopt::boxlp::engine_bound",785808242,66.17
+masses5_N2,parametric_daqp,inclusive,18,"rpopt::solver::lp::lp_row_binds",222708655,18.75
+masses5_N2,parametric_daqp,inclusive,19,"rpopt::mpqp_utils::propagate_box",20358945,1.71
+masses5_N2,parametric_daqp,inclusive,20,"std::thread::local::LocalKey<T>::with",18406101,1.55
+masses5_N2,parametric_daqp,inclusive,21,"core::iter::traits::iterator::Iterator::try_fold",14577997,1.23
+masses5_N2,parametric_daqp,inclusive,22,"rpopt::solver::lp::lp_feasible_point",10541130,0.89
+masses5_N2,parametric_daqp,inclusive,23,"rpopt::algorithms::pdaqp::daqp::Daqp::run",10213513,0.86
+masses5_N2,parametric_daqp,inclusive,24,"rpopt::utils::remove_duplicate_rows",9484655,0.80
+masses5_N2,parametric_daqp,inclusive,25,"rpopt::solver::lp_core::solve_in",8661091,0.73
+masses5_N2,parametric_daqp,area,,"region build: box chain",31405701,2.64
+masses5_N2,parametric_daqp,area,,"region build: redundancy, Chebyshev, law",19377645,1.63
+masses5_N2,parametric_daqp,area,,"LP engine (revised simplex)",1069295723,90.04
+masses5_N2,parametric_daqp,area,,"DAQP",10047619,0.85
+masses5_N2,parametric_daqp,area,,"neighbour search (scan, rank-1, members, candidates)",4977735,0.42
+masses5_N2,parametric_daqp,area,,"linear algebra kernels",3104416,0.26
+masses5_N2,parametric_daqp,area,,"hashing and Seen",2023558,0.17
+masses5_N2,parametric_daqp,area,,"allocation (malloc, free, Vec growth)",16851598,1.42
+masses5_N2,parametric_daqp,area,,"memory copy and set",11294793,0.95
+masses5_N2,parametric_daqp,area,,"setup, queue and bookkeeping",18666149,1.57
+masses5_N2,parametric_daqp,area,,"other",554899,0.05
+masses5_N2,parametric_daqp,total,,"all",1187599836,100
+masses5_N2,combinatorial,self,1,"rpopt::solver::lp_core::rev::iterate",1311148445,81.99
+masses5_N2,combinatorial,self,2,"rpopt::solver::lp_core::rev::run",44779471,2.80
+masses5_N2,combinatorial,self,3,"rpopt::solver::lp_core::Tab::iterate",33918676,2.12
+masses5_N2,combinatorial,self,4,"rpopt::mpqp_utils::propagate_box",25092215,1.57
+masses5_N2,combinatorial,self,5,"core::iter::traits::iterator::Iterator::try_fold",24954271,1.56
+masses5_N2,combinatorial,self,6,"rpopt::mpqp_utils::lp_flags",19700824,1.23
+masses5_N2,combinatorial,self,7,"std::thread::local::LocalKey<T>::with",16788823,1.05
+masses5_N2,combinatorial,self,8,"rpopt::boxlp::engine_bound",13441170,0.84
+masses5_N2,combinatorial,self,9,"rpopt::utils::remove_duplicate_rows",10478796,0.66
+masses5_N2,combinatorial,self,10,"rpopt::mpqp_utils::gen_cr_from_kkt",9346325,0.58
+masses5_N2,combinatorial,self,11,"_int_malloc",9342970,0.58
+masses5_N2,combinatorial,self,12,"rpopt::solver::lp_core::rev::certificate::{{closure}}",7663683,0.48
+masses5_N2,combinatorial,self,13,"__memset_avx2_unaligned_erms",7365325,0.46
+masses5_N2,combinatorial,self,14,"_int_free",7159496,0.45
+masses5_N2,combinatorial,self,15,"__memcpy_avx_unaligned_erms",5418400,0.34
+masses5_N2,combinatorial,self,16,"rpopt::solver::lp_core::rev::crash_eq",4810641,0.30
+masses5_N2,combinatorial,self,17,"rpopt::program::MpProgram::region_rows",4612457,0.29
+masses5_N2,combinatorial,self,18,"rpopt::mpqp_utils::gen_cr_from_law_lambda_first",4127047,0.26
+masses5_N2,combinatorial,self,19,"rpopt::solver::lp_core::solve_in",2864422,0.18
+masses5_N2,combinatorial,self,20,"malloc",2646688,0.17
+masses5_N2,combinatorial,self,21,"rpopt::linalg::Lu::solve_into",2425718,0.15
+masses5_N2,combinatorial,self,22,"rpopt::linalg::Mat::select_rows",2066971,0.13
+masses5_N2,combinatorial,self,23,"free",1796679,0.11
+masses5_N2,combinatorial,self,24,"rpopt::solver::lp_core::solve_from",1768495,0.11
+masses5_N2,combinatorial,self,25,"rpopt::tolerances::ZeroRows::new",1740481,0.11
+masses5_N2,combinatorial,inclusive,1,"(below main)",3198142458,200.00
+masses5_N2,combinatorial,inclusive,2,"0x000000000001ef10",1599071229,100.00
+masses5_N2,combinatorial,inclusive,3,"main",1599071229,100.00
+masses5_N2,combinatorial,inclusive,4,"solve_cg::main",1599071229,100.00
+masses5_N2,combinatorial,inclusive,5,"solve_cg::run_solve",1599071229,100.00
+masses5_N2,combinatorial,inclusive,6,"std::rt::lang_start::{{closure}}",1599071229,100.00
+masses5_N2,combinatorial,inclusive,7,"std::rt::lang_start_internal",1599071229,100.00
+masses5_N2,combinatorial,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",1599071229,100.00
+masses5_N2,combinatorial,inclusive,9,"rpopt::algorithms::solve_mpqp_with",1598324642,99.95
+masses5_N2,combinatorial,inclusive,10,"rpopt::algorithms::combinatorial",1598017309,99.93
+masses5_N2,combinatorial,inclusive,11,"rpopt::algorithms::combinatorial_mask::{{closure}}",1588994057,99.37
+masses5_N2,combinatorial,inclusive,12,"rpopt::algorithms::GroupCtx::check",1586481504,99.21
+masses5_N2,combinatorial,inclusive,13,"rpopt::mpqp_utils::gen_cr_from_law_lambda_first",1573172643,98.38
+masses5_N2,combinatorial,inclusive,14,"rpopt::mpqp_utils::gen_cr_from_kkt",1559253386,97.51
+masses5_N2,combinatorial,inclusive,15,"rpopt::solver::lp_core::solve_from",1454378198,90.95
+masses5_N2,combinatorial,inclusive,16,"rpopt::solver::lp_core::rev::solve",1417208744,88.63
+masses5_N2,combinatorial,inclusive,17,"rpopt::solver::lp_core::rev::run",1416753674,88.60
+masses5_N2,combinatorial,inclusive,18,"rpopt::mpqp_utils::lp_flags",1362648893,85.22
+masses5_N2,combinatorial,inclusive,19,"rpopt::solver::lp_core::rev::iterate",1336102716,83.55
+masses5_N2,combinatorial,inclusive,20,"rpopt::boxlp::engine_bound",1027344146,64.25
+masses5_N2,combinatorial,inclusive,21,"rpopt::solver::lp::lp_row_binds",311743714,19.50
+masses5_N2,combinatorial,inclusive,22,"rpopt::solver::lp_core::solve_in",44634877,2.79
+masses5_N2,combinatorial,inclusive,23,"rpopt::solver::lp_core::Tab::iterate",35070282,2.19
+masses5_N2,combinatorial,inclusive,24,"rpopt::mpqp_utils::propagate_box",25092215,1.57
+masses5_N2,combinatorial,inclusive,25,"core::iter::traits::iterator::Iterator::try_fold",24954271,1.56
+masses5_N2,combinatorial,area,,"region build: box chain",38533385,2.41
+masses5_N2,combinatorial,area,,"region build: redundancy, Chebyshev, law",29870766,1.87
+masses5_N2,combinatorial,area,,"LP engine (revised simplex)",1447568804,90.53
+masses5_N2,combinatorial,area,,"DAQP",0,0.00
+masses5_N2,combinatorial,area,,"neighbour search (scan, rank-1, members, candidates)",0,0.00
+masses5_N2,combinatorial,area,,"linear algebra kernels",7518177,0.47
+masses5_N2,combinatorial,area,,"hashing and Seen",752816,0.05
+masses5_N2,combinatorial,area,,"allocation (malloc, free, Vec growth)",27667768,1.73
+masses5_N2,combinatorial,area,,"memory copy and set",12798763,0.80
+masses5_N2,combinatorial,area,,"setup, queue and bookkeeping",33644179,2.10
+masses5_N2,combinatorial,area,,"other",716571,0.04
+masses5_N2,combinatorial,total,,"all",1599071229,100
+masses6_N2,mplcp,self,1,"rpopt::solver::lp_core::rev::iterate",1206680328,53.21
+masses6_N2,mplcp,self,2,"rpopt::boxlp::box_chain_cut",301304231,13.29
+masses6_N2,mplcp,self,3,"rpopt::algorithms::mplcp::adjacent",76717522,3.38
+masses6_N2,mplcp,self,4,"rpopt::algorithms::mplcp::build::build_region",64018193,2.82
+masses6_N2,mplcp,self,5,"rpopt::solver::lp_core::rev::run",56730339,2.50
+masses6_N2,mplcp,self,6,"rpopt::solver::lp_core::Tab::iterate",47485552,2.09
+masses6_N2,mplcp,self,7,"rpopt::utils::unique_hyperplane_flags",47319739,2.09
+masses6_N2,mplcp,self,8,"rpopt::boxlp::fill_r",45556252,2.01
+masses6_N2,mplcp,self,9,"rpopt::linalg::Lu::solve_into",41661549,1.84
+masses6_N2,mplcp,self,10,"rpopt::mpqp_utils::propagate_box",36190588,1.60
+masses6_N2,mplcp,self,11,"std::thread::local::LocalKey<T>::with",28470453,1.26
+masses6_N2,mplcp,self,12,"core::iter::traits::iterator::Iterator::try_fold",27479751,1.21
+masses6_N2,mplcp,self,13,"__memset_avx2_unaligned_erms",26076657,1.15
+masses6_N2,mplcp,self,14,"rpopt::utils::remove_duplicate_rows",19729448,0.87
+masses6_N2,mplcp,self,15,"rpopt::linalg::Lu::new_with",18975512,0.84
+masses6_N2,mplcp,self,16,"rpopt::boxlp::init_state",17418527,0.77
+masses6_N2,mplcp,self,17,"rpopt::algorithms::mplcp::rank1_inner",16296659,0.72
+masses6_N2,mplcp,self,18,"__memcpy_avx_unaligned_erms",14860333,0.66
+masses6_N2,mplcp,self,19,"rpopt::algorithms::mplcp::null_basis_into",14530156,0.64
+masses6_N2,mplcp,self,20,"rpopt::algorithms::mplcp::rank1_members_flat",14045080,0.62
+masses6_N2,mplcp,self,21,"rpopt::solver::lp_core::rev::certificate::{{closure}}",13042581,0.58
+masses6_N2,mplcp,self,22,"rpopt::solver::lp_core::rev::crash_eq",12775538,0.56
+masses6_N2,mplcp,self,23,"_int_malloc",10387787,0.46
+masses6_N2,mplcp,self,24,"rpopt::algorithms::pdaqp::daqp::Daqp::run",10342128,0.46
+masses6_N2,mplcp,self,25,"_int_free",9402338,0.41
+masses6_N2,mplcp,inclusive,1,"(below main)",4535785048,200.00
+masses6_N2,mplcp,inclusive,2,"0x000000000001ef10",2267892524,100.00
+masses6_N2,mplcp,inclusive,3,"main",2267892524,100.00
+masses6_N2,mplcp,inclusive,4,"solve_cg::main",2267892524,100.00
+masses6_N2,mplcp,inclusive,5,"solve_cg::run_solve",2267892524,100.00
+masses6_N2,mplcp,inclusive,6,"std::rt::lang_start::{{closure}}",2267892524,100.00
+masses6_N2,mplcp,inclusive,7,"std::rt::lang_start_internal",2267892524,100.00
+masses6_N2,mplcp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",2267892524,100.00
+masses6_N2,mplcp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",2267042677,99.96
+masses6_N2,mplcp,inclusive,10,"rpopt::algorithms::mplcp::solve_with_dedupe",2266711591,99.95
+masses6_N2,mplcp,inclusive,11,"rpopt::algorithms::mplcp::pivot_solve",2265203673,99.88
+masses6_N2,mplcp,inclusive,12,"rpopt::algorithms::mplcp::build_cand",2070146500,91.28
+masses6_N2,mplcp,inclusive,13,"rpopt::algorithms::mplcp::build_checked",2060153579,90.84
+masses6_N2,mplcp,inclusive,14,"rpopt::algorithms::mplcp::build::build_region",2059651295,90.82
+masses6_N2,mplcp,inclusive,15,"rpopt::solver::lp_core::solve_from",1417620426,62.51
+masses6_N2,mplcp,inclusive,16,"rpopt::solver::lp_core::rev::solve",1348995569,59.48
+masses6_N2,mplcp,inclusive,17,"rpopt::solver::lp_core::rev::run",1348530533,59.46
+masses6_N2,mplcp,inclusive,18,"rpopt::solver::lp_core::rev::iterate",1234160079,54.42
+masses6_N2,mplcp,inclusive,19,"rpopt::solver::lp::lp_row_binds",941670768,41.52
+masses6_N2,mplcp,inclusive,20,"rpopt::boxlp::box_chain_cut",750788645,33.11
+masses6_N2,mplcp,inclusive,21,"rpopt::boxlp::engine_bound",303385348,13.38
+masses6_N2,mplcp,inclusive,22,"rpopt::algorithms::mplcp::expand_candidates",185441210,8.18
+masses6_N2,mplcp,inclusive,23,"rpopt::algorithms::mplcp::adjacent",181454271,8.00
+masses6_N2,mplcp,inclusive,24,"rpopt::solver::lp::lp_point_from",140357271,6.19
+masses6_N2,mplcp,inclusive,25,"rpopt::algorithms::mplcp::rank1_inner",99609863,4.39
+masses6_N2,mplcp,area,,"region build: box chain",409126556,18.04
+masses6_N2,mplcp,area,,"region build: redundancy, Chebyshev, law",136900418,6.04
+masses6_N2,mplcp,area,,"LP engine (revised simplex)",1381252931,60.90
+masses6_N2,mplcp,area,,"DAQP",15713796,0.69
+masses6_N2,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",137203493,6.05
+masses6_N2,mplcp,area,,"linear algebra kernels",66518029,2.93
+masses6_N2,mplcp,area,,"hashing and Seen",259036,0.01
+masses6_N2,mplcp,area,,"allocation (malloc, free, Vec growth)",36843900,1.62
+masses6_N2,mplcp,area,,"memory copy and set",40938278,1.81
+masses6_N2,mplcp,area,,"setup, queue and bookkeeping",42583686,1.88
+masses6_N2,mplcp,area,,"other",552401,0.02
+masses6_N2,mplcp,total,,"all",2267892524,100
+masses6_N2,parametric_daqp,self,1,"rpopt::solver::lp_core::rev::iterate",1909601002,85.88
+masses6_N2,parametric_daqp,self,2,"rpopt::solver::lp_core::rev::run",50503752,2.27
+masses6_N2,parametric_daqp,self,3,"core::iter::traits::iterator::Iterator::try_fold",37834563,1.70
+masses6_N2,parametric_daqp,self,4,"rpopt::mpqp_utils::propagate_box",29165705,1.31
+masses6_N2,parametric_daqp,self,5,"rpopt::mpqp_utils::lp_flags",24279453,1.09
+masses6_N2,parametric_daqp,self,6,"rpopt::solver::lp_core::Tab::iterate",22637360,1.02
+masses6_N2,parametric_daqp,self,7,"std::thread::local::LocalKey<T>::with",16752615,0.75
+masses6_N2,parametric_daqp,self,8,"rpopt::utils::remove_duplicate_rows",16080594,0.72
+masses6_N2,parametric_daqp,self,9,"rpopt::boxlp::engine_bound",14527596,0.65
+masses6_N2,parametric_daqp,self,10,"__memset_avx2_unaligned_erms",11228811,0.50
+masses6_N2,parametric_daqp,self,11,"rpopt::algorithms::pdaqp::daqp::Daqp::run",10955519,0.49
+masses6_N2,parametric_daqp,self,12,"rpopt::mpqp_utils::gen_cr_from_kkt",9067736,0.41
+masses6_N2,parametric_daqp,self,13,"rpopt::solver::lp_core::rev::certificate::{{closure}}",7902418,0.36
+masses6_N2,parametric_daqp,self,14,"_int_malloc",6461624,0.29
+masses6_N2,parametric_daqp,self,15,"rpopt::algorithms::pdaqp::pdaqp",5488682,0.25
+masses6_N2,parametric_daqp,self,16,"__memcpy_avx_unaligned_erms",5256873,0.24
+masses6_N2,parametric_daqp,self,17,"_int_free",5236281,0.24
+masses6_N2,parametric_daqp,self,18,"rpopt::solver::lp_core::rev::crash_eq",3926796,0.18
+masses6_N2,parametric_daqp,self,19,"rpopt::linalg::Lu::solve_into",3731550,0.17
+masses6_N2,parametric_daqp,self,20,"rpopt::program::MpProgram::region_rows",3072740,0.14
+masses6_N2,parametric_daqp,self,21,"rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add",2346811,0.11
+masses6_N2,parametric_daqp,self,22,"rpopt::solver::lp_core::solve_in",2300797,0.10
+masses6_N2,parametric_daqp,self,23,"rpopt::linalg::Mat::select_rows",2037412,0.09
+masses6_N2,parametric_daqp,self,24,"malloc",1857402,0.08
+masses6_N2,parametric_daqp,self,25,"hashbrown::map::HashMap<K,V,S,A>::insert",1674815,0.08
+masses6_N2,parametric_daqp,inclusive,1,"(below main)",4447073912,200.00
+masses6_N2,parametric_daqp,inclusive,2,"0x000000000001ef10",2223536956,100.00
+masses6_N2,parametric_daqp,inclusive,3,"main",2223536956,100.00
+masses6_N2,parametric_daqp,inclusive,4,"solve_cg::main",2223536956,100.00
+masses6_N2,parametric_daqp,inclusive,5,"solve_cg::run_solve",2223536956,100.00
+masses6_N2,parametric_daqp,inclusive,6,"std::rt::lang_start::{{closure}}",2223536956,100.00
+masses6_N2,parametric_daqp,inclusive,7,"std::rt::lang_start_internal",2223536956,100.00
+masses6_N2,parametric_daqp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",2223536956,100.00
+masses6_N2,parametric_daqp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",2222931185,99.97
+masses6_N2,parametric_daqp,inclusive,10,"rpopt::algorithms::pdaqp::pdaqp",2222667211,99.96
+masses6_N2,parametric_daqp,inclusive,11,"rpopt::mpqp_utils::gen_cr_from_kkt",2187792458,98.39
+masses6_N2,parametric_daqp,inclusive,12,"rpopt::solver::lp_core::solve_from",2067999244,93.00
+masses6_N2,parametric_daqp,inclusive,13,"rpopt::solver::lp_core::rev::solve",2032978835,91.43
+masses6_N2,parametric_daqp,inclusive,14,"rpopt::solver::lp_core::rev::run",2032589963,91.41
+masses6_N2,parametric_daqp,inclusive,15,"rpopt::mpqp_utils::lp_flags",2007203351,90.27
+masses6_N2,parametric_daqp,inclusive,16,"rpopt::solver::lp_core::rev::iterate",1947435565,87.58
+masses6_N2,parametric_daqp,inclusive,17,"rpopt::boxlp::engine_bound",1609019652,72.36
+masses6_N2,parametric_daqp,inclusive,18,"rpopt::solver::lp::lp_row_binds",370990313,16.68
+masses6_N2,parametric_daqp,inclusive,19,"core::iter::traits::iterator::Iterator::try_fold",37834563,1.70
+masses6_N2,parametric_daqp,inclusive,20,"rpopt::solver::lp_core::solve_in",33456120,1.50
+masses6_N2,parametric_daqp,inclusive,21,"rpopt::mpqp_utils::propagate_box",29165705,1.31
+masses6_N2,parametric_daqp,inclusive,22,"std::thread::local::LocalKey<T>::with",24816859,1.12
+masses6_N2,parametric_daqp,inclusive,23,"rpopt::solver::lp_core::Tab::iterate",23356683,1.05
+masses6_N2,parametric_daqp,inclusive,24,"rpopt::utils::remove_duplicate_rows",17115828,0.77
+masses6_N2,parametric_daqp,inclusive,25,"rpopt::solver::lp::lp_feasible_point",14336074,0.64
+masses6_N2,parametric_daqp,area,,"region build: box chain",43693301,1.97
+masses6_N2,parametric_daqp,area,,"region build: redundancy, Chebyshev, law",28895910,1.30
+masses6_N2,parametric_daqp,area,,"LP engine (revised simplex)",2043328424,91.90
+masses6_N2,parametric_daqp,area,,"DAQP",13401896,0.60
+masses6_N2,parametric_daqp,area,,"neighbour search (scan, rank-1, members, candidates)",5488682,0.25
+masses6_N2,parametric_daqp,area,,"linear algebra kernels",6988100,0.31
+masses6_N2,parametric_daqp,area,,"hashing and Seen",2037643,0.09
+masses6_N2,parametric_daqp,area,,"allocation (malloc, free, Vec growth)",19645290,0.88
+masses6_N2,parametric_daqp,area,,"memory copy and set",16486008,0.74
+masses6_N2,parametric_daqp,area,,"setup, queue and bookkeeping",42909757,1.93
+masses6_N2,parametric_daqp,area,,"other",661945,0.03
+masses6_N2,parametric_daqp,total,,"all",2223536956,100
+masses6_N2,combinatorial,self,1,"rpopt::solver::lp_core::rev::iterate",2564623141,83.43
+masses6_N2,combinatorial,self,2,"rpopt::solver::lp_core::Tab::iterate",122142300,3.97
+masses6_N2,combinatorial,self,3,"rpopt::solver::lp_core::rev::run",64666739,2.10
+masses6_N2,combinatorial,self,4,"core::iter::traits::iterator::Iterator::try_fold",59076402,1.92
+masses6_N2,combinatorial,self,5,"rpopt::mpqp_utils::propagate_box",35755081,1.16
+masses6_N2,combinatorial,self,6,"rpopt::mpqp_utils::lp_flags",29877090,0.97
+masses6_N2,combinatorial,self,7,"std::thread::local::LocalKey<T>::with",22589077,0.73
+masses6_N2,combinatorial,self,8,"rpopt::utils::remove_duplicate_rows",19516379,0.63
+masses6_N2,combinatorial,self,9,"rpopt::boxlp::engine_bound",17765357,0.58
+masses6_N2,combinatorial,self,10,"rpopt::mpqp_utils::gen_cr_from_kkt",12113804,0.39
+masses6_N2,combinatorial,self,11,"__memset_avx2_unaligned_erms",11334850,0.37
+masses6_N2,combinatorial,self,12,"_int_malloc",10923085,0.36
+masses6_N2,combinatorial,self,13,"rpopt::solver::lp_core::rev::certificate::{{closure}}",10438729,0.34
+masses6_N2,combinatorial,self,14,"rpopt::linalg::Lu::solve_into",9659042,0.31
+masses6_N2,combinatorial,self,15,"__memcpy_avx_unaligned_erms",8950688,0.29
+masses6_N2,combinatorial,self,16,"_int_free",8188360,0.27
+masses6_N2,combinatorial,self,17,"rpopt::mpqp_utils::gen_cr_from_law_lambda_first",6289822,0.20
+masses6_N2,combinatorial,self,18,"rpopt::solver::lp_core::solve_in",6183034,0.20
+masses6_N2,combinatorial,self,19,"rpopt::solver::lp_core::rev::crash_eq",6109668,0.20
+masses6_N2,combinatorial,self,20,"rpopt::program::MpProgram::region_rows",4373963,0.14
+masses6_N2,combinatorial,self,21,"rpopt::solver::lp_core::Data::refactor",3174922,0.10
+masses6_N2,combinatorial,self,22,"malloc",3006020,0.10
+masses6_N2,combinatorial,self,23,"rpopt::solver::lp_core::solve_from",2705609,0.09
+masses6_N2,combinatorial,self,24,"rpopt::linalg::Mat::select_rows",2603763,0.08
+masses6_N2,combinatorial,self,25,"rpopt::tolerances::ZeroRows::new",2207423,0.07
+masses6_N2,combinatorial,inclusive,1,"(below main)",6148324952,200.00
+masses6_N2,combinatorial,inclusive,2,"0x000000000001ef10",3074162476,100.00
+masses6_N2,combinatorial,inclusive,3,"main",3074162476,100.00
+masses6_N2,combinatorial,inclusive,4,"solve_cg::main",3074162476,100.00
+masses6_N2,combinatorial,inclusive,5,"solve_cg::run_solve",3074162476,100.00
+masses6_N2,combinatorial,inclusive,6,"std::rt::lang_start::{{closure}}",3074162476,100.00
+masses6_N2,combinatorial,inclusive,7,"std::rt::lang_start_internal",3074162476,100.00
+masses6_N2,combinatorial,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",3074162476,100.00
+masses6_N2,combinatorial,inclusive,9,"rpopt::algorithms::solve_mpqp_with",3073399240,99.98
+masses6_N2,combinatorial,inclusive,10,"rpopt::algorithms::combinatorial",3073085636,99.96
+masses6_N2,combinatorial,inclusive,11,"rpopt::algorithms::combinatorial_mask::{{closure}}",3061379728,99.58
+masses6_N2,combinatorial,inclusive,12,"rpopt::algorithms::GroupCtx::check",3058726791,99.50
+masses6_N2,combinatorial,inclusive,13,"rpopt::mpqp_utils::gen_cr_from_law_lambda_first",3042135300,98.96
+masses6_N2,combinatorial,inclusive,14,"rpopt::mpqp_utils::gen_cr_from_kkt",3026264423,98.44
+masses6_N2,combinatorial,inclusive,15,"rpopt::solver::lp_core::solve_from",2879238501,93.66
+masses6_N2,combinatorial,inclusive,16,"rpopt::solver::lp_core::rev::solve",2735920438,89.00
+masses6_N2,combinatorial,inclusive,17,"rpopt::solver::lp_core::rev::run",2735406892,88.98
+masses6_N2,combinatorial,inclusive,18,"rpopt::mpqp_utils::lp_flags",2642341201,85.95
+masses6_N2,combinatorial,inclusive,19,"rpopt::solver::lp_core::rev::iterate",2623699543,85.35
+masses6_N2,combinatorial,inclusive,20,"rpopt::boxlp::engine_bound",2096589375,68.20
+masses6_N2,combinatorial,inclusive,21,"rpopt::solver::lp::lp_row_binds",511889788,16.65
+masses6_N2,combinatorial,inclusive,22,"rpopt::solver::lp_core::solve_in",152858875,4.97
+masses6_N2,combinatorial,inclusive,23,"rpopt::solver::lp_core::Tab::iterate",125895744,4.10
+masses6_N2,combinatorial,inclusive,24,"core::iter::traits::iterator::Iterator::try_fold",59076402,1.92
+masses6_N2,combinatorial,inclusive,25,"rpopt::mpqp_utils::propagate_box",35755081,1.16
+masses6_N2,combinatorial,area,,"region build: box chain",53520438,1.74
+masses6_N2,combinatorial,area,,"region build: redundancy, Chebyshev, law",43831386,1.43
+masses6_N2,combinatorial,area,,"LP engine (revised simplex)",2836912056,92.28
+masses6_N2,combinatorial,area,,"DAQP",0,0.00
+masses6_N2,combinatorial,area,,"neighbour search (scan, rank-1, members, candidates)",0,0.00
+masses6_N2,combinatorial,area,,"linear algebra kernels",16611314,0.54
+masses6_N2,combinatorial,area,,"hashing and Seen",755920,0.02
+masses6_N2,combinatorial,area,,"allocation (malloc, free, Vec growth)",32145254,1.05
+masses6_N2,combinatorial,area,,"memory copy and set",20300614,0.66
+masses6_N2,combinatorial,area,,"setup, queue and bookkeeping",69238403,2.25
+masses6_N2,combinatorial,area,,"other",847091,0.03
+masses6_N2,combinatorial,total,,"all",3074162476,100
+masses4_N3,mplcp,self,1,"rpopt::solver::lp_core::rev::iterate",6494415833,51.35
+masses4_N3,mplcp,self,2,"rpopt::boxlp::box_chain_cut",1927960365,15.24
+masses4_N3,mplcp,self,3,"rpopt::algorithms::mplcp::adjacent",500929628,3.96
+masses4_N3,mplcp,self,4,"rpopt::algorithms::mplcp::build::build_region",344881685,2.73
+masses4_N3,mplcp,self,5,"rpopt::boxlp::fill_r",338093205,2.67
+masses4_N3,mplcp,self,6,"rpopt::solver::lp_core::rev::run",311214409,2.46
+masses4_N3,mplcp,self,7,"rpopt::solver::lp_core::Tab::iterate",255641489,2.02
+masses4_N3,mplcp,self,8,"std::thread::local::LocalKey<T>::with",219928064,1.74
+masses4_N3,mplcp,self,9,"rpopt::mpqp_utils::propagate_box",195346335,1.54
+masses4_N3,mplcp,self,10,"__memset_avx2_unaligned_erms",171040390,1.35
+masses4_N3,mplcp,self,11,"rpopt::linalg::Lu::solve_into",168566028,1.33
+masses4_N3,mplcp,self,12,"rpopt::algorithms::mplcp::rank1_members_flat",141758367,1.12
+masses4_N3,mplcp,self,13,"rpopt::utils::unique_hyperplane_flags",133505522,1.06
+masses4_N3,mplcp,self,14,"__memcpy_avx_unaligned_erms",120645944,0.95
+masses4_N3,mplcp,self,15,"rpopt::linalg::Lu::new_with",110665194,0.87
+masses4_N3,mplcp,self,16,"rpopt::algorithms::mplcp::rank1_inner",104293339,0.82
+masses4_N3,mplcp,self,17,"rpopt::boxlp::init_state",97165825,0.77
+masses4_N3,mplcp,self,18,"rpopt::solver::lp_core::rev::certificate::{{closure}}",86951265,0.69
+masses4_N3,mplcp,self,19,"rpopt::algorithms::mplcp::Tab::flush",70260307,0.56
+masses4_N3,mplcp,self,20,"<rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure",63890027,0.51
+masses4_N3,mplcp,self,21,"core::iter::traits::iterator::Iterator::try_fold",61240683,0.48
+masses4_N3,mplcp,self,22,"rpopt::program::MpProgram::region_rows",56127662,0.44
+masses4_N3,mplcp,self,23,"_int_free",54149043,0.43
+masses4_N3,mplcp,self,24,"_int_malloc",53486582,0.42
+masses4_N3,mplcp,self,25,"rpopt::algorithms::mplcp::null_basis_into",43419588,0.34
+masses4_N3,mplcp,inclusive,1,"(below main)",25297020726,200.00
+masses4_N3,mplcp,inclusive,2,"0x000000000001ef10",12648510363,100.00
+masses4_N3,mplcp,inclusive,3,"main",12648510363,100.00
+masses4_N3,mplcp,inclusive,4,"solve_cg::main",12648510363,100.00
+masses4_N3,mplcp,inclusive,5,"solve_cg::run_solve",12648510363,100.00
+masses4_N3,mplcp,inclusive,6,"std::rt::lang_start::{{closure}}",12648510363,100.00
+masses4_N3,mplcp,inclusive,7,"std::rt::lang_start_internal",12648510363,100.00
+masses4_N3,mplcp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",12648510363,100.00
+masses4_N3,mplcp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",12642118893,99.95
+masses4_N3,mplcp,inclusive,10,"rpopt::algorithms::mplcp::solve_with_dedupe",12639298615,99.93
+masses4_N3,mplcp,inclusive,11,"rpopt::algorithms::mplcp::pivot_solve",12638801847,99.92
+masses4_N3,mplcp,inclusive,12,"rpopt::algorithms::mplcp::build_cand",11146308801,88.12
+masses4_N3,mplcp,inclusive,13,"rpopt::algorithms::mplcp::build_checked",10968433833,86.72
+masses4_N3,mplcp,inclusive,14,"rpopt::algorithms::mplcp::build::build_region",10963963138,86.68
+masses4_N3,mplcp,inclusive,15,"rpopt::solver::lp_core::solve_from",7566089197,59.82
+masses4_N3,mplcp,inclusive,16,"rpopt::solver::lp_core::rev::solve",7245991869,57.29
+masses4_N3,mplcp,inclusive,17,"rpopt::solver::lp_core::rev::run",7242805478,57.26
+masses4_N3,mplcp,inclusive,18,"rpopt::solver::lp_core::rev::iterate",6555656516,51.83
+masses4_N3,mplcp,inclusive,19,"rpopt::boxlp::box_chain_cut",4588081787,36.27
+masses4_N3,mplcp,inclusive,20,"rpopt::solver::lp::lp_row_binds",3967207788,31.37
+masses4_N3,mplcp,inclusive,21,"rpopt::boxlp::engine_bound",1819329589,14.38
+masses4_N3,mplcp,inclusive,22,"rpopt::algorithms::mplcp::expand_candidates",1460593673,11.55
+masses4_N3,mplcp,inclusive,23,"rpopt::algorithms::mplcp::adjacent",1420382625,11.23
+masses4_N3,mplcp,inclusive,24,"rpopt::solver::lp::lp_point_from",1126204129,8.90
+masses4_N3,mplcp,inclusive,25,"rpopt::algorithms::mplcp::rank1_inner",855115987,6.76
+masses4_N3,mplcp,area,,"region build: box chain",2623816990,20.74
+masses4_N3,mplcp,area,,"region build: redundancy, Chebyshev, law",590620423,4.67
+masses4_N3,mplcp,area,,"LP engine (revised simplex)",7476409632,59.11
+masses4_N3,mplcp,area,,"DAQP",7973670,0.06
+masses4_N3,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",960266044,7.59
+masses4_N3,mplcp,area,,"linear algebra kernels",316437520,2.50
+masses4_N3,mplcp,area,,"hashing and Seen",2444799,0.02
+masses4_N3,mplcp,area,,"allocation (malloc, free, Vec growth)",197188095,1.56
+masses4_N3,mplcp,area,,"memory copy and set",291690104,2.31
+masses4_N3,mplcp,area,,"setup, queue and bookkeeping",174735941,1.38
+masses4_N3,mplcp,area,,"other",6927145,0.05
+masses4_N3,mplcp,total,,"all",12648510363,100
+masses4_N3,parametric_daqp,self,1,"rpopt::solver::lp_core::rev::iterate",6772177276,77.48
+masses4_N3,parametric_daqp,self,2,"rpopt::algorithms::pdaqp::daqp::Daqp::run",319350089,3.65
+masses4_N3,parametric_daqp,self,3,"rpopt::solver::lp_core::rev::run",276457545,3.16
+masses4_N3,parametric_daqp,self,4,"std::thread::local::LocalKey<T>::with",149038600,1.71
+masses4_N3,parametric_daqp,self,5,"rpopt::mpqp_utils::propagate_box",148702633,1.70
+masses4_N3,parametric_daqp,self,6,"rpopt::algorithms::pdaqp::pdaqp",115924870,1.33
+masses4_N3,parametric_daqp,self,7,"rpopt::mpqp_utils::lp_flags",107987130,1.24
+masses4_N3,parametric_daqp,self,8,"rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add",103578439,1.18
+masses4_N3,parametric_daqp,self,9,"__memset_avx2_unaligned_erms",86824792,0.99
+masses4_N3,parametric_daqp,self,10,"rpopt::solver::lp_core::Tab::iterate",64666974,0.74
+masses4_N3,parametric_daqp,self,11,"rpopt::boxlp::engine_bound",64583991,0.74
+masses4_N3,parametric_daqp,self,12,"rpopt::solver::lp_core::rev::certificate::{{closure}}",59684368,0.68
+masses4_N3,parametric_daqp,self,13,"core::iter::traits::iterator::Iterator::try_fold",59567812,0.68
+masses4_N3,parametric_daqp,self,14,"rpopt::mpqp_utils::gen_cr_from_kkt",46255721,0.53
+masses4_N3,parametric_daqp,self,15,"_int_malloc",38807640,0.44
+masses4_N3,parametric_daqp,self,16,"_int_free",34221393,0.39
+masses4_N3,parametric_daqp,self,17,"rpopt::program::MpProgram::region_rows",32640204,0.37
+masses4_N3,parametric_daqp,self,18,"rpopt::solver::lp_core::rev::crash_eq",29686831,0.34
+masses4_N3,parametric_daqp,self,19,"__memcpy_avx_unaligned_erms",25892981,0.30
+masses4_N3,parametric_daqp,self,20,"hashbrown::map::HashMap<K,V,S,A>::insert",24589138,0.28
+masses4_N3,parametric_daqp,self,21,"rpopt::utils::remove_duplicate_rows",22410780,0.26
+masses4_N3,parametric_daqp,self,22,"rpopt::solver::lp::lp_row_binds",15652056,0.18
+masses4_N3,parametric_daqp,self,23,"malloc",13963898,0.16
+masses4_N3,parametric_daqp,self,24,"rpopt::linalg::Mat::select_rows",10919527,0.12
+masses4_N3,parametric_daqp,self,25,"rpopt::solver::lp_core::solve_from",9518080,0.11
+masses4_N3,parametric_daqp,inclusive,1,"(below main)",17481722378,200.00
+masses4_N3,parametric_daqp,inclusive,2,"0x000000000001ef10",8740861189,100.00
+masses4_N3,parametric_daqp,inclusive,3,"main",8740861189,100.00
+masses4_N3,parametric_daqp,inclusive,4,"solve_cg::main",8740861189,100.00
+masses4_N3,parametric_daqp,inclusive,5,"solve_cg::run_solve",8740861189,100.00
+masses4_N3,parametric_daqp,inclusive,6,"std::rt::lang_start::{{closure}}",8740861189,100.00
+masses4_N3,parametric_daqp,inclusive,7,"std::rt::lang_start_internal",8740861189,100.00
+masses4_N3,parametric_daqp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",8740861189,100.00
+masses4_N3,parametric_daqp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",8736414484,99.95
+masses4_N3,parametric_daqp,inclusive,10,"rpopt::algorithms::pdaqp::pdaqp",8734296946,99.92
+masses4_N3,parametric_daqp,inclusive,11,"rpopt::mpqp_utils::gen_cr_from_kkt",8031238886,91.88
+masses4_N3,parametric_daqp,inclusive,12,"rpopt::solver::lp_core::solve_from",7463929298,85.39
+masses4_N3,parametric_daqp,inclusive,13,"rpopt::solver::lp_core::rev::solve",7373899981,84.36
+masses4_N3,parametric_daqp,inclusive,14,"rpopt::solver::lp_core::rev::run",7370768344,84.33
+masses4_N3,parametric_daqp,inclusive,15,"rpopt::mpqp_utils::lp_flags",7057622420,80.74
+masses4_N3,parametric_daqp,inclusive,16,"rpopt::solver::lp_core::rev::iterate",6831745088,78.16
+masses4_N3,parametric_daqp,inclusive,17,"rpopt::boxlp::engine_bound",4131567573,47.27
+masses4_N3,parametric_daqp,inclusive,18,"rpopt::solver::lp::lp_row_binds",2788867890,31.91
+masses4_N3,parametric_daqp,inclusive,19,"rpopt::algorithms::pdaqp::daqp::Daqp::run",433442689,4.96
+masses4_N3,parametric_daqp,inclusive,20,"rpopt::algorithms::pdaqp::daqp::Daqp::resume",340829146,3.90
+masses4_N3,parametric_daqp,inclusive,21,"std::thread::local::LocalKey<T>::with",209029856,2.39
+masses4_N3,parametric_daqp,inclusive,22,"rpopt::mpqp_utils::propagate_box",148702633,1.70
+masses4_N3,parametric_daqp,inclusive,23,"rpopt::solver::lp::lp_feasible_point",118796721,1.36
+masses4_N3,parametric_daqp,inclusive,24,"rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add",103579433,1.19
+masses4_N3,parametric_daqp,inclusive,25,"rpopt::algorithms::pdaqp::daqp::Daqp::solve",96375981,1.10
+masses4_N3,parametric_daqp,area,,"region build: box chain",213286624,2.44
+masses4_N3,parametric_daqp,area,,"region build: redundancy, Chebyshev, law",105697181,1.21
+masses4_N3,parametric_daqp,area,,"LP engine (revised simplex)",7498893809,85.79
+masses4_N3,parametric_daqp,area,,"DAQP",426301294,4.88
+masses4_N3,parametric_daqp,area,,"neighbour search (scan, rank-1, members, candidates)",115924870,1.33
+masses4_N3,parametric_daqp,area,,"linear algebra kernels",16485778,0.19
+masses4_N3,parametric_daqp,area,,"hashing and Seen",29803104,0.34
+masses4_N3,parametric_daqp,area,,"allocation (malloc, free, Vec growth)",124374728,1.42
+masses4_N3,parametric_daqp,area,,"memory copy and set",112719134,1.29
+masses4_N3,parametric_daqp,area,,"setup, queue and bookkeeping",93675686,1.07
+masses4_N3,parametric_daqp,area,,"other",3698981,0.04
+masses4_N3,parametric_daqp,total,,"all",8740861189,100
+masses4_N3,combinatorial,self,1,"rpopt::solver::lp_core::rev::iterate",9962370920,79.83
+masses4_N3,combinatorial,self,2,"rpopt::solver::lp_core::rev::run",412521169,3.31
+masses4_N3,combinatorial,self,3,"rpopt::solver::lp_core::Tab::iterate",290328534,2.33
+masses4_N3,combinatorial,self,4,"std::thread::local::LocalKey<T>::with",217701749,1.74
+masses4_N3,combinatorial,self,5,"rpopt::mpqp_utils::propagate_box",188581842,1.51
+masses4_N3,combinatorial,self,6,"rpopt::mpqp_utils::lp_flags",138042221,1.11
+masses4_N3,combinatorial,self,7,"core::iter::traits::iterator::Iterator::try_fold",109961744,0.88
+masses4_N3,combinatorial,self,8,"rpopt::program::MpProgram::region_rows",98463575,0.79
+masses4_N3,combinatorial,self,9,"rpopt::mpqp_utils::gen_cr_from_kkt",95033771,0.76
+masses4_N3,combinatorial,self,10,"rpopt::solver::lp_core::rev::certificate::{{closure}}",86993525,0.70
+masses4_N3,combinatorial,self,11,"_int_malloc",84292224,0.68
+masses4_N3,combinatorial,self,12,"rpopt::boxlp::engine_bound",81384551,0.65
+masses4_N3,combinatorial,self,13,"_int_free",68498958,0.55
+masses4_N3,combinatorial,self,14,"__memset_avx2_unaligned_erms",65810583,0.53
+masses4_N3,combinatorial,self,15,"rpopt::solver::lp_core::rev::crash_eq",54240916,0.43
+masses4_N3,combinatorial,self,16,"rpopt::mpqp_utils::gen_cr_from_law_lambda_first",40353793,0.32
+masses4_N3,combinatorial,self,17,"__memcpy_avx_unaligned_erms",38567318,0.31
+masses4_N3,combinatorial,self,18,"rpopt::solver::lp_core::solve_in",27978530,0.22
+masses4_N3,combinatorial,self,19,"rpopt::utils::remove_duplicate_rows",27787598,0.22
+masses4_N3,combinatorial,self,20,"rpopt::tolerances::ZeroRows::new",27223137,0.22
+masses4_N3,combinatorial,self,21,"malloc",26684204,0.21
+masses4_N3,combinatorial,self,22,"rpopt::linalg::Mat::select_rows",20704194,0.17
+masses4_N3,combinatorial,self,23,"rpopt::solver::lp::lp_row_binds",20402406,0.16
+masses4_N3,combinatorial,self,24,"free",17192704,0.14
+masses4_N3,combinatorial,self,25,"rpopt::algorithms::GroupCtx::check",16029544,0.13
+masses4_N3,combinatorial,inclusive,1,"(below main)",24960009750,200.00
+masses4_N3,combinatorial,inclusive,2,"0x000000000001ef10",12480004875,100.00
+masses4_N3,combinatorial,inclusive,3,"main",12480004875,100.00
+masses4_N3,combinatorial,inclusive,4,"solve_cg::main",12480004875,100.00
+masses4_N3,combinatorial,inclusive,5,"solve_cg::run_solve",12480004875,100.00
+masses4_N3,combinatorial,inclusive,6,"std::rt::lang_start::{{closure}}",12480004875,100.00
+masses4_N3,combinatorial,inclusive,7,"std::rt::lang_start_internal",12480004875,100.00
+masses4_N3,combinatorial,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",12480004875,100.00
+masses4_N3,combinatorial,inclusive,9,"rpopt::algorithms::solve_mpqp_with",12474146589,99.95
+masses4_N3,combinatorial,inclusive,10,"rpopt::algorithms::combinatorial",12469021715,99.91
+masses4_N3,combinatorial,inclusive,11,"rpopt::algorithms::combinatorial_mask::{{closure}}",12412941076,99.46
+masses4_N3,combinatorial,inclusive,12,"rpopt::algorithms::GroupCtx::check",12372460329,99.14
+masses4_N3,combinatorial,inclusive,13,"rpopt::mpqp_utils::gen_cr_from_law_lambda_first",12109642590,97.03
+masses4_N3,combinatorial,inclusive,14,"rpopt::mpqp_utils::gen_cr_from_kkt",11843795329,94.90
+masses4_N3,combinatorial,inclusive,15,"rpopt::solver::lp_core::solve_from",11099901952,88.94
+masses4_N3,combinatorial,inclusive,16,"rpopt::solver::lp_core::rev::solve",10906627768,87.39
+masses4_N3,combinatorial,inclusive,17,"rpopt::solver::lp_core::rev::run",10901949248,87.36
+masses4_N3,combinatorial,inclusive,18,"rpopt::solver::lp_core::rev::iterate",10072332664,80.71
+masses4_N3,combinatorial,inclusive,19,"rpopt::mpqp_utils::lp_flags",9422994277,75.50
+masses4_N3,combinatorial,inclusive,20,"rpopt::boxlp::engine_bound",5377228410,43.09
+masses4_N3,combinatorial,inclusive,21,"rpopt::solver::lp::lp_row_binds",3870543057,31.01
+masses4_N3,combinatorial,inclusive,22,"rpopt::solver::lp::lp_feasible_point",571492328,4.58
+masses4_N3,combinatorial,inclusive,23,"rpopt::solver::lp_core::solve_in",370178488,2.97
+masses4_N3,combinatorial,inclusive,24,"std::thread::local::LocalKey<T>::with",305568521,2.45
+masses4_N3,combinatorial,inclusive,25,"rpopt::solver::lp_core::Tab::iterate",301430328,2.42
+masses4_N3,combinatorial,area,,"region build: box chain",269966393,2.16
+masses4_N3,combinatorial,area,,"region build: redundancy, Chebyshev, law",279765749,2.24
+masses4_N3,combinatorial,area,,"LP engine (revised simplex)",11251802394,90.16
+masses4_N3,combinatorial,area,,"DAQP",0,0.00
+masses4_N3,combinatorial,area,,"neighbour search (scan, rank-1, members, candidates)",0,0.00
+masses4_N3,combinatorial,area,,"linear algebra kernels",75022958,0.60
+masses4_N3,combinatorial,area,,"hashing and Seen",6511519,0.05
+masses4_N3,combinatorial,area,,"allocation (malloc, free, Vec growth)",262360632,2.10
+masses4_N3,combinatorial,area,,"memory copy and set",104548980,0.84
+masses4_N3,combinatorial,area,,"setup, queue and bookkeeping",224026993,1.80
+masses4_N3,combinatorial,area,,"other",5999257,0.05
+masses4_N3,combinatorial,total,,"all",12480004875,100
+pop_097,mplcp,self,1,"rpopt::solver::lp_core::rev::iterate",17686131389,36.96
+pop_097,mplcp,self,2,"rpopt::boxlp::box_chain_cut",12184498921,25.46
+pop_097,mplcp,self,3,"rpopt::algorithms::mplcp::adjacent",2336641910,4.88
+pop_097,mplcp,self,4,"rpopt::algorithms::mplcp::build::build_region",1606760854,3.36
+pop_097,mplcp,self,5,"rpopt::solver::lp_core::rev::run",1570354442,3.28
+pop_097,mplcp,self,6,"rpopt::algorithms::mplcp::rank1_members_flat",1222620229,2.56
+pop_097,mplcp,self,7,"std::thread::local::LocalKey<T>::with",1095514187,2.29
+pop_097,mplcp,self,8,"rpopt::algorithms::mplcp::rank1_inner",759686273,1.59
+pop_097,mplcp,self,9,"rpopt::algorithms::pdaqp::daqp::Daqp::run",729458649,1.52
+pop_097,mplcp,self,10,"rpopt::mpqp_utils::propagate_box",712198018,1.49
+pop_097,mplcp,self,11,"rpopt::boxlp::fill_r",658162524,1.38
+pop_097,mplcp,self,12,"rpopt::utils::unique_hyperplane_flags",609850747,1.27
+pop_097,mplcp,self,13,"rpopt::algorithms::mplcp::null_basis_into",553905500,1.16
+pop_097,mplcp,self,14,"__memcpy_avx_unaligned_erms",493676638,1.03
+pop_097,mplcp,self,15,"rpopt::solver::lp_core::rev::certificate::{{closure}}",471540154,0.99
+pop_097,mplcp,self,16,"__memset_avx2_unaligned_erms",411016614,0.86
+pop_097,mplcp,self,17,"rpopt::algorithms::mplcp::Tab::flush",346624561,0.72
+pop_097,mplcp,self,18,"<rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure",327854824,0.69
+pop_097,mplcp,self,19,"rpopt::program::MpProgram::region_rows",300845453,0.63
+pop_097,mplcp,self,20,"rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add",283525771,0.59
+pop_097,mplcp,self,21,"rpopt::solver::lp_core::rev::crash_eq",279139207,0.58
+pop_097,mplcp,self,22,"_int_malloc",273414148,0.57
+pop_097,mplcp,self,23,"_int_free",268510979,0.56
+pop_097,mplcp,self,24,"rpopt::linalg::Lu::solve_into",221280446,0.46
+pop_097,mplcp,self,25,"rpopt::algorithms::mplcp::daqp_certainly_empty",200623033,0.42
+pop_097,mplcp,inclusive,1,"(below main)",95703631032,200.00
+pop_097,mplcp,inclusive,2,"0x000000000001ef10",47851815516,100.00
+pop_097,mplcp,inclusive,3,"main",47851815516,100.00
+pop_097,mplcp,inclusive,4,"solve_cg::main",47851815516,100.00
+pop_097,mplcp,inclusive,5,"solve_cg::run_solve",47851815516,100.00
+pop_097,mplcp,inclusive,6,"std::rt::lang_start::{{closure}}",47851815516,100.00
+pop_097,mplcp,inclusive,7,"std::rt::lang_start_internal",47851815516,100.00
+pop_097,mplcp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",47851815516,100.00
+pop_097,mplcp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",47809171961,99.91
+pop_097,mplcp,inclusive,10,"rpopt::algorithms::mplcp::solve_with_dedupe",47789247475,99.87
+pop_097,mplcp,inclusive,11,"rpopt::algorithms::mplcp::pivot_solve",47787936692,99.87
+pop_097,mplcp,inclusive,12,"rpopt::algorithms::mplcp::build_cand",39381294831,82.30
+pop_097,mplcp,inclusive,13,"rpopt::algorithms::mplcp::build_checked",38495947588,80.45
+pop_097,mplcp,inclusive,14,"rpopt::algorithms::mplcp::build::build_region",38458305899,80.37
+pop_097,mplcp,inclusive,15,"rpopt::solver::lp_core::solve_from",21203553584,44.31
+pop_097,mplcp,inclusive,16,"rpopt::solver::lp_core::rev::solve",21150473059,44.20
+pop_097,mplcp,inclusive,17,"rpopt::solver::lp_core::rev::run",21132476047,44.16
+pop_097,mplcp,inclusive,18,"rpopt::solver::lp_core::rev::iterate",17705916162,37.00
+pop_097,mplcp,inclusive,19,"rpopt::solver::lp::lp_row_binds",17445118736,36.46
+pop_097,mplcp,inclusive,20,"rpopt::boxlp::box_chain_cut",14987268674,31.32
+pop_097,mplcp,inclusive,21,"rpopt::algorithms::mplcp::expand_candidates",8268270009,17.28
+pop_097,mplcp,inclusive,22,"rpopt::algorithms::mplcp::adjacent",8129818338,16.99
+pop_097,mplcp,inclusive,23,"rpopt::algorithms::mplcp::rank1_inner",5541268082,11.58
+pop_097,mplcp,inclusive,24,"rpopt::algorithms::mplcp::rank1_members_flat",3807463115,7.96
+pop_097,mplcp,inclusive,25,"rpopt::solver::lp::lp_point_from",1588772684,3.32
+pop_097,mplcp,area,,"region build: box chain",13881098538,29.01
+pop_097,mplcp,area,,"region build: redundancy, Chebyshev, law",2704656904,5.65
+pop_097,mplcp,area,,"LP engine (revised simplex)",21324568132,44.56
+pop_097,mplcp,area,,"DAQP",1022797384,2.14
+pop_097,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",5704669699,11.92
+pop_097,mplcp,area,,"linear algebra kernels",473928571,0.99
+pop_097,mplcp,area,,"hashing and Seen",16815421,0.04
+pop_097,mplcp,area,,"allocation (malloc, free, Vec growth)",986221606,2.06
+pop_097,mplcp,area,,"memory copy and set",904701395,1.89
+pop_097,mplcp,area,,"setup, queue and bookkeeping",781200818,1.63
+pop_097,mplcp,area,,"other",51157048,0.11
+pop_097,mplcp,total,,"all",47851815516,100
+pop_097,parametric_daqp,self,1,"rpopt::solver::lp_core::rev::iterate",33235282219,70.11
+pop_097,parametric_daqp,self,2,"rpopt::algorithms::pdaqp::daqp::Daqp::run",2470921857,5.21
+pop_097,parametric_daqp,self,3,"rpopt::solver::lp_core::rev::run",2058901230,4.34
+pop_097,parametric_daqp,self,4,"rpopt::algorithms::pdaqp::pdaqp",1104933036,2.33
+pop_097,parametric_daqp,self,5,"rpopt::mpqp_utils::lp_flags",1055647836,2.23
+pop_097,parametric_daqp,self,6,"std::thread::local::LocalKey<T>::with",1034029130,2.18
+pop_097,parametric_daqp,self,7,"rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add",854663228,1.80
+pop_097,parametric_daqp,self,8,"rpopt::mpqp_utils::propagate_box",709315762,1.50
+pop_097,parametric_daqp,self,9,"rpopt::boxlp::engine_bound",529004962,1.12
+pop_097,parametric_daqp,self,10,"__memset_avx2_unaligned_erms",515517745,1.09
+pop_097,parametric_daqp,self,11,"rpopt::solver::lp_core::rev::certificate::{{closure}}",452014593,0.95
+pop_097,parametric_daqp,self,12,"_int_malloc",440952403,0.93
+pop_097,parametric_daqp,self,13,"rpopt::mpqp_utils::gen_cr_from_kkt",429008266,0.90
+pop_097,parametric_daqp,self,14,"rpopt::program::MpProgram::region_rows",299302741,0.63
+pop_097,parametric_daqp,self,15,"_int_free",292885799,0.62
+pop_097,parametric_daqp,self,16,"rpopt::solver::lp_core::rev::crash_eq",281945508,0.59
+pop_097,parametric_daqp,self,17,"hashbrown::map::HashMap<K,V,S,A>::insert",169729127,0.36
+pop_097,parametric_daqp,self,18,"__memcpy_avx_unaligned_erms",166647919,0.35
+pop_097,parametric_daqp,self,19,"rpopt::solver::lp::lp_row_binds",129581436,0.27
+pop_097,parametric_daqp,self,20,"malloc",121083774,0.26
+pop_097,parametric_daqp,self,21,"rpopt::utils::remove_duplicate_rows",107062365,0.23
+pop_097,parametric_daqp,self,22,"rpopt::linalg::Mat::select_rows",80518546,0.17
+pop_097,parametric_daqp,self,23,"free",72267213,0.15
+pop_097,parametric_daqp,self,24,"rpopt::solver::lp_core::solve_from",70895990,0.15
+pop_097,parametric_daqp,self,25,"malloc_consolidate",69057528,0.15
+pop_097,parametric_daqp,inclusive,1,"(below main)",94813026242,200.00
+pop_097,parametric_daqp,inclusive,2,"0x000000000001ef10",47406513121,100.00
+pop_097,parametric_daqp,inclusive,3,"main",47406513121,100.00
+pop_097,parametric_daqp,inclusive,4,"solve_cg::main",47406513121,100.00
+pop_097,parametric_daqp,inclusive,5,"solve_cg::run_solve",47406513121,100.00
+pop_097,parametric_daqp,inclusive,6,"std::rt::lang_start::{{closure}}",47406513121,100.00
+pop_097,parametric_daqp,inclusive,7,"std::rt::lang_start_internal",47406513121,100.00
+pop_097,parametric_daqp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",47406513121,100.00
+pop_097,parametric_daqp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",47378513380,99.94
+pop_097,parametric_daqp,inclusive,10,"rpopt::algorithms::pdaqp::pdaqp",47359059448,99.90
+pop_097,parametric_daqp,inclusive,11,"rpopt::mpqp_utils::gen_cr_from_kkt",41724130243,88.01
+pop_097,parametric_daqp,inclusive,12,"rpopt::mpqp_utils::lp_flags",37443863415,78.98
+pop_097,parametric_daqp,inclusive,13,"rpopt::solver::lp_core::solve_from",37339771253,78.77
+pop_097,parametric_daqp,inclusive,14,"rpopt::solver::lp_core::rev::solve",37265759813,78.61
+pop_097,parametric_daqp,inclusive,15,"rpopt::solver::lp_core::rev::run",37239352355,78.55
+pop_097,parametric_daqp,inclusive,16,"rpopt::solver::lp_core::rev::iterate",33255750120,70.15
+pop_097,parametric_daqp,inclusive,17,"rpopt::boxlp::engine_bound",18747494793,39.55
+pop_097,parametric_daqp,inclusive,18,"rpopt::solver::lp::lp_row_binds",17337354374,36.57
+pop_097,parametric_daqp,inclusive,19,"rpopt::algorithms::pdaqp::daqp::Daqp::run",3413241320,7.20
+pop_097,parametric_daqp,inclusive,20,"rpopt::algorithms::pdaqp::daqp::Daqp::resume",2941515351,6.20
+pop_097,parametric_daqp,inclusive,21,"std::thread::local::LocalKey<T>::with",1486046514,3.13
+pop_097,parametric_daqp,inclusive,22,"rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add",854663917,1.80
+pop_097,parametric_daqp,inclusive,23,"rpopt::mpqp_utils::propagate_box",709315762,1.50
+pop_097,parametric_daqp,inclusive,24,"rpopt::solver::lp::lp_feasible_point",655242605,1.38
+pop_097,parametric_daqp,inclusive,25,"__memset_avx2_unaligned_erms",515517745,1.09
+pop_097,parametric_daqp,area,,"region build: box chain",1238320724,2.61
+pop_097,parametric_daqp,area,,"region build: redundancy, Chebyshev, law",868502009,1.83
+pop_097,parametric_daqp,area,,"LP engine (revised simplex)",38368573142,80.94
+pop_097,parametric_daqp,area,,"DAQP",3358061148,7.08
+pop_097,parametric_daqp,area,,"neighbour search (scan, rank-1, members, candidates)",1104933036,2.33
+pop_097,parametric_daqp,area,,"linear algebra kernels",81148186,0.17
+pop_097,parametric_daqp,area,,"hashing and Seen",212364151,0.45
+pop_097,parametric_daqp,area,,"allocation (malloc, free, Vec growth)",1186136582,2.50
+pop_097,parametric_daqp,area,,"memory copy and set",682173189,1.44
+pop_097,parametric_daqp,area,,"setup, queue and bookkeeping",276981943,0.58
+pop_097,parametric_daqp,area,,"other",29319011,0.06
+pop_097,parametric_daqp,total,,"all",47406513121,100
+pop_097,combinatorial_graph,self,1,"rpopt::solver::lp_core::rev::iterate",36672340200,74.55
+pop_097,combinatorial_graph,self,2,"rpopt::solver::lp_core::rev::run",2635684397,5.36
+pop_097,combinatorial_graph,self,3,"std::thread::local::LocalKey<T>::with",1224644570,2.49
+pop_097,combinatorial_graph,self,4,"rpopt::mpqp_utils::lp_flags",1068150831,2.17
+pop_097,combinatorial_graph,self,5,"rpopt::algorithms::combinatorial_graph_bits::{{closure}}",1035120079,2.10
+pop_097,combinatorial_graph,self,6,"rpopt::mpqp_utils::propagate_box",715687891,1.45
+pop_097,combinatorial_graph,self,7,"rpopt::boxlp::engine_bound",534903255,1.09
+pop_097,combinatorial_graph,self,8,"rpopt::solver::lp_core::rev::certificate::{{closure}}",532142887,1.08
+pop_097,combinatorial_graph,self,9,"_int_malloc",526843323,1.07
+pop_097,combinatorial_graph,self,10,"_int_free",445431874,0.91
+pop_097,combinatorial_graph,self,11,"rpopt::mpqp_utils::gen_cr_from_kkt",433628715,0.88
+pop_097,combinatorial_graph,self,12,"__memset_avx2_unaligned_erms",406995492,0.83
+pop_097,combinatorial_graph,self,13,"rpopt::program::MpProgram::region_rows",336483796,0.68
+pop_097,combinatorial_graph,self,14,"rpopt::solver::lp_core::rev::crash_eq",321689685,0.65
+pop_097,combinatorial_graph,self,15,"rpopt::algorithms::combinatorial_graph",231400893,0.47
+pop_097,combinatorial_graph,self,16,"malloc",178135142,0.36
+pop_097,combinatorial_graph,self,17,"__memcpy_avx_unaligned_erms",177247783,0.36
+pop_097,combinatorial_graph,self,18,"rpopt::solver::lp::lp_row_binds",131276960,0.27
+pop_097,combinatorial_graph,self,19,"free",112964736,0.23
+pop_097,combinatorial_graph,self,20,"rpopt::utils::remove_duplicate_rows",108051000,0.22
+pop_097,combinatorial_graph,self,21,"rpopt::mpqp_utils::lambda_rows_feasible_raw",105760125,0.21
+pop_097,combinatorial_graph,self,22,"rpopt::linalg::is_full_rank_rows",95201302,0.19
+pop_097,combinatorial_graph,self,23,"calloc",91306387,0.19
+pop_097,combinatorial_graph,self,24,"rpopt::program::MpProgram::optimal_control_law_dual_rank",86219582,0.18
+pop_097,combinatorial_graph,self,25,"rpopt::solver::lp_core::solve_from",85574785,0.17
+pop_097,combinatorial_graph,inclusive,1,"(below main)",98381914278,200.00
+pop_097,combinatorial_graph,inclusive,2,"0x000000000001ef10",49190957139,100.00
+pop_097,combinatorial_graph,inclusive,3,"main",49190957139,100.00
+pop_097,combinatorial_graph,inclusive,4,"solve_cg::main",49190957139,100.00
+pop_097,combinatorial_graph,inclusive,5,"solve_cg::run_solve",49190957139,100.00
+pop_097,combinatorial_graph,inclusive,6,"std::rt::lang_start::{{closure}}",49190957139,100.00
+pop_097,combinatorial_graph,inclusive,7,"std::rt::lang_start_internal",49190957139,100.00
+pop_097,combinatorial_graph,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",49190957139,100.00
+pop_097,combinatorial_graph,inclusive,9,"rpopt::algorithms::solve_mpqp_with",49162826599,99.94
+pop_097,combinatorial_graph,inclusive,10,"rpopt::algorithms::combinatorial_graph",49143441802,99.90
+pop_097,combinatorial_graph,inclusive,11,"rpopt::algorithms::combinatorial_graph_bits::{{closure}}",48816390432,99.24
+pop_097,combinatorial_graph,inclusive,12,"rpopt::mpqp_utils::gen_cr_from_kkt",41801206495,84.98
+pop_097,combinatorial_graph,inclusive,13,"rpopt::solver::lp_core::solve_from",41736223336,84.85
+pop_097,combinatorial_graph,inclusive,14,"rpopt::solver::lp_core::rev::solve",41626439454,84.62
+pop_097,combinatorial_graph,inclusive,15,"rpopt::solver::lp_core::rev::run",41594439585,84.56
+pop_097,combinatorial_graph,inclusive,16,"rpopt::mpqp_utils::lp_flags",38141359007,77.54
+pop_097,combinatorial_graph,inclusive,17,"rpopt::solver::lp_core::rev::iterate",36696689558,74.60
+pop_097,combinatorial_graph,inclusive,18,"rpopt::boxlp::engine_bound",19128081563,38.89
+pop_097,combinatorial_graph,inclusive,19,"rpopt::solver::lp::lp_row_binds",17664646762,35.91
+pop_097,combinatorial_graph,inclusive,20,"rpopt::solver::lp::lp_feasible_point",3816034439,7.76
+pop_097,combinatorial_graph,inclusive,21,"std::thread::local::LocalKey<T>::with",1756772642,3.57
+pop_097,combinatorial_graph,inclusive,22,"calloc",779634702,1.58
+pop_097,combinatorial_graph,inclusive,23,"rpopt::mpqp_utils::propagate_box",715687891,1.45
+pop_097,combinatorial_graph,inclusive,24,"rpopt::mpqp_utils::lambda_rows_feasible_raw",600418650,1.22
+pop_097,combinatorial_graph,inclusive,25,"_int_malloc",596989905,1.21
+pop_097,combinatorial_graph,area,,"region build: box chain",1250591146,2.54
+pop_097,combinatorial_graph,area,,"region build: redundancy, Chebyshev, law",997890108,2.03
+pop_097,combinatorial_graph,area,,"LP engine (revised simplex)",42755799361,86.92
+pop_097,combinatorial_graph,area,,"DAQP",0,0.00
+pop_097,combinatorial_graph,area,,"neighbour search (scan, rank-1, members, candidates)",0,0.00
+pop_097,combinatorial_graph,area,,"linear algebra kernels",270067709,0.55
+pop_097,combinatorial_graph,area,,"hashing and Seen",44418332,0.09
+pop_097,combinatorial_graph,area,,"allocation (malloc, free, Vec growth)",1621455108,3.30
+pop_097,combinatorial_graph,area,,"memory copy and set",584251317,1.19
+pop_097,combinatorial_graph,area,,"setup, queue and bookkeeping",1631035441,3.32
+pop_097,combinatorial_graph,area,,"other",35448617,0.07
+pop_097,combinatorial_graph,total,,"all",49190957139,100
+rand_t8_x5_m20_s1,mplcp,self,1,"rpopt::boxlp::box_chain_cut",3140302925,29.36
+rand_t8_x5_m20_s1,mplcp,self,2,"rpopt::solver::lp_core::rev::iterate",2263955835,21.16
+rand_t8_x5_m20_s1,mplcp,self,3,"rpopt::algorithms::pdaqp::daqp::Daqp::run",823824238,7.70
+rand_t8_x5_m20_s1,mplcp,self,4,"rpopt::algorithms::mplcp::rank1_members_flat",542582905,5.07
+rand_t8_x5_m20_s1,mplcp,self,5,"rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add",371200572,3.47
+rand_t8_x5_m20_s1,mplcp,self,6,"rpopt::algorithms::mplcp::adjacent",337765897,3.16
+rand_t8_x5_m20_s1,mplcp,self,7,"rpopt::algorithms::mplcp::build::build_region",273634147,2.56
+rand_t8_x5_m20_s1,mplcp,self,8,"rpopt::algorithms::mplcp::rank1_inner",272231200,2.54
+rand_t8_x5_m20_s1,mplcp,self,9,"rpopt::solver::lp_core::rev::run",201015181,1.88
+rand_t8_x5_m20_s1,mplcp,self,10,"rpopt::algorithms::mplcp::null_basis_into",180086525,1.68
+rand_t8_x5_m20_s1,mplcp,self,11,"rpopt::algorithms::mplcp::daqp_certainly_empty",151662950,1.42
+rand_t8_x5_m20_s1,mplcp,self,12,"std::thread::local::LocalKey<T>::with",148632295,1.39
+rand_t8_x5_m20_s1,mplcp,self,13,"rpopt::utils::unique_hyperplane_flags",147144622,1.38
+rand_t8_x5_m20_s1,mplcp,self,14,"rpopt::linalg::Lu::solve_into",138201975,1.29
+rand_t8_x5_m20_s1,mplcp,self,15,"rpopt::mpqp_utils::propagate_box",133301686,1.25
+rand_t8_x5_m20_s1,mplcp,self,16,"rpopt::boxlp::fill_r",131933393,1.23
+rand_t8_x5_m20_s1,mplcp,self,17,"__memset_avx2_unaligned_erms",122496324,1.15
+rand_t8_x5_m20_s1,mplcp,self,18,"_int_malloc",109830982,1.03
+rand_t8_x5_m20_s1,mplcp,self,19,"rpopt::linalg::Lu::new_with",94375362,0.88
+rand_t8_x5_m20_s1,mplcp,self,20,"_int_free",90947604,0.85
+rand_t8_x5_m20_s1,mplcp,self,21,"__memcpy_avx_unaligned_erms",87443681,0.82
+rand_t8_x5_m20_s1,mplcp,self,22,"rpopt::algorithms::mplcp::Tab::flush",83551244,0.78
+rand_t8_x5_m20_s1,mplcp,self,23,"rpopt::program::MpProgram::region_rows",66680174,0.62
+rand_t8_x5_m20_s1,mplcp,self,24,"rpopt::solver::lp_core::rev::certificate::{{closure}}",57599560,0.54
+rand_t8_x5_m20_s1,mplcp,self,25,"rpopt::boxlp::init_state",46541494,0.44
+rand_t8_x5_m20_s1,mplcp,inclusive,1,"(below main)",21394913924,200.00
+rand_t8_x5_m20_s1,mplcp,inclusive,2,"0x000000000001ef10",10697456962,100.00
+rand_t8_x5_m20_s1,mplcp,inclusive,3,"main",10697456962,100.00
+rand_t8_x5_m20_s1,mplcp,inclusive,4,"solve_cg::main",10697456962,100.00
+rand_t8_x5_m20_s1,mplcp,inclusive,5,"solve_cg::run_solve",10697456962,100.00
+rand_t8_x5_m20_s1,mplcp,inclusive,6,"std::rt::lang_start::{{closure}}",10697456962,100.00
+rand_t8_x5_m20_s1,mplcp,inclusive,7,"std::rt::lang_start_internal",10697456962,100.00
+rand_t8_x5_m20_s1,mplcp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",10697456962,100.00
+rand_t8_x5_m20_s1,mplcp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",10678916738,99.83
+rand_t8_x5_m20_s1,mplcp,inclusive,10,"rpopt::algorithms::mplcp::solve_with_dedupe",10669459204,99.74
+rand_t8_x5_m20_s1,mplcp,inclusive,11,"rpopt::algorithms::mplcp::pivot_solve",10668206608,99.73
+rand_t8_x5_m20_s1,mplcp,inclusive,12,"rpopt::algorithms::mplcp::build_cand",7238313319,67.66
+rand_t8_x5_m20_s1,mplcp,inclusive,13,"rpopt::algorithms::mplcp::build_checked",7059702557,65.99
+rand_t8_x5_m20_s1,mplcp,inclusive,14,"rpopt::algorithms::mplcp::build::build_region",7040534653,65.82
+rand_t8_x5_m20_s1,mplcp,inclusive,15,"rpopt::boxlp::box_chain_cut",4035389796,37.72
+rand_t8_x5_m20_s1,mplcp,inclusive,16,"rpopt::algorithms::mplcp::expand_candidates",3379769621,31.59
+rand_t8_x5_m20_s1,mplcp,inclusive,17,"rpopt::algorithms::mplcp::adjacent",3333584578,31.16
+rand_t8_x5_m20_s1,mplcp,inclusive,18,"rpopt::algorithms::mplcp::rank1_inner",2971260486,27.78
+rand_t8_x5_m20_s1,mplcp,inclusive,19,"rpopt::solver::lp_core::solve_from",2714775217,25.38
+rand_t8_x5_m20_s1,mplcp,inclusive,20,"rpopt::solver::lp_core::rev::solve",2706488301,25.30
+rand_t8_x5_m20_s1,mplcp,inclusive,21,"rpopt::solver::lp_core::rev::run",2703915387,25.28
+rand_t8_x5_m20_s1,mplcp,inclusive,22,"rpopt::algorithms::mplcp::rank1_members_flat",2425798975,22.68
+rand_t8_x5_m20_s1,mplcp,inclusive,23,"rpopt::solver::lp_core::rev::iterate",2265112314,21.17
+rand_t8_x5_m20_s1,mplcp,inclusive,24,"rpopt::solver::lp::lp_row_binds",1488073176,13.91
+rand_t8_x5_m20_s1,mplcp,inclusive,25,"rpopt::algorithms::mplcp::daqp_certainly_empty",1378981069,12.89
+rand_t8_x5_m20_s1,mplcp,area,,"region build: box chain",3520352519,32.91
+rand_t8_x5_m20_s1,mplcp,area,,"region build: redundancy, Chebyshev, law",552561251,5.17
+rand_t8_x5_m20_s1,mplcp,area,,"LP engine (revised simplex)",2728291640,25.50
+rand_t8_x5_m20_s1,mplcp,area,,"DAQP",1204180142,11.26
+rand_t8_x5_m20_s1,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",1502899704,14.05
+rand_t8_x5_m20_s1,mplcp,area,,"linear algebra kernels",259798696,2.43
+rand_t8_x5_m20_s1,mplcp,area,,"hashing and Seen",7525385,0.07
+rand_t8_x5_m20_s1,mplcp,area,,"allocation (malloc, free, Vec growth)",360925208,3.37
+rand_t8_x5_m20_s1,mplcp,area,,"memory copy and set",209943439,1.96
+rand_t8_x5_m20_s1,mplcp,area,,"setup, queue and bookkeeping",329632143,3.08
+rand_t8_x5_m20_s1,mplcp,area,,"other",21346835,0.20
+rand_t8_x5_m20_s1,mplcp,total,,"all",10697456962,100
+rand_t8_x5_m20_s1,parametric_daqp,self,1,"rpopt::solver::lp_core::rev::iterate",7504870265,67.13
+rand_t8_x5_m20_s1,parametric_daqp,self,2,"rpopt::algorithms::pdaqp::daqp::Daqp::run",896302807,8.02
+rand_t8_x5_m20_s1,parametric_daqp,self,3,"rpopt::solver::lp_core::rev::run",434334178,3.89
+rand_t8_x5_m20_s1,parametric_daqp,self,4,"rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add",413200822,3.70
+rand_t8_x5_m20_s1,parametric_daqp,self,5,"rpopt::algorithms::pdaqp::pdaqp",270100586,2.42
+rand_t8_x5_m20_s1,parametric_daqp,self,6,"rpopt::boxlp::engine_bound",201146029,1.80
+rand_t8_x5_m20_s1,parametric_daqp,self,7,"rpopt::mpqp_utils::lp_flags",160899127,1.44
+rand_t8_x5_m20_s1,parametric_daqp,self,8,"rpopt::mpqp_utils::propagate_box",130936496,1.17
+rand_t8_x5_m20_s1,parametric_daqp,self,9,"std::thread::local::LocalKey<T>::with",126507646,1.13
+rand_t8_x5_m20_s1,parametric_daqp,self,10,"_int_malloc",125216229,1.12
+rand_t8_x5_m20_s1,parametric_daqp,self,11,"__memset_avx2_unaligned_erms",116468862,1.04
+rand_t8_x5_m20_s1,parametric_daqp,self,12,"_int_free",104102971,0.93
+rand_t8_x5_m20_s1,parametric_daqp,self,13,"rpopt::mpqp_utils::gen_cr_from_kkt",93181092,0.83
+rand_t8_x5_m20_s1,parametric_daqp,self,14,"rpopt::program::MpProgram::region_rows",66519996,0.60
+rand_t8_x5_m20_s1,parametric_daqp,self,15,"rpopt::solver::lp_core::rev::certificate::{{closure}}",50754462,0.45
+rand_t8_x5_m20_s1,parametric_daqp,self,16,"__memcpy_avx_unaligned_erms",49318516,0.44
+rand_t8_x5_m20_s1,parametric_daqp,self,17,"malloc",38066702,0.34
+rand_t8_x5_m20_s1,parametric_daqp,self,18,"rpopt::utils::remove_duplicate_rows",36467311,0.33
+rand_t8_x5_m20_s1,parametric_daqp,self,19,"rpopt::solver::lp_core::rev::crash_eq",29265108,0.26
+rand_t8_x5_m20_s1,parametric_daqp,self,20,"free",25663408,0.23
+rand_t8_x5_m20_s1,parametric_daqp,self,21,"calloc",24784471,0.22
+rand_t8_x5_m20_s1,parametric_daqp,self,22,"rpopt::linalg::Mat::select_rows",24173853,0.22
+rand_t8_x5_m20_s1,parametric_daqp,self,23,"hashbrown::map::HashMap<K,V,S,A>::insert",20820946,0.19
+rand_t8_x5_m20_s1,parametric_daqp,self,24,"rpopt::tolerances::ZeroRows::new",18308906,0.16
+rand_t8_x5_m20_s1,parametric_daqp,self,25,"rpopt::solver::lp_core::solve_from",18290542,0.16
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,1,"(below main)",22359504260,200.00
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,2,"0x000000000001ef10",11179752130,100.00
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,3,"main",11179752130,100.00
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,4,"solve_cg::main",11179752130,100.00
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,5,"solve_cg::run_solve",11179752130,100.00
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,6,"std::rt::lang_start::{{closure}}",11179752130,100.00
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,7,"std::rt::lang_start_internal",11179752130,100.00
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",11179752130,100.00
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,9,"rpopt::algorithms::solve_mpqp_with",11167716471,99.89
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,10,"rpopt::algorithms::pdaqp::pdaqp",11159057201,99.81
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,11,"rpopt::mpqp_utils::gen_cr_from_kkt",9301403345,83.20
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,12,"rpopt::solver::lp_core::solve_from",8243110978,73.73
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,13,"rpopt::solver::lp_core::rev::solve",8223667399,73.56
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,14,"rpopt::solver::lp_core::rev::run",8216830759,73.50
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,15,"rpopt::mpqp_utils::lp_flags",8073265399,72.21
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,16,"rpopt::solver::lp_core::rev::iterate",7506428480,67.14
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,17,"rpopt::boxlp::engine_bound",6350798244,56.81
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,18,"rpopt::solver::lp::lp_row_binds",1484101140,13.27
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,19,"rpopt::algorithms::pdaqp::daqp::Daqp::run",1337042041,11.96
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,20,"rpopt::algorithms::pdaqp::daqp::Daqp::resume",1223103934,10.94
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,21,"rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add",413202292,3.70
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,22,"rpopt::solver::lp::lp_feasible_point",184789886,1.65
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,23,"std::thread::local::LocalKey<T>::with",177270526,1.59
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,24,"rpopt::algorithms::pdaqp::daqp::Daqp::remove_at",167857868,1.50
+rand_t8_x5_m20_s1,parametric_daqp,inclusive,25,"_int_malloc",142673390,1.28
+rand_t8_x5_m20_s1,parametric_daqp,area,,"region build: box chain",332082525,2.97
+rand_t8_x5_m20_s1,parametric_daqp,area,,"region build: redundancy, Chebyshev, law",205391323,1.84
+rand_t8_x5_m20_s1,parametric_daqp,area,,"LP engine (revised simplex)",8352004953,74.71
+rand_t8_x5_m20_s1,parametric_daqp,area,,"DAQP",1319756488,11.80
+rand_t8_x5_m20_s1,parametric_daqp,area,,"neighbour search (scan, rank-1, members, candidates)",270100586,2.42
+rand_t8_x5_m20_s1,parametric_daqp,area,,"linear algebra kernels",24399205,0.22
+rand_t8_x5_m20_s1,parametric_daqp,area,,"hashing and Seen",25605946,0.23
+rand_t8_x5_m20_s1,parametric_daqp,area,,"allocation (malloc, free, Vec growth)",382768554,3.42
+rand_t8_x5_m20_s1,parametric_daqp,area,,"memory copy and set",165790213,1.48
+rand_t8_x5_m20_s1,parametric_daqp,area,,"setup, queue and bookkeeping",89192817,0.80
+rand_t8_x5_m20_s1,parametric_daqp,area,,"other",12659520,0.11
+rand_t8_x5_m20_s1,parametric_daqp,total,,"all",11179752130,100
+rand_t8_x5_m20_s1,combinatorial_graph,self,1,"rpopt::solver::lp_core::rev::iterate",7900114506,76.00
+rand_t8_x5_m20_s1,combinatorial_graph,self,2,"rpopt::solver::lp_core::rev::run",513859674,4.94
+rand_t8_x5_m20_s1,combinatorial_graph,self,3,"rpopt::boxlp::engine_bound",202152316,1.94
+rand_t8_x5_m20_s1,combinatorial_graph,self,4,"std::thread::local::LocalKey<T>::with",165580320,1.59
+rand_t8_x5_m20_s1,combinatorial_graph,self,5,"rpopt::mpqp_utils::lp_flags",161765487,1.56
+rand_t8_x5_m20_s1,combinatorial_graph,self,6,"rpopt::algorithms::combinatorial_graph_bits::{{closure}}",151044660,1.45
+rand_t8_x5_m20_s1,combinatorial_graph,self,7,"_int_malloc",150658739,1.45
+rand_t8_x5_m20_s1,combinatorial_graph,self,8,"rpopt::mpqp_utils::propagate_box",131500262,1.27
+rand_t8_x5_m20_s1,combinatorial_graph,self,9,"_int_free",126917085,1.22
+rand_t8_x5_m20_s1,combinatorial_graph,self,10,"rpopt::mpqp_utils::gen_cr_from_kkt",93523899,0.90
+rand_t8_x5_m20_s1,combinatorial_graph,self,11,"__memset_avx2_unaligned_erms",82560580,0.79
+rand_t8_x5_m20_s1,combinatorial_graph,self,12,"rpopt::solver::lp_core::rev::certificate::{{closure}}",65826630,0.63
+rand_t8_x5_m20_s1,combinatorial_graph,self,13,"rpopt::program::MpProgram::region_rows",50644398,0.49
+rand_t8_x5_m20_s1,combinatorial_graph,self,14,"malloc",46174548,0.44
+rand_t8_x5_m20_s1,combinatorial_graph,self,15,"__memcpy_avx_unaligned_erms",41784715,0.40
+rand_t8_x5_m20_s1,combinatorial_graph,self,16,"rpopt::utils::remove_duplicate_rows",36606013,0.35
+rand_t8_x5_m20_s1,combinatorial_graph,self,17,"rpopt::solver::lp_core::rev::crash_eq",36278249,0.35
+rand_t8_x5_m20_s1,combinatorial_graph,self,18,"calloc",32150029,0.31
+rand_t8_x5_m20_s1,combinatorial_graph,self,19,"free",32056327,0.31
+rand_t8_x5_m20_s1,combinatorial_graph,self,20,"rpopt::algorithms::combinatorial_graph",26627040,0.26
+rand_t8_x5_m20_s1,combinatorial_graph,self,21,"rpopt::mpqp_utils::lambda_rows_feasible_raw",26615644,0.26
+rand_t8_x5_m20_s1,combinatorial_graph,self,22,"rpopt::linalg::Mat::select_rows",24291144,0.23
+rand_t8_x5_m20_s1,combinatorial_graph,self,23,"malloc_consolidate",21442397,0.21
+rand_t8_x5_m20_s1,combinatorial_graph,self,24,"rpopt::solver::lp_core::solve_from",21262212,0.20
+rand_t8_x5_m20_s1,combinatorial_graph,self,25,"rpopt::linalg::is_full_rank_rows",19767639,0.19
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,1,"(below main)",20788505768,200.00
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,2,"0x000000000001ef10",10394252884,100.00
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,3,"main",10394252884,100.00
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,4,"solve_cg::main",10394252884,100.00
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,5,"solve_cg::run_solve",10394252884,100.00
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,6,"std::rt::lang_start::{{closure}}",10394252884,100.00
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,7,"std::rt::lang_start_internal",10394252884,100.00
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,8,"std::sys::backtrace::__rust_begin_short_backtrace",10394252884,100.00
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,9,"rpopt::algorithms::solve_mpqp_with",10377677325,99.84
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,10,"rpopt::algorithms::combinatorial_graph",10368983923,99.76
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,11,"rpopt::algorithms::combinatorial_graph_bits::{{closure}}",10328062841,99.36
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,12,"rpopt::mpqp_utils::gen_cr_from_kkt",9200471783,88.51
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,13,"rpopt::solver::lp_core::solve_from",8791970015,84.58
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,14,"rpopt::solver::lp_core::rev::solve",8767903938,84.35
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,15,"rpopt::solver::lp_core::rev::run",8759930361,84.28
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,16,"rpopt::mpqp_utils::lp_flags",8153543179,78.44
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,17,"rpopt::solver::lp_core::rev::iterate",7902118495,76.02
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,18,"rpopt::boxlp::engine_bound",6412386789,61.69
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,19,"rpopt::solver::lp::lp_row_binds",1500730191,14.44
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,20,"rpopt::solver::lp::lp_feasible_point",557444726,5.36
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,21,"std::thread::local::LocalKey<T>::with",231402016,2.23
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,22,"calloc",212380928,2.04
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,23,"_int_malloc",171476400,1.65
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,24,"free",158116849,1.52
+rand_t8_x5_m20_s1,combinatorial_graph,inclusive,25,"rpopt::mpqp_utils::lambda_rows_feasible_raw",140489969,1.35
+rand_t8_x5_m20_s1,combinatorial_graph,area,,"region build: box chain",333652578,3.21
+rand_t8_x5_m20_s1,combinatorial_graph,area,,"region build: redundancy, Chebyshev, law",203254987,1.96
+rand_t8_x5_m20_s1,combinatorial_graph,area,,"LP engine (revised simplex)",8895993877,85.59
+rand_t8_x5_m20_s1,combinatorial_graph,area,,"DAQP",0,0.00
+rand_t8_x5_m20_s1,combinatorial_graph,area,,"neighbour search (scan, rank-1, members, candidates)",0,0.00
+rand_t8_x5_m20_s1,combinatorial_graph,area,,"linear algebra kernels",74951095,0.72
+rand_t8_x5_m20_s1,combinatorial_graph,area,,"hashing and Seen",5535861,0.05
+rand_t8_x5_m20_s1,combinatorial_graph,area,,"allocation (malloc, free, Vec growth)",463511161,4.46
+rand_t8_x5_m20_s1,combinatorial_graph,area,,"memory copy and set",124348149,1.20
+rand_t8_x5_m20_s1,combinatorial_graph,area,,"setup, queue and bookkeeping",278956872,2.68
+rand_t8_x5_m20_s1,combinatorial_graph,area,,"other",14048304,0.14
+rand_t8_x5_m20_s1,combinatorial_graph,total,,"all",10394252884,100

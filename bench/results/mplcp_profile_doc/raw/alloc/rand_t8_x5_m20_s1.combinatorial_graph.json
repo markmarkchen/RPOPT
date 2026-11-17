@@ -1,0 +1,1 @@
+{"problem":"rand_t8_x5_m20_s1","alg":"combinatorial_graph","regions":8737,"allocs":1393716,"reallocs":173134,"frees":1300403,"bytes":336487964,"peak_live_bytes":28217792,"result_bytes_held":26561136,"le64":928796,"le512":391153,"le4096":73757,"gt4096":11,"vmhwm_kb_before":30848,"vmhwm_kb_after":35216,"solve_ms_counting":1426.980,"regions_check":8737}

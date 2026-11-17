@@ -1,0 +1,1 @@
+{"problem":"masses6_N2","alg":"mplcp","regions":383,"allocs":89405,"reallocs":27811,"frees":84813,"bytes":45490103,"peak_live_bytes":7067574,"result_bytes_held":2977560,"le64":30499,"le512":48864,"le4096":6962,"gt4096":3081,"vmhwm_kb_before":11880,"vmhwm_kb_after":12044,"solve_ms_counting":231.708,"regions_check":383}
