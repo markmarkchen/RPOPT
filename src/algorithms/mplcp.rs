@@ -1870,6 +1870,20 @@ fn z_toggle(tab: &Tab, n: usize, v: usize) -> Vec<usize> {
 fn toggle_known(p: &Plcp, tab: &Tab, v: usize, sn: &Seen) -> Option<u128> {
     let n = p.n;
     let var = tab.rvar(v);
+    if search_cut() & SC_AKEY != 0 {
+        return A_CACHE.with(|cell| {
+            let mut ac = cell.borrow_mut();
+            ac.ensure(p, tab, sn);
+            let (key, alen, bits) = (ac.key, ac.alen, &ac.bits[..]);
+            if var < n {
+                let t = p.ineq[var];
+                sn.find(key ^ sn.z(t), alen + 1, |s: &[u32]| s.iter().all(|&x| x as usize == t || (bits[(x >> 6) as usize] >> (x & 63)) & 1 == 1)).map(|_| key ^ sn.z(t))
+            } else {
+                let t = p.ineq[var - n];
+                sn.find(key ^ sn.z(t), alen - 1, |s: &[u32]| s.iter().all(|&x| x as usize != t && (bits[(x >> 6) as usize] >> (x & 63)) & 1 == 1)).map(|_| key ^ sn.z(t))
+            }
+        });
+    }
     R1_BUFS.with(|cell| {
         let mut bufs = cell.borrow_mut();
         let bits = &mut bufs.bits;
@@ -1906,6 +1920,30 @@ fn toggle_known(p: &Plcp, tab: &Tab, v: usize, sn: &Seen) -> Option<u128> {
 /// first unknown set, so a facet with something to do costs few lookups.
 fn all_neighbours_known(p: &Plcp, tab: &Tab, var: usize, sn: &Seen) -> u8 {
     let n = p.n;
+    if search_cut() & SC_AKEY != 0 {
+        return A_CACHE.with(|cell| {
+            let mut ac = cell.borrow_mut();
+            ac.ensure(p, tab, sn);
+            let (key, alen, bits_a) = (ac.key, ac.alen, &ac.bits[..]);
+            let ic = p.ineq[var];
+            let kc = key ^ sn.z(ic);
+            for &x in tab.rvars().iter() {
+                if x >= n && x < 2 * n {
+                    let ij = p.ineq[x - n];
+                    let inside = |s: &[u32]| s.iter().all(|&y| y as usize != ij && (y as usize == ic || (bits_a[(y >> 6) as usize] >> (y & 63)) & 1 == 1));
+                    if sn.find(kc ^ sn.z(ij), alen, inside).is_none() {
+                        return 0;
+                    }
+                }
+            }
+            let inside_ac = |s: &[u32]| s.iter().all(|&x| x as usize == ic || (bits_a[(x >> 6) as usize] >> (x & 63)) & 1 == 1);
+            if sn.find(kc, alen + 1, inside_ac).is_none() {
+                1
+            } else {
+                2
+            }
+        });
+    }
     R1_BUFS.with(|cell| {
         let mut bufs = cell.borrow_mut();
         let bits = &mut bufs.bits;
@@ -2079,6 +2117,108 @@ fn r1cost() -> u32 {
     m
 }
 
+/// Search-cut switches (`MPLCP_SEARCH_CUT` in the environment, a bit mask, default `SC_DEFAULT` = all bits; bench/results/mplcp_search_cut.md). Each bit
+/// removes work of the neighbour search that decides nothing, with the arithmetic of every computed quantity unchanged: bit 0 the row gradient norms of
+/// the region tableau are formed once per region and not once per facet; bit 1 the Seen key, size, bit set and z rows of the region's active set are
+/// formed once per region and not once per facet (and the bit-set width comes from the Seen table, not from a scan of the constraint indices);
+/// bit 2 the pivot measure of the facet's single vanishing row is formed once per facet (`adjacent` hands the value it formed to `rank1_inner`, and
+/// `rank1_inner` keeps the one it formed for its later uses); bit 3 the column of the complement slack of every z row (a linear search of the column
+/// variables) is looked up in the per-region cache of bit 1 and not searched for in every facet. 0 = the code of d62077a.
+pub const SC_GNORM: u32 = 1;
+pub const SC_AKEY: u32 = 2;
+pub const SC_PMEAS: u32 = 4;
+pub const SC_COLW: u32 = 8;
+pub const SC_DEFAULT: u32 = SC_GNORM | SC_AKEY | SC_PMEAS | SC_COLW;
+static SEARCH_CUT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
+
+/// Sets the search-cut mask. Set it between solves only: the mask is process-global, and a change while a region is being expanded (bit 3 switched on
+/// after the region's cache was formed without columns) would make the column lookup of `rank1_inner` index an empty list.
+pub fn set_search_cut(mask: u32) {
+    SEARCH_CUT.store(mask, std::sync::atomic::Ordering::Relaxed);
+}
+
+#[inline]
+fn search_cut() -> u32 {
+    let v = SEARCH_CUT.load(std::sync::atomic::Ordering::Relaxed);
+    if v != u32::MAX {
+        return v;
+    }
+    let m = std::env::var("MPLCP_SEARCH_CUT").ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(SC_DEFAULT) & 15;
+    SEARCH_CUT.store(m, std::sync::atomic::Ordering::Relaxed);
+    m
+}
+
+thread_local! {
+    /// Counts the regions expanded by this thread (`expand_candidates`); the per-region caches of the search are valid for one value of it (0 = none).
+    static REGION_EPOCH: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// The active set of the region being expanded, as the Seen table sees it (`SC_AKEY`).
+    static A_CACHE: std::cell::RefCell<ACache> = std::cell::RefCell::new(ACache::default());
+}
+
+/// Key (XOR of the Zobrist words of the equalities and of the z rows), size, bit set and z rows (row indices of the tableau, ascending) of the active set A
+/// of the region being expanded; `epoch` is the `REGION_EPOCH` it was formed for.
+#[derive(Default)]
+struct ACache {
+    epoch: u64,
+    key: u128,
+    alen: usize,
+    bits: Vec<u64>,
+    zrows: Vec<usize>,
+    /// for the z row `zrows[a]` with multiplier z_j: the column of the slack w_j (`SC_COLW`)
+    colw: Vec<usize>,
+}
+
+impl ACache {
+    /// Forms the cache for the current region unless it is already there.
+    fn ensure(&mut self, p: &Plcp, tab: &Tab, sn: &Seen) {
+        let epoch = REGION_EPOCH.with(|c| c.get());
+        if self.epoch == epoch && epoch != 0 {
+            // the cache is keyed on the thread epoch alone: a caller outside `expand_candidates`, or with another tableau in the same epoch, would read
+            // the previous region's values, so debug builds recompute and compare
+            #[cfg(debug_assertions)]
+            {
+                let mut fresh = ACache::default();
+                fresh.fill(p, tab, sn, epoch);
+                debug_assert!(
+                    fresh.key == self.key && fresh.alen == self.alen && fresh.bits == self.bits && fresh.zrows == self.zrows && fresh.colw == self.colw,
+                    "ACache hit does not match the tableau in use (stale per-region cache)"
+                );
+            }
+            return;
+        }
+        self.fill(p, tab, sn, epoch);
+    }
+
+    fn fill(&mut self, p: &Plcp, tab: &Tab, sn: &Seen, epoch: u64) {
+        let n = p.n;
+        self.bits.clear();
+        self.bits.resize(sn.words(), 0);
+        self.zrows.clear();
+        self.colw.clear();
+        let want_colw = search_cut() & SC_COLW != 0;
+        self.key = sn.eq_key();
+        self.alen = p.eq.len();
+        for &e in p.eq.iter() {
+            self.bits[e >> 6] |= 1u64 << (e & 63);
+        }
+        for (i, &x) in tab.rvars().iter().enumerate() {
+            if x >= n && x < 2 * n {
+                let ix = p.ineq[x - n];
+                self.key ^= sn.z(ix);
+                self.bits[ix >> 6] |= 1u64 << (ix & 63);
+                self.alen += 1;
+                self.zrows.push(i);
+                if want_colw {
+                    // eager: looked up for every z row of the region on the first cached call, including from `toggle_known`, which never looked up
+                    // the column; `col_of` unwraps, which holds because the complement of a z row in the basis is a column variable of the region tableau
+                    self.colw.push(tab.col_of(x - n));
+                }
+            }
+        }
+        self.epoch = epoch;
+    }
+}
+
 /// The facet polytope F = region ∩ Θ restricted to the hyperplane, in the coordinates θ = N θ_f - g b.
 fn facet_polytope(nb: &[Vec<f64>], g: &[f64], b: f64, e_all: &Mat, f_all: &[f64], d1: usize) -> (Mat, Vec<f64>) {
     let mut ef = Mat::zeros(0, d1);
@@ -2118,14 +2258,14 @@ fn facet_polytope(nb: &[Vec<f64>], g: &[f64], b: f64, e_all: &Mat, f_all: &[f64]
 /// layer floor (a structural zero whose tableau pivot is noise above main's band), reason 5 (the tableau facet law is not symmetric; the KKT law is used).
 /// Reasons 6 and 9 are not retried: the layer would meet the same band.
 #[allow(clippy::too_many_arguments)]
-fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usize], pv: &[usize], e_all: &Mat, f_all: &[f64], seen: Option<&Seen>, region_centre: Option<&[f64]>, refine: bool) -> Option<Vec<Nbr>> {
+fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usize], pv: &[usize], e_all: &Mat, f_all: &[f64], seen: Option<&Seen>, region_centre: Option<&[f64]>, refine: bool, pmeas: Option<f64>) -> Option<Vec<Nbr>> {
     let can_layer = decide::layer1() && decide::part(1) && refine && p.arows.rows > 0 && PIVDD_ON.load(std::sync::atomic::Ordering::Relaxed);
     // a region with a QR factorization of its active rows (stage 2) decides inside the first pass (see `rank1_inner`), so the layer's retry would repeat it
     let qr_first = can_layer && tab.qr.is_some();
-    match rank1_inner(p, tab, g, b, gam, zrows, pv, e_all, f_all, seen, region_centre, refine, false) {
+    match rank1_inner(p, tab, g, b, gam, zrows, pv, e_all, f_all, seen, region_centre, refine, false, pmeas) {
         Ok(v) => Some(v),
         Err(r) if can_layer && !qr_first && (r == 3 || r == 5) => {
-            let res = rank1_inner(p, tab, g, b, gam, zrows, pv, e_all, f_all, seen, region_centre, refine, true);
+            let res = rank1_inner(p, tab, g, b, gam, zrows, pv, e_all, f_all, seen, region_centre, refine, true, pmeas);
             decide::note_fallback(r as usize, res.is_ok());
             if let Err(r2) = &res {
                 r1_refused(*r2);
@@ -2156,7 +2296,7 @@ pub fn r1_refusals() -> [usize; 12] {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usize], pv: &[usize], e_all: &Mat, f_all: &[f64], seen: Option<&Seen>, region_centre: Option<&[f64]>, refine: bool, layer: bool) -> Result<Vec<Nbr>, u8> {
+fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usize], pv: &[usize], e_all: &Mat, f_all: &[f64], seen: Option<&Seen>, region_centre: Option<&[f64]>, refine: bool, layer: bool, pmeas: Option<f64>) -> Result<Vec<Nbr>, u8> {
     let (n, nt) = (p.n, p.nt);
     let d1 = nt - 1;
     crate::census_t0!(cm);
@@ -2174,6 +2314,19 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         { crate::census_reason!(2); return Err(2); }
     }
     let kk = tab.col_of(comp(var, n));
+    // the pivot measure of (c, kk): formed at most once per call (and not at all when `adjacent` handed it over), with `SC_PMEAS`
+    let pm_cell = std::cell::Cell::new(if search_cut() & SC_PMEAS != 0 { pmeas } else { None });
+    let pmeas_of = || -> f64 {
+        if search_cut() & SC_PMEAS == 0 {
+            return pivot_measure(p, tab, c, kk);
+        }
+        if let Some(v) = pm_cell.get() {
+            return v;
+        }
+        let v = pivot_measure(p, tab, c, kk);
+        pm_cell.set(Some(v));
+        v
+    };
     // zero pivot and zero slack columns, in the scale-free measure (see `pivot_measure`)
     // a pivot decided zero by the dependency residual: the tableau of that call carries rounding of up to 1e-6 in its multipliers (pop_005: a tableau
     // multiplier of 1.1e-6 whose recomputed value is 1e-22), so every multiplier is taken from the original data
@@ -2211,12 +2364,12 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
                 { crate::census_reason!(3); return Err(3); }
             }
         }
-    } else if pivot_part(p, tab, c, kk) > MEASURE_ZERO || pivot_measure(p, tab, c, kk) > MEASURE_ZERO {
+    } else if pivot_part(p, tab, c, kk) > MEASURE_ZERO || pmeas_of() > MEASURE_ZERO {
         // a measure in the undecided band (the tableau pivot, a difference of Gram entries, only resolves 1e-9) is decided by the dependency
         // residual of the original rows (`refined_dependency`): zero when rho is at most RHO_ZERO
         // The band's upper edge is MEASURE_NONZERO, but the tableau of a structural zero carries pivot and column noise above it as well (masses4_N5: 723
         // facets with measure 1e-6 to 1e-4 and rho <= 1e-19, tableau pivot negative, all sent to the walk, 13 s): up to MEASURE_RHO_MAX the rows are asked too.
-        let gap = pivot_measure(p, tab, c, kk) <= if RHO_WIDE.load(std::sync::atomic::Ordering::Relaxed) { MEASURE_RHO_MAX } else { MEASURE_NONZERO } && p.arows.rows > 0;
+        let gap = pmeas_of() <= if RHO_WIDE.load(std::sync::atomic::Ordering::Relaxed) { MEASURE_RHO_MAX } else { MEASURE_NONZERO } && p.arows.rows > 0;
         let mut zero = false;
         if gap {
             let zj: Vec<usize> = (0..n).filter(|&i| tab.rvar(i) >= n && tab.rvar(i) < 2 * n).map(|i| tab.rvar(i) - n).collect();
@@ -2235,7 +2388,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         }
         if !(zero && refine && PIVDD_ON.load(std::sync::atomic::Ordering::Relaxed)) {
             // retried from the rows by the layer only when main did not consult them and the measure is below the layer floor
-            let retry = if !gap && decide::layer1() && pivot_measure(p, tab, c, kk) <= decide::nonzero_floor() { 3 } else { 0 };
+            let retry = if !gap && decide::layer1() && pmeas_of() <= decide::nonzero_floor() { 3 } else { 0 };
             { crate::census_reason!(3); return Err(retry); }
         }
         forced = true;
@@ -2258,7 +2411,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
                 crate::census::bump_slot(crate::census::PG_BASE + 80, 1);
             }
             let ze = tab.entry_settled(c, col).abs();
-            if ze > 1e-8 && ze > if *zrelax.get_or_insert_with(|| pivot_part(p, tab, c, kk) > MEASURE_ZERO || pivot_measure(p, tab, c, kk) > MEASURE_ZERO) && ZCOL_RELAX.load(std::sync::atomic::Ordering::Relaxed) { 1e-5 } else { 1e-8 } {
+            if ze > 1e-8 && ze > if *zrelax.get_or_insert_with(|| pivot_part(p, tab, c, kk) > MEASURE_ZERO || pmeas_of() > MEASURE_ZERO) && ZCOL_RELAX.load(std::sync::atomic::Ordering::Relaxed) { 1e-5 } else { 1e-8 } {
                 #[cfg(feature = "lp_census")]
                 if forced {
                     crate::census::bump_slot(crate::census::PG_BASE + 88, 1);
@@ -2270,7 +2423,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     // the scratch of this call (r1cost bit 3 keeps the small vectors between calls; off, they are allocated per call as before)
     let r1c = r1cost();
     let mut bufs = R1Hold(R1_BUFS.with(|c| std::mem::take(&mut *c.borrow_mut())));
-    let R1Bufs { bits, nbf, lam, zall, pmv, pmu, zpos, e2, f2, pc, pf, ps } = &mut bufs.0;
+    let R1Bufs { bits, nbf, lam, zall, pmv, pmu, zpos, ccols, e2, f2, pc, pf, ps } = &mut bufs.0;
     if r1c & R1C_POOL == 0 {
         *zall = vec![];
         *pmv = vec![];
@@ -2278,7 +2431,21 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         *zpos = vec![];
     }
     zall.clear();
-    zall.extend((0..n).filter(|&i| tab.rvar(i) >= n && tab.rvar(i) < 2 * n));
+    let a_cut = search_cut() & SC_AKEY != 0 && seen.is_some();
+    let c_cut = a_cut && search_cut() & SC_COLW != 0;
+    if a_cut {
+        A_CACHE.with(|cell| {
+            let mut ac = cell.borrow_mut();
+            ac.ensure(p, tab, seen.unwrap());
+            zall.extend_from_slice(&ac.zrows);
+            ccols.clear();
+            if c_cut {
+                ccols.extend_from_slice(&ac.colw);
+            }
+        });
+    } else {
+        zall.extend((0..n).filter(|&i| tab.rvar(i) >= n && tab.rvar(i) < 2 * n));
+    }
     let zrows_all: &Vec<usize> = zall;
     #[cfg(feature = "lp_census")]
     let mu_max = zrows_all.iter().fold(0.0f64, |m, &i| m.max(tab.entry_settled(i, kk).abs()));
@@ -2342,7 +2509,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             break;
         }
         let mut mi = -tab.entry_settled(i, kk);
-        let colw = tab.col_of(tab.rvar(i) - n);
+        let colw = if c_cut { ccols[ai] } else { tab.col_of(tab.rvar(i) - n) };
         let j = tab.rvar(i) - n;
         // scale of a multiplier: a_c = sum mu_j a_j, so mu_j is in units of ||a_c|| / ||a_j|| = sqrt(M_cc / M_jj)
         let ujj = (mcc / p.m[j * n + j].max(1e-300)).sqrt();
@@ -2487,7 +2654,17 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     let ic = p.ineq[var];
     let mut key0 = 0u128;
     let mut alen = p.eq.len();
-    if let Some(sn) = seen {
+    if let (Some(sn), true) = (seen, a_cut) {
+        // A + {c}: the key and the bits of A (cached for the region) with the word and the bit of c
+        A_CACHE.with(|cell| {
+            let ac = cell.borrow();
+            key0 = ac.key ^ sn.z(ic);
+            alen = ac.alen;
+            bits.clear();
+            bits.extend_from_slice(&ac.bits);
+            bits[ic >> 6] |= 1u64 << (ic & 63);
+        });
+    } else if let Some(sn) = seen {
         key0 = sn.eq_key() ^ sn.z(ic);
         let words = (p.ineq.iter().chain(p.eq.iter()).copied().max().unwrap_or(0) >> 6) + 1;
         bits.clear();
@@ -3376,8 +3553,21 @@ struct VanishRow {
 /// max(1, own)), so the vanishing set only shrinks against the earlier absolute floor. A row whose own size is at rounding
 /// level (identically zero) is judged against `row_data_scale`. Rows within `VANISH_GAP_HI` of own are flagged `gap`.
 fn vanish_row(p: &Plcp, tab: &Tab, i: usize, rr: &[f64], g: &[f64], b: f64, gi: f64) -> VanishRow {
+    vanish_row_g(p, tab, i, rr, g, b, gi, row_gnorm(p.nt, rr))
+}
+
+/// The norm of the gradient part of a law row (the row's `gnorm`).
+#[inline(always)]
+fn row_gnorm(nt: usize, rr: &[f64]) -> f64 {
+    (0..nt).map(|k| rr[1 + k] * rr[1 + k]).sum::<f64>().sqrt()
+}
+
+/// `vanish_row` with the gradient norm `gnorm = row_gnorm(nt, rr)` given (it does not depend on the facet, so the search forms it once per region).
+/// (`inline(always)`: as a call, with eight arguments and a struct result, it cost 1.3 M instructions on pop_010.)
+#[allow(clippy::too_many_arguments)]
+#[inline(always)]
+fn vanish_row_g(p: &Plcp, tab: &Tab, i: usize, rr: &[f64], g: &[f64], b: f64, gi: f64, gnorm: f64) -> VanishRow {
     let nt = p.nt;
-    let gnorm = (0..nt).map(|k| rr[1 + k] * rr[1 + k]).sum::<f64>().sqrt();
     let own = rr[0].abs().max((b * gi).abs()).max(gnorm);
     let off_dev = (rr[0] - b * gi).abs();
     let sc_old = 1.0f64.max(own);
@@ -3469,6 +3659,9 @@ struct AdjBufs {
     pv: Vec<usize>,
     /// gradient norm of the law of each variable (see `WalkScale`)
     gn: Vec<f64>,
+    /// `row_gnorm` of the law row of every row of the tableau of the region being expanded, valid when `gcache_epoch` is the current `REGION_EPOCH` (`SC_GNORM`)
+    gcache: Vec<f64>,
+    gcache_epoch: u64,
 }
 
 struct AdjHold(Option<AdjBufs>);
@@ -3498,6 +3691,8 @@ struct R1Bufs {
     pmv: Vec<usize>,
     pmu: Vec<f64>,
     zpos: Vec<usize>,
+    /// the columns of the complement slacks of the z rows `zall`, copied from the region cache (`SC_COLW`)
+    ccols: Vec<usize>,
     /// the member polytope (r1cost bit 1): rows and offsets, the base rows of the facet first
     e2: crate::linalg::Mat,
     f2: Vec<f64>,
@@ -3569,7 +3764,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     let nrm = erow.iter().map(|v| v * v).sum::<f64>().sqrt();
     // the per-call buffers come from a thread-local pool and go back on every exit (the guard's Drop)
     let mut hold = AdjHold(Some(ADJ_BUFS.with(|c| c.borrow_mut().take()).unwrap_or_default()));
-    let AdjBufs { g, gam, zrows, rowsc, pv, gn } = hold.0.as_mut().unwrap();
+    let AdjBufs { g, gam, zrows, rowsc, pv, gn, gcache, gcache_epoch } = hold.0.as_mut().unwrap();
     g.clear();
     g.extend(erow.iter().map(|v| v / nrm));
     let b = -frhs / nrm; // γ'θ + b = 0
@@ -3586,11 +3781,31 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     let mut vanish_gap = false;
     let mut lbuf: Vec<f64> = Vec::new();
     let gfl = p.gfloor_vec();
+    // the gradient norm of a law row depends on the region only: the first facet of a region fills `gcache`, the others read it
+    let epoch = REGION_EPOCH.with(|c| c.get());
+    let gc_use = search_cut() & SC_GNORM != 0 && epoch != 0;
+    if gc_use && !(*gcache_epoch == epoch && gcache.len() == n) {
+        gcache.clear();
+        for i in 0..n {
+            let rr: &[f64] = tab.law_row(i, &mut lbuf);
+            gcache.push(row_gnorm(nt, rr));
+        }
+        *gcache_epoch = epoch;
+    }
+    // the cache is keyed on the thread epoch alone (see `ACache::ensure`): debug builds check it against the tableau in use
+    #[cfg(debug_assertions)]
+    if gc_use {
+        for i in 0..n {
+            let rr: &[f64] = tab.law_row(i, &mut lbuf);
+            debug_assert!(gcache[i].to_bits() == row_gnorm(nt, rr).to_bits(), "gcache hit does not match the tableau in use (stale per-region cache)");
+        }
+    }
+    let gcs: &[f64] = &gcache[..];
     for i in 0..n {
         let rr: &[f64] = tab.law_row(i, &mut lbuf);
         let gi: f64 = (0..nt).map(|k| rr[1 + k] * g[k]).sum();
         gam[i] = gi;
-        let vr = vanish_row(p, tab, i, rr, g, b, gi);
+        let vr = vanish_row_g(p, tab, i, rr, g, b, gi, if gc_use { gcs[i] } else { row_gnorm(nt, rr) });
         // a gradient at the rounding level of its constraint's gradient data is no direction to measure the alpha column against (the dump on
         // masses3_N7: slack rows with gradient 1e-15, gam 1e-15, ratio 1, counted as decreasing)
         // (the gate `gnorm < 1e-6` is an absolute constant: it only skips the floor for ordinary gradients, since a multiplier row's gradient
@@ -3677,6 +3892,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
             }
         }
     }
+    // the pivot measure of the single leaving row, when this call formed it (`SC_PMEAS`: `rank1_inner` then does not form it again)
+    let mut pm_full: Option<f64> = None;
     if pv.len() == 1 {
         let v = pv[0];
         let var = tab.rvar(v);
@@ -3704,7 +3921,9 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
             if decided && !cfg!(feature = "lp_census") {
                 pp
             } else {
-                pivot_measure(p, tab, v, kk)
+                let full = pivot_measure(p, tab, v, kk);
+                pm_full = Some(full);
+                full
             }
         };
         if single && l1_dep.is_none() && m > MEASURE_ZERO && m <= MEASURE_NONZERO {
@@ -3849,7 +4068,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         crate::census::reason_set(0);
         #[cfg(feature = "radius_split")]
         let _rs_r1 = std::time::Instant::now();
-        let _rs_r1_res = rank1_case2(p, tab, g.as_slice(), b, &gam, &zrows, &pv, e_all, f_all, seen, region_centre, refine && !audit);
+        let _rs_r1_res = rank1_case2(p, tab, g.as_slice(), b, &gam, &zrows, &pv, e_all, f_all, seen, region_centre, refine && !audit, pm_full);
         #[cfg(feature = "radius_split")]
         radius_split::add_walk(if _rs_r1_res.is_some() { 0 } else { 1 }, _rs_r1.elapsed().as_nanos() as u64);
         if let Some(nbrs) = _rs_r1_res {
@@ -3873,7 +4092,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         if audit {
             let reason = crate::census::reason_take();
             if reason == 6 || reason == 3 {
-                audit_alt = Some(rank1_case2(p, tab, g.as_slice(), b, &gam, &zrows, &pv, e_all, f_all, seen, region_centre, true));
+                audit_alt = Some(rank1_case2(p, tab, g.as_slice(), b, &gam, &zrows, &pv, e_all, f_all, seen, region_centre, true, pm_full));
                 if audit_alt.as_ref().map_or(false, |x| x.is_none()) && std::env::var("AUDIT_DBG").is_ok() {
                     eprintln!("audit alt none reason {}", crate::census::reason_take());
                 }
@@ -5920,6 +6139,9 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
     #[cfg(feature = "radius_split")]
     let _ov_setup = std::time::Instant::now();
     let mut cands = vec![];
+    // every function that reads `A_CACHE` or `gcache` (adjacent, toggle_known, all_neighbours_known, rank1_case2) must stay under this bump:
+    // call them only from here, with this region's tableau
+    REGION_EPOCH.with(|c| c.set(c.get() + 1));
     // Entry facet skip. A child reached by a Case-1 Toggle pivot (principal pivot of one z row v with
     // its complement) shares with its parent the facet {parent e_k θ = f_k}. In Case 1 the neighbour
     // across the facet is the toggle for every point of the facet (it does not depend on the point),
