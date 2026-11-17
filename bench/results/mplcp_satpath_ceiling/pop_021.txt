@@ -1,0 +1,12 @@
+solve_with_dedupe inclusive Ir (5 solves) 3574682925
+A pivot test + gap + dependency                    self    1,903,870  calls      879,528  sum    2,783,398    0.08%
+B mu_ref block                                     self    2,070,300  calls    5,577,500  sum    7,647,800    0.21%
+C multiplier scan + bands                          self    7,835,952  calls          344  sum    7,836,296    0.22%
+D zeroed_pos safeguard                             self      167,540  calls            0  sum      167,540    0.00%
+before A (entry, closure, layer test)              self    4,898,780  calls   13,672,455  sum   18,571,235    0.52%
+z-column check and scratch setup                   self   20,363,433  calls    8,298,645  sum   28,662,078    0.80%
+rest of rank1_inner (members, laws, emission)      self   47,660,862  calls  763,800,320  sum  811,461,182   22.70%
+SKIPPED BLOCK in rank1_inner (A+B+C+D) 18,435,034 = 0.52% of the solves
+  call in skipped region: line 2379 <core::slice::iter::Iter<T> as core::iter::traits::iterator: 5,549,150 0.16%
+pivot_measure inclusive from adjacent 8,411,220 (0.24%), from rank1_inner 13,672,455 (0.38%)
+CEILING = skipped block + pivot_measure from adjacent and from rank1_inner (its closure sits above region A): 1.13%  (upper bound: also counts nonzero pivots, non-saturated regions)
