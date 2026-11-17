@@ -1,0 +1,281 @@
+instance,solver,class_id,class,ms,pct_time,instructions,pct_instr,count,instr_per_item,tsc_per_instr
+masses3_N2,mplcp,1,"index-first, entry skip, pop check",0.06760,0.40,324518,0.21,1160.00,280,0.527
+masses3_N2,mplcp,2a,"nondegenerate, toggle known",0.00691,0.04,53755,0.04,7.00,7679,0.325
+masses3_N2,mplcp,2b,"nondegenerate, toggle new (scan, emit, pivot)",0.10565,0.63,842098,0.55,51.00,16512,0.317
+masses3_N2,mplcp,2c,"boundary of Theta",0.00363,0.02,51836,0.03,10.00,5184,0.177
+masses3_N2,mplcp,3a,"zero pivot: scan, dependency, signs",1.70045,10.07,15743315,10.28,1706.00,9228,0.273
+masses3_N2,mplcp,3b,"zero pivot: member lookups",0.04210,0.25,208182,0.14,1706.00,122,0.511
+masses3_N2,mplcp,3c-found,"zero pivot: member tests, region found",0.70342,4.16,5692462,3.72,113.00,50376,0.313
+masses3_N2,mplcp,3c-empty,"zero pivot: member tests, all empty",0.20690,1.23,2199004,1.44,63.00,34905,0.238
+masses3_N2,mplcp,4,"ties: walk (pivot_facet)",0.00000,0.00,0,0.00,0.00,0,nan
+masses3_N2,mplcp,5a-empty,"failed build: Empty",0.00000,0.00,0,0.00,0.00,0,nan
+masses3_N2,mplcp,5a-singular,"failed build: Singular",0.00000,0.00,0,0.00,0.00,0,nan
+masses3_N2,mplcp,5a-thin,"failed build: Thin (final)",0.00000,0.00,0,0.00,0.00,0,nan
+masses3_N2,mplcp,5a-undecided,"failed build: Undecided",0.00000,0.00,0,0.00,0.00,0,nan
+masses3_N2,mplcp,5a-other,"failed build: margin, forced, release margin",0.00000,0.00,0,0.00,0.00,0,nan
+masses3_N2,mplcp,5b,"certificate skips, probes, other facet exits",0.00000,0.00,0,0.00,0.00,0,nan
+masses3_N2,mplcp,6a,"successful builds, thin (radius < 1e-6)",2.10554,12.47,19045992,12.44,14.00,1360428,0.280
+masses3_N2,mplcp,6b,"successful builds, other",11.54712,68.37,106750990,69.71,154.00,693188,0.274
+masses3_N2,mplcp,8,"construction inside the solve (incl. initial region)",0.10919,0.65,767349,0.50,1.00,767349,0.360
+masses3_N2,mplcp,7,"bookkeeping and other",0.29100,1.72,1466615,0.96,0.00,0,0.502
+masses3_N2,parametric_daqp,p1,"construction (Ldp, initial set)",0.01796,0.11,137685,0.10,1.00,137685,0.329
+masses3_N2,parametric_daqp,p2,"count, LICQ and Gram tests",0.04998,0.30,208112,0.15,2711.00,77,0.606
+masses3_N2,parametric_daqp,p3,"multiplier law and box test",0.06133,0.36,571044,0.42,309.00,1848,0.271
+masses3_N2,parametric_daqp,p4,"DAQP feasibility (two stages)",0.50956,3.01,5469777,4.00,301.00,18172,0.235
+masses3_N2,parametric_daqp,p5,"LP verification after DAQP breakdown",0.00000,0.00,0,0.00,0.00,0,nan
+masses3_N2,parametric_daqp,p6,"region build",15.81162,93.33,127815691,93.45,163.00,784145,0.312
+masses3_N2,parametric_daqp,p7,"candidate generation, hashing, bookkeeping",0.49155,2.90,2579254,1.89,2711.00,951,0.481
+masses3_N2,combinatorial,c0,"dispatch and setup (before the enumeration)",0.00029,0.00,523,0.00,1.00,523,1.361
+masses3_N2,combinatorial,c1,"candidate generation, pruning-list test",0.04441,0.24,166702,0.11,1887.00,88,0.658
+masses3_N2,combinatorial,c2,"multiplier law and rank test of the child",0.20179,1.07,1460636,0.97,1172.00,1246,0.341
+masses3_N2,combinatorial,c3,"witness tightness tests",0.02287,0.12,154356,0.10,308.00,501,0.366
+masses3_N2,combinatorial,c4,"feasibility LP (when no witness)",0.40356,2.14,3246828,2.16,266.00,12206,0.307
+masses3_N2,combinatorial,c5,"region build, region returned",16.96386,89.98,136183311,90.59,168.00,810615,0.308
+masses3_N2,combinatorial,c6,"region build, none returned (empty or lower dimensional)",0.57077,3.03,4715884,3.14,82.00,57511,0.299
+masses3_N2,combinatorial,c7,"pruning list, region and parent lists",0.21038,1.12,1548933,1.03,3.00,516311,0.336
+masses3_N2,combinatorial,c8,"remainder (post-solve, loop overhead, hook cost)",0.43508,2.31,2854860,1.90,0.00,0,0.377
+masses4_N2,mplcp,1,"index-first, entry skip, pop check",0.21770,0.30,819764,0.12,3917.00,209,0.663
+masses4_N2,mplcp,2a,"nondegenerate, toggle known",0.12914,0.18,1106505,0.17,114.00,9706,0.291
+masses4_N2,mplcp,2b,"nondegenerate, toggle new (scan, emit, pivot)",0.24009,0.33,1768159,0.27,98.00,18042,0.339
+masses4_N2,mplcp,2c,"boundary of Theta",0.03849,0.05,462364,0.07,65.00,7113,0.208
+masses4_N2,mplcp,3a,"zero pivot: scan, dependency, signs",6.30898,8.65,58053254,8.79,5017.00,11571,0.271
+masses4_N2,mplcp,3b,"zero pivot: member lookups",0.13827,0.19,626600,0.09,5017.00,125,0.551
+masses4_N2,mplcp,3c-found,"zero pivot: member tests, region found",2.81053,3.85,23483154,3.56,244.00,96242,0.299
+masses4_N2,mplcp,3c-empty,"zero pivot: member tests, all empty",0.57350,0.79,6157552,0.93,100.00,61576,0.232
+masses4_N2,mplcp,4,"ties: walk (pivot_facet)",0.06603,0.09,525214,0.08,4.00,131304,0.314
+masses4_N2,mplcp,5a-empty,"failed build: Empty",0.24185,0.33,2047283,0.31,8.00,255910,0.295
+masses4_N2,mplcp,5a-singular,"failed build: Singular",0.02095,0.03,148811,0.02,2.00,74405,0.351
+masses4_N2,mplcp,5a-thin,"failed build: Thin (final)",0.83215,1.14,7035370,1.07,14.00,502526,0.295
+masses4_N2,mplcp,5a-undecided,"failed build: Undecided",0.00000,0.00,0,0.00,0.00,0,nan
+masses4_N2,mplcp,5a-other,"failed build: margin, forced, release margin",0.00000,0.00,0,0.00,0.00,0,nan
+masses4_N2,mplcp,5b,"certificate skips, probes, other facet exits",0.00000,0.00,0,0.00,0.00,0,nan
+masses4_N2,mplcp,6a,"successful builds, thin (radius < 1e-6)",23.24268,31.88,207853903,31.48,86.00,2416906,0.279
+masses4_N2,mplcp,6b,"successful builds, other",36.90427,50.62,345823446,52.37,240.00,1440931,0.266
+masses4_N2,mplcp,8,"construction inside the solve (incl. initial region)",0.20649,0.28,1447451,0.22,1.00,1447451,0.356
+masses4_N2,mplcp,7,"bookkeeping and other",0.93890,1.29,2998306,0.45,0.00,0,0.781
+masses4_N2,parametric_daqp,p1,"construction (Ldp, initial set)",0.03372,0.05,204490,0.04,1.00,204490,0.402
+masses4_N2,parametric_daqp,p2,"count, LICQ and Gram tests",0.09670,0.14,361854,0.07,5200.00,70,0.652
+masses4_N2,parametric_daqp,p3,"multiplier law and box test",0.12782,0.19,868310,0.16,427.00,2034,0.359
+masses4_N2,parametric_daqp,p4,"DAQP feasibility (two stages)",0.94538,1.42,9632467,1.75,419.00,22989,0.239
+masses4_N2,parametric_daqp,p5,"LP verification after DAQP breakdown",0.00000,0.00,0,0.00,0.00,0,nan
+masses4_N2,parametric_daqp,p6,"region build",64.32039,96.44,534907432,97.09,285.00,1876868,0.293
+masses4_N2,parametric_daqp,p7,"candidate generation, hashing, bookkeeping",1.16899,1.75,4950002,0.90,5200.00,952,0.576
+masses4_N2,combinatorial,c0,"dispatch and setup (before the enumeration)",0.00115,0.00,526,0.00,1.00,526,5.386
+masses4_N2,combinatorial,c1,"candidate generation, pruning-list test",0.08680,0.11,318582,0.05,3623.00,88,0.672
+masses4_N2,combinatorial,c2,"multiplier law and rank test of the child",0.37546,0.47,2468304,0.37,2519.00,980,0.375
+masses4_N2,combinatorial,c3,"witness tightness tests",0.05065,0.06,363560,0.05,466.00,780,0.344
+masses4_N2,combinatorial,c4,"feasibility LP (when no witness)",0.82816,1.03,6585287,0.98,409.00,16101,0.310
+masses4_N2,combinatorial,c5,"region build, region returned",76.34365,94.80,638701503,95.52,324.00,1971301,0.295
+masses4_N2,combinatorial,c6,"region build, none returned (empty or lower dimensional)",1.37100,1.70,11273604,1.69,82.00,137483,0.300
+masses4_N2,combinatorial,c7,"pruning list, region and parent lists",0.54855,0.68,3321625,0.50,3.00,1107208,0.407
+masses4_N2,combinatorial,c8,"remainder (post-solve, loop overhead, hook cost)",0.92258,1.15,5641767,0.84,0.00,0,0.404
+masses5_N2,mplcp,1,"index-first, entry skip, pop check",0.36918,0.24,1288932,0.09,8177.00,158,0.714
+masses5_N2,mplcp,2a,"nondegenerate, toggle known",0.22917,0.15,1935632,0.14,173.00,11189,0.295
+masses5_N2,mplcp,2b,"nondegenerate, toggle new (scan, emit, pivot)",0.73473,0.48,6005996,0.43,327.00,18367,0.305
+masses5_N2,mplcp,2c,"boundary of Theta",0.05148,0.03,648972,0.05,80.00,8112,0.198
+masses5_N2,mplcp,3a,"zero pivot: scan, dependency, signs",10.30379,6.73,98270526,7.02,7145.00,13754,0.261
+masses5_N2,mplcp,3b,"zero pivot: member lookups",0.19584,0.13,917006,0.07,7145.00,128,0.532
+masses5_N2,mplcp,3c-found,"zero pivot: member tests, region found",2.19005,1.43,20338939,1.45,121.00,168090,0.268
+masses5_N2,mplcp,3c-empty,"zero pivot: member tests, all empty",0.79856,0.52,8937841,0.64,79.00,113137,0.223
+masses5_N2,mplcp,4,"ties: walk (pivot_facet)",0.16638,0.11,1428582,0.10,8.00,178573,0.290
+masses5_N2,mplcp,5a-empty,"failed build: Empty",0.86482,0.56,7688946,0.55,32.00,240280,0.280
+masses5_N2,mplcp,5a-singular,"failed build: Singular",0.24080,0.16,1968645,0.14,20.00,98432,0.305
+masses5_N2,mplcp,5a-thin,"failed build: Thin (final)",2.69099,1.76,24741413,1.77,24.00,1030892,0.271
+masses5_N2,mplcp,5a-undecided,"failed build: Undecided",0.00000,0.00,0,0.00,0.00,0,nan
+masses5_N2,mplcp,5a-other,"failed build: margin, forced, release margin",0.00000,0.00,0,0.00,0.00,0,nan
+masses5_N2,mplcp,5b,"certificate skips, probes, other facet exits",0.00000,0.00,0,0.00,0.00,0,nan
+masses5_N2,mplcp,6a,"successful builds, thin (radius < 1e-6)",52.27973,34.13,470704608,33.64,108.00,4358376,0.277
+masses5_N2,mplcp,6b,"successful builds, other",80.23599,52.38,747489213,53.42,264.00,2831399,0.268
+masses5_N2,mplcp,8,"construction inside the solve (incl. initial region)",0.39902,0.26,3060002,0.22,1.00,3060002,0.325
+masses5_N2,mplcp,7,"bookkeeping and other",1.42546,0.93,3796101,0.27,0.00,0,0.936
+masses5_N2,parametric_daqp,p1,"construction (Ldp, initial set)",0.05071,0.04,280008,0.02,1.00,280008,0.447
+masses5_N2,parametric_daqp,p2,"count, LICQ and Gram tests",0.11416,0.08,416908,0.04,6117.00,68,0.676
+masses5_N2,parametric_daqp,p3,"multiplier law and box test",0.17733,0.13,1097835,0.09,459.00,2392,0.399
+masses5_N2,parametric_daqp,p4,"DAQP feasibility (two stages)",1.31705,0.95,12749865,1.08,453.00,28145,0.255
+masses5_N2,parametric_daqp,p5,"LP verification after DAQP breakdown",0.01167,0.01,93501,0.01,2.00,46751,0.308
+masses5_N2,parametric_daqp,p6,"region build",135.56283,97.48,1162044418,98.28,317.00,3665755,0.288
+masses5_N2,parametric_daqp,p7,"candidate generation, hashing, bookkeeping",1.82926,1.32,5660878,0.48,6117.00,925,0.798
+masses5_N2,combinatorial,c0,"dispatch and setup (before the enumeration)",0.00145,0.00,527,0.00,1.00,527,6.711
+masses5_N2,combinatorial,c1,"candidate generation, pruning-list test",0.10616,0.06,374715,0.02,4539.00,83,0.691
+masses5_N2,combinatorial,c2,"multiplier law and rank test of the child",0.49744,0.27,2988483,0.19,3418.00,874,0.406
+masses5_N2,combinatorial,c3,"witness tightness tests",0.07407,0.04,519568,0.03,536.00,969,0.348
+masses5_N2,combinatorial,c4,"feasibility LP (when no witness)",1.15571,0.62,9885335,0.62,476.00,20768,0.285
+masses5_N2,combinatorial,c5,"region build, region returned",179.10572,95.89,1534739087,96.31,368.00,4170487,0.285
+masses5_N2,combinatorial,c6,"region build, none returned (empty or lower dimensional)",3.85315,2.06,32544391,2.04,112.00,290575,0.289
+masses5_N2,combinatorial,c7,"pruning list, region and parent lists",0.66534,0.36,4441303,0.28,3.00,1480434,0.365
+masses5_N2,combinatorial,c8,"remainder (post-solve, loop overhead, hook cost)",1.32595,0.71,8059443,0.51,0.00,0,0.401
+masses6_N2,mplcp,1,"index-first, entry skip, pop check",0.54843,0.24,1812544,0.08,13394.00,135,0.761
+masses6_N2,mplcp,2a,"nondegenerate, toggle known",0.25688,0.11,2048090,0.09,169.00,12119,0.316
+masses6_N2,mplcp,2b,"nondegenerate, toggle new (scan, emit, pivot)",0.84658,0.36,6402631,0.29,329.00,19461,0.333
+masses6_N2,mplcp,2c,"boundary of Theta",0.06583,0.03,811707,0.04,92.00,8823,0.204
+masses6_N2,mplcp,3a,"zero pivot: scan, dependency, signs",13.18587,5.68,117373854,5.23,7707.00,15230,0.283
+masses6_N2,mplcp,3b,"zero pivot: member lookups",0.22055,0.09,997812,0.04,7707.00,129,0.556
+masses6_N2,mplcp,3c-found,"zero pivot: member tests, region found",3.63082,1.56,37128814,1.65,129.00,287820,0.246
+masses6_N2,mplcp,3c-empty,"zero pivot: member tests, all empty",1.68250,0.72,19504449,0.87,45.00,433432,0.217
+masses6_N2,mplcp,4,"ties: walk (pivot_facet)",0.22686,0.10,1870234,0.08,8.00,233779,0.305
+masses6_N2,mplcp,5a-empty,"failed build: Empty",1.40853,0.61,11880621,0.53,32.00,371269,0.298
+masses6_N2,mplcp,5a-singular,"failed build: Singular",0.28942,0.12,2190707,0.10,20.00,109535,0.332
+masses6_N2,mplcp,5a-thin,"failed build: Thin (final)",3.97333,1.71,34533052,1.54,24.00,1438877,0.290
+masses6_N2,mplcp,5a-undecided,"failed build: Undecided",0.00000,0.00,0,0.00,0.00,0,nan
+masses6_N2,mplcp,5a-other,"failed build: margin, forced, release margin",0.00000,0.00,0,0.00,0.00,0,nan
+masses6_N2,mplcp,5b,"certificate skips, probes, other facet exits",0.00000,0.00,0,0.00,0.00,0,nan
+masses6_N2,mplcp,6a,"successful builds, thin (radius < 1e-6)",82.13462,35.36,787763487,35.08,108.00,7294106,0.262
+masses6_N2,mplcp,6b,"successful builds, other",121.50902,52.32,1211556391,53.96,274.00,4421739,0.252
+masses6_N2,mplcp,8,"construction inside the solve (incl. initial region)",0.67325,0.29,5364142,0.24,1.00,5364142,0.316
+masses6_N2,mplcp,7,"bookkeeping and other",1.60501,0.69,4129829,0.18,0.00,0,0.978
+masses6_N2,parametric_daqp,p1,"construction (Ldp, initial set)",0.05615,0.02,369264,0.02,1.00,369264,0.371
+masses6_N2,parametric_daqp,p2,"count, LICQ and Gram tests",0.12023,0.05,420240,0.02,6127.00,69,0.698
+masses6_N2,parametric_daqp,p3,"multiplier law and box test",0.21565,0.09,1400191,0.06,459.00,3051,0.376
+masses6_N2,parametric_daqp,p4,"DAQP feasibility (two stages)",1.57776,0.68,16529932,0.75,453.00,36490,0.233
+masses6_N2,parametric_daqp,p5,"LP verification after DAQP breakdown",0.00000,0.00,0,0.00,0.00,0,nan
+masses6_N2,parametric_daqp,p6,"region build",230.12571,98.65,2190026484,98.90,322.00,6801324,0.256
+masses6_N2,parametric_daqp,p7,"candidate generation, hashing, bookkeeping",1.18849,0.51,5695775,0.26,6127.00,930,0.509
+masses6_N2,combinatorial,c0,"dispatch and setup (before the enumeration)",0.00129,0.00,527,0.00,1.00,527,6.107
+masses6_N2,combinatorial,c1,"candidate generation, pruning-list test",0.10680,0.03,373317,0.01,4539.00,82,0.712
+masses6_N2,combinatorial,c2,"multiplier law and rank test of the child",0.53400,0.17,3045404,0.10,3418.00,891,0.436
+masses6_N2,combinatorial,c3,"witness tightness tests",0.10053,0.03,589790,0.02,536.00,1100,0.424
+masses6_N2,combinatorial,c4,"feasibility LP (when no witness)",1.81432,0.57,13034370,0.43,477.00,27326,0.346
+masses6_N2,combinatorial,c5,"region build, region returned",300.67889,93.65,2878651460,93.93,378.00,7615480,0.260
+masses6_N2,combinatorial,c6,"region build, none returned (empty or lower dimensional)",15.12037,4.71,153740943,5.02,102.00,1507264,0.245
+masses6_N2,combinatorial,c7,"pruning list, region and parent lists",0.73246,0.23,4439846,0.14,3.00,1479949,0.410
+masses6_N2,combinatorial,c8,"remainder (post-solve, loop overhead, hook cost)",1.96634,0.61,10901305,0.36,0.00,0,0.449
+masses3_N4,mplcp,1,"index-first, entry skip, pop check",4.01964,0.47,8541450,0.11,20706.00,413,1.165
+masses3_N4,mplcp,2a,"nondegenerate, toggle known",2.78352,0.33,22664725,0.29,1513.00,14980,0.304
+masses3_N4,mplcp,2b,"nondegenerate, toggle new (scan, emit, pivot)",7.35369,0.86,40022300,0.50,1463.00,27356,0.455
+masses3_N4,mplcp,2c,"boundary of Theta",0.52805,0.06,5427419,0.07,506.00,10726,0.241
+masses3_N4,mplcp,3a,"zero pivot: scan, dependency, signs",63.06454,7.40,503358046,6.34,29307.00,17175,0.310
+masses3_N4,mplcp,3b,"zero pivot: member lookups",2.66187,0.31,5675236,0.07,29307.00,194,1.161
+masses3_N4,mplcp,3c-found,"zero pivot: member tests, region found",18.35375,2.15,137971117,1.74,2410.00,57249,0.329
+masses3_N4,mplcp,3c-empty,"zero pivot: member tests, all empty",35.84108,4.21,289934549,3.65,5200.00,55757,0.306
+masses3_N4,mplcp,4,"ties: walk (pivot_facet)",0.91889,0.11,8033608,0.10,13.00,617970,0.283
+masses3_N4,mplcp,5a-empty,"failed build: Empty",18.96304,2.22,195008491,2.46,214.00,911255,0.241
+masses3_N4,mplcp,5a-singular,"failed build: Singular",0.00000,0.00,0,0.00,0.00,0,nan
+masses3_N4,mplcp,5a-thin,"failed build: Thin (final)",11.36183,1.33,112990998,1.42,178.00,634781,0.249
+masses3_N4,mplcp,5a-undecided,"failed build: Undecided",0.00000,0.00,0,0.00,0.00,0,nan
+masses3_N4,mplcp,5a-other,"failed build: margin, forced, release margin",0.00000,0.00,0,0.00,0.00,0,nan
+masses3_N4,mplcp,5b,"certificate skips, probes, other facet exits",0.00000,0.00,0,0.00,0.00,0,nan
+masses3_N4,mplcp,6a,"successful builds, thin (radius < 1e-6)",177.10430,20.78,1713577587,21.60,602.00,2846474,0.256
+masses3_N4,mplcp,6b,"successful builds, other",499.37938,58.59,4857049268,61.22,3040.00,1597714,0.254
+masses3_N4,mplcp,8,"construction inside the solve (incl. initial region)",0.26144,0.03,1872450,0.02,1.00,1872450,0.346
+masses3_N4,mplcp,7,"bookkeeping and other",9.71149,1.14,31795712,0.40,0.00,0,0.756
+masses3_N4,parametric_daqp,p1,"construction (Ldp, initial set)",0.31530,0.03,773222,0.01,1.00,773222,1.033
+masses3_N4,parametric_daqp,p2,"count, LICQ and Gram tests",8.78340,0.92,65887118,0.73,224603.00,293,0.338
+masses3_N4,parametric_daqp,p3,"multiplier law and box test",24.38846,2.56,261733422,2.91,73211.00,3575,0.236
+masses3_N4,parametric_daqp,p4,"DAQP feasibility (two stages)",173.62979,18.25,2058720038,22.86,70565.00,29175,0.214
+masses3_N4,parametric_daqp,p5,"LP verification after DAQP breakdown",0.67118,0.07,5876833,0.07,92.00,63879,0.289
+masses3_N4,parametric_daqp,p6,"region build",679.87525,71.47,6420739322,71.28,3653.00,1757662,0.268
+masses3_N4,parametric_daqp,p7,"candidate generation, hashing, bookkeeping",63.64762,6.69,193600326,2.15,224603.00,862,0.833
+masses3_N4,combinatorial,c0,"dispatch and setup (before the enumeration)",0.00114,0.00,532,0.00,1.00,532,5.310
+masses3_N4,combinatorial,c1,"candidate generation, pruning-list test",10.85226,0.94,50729239,0.49,295847.00,171,0.531
+masses3_N4,combinatorial,c2,"multiplier law and rank test of the child",25.94724,2.25,224676641,2.16,68906.00,3261,0.287
+masses3_N4,combinatorial,c3,"witness tightness tests",2.98282,0.26,18161296,0.17,33592.00,541,0.408
+masses3_N4,combinatorial,c4,"feasibility LP (when no witness)",60.69945,5.25,534812598,5.14,25730.00,20786,0.282
+masses3_N4,combinatorial,c5,"region build, region returned",751.97461,65.07,6909731672,66.40,3641.00,1897757,0.270
+masses3_N4,combinatorial,c6,"region build, none returned (empty or lower dimensional)",250.40169,21.67,2427516678,23.33,28311.00,85745,0.256
+masses3_N4,combinatorial,c7,"pruning list, region and parent lists",14.57585,1.26,65543793,0.63,5.00,13108759,0.552
+masses3_N4,combinatorial,c8,"remainder (post-solve, loop overhead, hook cost)",38.20394,3.31,174936584,1.68,0.00,0,0.542
+masses4_N3,mplcp,1,"index-first, entry skip, pop check",3.24778,0.24,8462308,0.07,27577.00,307,0.946
+masses4_N3,mplcp,2a,"nondegenerate, toggle known",4.77278,0.36,44889107,0.36,2966.00,15135,0.262
+masses4_N3,mplcp,2b,"nondegenerate, toggle new (scan, emit, pivot)",5.07617,0.38,37002249,0.30,1494.00,24767,0.338
+masses4_N3,mplcp,2c,"boundary of Theta",1.08322,0.08,12316390,0.10,1144.00,10766,0.217
+masses4_N3,mplcp,3a,"zero pivot: scan, dependency, signs",80.34866,6.02,701290615,5.63,40803.00,17187,0.282
+masses4_N3,mplcp,3b,"zero pivot: member lookups",2.39172,0.18,6650420,0.05,40803.00,163,0.886
+masses4_N3,mplcp,3c-found,"zero pivot: member tests, region found",29.33878,2.20,234471047,1.88,2309.00,101547,0.308
+masses4_N3,mplcp,3c-empty,"zero pivot: member tests, all empty",49.43519,3.71,393880939,3.16,3896.00,101099,0.309
+masses4_N3,mplcp,4,"ties: walk (pivot_facet)",3.87886,0.29,34428134,0.28,70.00,491830,0.278
+masses4_N3,mplcp,5a-empty,"failed build: Empty",44.72854,3.35,428774400,3.44,561.00,764304,0.257
+masses4_N3,mplcp,5a-singular,"failed build: Singular",1.67326,0.13,15607732,0.13,103.00,151531,0.264
+masses4_N3,mplcp,5a-thin,"failed build: Thin (final)",29.23418,2.19,279408170,2.24,262.00,1066443,0.258
+masses4_N3,mplcp,5a-undecided,"failed build: Undecided",1.10485,0.08,9420566,0.08,7.00,1345795,0.289
+masses4_N3,mplcp,5a-other,"failed build: margin, forced, release margin",0.00000,0.00,0,0.00,0.00,0,nan
+masses4_N3,mplcp,5b,"certificate skips, probes, other facet exits",0.00000,0.00,0,0.00,0.00,0,nan
+masses4_N3,mplcp,6a,"successful builds, thin (radius < 1e-6)",545.07909,40.87,5139613201,41.26,1009.00,5093769,0.261
+masses4_N3,mplcp,6b,"successful builds, other",522.61337,39.18,5079457564,40.78,1944.00,2612890,0.254
+masses4_N3,mplcp,8,"construction inside the solve (incl. initial region)",0.31119,0.02,2367835,0.02,1.00,2367835,0.324
+masses4_N3,mplcp,7,"bookkeeping and other",9.47237,0.71,27974080,0.22,0.00,0,0.835
+masses4_N3,parametric_daqp,p1,"construction (Ldp, initial set)",0.05222,0.01,372058,0.00,1.00,372058,0.347
+masses4_N3,parametric_daqp,p2,"count, LICQ and Gram tests",2.02436,0.21,10456819,0.12,87146.00,120,0.478
+masses4_N3,parametric_daqp,p3,"multiplier law and box test",3.88243,0.41,33022491,0.38,11257.00,2934,0.290
+masses4_N3,parametric_daqp,p4,"DAQP feasibility (two stages)",41.44152,4.39,493050493,5.67,11019.00,44745,0.208
+masses4_N3,parametric_daqp,p5,"LP verification after DAQP breakdown",0.15472,0.02,1320027,0.02,11.00,120002,0.289
+masses4_N3,parametric_daqp,p6,"region build",872.38072,92.43,8071096825,92.89,2448.00,3297017,0.267
+masses4_N3,parametric_daqp,p7,"candidate generation, hashing, bookkeeping",23.85005,2.53,79917882,0.92,87146.00,917,0.737
+masses4_N3,combinatorial,c0,"dispatch and setup (before the enumeration)",0.00119,0.00,532,0.00,1.00,532,5.439
+masses4_N3,combinatorial,c1,"candidate generation, pruning-list test",2.70415,0.20,11634657,0.09,73693.00,158,0.568
+masses4_N3,combinatorial,c2,"multiplier law and rank test of the child",7.53555,0.55,54757503,0.44,33052.00,1657,0.336
+masses4_N3,combinatorial,c3,"witness tightness tests",0.97498,0.07,6698793,0.05,8868.00,755,0.356
+masses4_N3,combinatorial,c4,"feasibility LP (when no witness)",23.40302,1.70,202455981,1.63,7532.00,26879,0.282
+masses4_N3,combinatorial,c5,"region build, region returned",1176.12225,85.50,10724773047,86.24,2890.00,3710994,0.268
+masses4_N3,combinatorial,c6,"region build, none returned (empty or lower dimensional)",145.53895,10.58,1332452545,10.71,5106.00,260958,0.267
+masses4_N3,combinatorial,c7,"pruning list, region and parent lists",6.10290,0.44,38698023,0.31,4.00,9674506,0.385
+masses4_N3,combinatorial,c8,"remainder (post-solve, loop overhead, hook cost)",13.25402,0.96,65035731,0.52,0.00,0,0.498
+masses5_N3,mplcp,1,"index-first, entry skip, pop check",7.07549,0.13,18611824,0.04,85784.00,217,0.935
+masses5_N3,mplcp,2a,"nondegenerate, toggle known",20.10791,0.36,201210655,0.39,11035.00,18234,0.246
+masses5_N3,mplcp,2b,"nondegenerate, toggle new (scan, emit, pivot)",9.88770,0.18,62120232,0.12,2138.00,29055,0.392
+masses5_N3,mplcp,2c,"boundary of Theta",2.42854,0.04,28028547,0.05,2165.00,12946,0.213
+masses5_N3,mplcp,3a,"zero pivot: scan, dependency, signs",249.72331,4.50,2196791230,4.21,101063.00,21737,0.280
+masses5_N3,mplcp,3b,"zero pivot: member lookups",7.88913,0.14,17534568,0.03,101063.00,174,1.107
+masses5_N3,mplcp,3c-found,"zero pivot: member tests, region found",161.68203,2.91,1421256041,2.72,6791.00,209285,0.280
+masses5_N3,mplcp,3c-empty,"zero pivot: member tests, all empty",170.19654,3.06,1473307100,2.82,6716.00,219373,0.284
+masses5_N3,mplcp,4,"ties: walk (pivot_facet)",72.94802,1.31,770428868,1.47,150.00,5136192,0.233
+masses5_N3,mplcp,5a-empty,"failed build: Empty",210.92863,3.80,2100373511,4.02,1923.00,1092238,0.247
+masses5_N3,mplcp,5a-singular,"failed build: Singular",25.70126,0.46,249603268,0.48,1412.00,176773,0.253
+masses5_N3,mplcp,5a-thin,"failed build: Thin (final)",141.89652,2.55,1387637160,2.66,636.00,2181819,0.252
+masses5_N3,mplcp,5a-undecided,"failed build: Undecided",33.87973,0.61,326607823,0.63,17.00,19212225,0.255
+masses5_N3,mplcp,5a-other,"failed build: margin, forced, release margin",0.00000,0.00,0,0.00,0.00,0,nan
+masses5_N3,mplcp,5b,"certificate skips, probes, other facet exits",0.00000,0.00,0,0.00,0.00,0,nan
+masses5_N3,mplcp,6a,"successful builds, thin (radius < 1e-6)",2500.49785,45.01,23332048172,44.67,2224.00,10491029,0.264
+masses5_N3,mplcp,6b,"successful builds, other",1918.37262,34.53,18589057019,35.59,3048.00,6098772,0.254
+masses5_N3,mplcp,8,"construction inside the solve (incl. initial region)",0.52974,0.01,4196385,0.01,1.00,4196385,0.311
+masses5_N3,mplcp,7,"bookkeeping and other",21.36147,0.38,57549305,0.11,0.00,0,0.913
+masses5_N3,parametric_daqp,p1,"construction (Ldp, initial set)",0.20134,0.01,960154,0.00,1.00,960154,0.516
+masses5_N3,parametric_daqp,p2,"count, LICQ and Gram tests",3.39231,0.11,15810347,0.06,146190.00,108,0.527
+masses5_N3,parametric_daqp,p3,"multiplier law and box test",5.89562,0.19,44757707,0.16,12958.00,3454,0.324
+masses5_N3,parametric_daqp,p4,"DAQP feasibility (two stages)",88.10054,2.83,1085597708,3.82,12756.00,85105,0.200
+masses5_N3,parametric_daqp,p5,"LP verification after DAQP breakdown",0.72370,0.02,5929080,0.02,31.00,191261,0.300
+masses5_N3,parametric_daqp,p6,"region build",2964.95713,95.37,27095511385,95.46,3868.00,7005044,0.269
+masses5_N3,parametric_daqp,p7,"candidate generation, hashing, bookkeeping",45.70736,1.47,136261062,0.48,146190.00,932,0.825
+masses5_N3,combinatorial,c0,"dispatch and setup (before the enumeration)",0.00131,0.00,531,0.00,1.00,531,6.048
+masses5_N3,combinatorial,c1,"candidate generation, pruning-list test",5.19282,0.09,22616914,0.04,140331.00,161,0.564
+masses5_N3,combinatorial,c2,"multiplier law and rank test of the child",16.08318,0.29,103230172,0.20,76021.00,1358,0.383
+masses5_N3,combinatorial,c3,"witness tightness tests",2.20398,0.04,14734005,0.03,14724.00,1001,0.367
+masses5_N3,combinatorial,c4,"feasibility LP (when no witness)",47.69096,0.85,389145406,0.77,12938.00,30078,0.301
+masses5_N3,combinatorial,c5,"region build, region returned",4734.54503,84.54,42897071093,84.52,5076.00,8450960,0.271
+masses5_N3,combinatorial,c6,"region build, none returned (empty or lower dimensional)",741.08554,13.23,7099310498,13.99,8748.00,811535,0.256
+masses5_N3,combinatorial,c7,"pruning list, region and parent lists",20.18913,0.36,97738413,0.19,4.00,24434603,0.507
+masses5_N3,combinatorial,c8,"remainder (post-solve, loop overhead, hook cost)",33.05304,0.59,130598239,0.26,0.00,0,0.622
+masses4_N4,mplcp,1,"index-first, entry skip, pop check",21.17056,0.18,43271105,0.04,134329.00,322,1.198
+masses4_N4,mplcp,2a,"nondegenerate, toggle known",52.64824,0.45,487669910,0.43,24211.00,20142,0.264
+masses4_N4,mplcp,2b,"nondegenerate, toggle new (scan, emit, pivot)",42.12478,0.36,248522050,0.22,7385.00,33652,0.415
+masses4_N4,mplcp,2c,"boundary of Theta",12.46799,0.11,144350299,0.13,10199.00,14153,0.211
+masses4_N4,mplcp,3a,"zero pivot: scan, dependency, signs",547.33281,4.68,4548039982,4.02,196360.00,23162,0.295
+masses4_N4,mplcp,3b,"zero pivot: member lookups",24.88452,0.21,39667349,0.04,196360.00,202,1.536
+masses4_N4,mplcp,3c-found,"zero pivot: member tests, region found",236.22173,2.02,1874444920,1.66,15421.00,121551,0.309
+masses4_N4,mplcp,3c-empty,"zero pivot: member tests, all empty",422.48431,3.62,3885361413,3.44,35414.00,109713,0.266
+masses4_N4,mplcp,4,"ties: walk (pivot_facet)",76.10595,0.65,667174763,0.59,459.00,1453540,0.279
+masses4_N4,mplcp,5a-empty,"failed build: Empty",770.25533,6.59,7695171058,6.81,4745.00,1621743,0.245
+masses4_N4,mplcp,5a-singular,"failed build: Singular",86.99020,0.74,901539281,0.80,1839.00,490233,0.236
+masses4_N4,mplcp,5a-thin,"failed build: Thin (final)",249.77683,2.14,2406040864,2.13,1624.00,1481552,0.254
+masses4_N4,mplcp,5a-undecided,"failed build: Undecided",99.73755,0.85,1043708908,0.92,57.00,18310683,0.234
+masses4_N4,mplcp,5a-other,"failed build: margin, forced, release margin",0.51655,0.00,4979126,0.00,1.00,4979126,0.254
+masses4_N4,mplcp,5b,"certificate skips, probes, other facet exits",0.00000,0.00,0,0.00,0.00,0,nan
+masses4_N4,mplcp,6a,"successful builds, thin (radius < 1e-6)",4756.11244,40.71,46459066694,41.10,5937.00,7825344,0.251
+masses4_N4,mplcp,6b,"successful builds, other",4216.89750,36.09,42435667517,37.54,10404.00,4078784,0.243
+masses4_N4,mplcp,8,"construction inside the solve (incl. initial region)",0.49469,0.00,3093486,0.00,1.00,3093486,0.391
+masses4_N4,mplcp,7,"bookkeeping and other",67.95900,0.58,159460330,0.14,0.00,0,1.043
+masses4_N4,parametric_daqp,p1,"construction (Ldp, initial set)",0.09419,0.00,589493,0.00,1.00,589493,0.395
+masses4_N4,parametric_daqp,p2,"count, LICQ and Gram tests",33.95656,0.42,230741767,0.29,900754.00,256,0.363
+masses4_N4,parametric_daqp,p3,"multiplier law and box test",83.79024,1.03,809176047,1.01,203816.00,3970,0.256
+masses4_N4,parametric_daqp,p4,"DAQP feasibility (two stages)",948.02036,11.63,11582338984,14.43,200438.00,57785,0.202
+masses4_N4,parametric_daqp,p5,"LP verification after DAQP breakdown",4.43967,0.05,41405161,0.05,312.00,132709,0.265
+masses4_N4,parametric_daqp,p6,"region build",6767.58076,83.02,66733619730,83.16,13557.00,4922447,0.250
+masses4_N4,parametric_daqp,p7,"candidate generation, hashing, bookkeeping",314.08821,3.85,853690048,1.06,900754.00,948,0.908
+masses4_N4,combinatorial,c0,"dispatch and setup (before the enumeration)",0.00183,0.00,531,0.00,1.00,531,8.433
+masses4_N4,combinatorial,c1,"candidate generation, pruning-list test",371.12739,2.70,2365144842,1.84,8.00,295643105,0.383
+masses4_N4,combinatorial,c2,"multiplier law and rank test of the child",121.09302,0.88,919475605,0.71,320917.00,2865,0.322
+masses4_N4,combinatorial,c3,"witness tightness tests",12.27958,0.09,78165322,0.06,114034.00,685,0.384
+masses4_N4,combinatorial,c4,"feasibility LP (when no witness)",305.88931,2.23,2978299108,2.31,90861.00,32779,0.251
+masses4_N4,combinatorial,c5,"region build, region returned",9652.98819,70.27,93435789236,72.60,16077.00,5811768,0.252
+masses4_N4,combinatorial,c6,"region build, none returned (empty or lower dimensional)",2926.39732,21.30,27918993281,21.69,93077.00,299956,0.256
+masses4_N4,combinatorial,c7,"pruning list, region and parent lists",126.38443,0.92,374199704,0.29,8.00,46774963,0.825
+masses4_N4,combinatorial,c8,"remainder (post-solve, loop overhead, hook cost)",220.04393,1.60,626717101,0.49,0.00,0,0.858

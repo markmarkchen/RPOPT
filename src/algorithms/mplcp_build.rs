@@ -222,6 +222,8 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let thin = THIN_RADIUS * ru;
     #[cfg(feature = "radius_split")]
     let _bp_law = crate::bprof::now();
+    #[cfg(feature = "degen_profile")]
+    let mut _d_sub = crate::degprof::SubTimer::new(0);
     let law = match law {
         Some(l) => l,
         None => match program.optimal_control_law_dual(active_set) {
@@ -285,8 +287,12 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
             return None;
         }
     }
+    #[cfg(feature = "degen_profile")]
+    _d_sub.end();
     #[cfg(feature = "radius_split")]
     let (_bp_st, _bp_stlp) = (crate::bprof::now(), crate::bprof::lp_mark());
+    #[cfg(feature = "degen_profile")]
+    let mut _d_st = crate::degprof::SubTimer::new(1);
     let start = match hint {
         Some(h) => h.to_vec(),
         None => match {
@@ -307,6 +313,13 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
             }
         },
     };
+    #[cfg(feature = "degen_profile")]
+    if hint.is_none() {
+        _d_st.end();
+    } else {
+        // a hint: no start LP ran, nothing to charge
+        std::mem::forget(_d_st);
+    }
     #[cfg(feature = "radius_split")]
     {
         crate::bprof::add(crate::bprof::START, _bp_st);
@@ -319,6 +332,8 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     // Facet-pair certificate: two rows of the candidate that are the parent facet and its opposite bound the Chebyshev radius from above (`pair_bound`). A bound at or
     // below THIN_RADIUS proves the refusal the LPs below would give, so they are skipped (mode 1) or only observed (modes 2 and 3).
     let fp_mode = FACET_PAIR.load(std::sync::atomic::Ordering::Relaxed);
+    #[cfg(feature = "degen_profile")]
+    let mut _d_cert = crate::degprof::SubTimer::new(2);
     let mut fp_bound = f64::INFINITY;
     // the counters are process-global atomics: only the check modes touch them, so mode 1 (the default) adds no shared cache line to the hot path
     let fp_count = fp_mode >= 2;
@@ -336,6 +351,13 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
         }
     }
     let fp_fired = fp_bound <= thin * f64::from_bits(FP_FRAC.load(std::sync::atomic::Ordering::Relaxed));
+    #[cfg(feature = "degen_profile")]
+    {
+        _d_cert.end();
+        if fp_fired {
+            crate::degprof::sub_count(6);
+        }
+    }
     if fp_fired {
         if fp_count {
             fpc(2);
@@ -353,7 +375,11 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     // The LP started at the hint (a point on the facet the region was reached through, so on its boundary) can stop at radius 0 or fail on a thin
     // region (masses5_N3: regions of radius 2e-6 and 4e-8 were dropped, and their active sets stayed claimed in `Seen`, so no later facet tried again);
     // a cold Chebyshev LP then decides, as it does for every region built without a hint.
+    #[cfg(feature = "degen_profile")]
+    let mut _d_warm = crate::degprof::SubTimer::new(3);
     let warm_raw = cheb_from(&e, &f, &start_r);
+    #[cfg(feature = "degen_profile")]
+    _d_warm.end();
     #[cfg(feature = "mplcp_trace")]
     super::trace::note(&format!("warm Chebyshev radius {}", warm_raw.as_ref().map_or("none (LP failed)".to_string(), |s| format!("{:.3e}", s.x[nt]))));
     if fp_fired && warm_raw.as_ref().is_some_and(|s| s.x[nt] > thin) {
@@ -367,7 +393,11 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
             crate::census_bump!(BuildColdRetry, 1);
             #[cfg(feature = "radius_split")]
             crate::bprof::cnt(crate::bprof::C_COLD, 1);
+            #[cfg(feature = "degen_profile")]
+            let mut _d_cold = crate::degprof::SubTimer::new(4);
             let cold = crate::utils::chebyshev_ball(&e, &f, &[]);
+            #[cfg(feature = "degen_profile")]
+            _d_cold.end();
             let cold_status = crate::solver::lp::last_status();
             if fp_fired {
                 if let Some(s) = &cold {

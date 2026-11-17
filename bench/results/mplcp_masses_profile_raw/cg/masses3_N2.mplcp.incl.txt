@@ -1,0 +1,88 @@
+--------------------------------------------------------------------------------
+Profile data file '/home/hsuhsing/rpopt/massprof/out/cg/masses3_N2.mplcp.cg' (creator: callgrind-3.22.0)
+--------------------------------------------------------------------------------
+I1 cache: 
+D1 cache: 
+LL cache: 
+Timerange: Basic block 0 - 143449363
+Trigger: Program termination
+Profiled target:  /home/hsuhsing/rpopt/massprof/bin/alg_time mplcp 4 /home/hsuhsing/rpopt/massprof/probs/masses3_N2.json (PID 3085691, part 1)
+Events recorded:  Ir
+Events shown:     Ir
+Event sort order: Ir
+Thresholds:       99
+Include dirs:     
+User annotated:   
+Auto-annotation:  off
+
+--------------------------------------------------------------------------------
+Ir                   
+--------------------------------------------------------------------------------
+776,121,810 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir                      file:function
+--------------------------------------------------------------------------------
+1,551,367,532 (199.9%)  ???:(below main) [/usr/lib64/libc-2.28.so]
+  776,121,810 (100.0%)  ???:0x000000000001ef10 [/usr/lib64/ld-2.28.so]
+  775,667,749 (99.94%)  ???:main [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+  775,667,739 (99.94%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/rt.rs:std::rt::lang_start_internal [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+  775,486,223 (99.92%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ops/function.rs:std::rt::lang_start_internal
+  775,486,222 (99.92%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/rt.rs:std::rt::lang_start::{{closure}} [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+  775,486,216 (99.92%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/sys/backtrace.rs:std::sys::backtrace::__rust_begin_short_backtrace [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+  775,486,213 (99.92%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ops/function.rs:std::sys::backtrace::__rust_begin_short_backtrace
+  775,486,212 (99.92%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/examples/alg_time.rs:alg_time::main [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+  763,526,689 (98.38%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/algorithms/mod.rs:rpopt::algorithms::solve_mpqp_with [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+  762,800,328 (98.28%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::solve_mpqp_with
+  762,800,293 (98.28%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::solve_with_dedupe [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+  762,156,843 (98.20%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::pivot_solve [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+  630,418,267 (81.23%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::build_cand [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+  619,354,236 (79.80%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::build_checked [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+  618,437,453 (79.68%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/algorithms/mplcp_build.rs:rpopt::algorithms::mplcp::build::build_region [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+  286,609,034 (36.93%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/boxlp.rs:rpopt::boxlp::box_chain_cut [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+  271,218,685 (34.95%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/solver/lp_core.rs:rpopt::solver::lp_core::solve_from [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+  269,044,018 (34.67%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/solver/lp_rev.rs:rpopt::solver::lp_core::rev::solve [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+  268,654,902 (34.62%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/solver/lp_rev.rs:rpopt::solver::lp_core::rev::run [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+  219,618,378 (28.30%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/solver/lp_rev.rs:rpopt::solver::lp_core::rev::iterate [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+  164,905,833 (21.25%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/solver/lp.rs:rpopt::solver::lp::lp_row_binds [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+  121,888,620 (15.70%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::expand_candidates [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+  117,393,483 (15.13%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::adjacent [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+   64,997,507 ( 8.37%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::rank1_inner [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+   58,205,832 ( 7.50%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/zip.rs:rpopt::boxlp::box_chain_cut
+   50,833,458 ( 6.55%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/boxlp.rs:rpopt::boxlp::engine_bound [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+   48,073,471 ( 6.19%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/solver/lp.rs:rpopt::boxlp::engine_bound
+   47,589,173 ( 6.13%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/solver/lp.rs:rpopt::solver::lp::lp_point_from [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+   38,355,402 ( 4.94%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::rank1_members_flat [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+   36,081,545 ( 4.65%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/mpqp_utils.rs:rpopt::algorithms::mplcp::build::build_region
+   27,094,029 ( 3.49%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/boxlp.rs:rpopt::boxlp::init_state [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+   24,304,825 ( 3.13%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/mpqp_utils.rs:rpopt::mpqp_utils::propagate_box [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+   24,015,835 ( 3.09%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/solver/lp_core.rs:rpopt::solver::lp_core::rev::run
+   20,936,471 ( 2.70%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/thread/local.rs:std::thread::local::LocalKey<T>::with [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+   17,248,904 ( 2.22%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::solver::lp_core::rev::iterate
+   16,569,977 ( 2.13%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/boxlp.rs:rpopt::boxlp::fill_r [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+   16,464,090 ( 2.12%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/solver/lp_core.rs:std::thread::local::LocalKey<T>::with
+   16,299,889 ( 2.10%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/utils.rs:rpopt::utils::unique_hyperplane_flags [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+   15,799,731 ( 2.04%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/boxlp.rs:rpopt::boxlp::fill_w [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+   15,142,675 ( 1.95%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::boxlp::box_chain_cut
+   13,216,632 ( 1.70%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/utils.rs:rpopt::utils::chebyshev_ball [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+   11,931,265 ( 1.54%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/utils.rs:rpopt::algorithms::mplcp::rank1_members_flat
+   11,887,705 ( 1.53%)  ???:_int_malloc [/usr/lib64/libc-2.28.so]
+   11,150,215 ( 1.44%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:alloc::raw_vec::RawVecInner<A>::finish_grow [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+   10,882,522 ( 1.40%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/solver/lp_core.rs:rpopt::utils::chebyshev_ball
+   10,392,523 ( 1.34%)  ???:free [/usr/lib64/libc-2.28.so]
+   10,306,653 ( 1.33%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::daqp_certainly_empty [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+   10,057,707 ( 1.30%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/examples/support/tol_env.rs:alg_time::main
+   10,021,806 ( 1.29%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/program.rs:rpopt::program::MpProgram::from_json_file_pre [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+    9,971,817 ( 1.28%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/sys/alloc/unix.rs:alloc::raw_vec::RawVecInner<A>::finish_grow
+    9,670,827 ( 1.25%)  ???:_int_free [/usr/lib64/libc-2.28.so]
+    9,607,955 ( 1.24%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/zip.rs:rpopt::boxlp::fill_r
+    9,372,878 ( 1.21%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/examples/support/tol_env.rs:alg_time::tol_env::presolve_added_ms::{{closure}} [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+    9,286,507 ( 1.20%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::tableau_for [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+    8,907,469 ( 1.15%)  ???:realloc [/usr/lib64/libc-2.28.so]
+    8,712,140 ( 1.12%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/zip.rs:rpopt::algorithms::mplcp::build::build_region
+    8,598,031 ( 1.11%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/program.rs:rpopt::program::MpProgram::region_rows [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+    8,560,960 ( 1.10%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:alloc::raw_vec::RawVec<T,A>::grow_one [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+    8,357,537 ( 1.08%)  ???:__memcpy_avx_unaligned_erms [/usr/lib64/libc-2.28.so]
+    8,135,593 ( 1.05%)  ???:calloc [/usr/lib64/libc-2.28.so]
+    7,684,520 ( 0.99%)  /home/hsuhsing/rpopt/massprof/src/ppopt_rs/src/linalg.rs:rpopt::linalg::Lu::solve_into [/home/hsuhsing/rpopt/massprof/bin/alg_time]
+

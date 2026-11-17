@@ -15,6 +15,21 @@ pub struct Tk {
 }
 
 const MASK48: u64 = (1u64 << 48) - 1;
+/// Intervals whose instruction counter went backwards (a stale or wrapped read): counted in `glitches`, charged as 0. A real interval never exceeds 2^44.
+static GLITCH: AtomicU64 = AtomicU64::new(0);
+pub fn glitches() -> u64 {
+    GLITCH.load(Relaxed)
+}
+#[inline(always)]
+fn idelta(a: u64, b: u64) -> u64 {
+    let d = a.wrapping_sub(b) & MASK48;
+    if d > (1u64 << 44) {
+        GLITCH.fetch_add(1, Relaxed);
+        0
+    } else {
+        d
+    }
+}
 /// address of the perf mmap page (`struct perf_event_mmap_page`; 0: no instruction counter). Fields used, by byte offset:
 /// lock (u32) at 8, index (u32) at 12, offset (i64) at 16, capabilities (u64, bit 2 = cap_user_rdpmc) at 40, pmc_width (u16) at 48.
 static PAGE: AtomicUsize = AtomicUsize::new(0);
@@ -102,7 +117,7 @@ pub fn tick() -> Tk {
 #[inline(always)]
 pub fn since(t0: Tk) -> (u64, u64) {
     let t = tick();
-    (t.c.wrapping_sub(t0.c), t.i.wrapping_sub(t0.i) & MASK48)
+    (t.c.wrapping_sub(t0.c), idelta(t.i, t0.i))
 }
 
 /// TSC ticks per nanosecond (measured against the monotonic clock over 30 ms)
@@ -172,8 +187,16 @@ pub const P_LP: usize = 18; // LP fallback after a DAQP breakdown
 pub const P_BUILD: usize = 19; // region build (kkt_region_from_law, gen_cr_from_kkt)
 pub const P_POP: usize = 20; // pop, active-set extraction
 pub const P_PUSH: usize = 21; // neighbour generation, explored-set hashing, queue push
-pub const NS: usize = 22;
-pub const S_NAMES: [&str; NS] = ["exp_setup", "pop_check", "resolve_lazy", "resolve_other", "seen_claim", "enqueue", "pre", "setup", "loop", "post", "total", "retry", "cand_rest", "pd_licq_gram", "pd_law", "pd_daqp1", "pd_prep", "pd_daqp2", "pd_lp", "pd_build", "pd_pop", "pd_push"];
+// combinatorial (mask and general paths)
+pub const C_RANK: usize = 22; // multiplier law (QP, nt > 1) and rank test of the child
+pub const C_WIT: usize = 23; // witness tightness tests
+pub const C_LP: usize = 24; // feasibility LP of the child
+pub const C_BUILD: usize = 25; // region build that returned a region
+pub const C_BUILDNONE: usize = 26; // region build that returned none (empty or not full dimensional)
+pub const C_ENUM: usize = 27; // candidate generation, pruning-list test, witness pool for the children
+pub const C_BOOK: usize = 28; // pruning-list insertion, region and parent list bookkeeping
+pub const NS: usize = 29;
+pub const S_NAMES: [&str; NS] = ["exp_setup", "pop_check", "resolve_lazy", "resolve_other", "seen_claim", "enqueue", "pre", "setup", "loop", "post", "total", "retry", "cand_rest", "pd_licq_gram", "pd_law", "pd_daqp1", "pd_prep", "pd_daqp2", "pd_lp", "pd_build", "pd_pop", "pd_push", "c_rank", "c_wit", "c_lp", "c_build", "c_build_none", "c_enum", "c_book"];
 static SL: [AtomicU64; NS * 3] = [Z; NS * 3];
 
 // build outcomes (codes as radius_split): 0 built, 1 built by retry, 2 Empty, 3 Singular, 4 Thin, 5 Undecided, 6 margin, 7 forced, 8 release margin, 9 memo
@@ -181,6 +204,19 @@ pub const NB: usize = 10;
 static BC: [AtomicU64; NB * 3] = [Z; NB * 3];
 // pd tests by result: 0 licq, 1 empty, 2 region
 static PDR: [AtomicU64; 3] = [Z; 3];
+// the facet classes again, for the facets of saturated expanded regions (|A| >= n_x): total, member lookups, member tests, emission
+static FTS: [AtomicU64; NF * 3] = [Z; NF * 3];
+static FLS: [AtomicU64; NF * 2] = [Z; NF * 2];
+static FXS: [AtomicU64; NF * 2] = [Z; NF * 2];
+static FES: [AtomicU64; NF * 2] = [Z; NF * 2];
+// whole expand_candidates call of a region: 0 non-saturated, 1 saturated (events, cycles, instructions)
+static RG: [AtomicU64; 6] = [Z; 6];
+// successful builds of radius below 1e-6 (events, cycles, instructions); a subset of build codes 0 and 1
+static BT: [AtomicU64; 3] = [Z; 3];
+// inside builds, by the final outcome code of the candidate: sub-phases 0 law and KKT rows, 1 start LP (no hint), 2 facet-pair certificate bound, 3 warm Chebyshev LP, 4 cold Chebyshev LP, 5 unused, 6 certificate fired (events only)
+pub const NSUB: usize = 7;
+pub const SUB_NAMES: [&str; NSUB] = ["law_kkt", "start_lp", "cert_bound", "warm_cheb", "cold_cheb", "unused", "cert_fired"];
+static BSUB: [AtomicU64; NB * NSUB * 3] = [Z; NB * NSUB * 3];
 
 thread_local! {
     static EXIT: Cell<u8> = const { Cell::new(255) };
@@ -189,6 +225,91 @@ thread_local! {
     static TEST: Cell<(u64, u64)> = const { Cell::new((0, 0)) };
     static BCODE: Cell<u8> = const { Cell::new(255) };
     static MARKS: Cell<[Tk; 5]> = const { Cell::new([Tk { c: 0, i: 0 }; 5]) };
+    static SAT: Cell<bool> = const { Cell::new(false) };
+    static SUBACC: Cell<[(u64, u64, u64); NSUB]> = const { Cell::new([(0, 0, 0); NSUB]) };
+    static LOG: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) };
+}
+
+pub fn set_sat(b: bool) {
+    SAT.with(|c| c.set(b));
+}
+/// Charges a whole expand_candidates call (started at `t0`) to the region class (saturated or not).
+pub fn region_commit(sat: bool, t0: Tk, aset: &[usize]) {
+    let d = since(t0);
+    add3(&RG, sat as usize, d);
+    log_line(|| format!("X\t{}\t{}\t{}", fmt_set(aset), d.0, d.1));
+}
+fn fmt_set(a: &[usize]) -> String {
+    let mut v = a.to_vec();
+    v.sort_unstable();
+    v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")
+}
+/// Per-region log (one extra solve, off in the timed repetitions): lines X (expand cost of a region), B (built region), F (failed build), P (parametric_daqp region iteration).
+pub fn log_start() {
+    LOG.with(|l| *l.borrow_mut() = Some(vec![]));
+}
+pub fn log_take() -> Vec<String> {
+    LOG.with(|l| l.borrow_mut().take().unwrap_or_default())
+}
+fn log_line(f: impl FnOnce() -> String) {
+    LOG.with(|l| {
+        if let Some(v) = l.borrow_mut().as_mut() {
+            v.push(f());
+        }
+    });
+}
+pub fn pd_region_log(aset: &[usize], t0: Tk) {
+    let d = since(t0);
+    log_line(|| format!("P\t{}\t{}\t{}", fmt_set(aset), d.0, d.1));
+}
+
+/// Sub-phase timer inside a build: charged to the thread's accumulator on `end` or on drop (so every return path counts).
+pub struct SubTimer {
+    sub: usize,
+    t: Tk,
+    done: bool,
+}
+impl SubTimer {
+    pub fn new(sub: usize) -> SubTimer {
+        SubTimer { sub, t: tick(), done: false }
+    }
+    pub fn end(&mut self) {
+        if !self.done {
+            self.done = true;
+            let d = since(self.t);
+            SUBACC.with(|c| {
+                let mut a = c.get();
+                a[self.sub].0 += 1;
+                a[self.sub].1 += d.0;
+                a[self.sub].2 += d.1;
+                c.set(a);
+            });
+        }
+    }
+}
+impl Drop for SubTimer {
+    fn drop(&mut self) {
+        self.end();
+    }
+}
+pub fn sub_count(sub: usize) {
+    SUBACC.with(|c| {
+        let mut a = c.get();
+        a[sub].0 += 1;
+        c.set(a);
+    });
+}
+pub fn sub_clear() {
+    SUBACC.with(|c| c.set([(0, 0, 0); NSUB]));
+}
+fn sub_commit(code: usize) {
+    let a = SUBACC.with(|c| c.replace([(0, 0, 0); NSUB]));
+    for (k, x) in a.iter().enumerate() {
+        let b = (code * NSUB + k) * 3;
+        BSUB[b].fetch_add(x.0, Relaxed);
+        BSUB[b + 1].fetch_add(x.1, Relaxed);
+        BSUB[b + 2].fetch_add(x.2, Relaxed);
+    }
 }
 
 pub fn set_exit(x: u8) {
@@ -250,19 +371,33 @@ fn add2(a: &[AtomicU64], k: usize, d: (u64, u64)) {
 /// Charges the facet-loop iteration that began at `t0` to class `dc`; `emit0` is the start of the candidate emission, when there was one.
 pub fn fcommit(dc: usize, t0: Tk, emit0: Option<Tk>) {
     let now = tick();
-    let d = (now.c.wrapping_sub(t0.c), now.i.wrapping_sub(t0.i) & MASK48);
+    let d = (now.c.wrapping_sub(t0.c), idelta(now.i, t0.i));
     add3(&FT, dc, d);
     let look = LOOK.with(|c| c.replace((0, 0)));
     let test = TEST.with(|c| c.replace((0, 0)));
     add2(&FL, dc, look);
     add2(&FX, dc, test);
+    let sat = SAT.with(|c| c.get());
+    if sat {
+        add3(&FTS, dc, d);
+        add2(&FLS, dc, look);
+        add2(&FXS, dc, test);
+    }
     if let Some(e) = emit0 {
-        add2(&FE, dc, (now.c.wrapping_sub(e.c), now.i.wrapping_sub(e.i) & MASK48));
+        let em = (now.c.wrapping_sub(e.c), idelta(now.i, e.i));
+        add2(&FE, dc, em);
+        if sat {
+            add2(&FES, dc, em);
+        }
     }
 }
 /// Charges a trivial facet iteration (entry skip, index-first) that began at `t0`.
 pub fn fsimple(dc: usize, t0: Tk) {
-    add3(&FT, dc, since(t0));
+    let d = since(t0);
+    add3(&FT, dc, d);
+    if SAT.with(|c| c.get()) {
+        add3(&FTS, dc, d);
+    }
 }
 pub fn slot(id: usize, t0: Tk) {
     add3(&SL, id, since(t0));
@@ -281,7 +416,7 @@ impl PhaseGuard {
     }
     pub fn to(&mut self, id: usize) {
         let t = tick();
-        add3(&SL, self.cur, (t.c.wrapping_sub(self.t.c), t.i.wrapping_sub(self.t.i) & MASK48));
+        add3(&SL, self.cur, (t.c.wrapping_sub(self.t.c), idelta(t.i, self.t.i)));
         self.cur = id;
         self.t = tick();
     }
@@ -301,8 +436,15 @@ pub fn take_build_code(ok: bool) -> u8 {
     let c = BCODE.with(|x| x.replace(255));
     if c == 255 { if ok { 0 } else { 2 } } else { c }
 }
-pub fn build_commit(code: usize, t0: Tk) {
-    add3(&BC, code, since(t0));
+pub fn build_commit(code: usize, t0: Tk, radius: Option<f64>, aset: &[usize]) {
+    let d = since(t0);
+    add3(&BC, code, d);
+    sub_commit(code);
+    let ok = code <= 1;
+    if ok && radius.is_some_and(|r| r < 1e-6) {
+        add3(&BT, 0, d);
+    }
+    log_line(|| format!("{}\t{}\t{}\t{}\t{}\t{}", if ok { "B" } else { "F" }, fmt_set(aset), d.0, d.1, code, radius.map_or("nan".to_string(), |r| format!("{r:.3e}"))));
 }
 
 /// marks: 0 call, 1 solver entry, 2 loop start, 3 loop end, 4 return
@@ -317,7 +459,7 @@ pub fn mark(k: usize) {
 /// adds the five marks of one solve to the slots pre, setup, loop, post, total
 pub fn end_rep() {
     let m = MARKS.with(|m| m.get());
-    let d = |a: usize, b: usize| (m[b].c.wrapping_sub(m[a].c), m[b].i.wrapping_sub(m[a].i) & MASK48);
+    let d = |a: usize, b: usize| (m[b].c.wrapping_sub(m[a].c), idelta(m[b].i, m[a].i));
     slot_d(S_PRE, d(0, 1));
     slot_d(S_SETUP, d(1, 2));
     slot_d(S_LOOP, d(2, 3));
@@ -325,10 +467,38 @@ pub fn end_rep() {
     slot_d(S_TOTAL, d(0, 4));
 }
 
+fn all() -> [&'static [AtomicU64]; 14] {
+    [&FT, &FL, &FX, &FE, &SL, &BC, &PDR, &FTS, &FLS, &FXS, &FES, &RG, &BT, &BSUB]
+}
+
 pub fn reset() {
-    for a in FT.iter().chain(FL.iter()).chain(FX.iter()).chain(FE.iter()).chain(SL.iter()).chain(BC.iter()).chain(PDR.iter()) {
-        a.store(0, Relaxed);
+    for a in all() {
+        for x in a {
+            x.store(0, Relaxed);
+        }
     }
+}
+
+/// All accumulators as one vector (the per-repetition delta when taken after `reset` and one solve).
+pub fn snapshot() -> Vec<u64> {
+    all().iter().flat_map(|a| a.iter().map(|x| x.load(Relaxed))).collect()
+}
+
+/// Stores the sum of the given snapshots into the accumulators.
+pub fn load_sum(v: &[Vec<u64>]) {
+    let mut k = 0;
+    for a in all() {
+        for x in a {
+            x.store(v.iter().map(|s| s[k]).sum(), Relaxed);
+            k += 1;
+        }
+    }
+}
+
+/// (cycles, instructions) of the solve total in a snapshot (slot S_TOTAL).
+pub fn snapshot_total(s: &[u64]) -> (u64, u64) {
+    let base: usize = all()[..4].iter().map(|a| a.len()).sum();
+    (s[base + 3 * S_TOTAL + 1], s[base + 3 * S_TOTAL + 2])
 }
 
 /// JSON of all accumulators: arrays of [events, cycles, instructions] (L, X, E: [cycles, instructions])
@@ -336,7 +506,7 @@ pub fn dump() -> String {
     let g = |a: &[AtomicU64]| a.iter().map(|x| x.load(Relaxed).to_string()).collect::<Vec<_>>().join(",");
     let names = |n: &[&str]| n.iter().map(|s| format!("\"{s}\"")).collect::<Vec<_>>().join(",");
     format!(
-        "{{\"tsc_per_ns\":{:.6},\"f_names\":[{}],\"f_total\":[{}],\"f_look\":[{}],\"f_test\":[{}],\"f_emit\":[{}],\"s_names\":[{}],\"slots\":[{}],\"builds\":[{}],\"pd_results\":[{}]}}",
+        "{{\"tsc_per_ns\":{:.6},\"f_names\":[{}],\"f_total\":[{}],\"f_look\":[{}],\"f_test\":[{}],\"f_emit\":[{}],\"s_names\":[{}],\"slots\":[{}],\"builds\":[{}],\"pd_results\":[{}],\"f_total_sat\":[{}],\"f_look_sat\":[{}],\"f_test_sat\":[{}],\"f_emit_sat\":[{}],\"regions_sat\":[{}],\"built_thin\":[{}],\"sub_names\":[{}],\"build_sub\":[{}]}}",
         tsc_per_ns(),
         names(&F_NAMES),
         g(&FT),
@@ -346,6 +516,14 @@ pub fn dump() -> String {
         names(&S_NAMES),
         g(&SL),
         g(&BC),
-        g(&PDR)
+        g(&PDR),
+        g(&FTS),
+        g(&FLS),
+        g(&FXS),
+        g(&FES),
+        g(&RG),
+        g(&BT),
+        names(&SUB_NAMES),
+        g(&BSUB)
     )
 }
