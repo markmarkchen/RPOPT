@@ -23,17 +23,25 @@ const SOL_MAGIC: &[u8; 8] = b"RPOPTSOL";
 /// program (A, b, c, H, Q?, A_t, b_t, F, c_c, c_t, Q_t, equality_indices), then the regions
 /// (A, b, C, d, E, f, active/omega/lambda sets, regular set, y data, Chebyshev radius?).
 /// Matrices are rows u32, cols u32, row-major f64 bits; vectors are length u32 plus items.
-pub const SOLUTION_FORMAT_VERSION: u32 = 1;
+///
+/// Version 2 adds the label map of the implied-row presolve after `equality_indices`: a tag u8 (0 = none, 1 = present) and, when present, `kept` (vector: row i of
+/// the program is label `kept[i]`) and `rows_before` (u32, the number of labels). The active sets of the regions are labels. Version 1 files (no map) load as the identity.
+pub const SOLUTION_FORMAT_VERSION: u32 = 2;
+const READABLE_VERSIONS: [u32; 2] = [1, 2];
 
 #[derive(Deserialize)]
 struct SolutionJson {
     program: MpProgram,
+    /// `(kept, rows_before)` of the implied-row presolve (absent in older files: identity)
+    #[serde(default)]
+    label_map: Option<(Vec<usize>, usize)>,
     solution: SolutionData,
 }
 
 #[derive(Serialize)]
 struct SolutionJsonRef<'a> {
     program: &'a MpProgram,
+    label_map: Option<(&'a [usize], usize)>,
     solution: SolutionData,
 }
 
@@ -41,6 +49,16 @@ fn check_mat(name: &str, m: &Mat) -> Result<(), Error> {
     if m.rows.checked_mul(m.cols) != Some(m.data.len()) {
         return Err(Error::Corrupt(format!("{name}: data length does not match shape")));
     }
+    Ok(())
+}
+
+/// Restores the label map of a loaded program after checking that it fits its rows.
+fn install_label_map(p: &mut MpProgram, map: Option<(Vec<usize>, usize)>) -> Result<(), Error> {
+    let Some((kept, rows_before)) = map else { return Ok(()) };
+    if kept.len() != p.a.rows || kept.windows(2).any(|w| w[0] >= w[1]) || kept.last().is_some_and(|&l| l >= rows_before) {
+        return mismatch("program: the label map does not fit the rows of A".into());
+    }
+    p.set_label_map(kept, rows_before);
     Ok(())
 }
 
@@ -74,7 +92,11 @@ fn validate(p: &MpProgram, regions: &[CriticalRegion]) -> Result<(), Error> {
     if p.equality_indices.iter().any(|&i| i >= p.a.rows) {
         return mismatch("program: equality index out of range".into());
     }
+    let labels = p.num_labels();
     for (k, r) in regions.iter().enumerate() {
+        if r.active_set.iter().chain(&r.lambda_set).chain(&r.regular_set.1).any(|&i| i >= labels) {
+            return mismatch(format!("region {k}: a row label is out of range (the program has {labels})"));
+        }
         for (n, m) in [("A", &r.a), ("C", &r.c), ("E", &r.e)] {
             check_mat(n, m)?;
         }
@@ -233,6 +255,14 @@ impl Solution {
         w.f64s(&p.c_t)?;
         w.mat(&p.q_t)?;
         w.usizes(&p.equality_indices)?;
+        match p.label_map_parts() {
+            None => w.u8(0),
+            Some((kept, rows_before)) => {
+                w.u8(1);
+                w.usizes(kept)?;
+                w.len(rows_before)?;
+            }
+        }
         w.len(self.critical_regions.len())?;
         for r in &self.critical_regions {
             write_region(w, r)?;
@@ -244,7 +274,7 @@ impl Solution {
     /// Decodes [`Solution::to_bytes`]. Never panics: bad magic, version, truncation, corruption
     /// and shape inconsistencies are errors.
     pub fn from_bytes(bytes: &[u8]) -> Result<Solution, Error> {
-        let mut rd = Reader::open(bytes, SOL_MAGIC, SOLUTION_FORMAT_VERSION)?;
+        let (mut rd, version) = Reader::open_any(bytes, SOL_MAGIC, &READABLE_VERSIONS)?;
         let flags = rd.u32()?;
         if flags > 1 {
             return Err(Error::Corrupt(format!("unknown flags {flags:#x}")));
@@ -266,6 +296,15 @@ impl Solution {
         let c_t = rd.f64s()?;
         let q_t = rd.mat()?;
         let eq = rd.usizes()?;
+        let label_map = if version >= 2 {
+            match rd.u8()? {
+                0 => None,
+                1 => Some((rd.usizes()?, rd.len()?)),
+                t => return Err(Error::Corrupt(format!("bad label map tag {t}"))),
+            }
+        } else {
+            None
+        };
         let n = rd.len()?;
         // the count is bounded by the payload (a read past the end is an error), so cap the
         // initial reservation instead of trusting it
@@ -274,7 +313,8 @@ impl Solution {
             regions.push(read_region(&mut rd)?);
         }
         rd.finish()?;
-        let prog = MpProgram::from_raw_parts(a, b, c, h, q, a_t, b_t, f, c_c, c_t, q_t, eq);
+        let mut prog = MpProgram::from_raw_parts(a, b, c, h, q, a_t, b_t, f, c_c, c_t, q_t, eq);
+        install_label_map(&mut prog, label_map)?;
         validate(&prog, &regions)?;
         Ok(Self::assemble(prog, regions, flags == 1, tol))
     }
@@ -348,7 +388,7 @@ impl Solution {
                 let p = self.saved_program()?;
                 validate(p, &self.critical_regions)?;
                 let file = std::fs::File::create(path)?;
-                let doc = SolutionJsonRef { program: p, solution: self.to_data() };
+                let doc = SolutionJsonRef { program: p, label_map: p.label_map_parts(), solution: self.to_data() };
                 serde_json::to_writer(std::io::BufWriter::new(file), &doc).map_err(|e| Error::Json(e.to_string()))?;
             }
         }
@@ -366,7 +406,8 @@ impl Solution {
         if bytes.first() != Some(&b'{') {
             return Self::from_bytes(bytes);
         }
-        let doc: SolutionJson = serde_json::from_slice(bytes).map_err(|e| Error::Json(e.to_string()))?;
+        let mut doc: SolutionJson = serde_json::from_slice(bytes).map_err(|e| Error::Json(e.to_string()))?;
+        install_label_map(&mut doc.program, doc.label_map.take())?;
         validate(&doc.program, &doc.solution.critical_regions)?;
         Ok(Self::assemble(doc.program, doc.solution.critical_regions, doc.solution.is_overlapping, doc.solution.point_location_tolerance))
     }

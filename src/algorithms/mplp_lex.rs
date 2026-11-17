@@ -1178,6 +1178,7 @@ fn candidate_ok(lex: &Lex, program: &MpProgram, basis: &[usize], w: &mut Work) -
 
 /// The partition by enumeration: the closed region of every dual lex-feasible basis with lexicographically
 /// admissible zero slack rows, if it is full dimensional.
+/// Row numbering: the sets of the returned regions are rows of `program` as it stands (after the implied-row removal), not the labels the dispatcher `solve_mpqp_with` reports; map them with `MpProgram::to_labels`.
 pub fn enumerate_regions(program: &MpProgram) -> Vec<CriticalRegion> {
     let (bases, _) = dual_lex_feasible_bases(program);
     let lex = Lex::new(&program.a, program.num_equality_constraints());
@@ -1326,6 +1327,7 @@ fn cost_at(p: &MpProgram, th: &[f64]) -> Vec<f64> {
 }
 
 /// `solve` for the dispatcher: an unsupported program gives an empty list and a warning.
+/// Row numbering: the sets of the returned regions are rows of `program` as it stands (after the implied-row removal), not the labels the dispatcher `solve_mpqp_with` reports; map them with `MpProgram::to_labels`.
 pub fn regions(program: &MpProgram, seed: u64) -> Vec<CriticalRegion> {
     match solve(program, seed) {
         Ok(r) => r,

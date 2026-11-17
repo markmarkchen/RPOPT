@@ -50,7 +50,8 @@ fn main() {
         let t_load = Instant::now();
         let p = Arc::new(tol_env::load(std::path::Path::new(f), tol));
         let load_ms = t_load.elapsed().as_secs_f64() * 1e3;
-        let pre_ms = p.removal().map_or(0.0, |r| r.seconds * 1e3);
+        // the presolve cost of building the program: constructor with against without, median of 7 alternating pairs (loads only, no solve)
+        let pre_ms = tol_env::presolve_added_ms(std::path::Path::new(f), tol, 7);
         let n = solve_mpqp_with(&p, alg, &opts).critical_regions.len();
         let mut ts: Vec<f64> = (0..reps)
             .map(|_| {

@@ -721,6 +721,7 @@ fn initial_set(program: &MpProgram, ldp: &Ldp) -> Option<Vec<usize>> {
     Some(a)
 }
 
+/// Row numbering: the sets of the returned regions are rows of `program` as it stands (after the implied-row removal), not the labels the dispatcher `solve_mpqp_with` reports; map them with `MpProgram::to_labels`.
 pub fn pdaqp(program: &MpProgram) -> Vec<CriticalRegion> {
     let opts = super::SolveOptions::default();
     let m = program.num_constraints();

@@ -29,6 +29,11 @@ use rand::{Rng, SeedableRng};
 use std::sync::Arc;
 use std::time::Instant;
 
+/// Options of a sub-solve: the sub-programs are built with `Presolve::off()` and their regions are not relabelled, so the caller's `presolve` must not rebuild them.
+pub(crate) fn sub_opts(opts: &SolveOptions) -> SolveOptions {
+    SolveOptions { presolve: None, ..opts.clone() }
+}
+
 /// Minimum Chebyshev radius for a piece to count as full dimensional.
 const EPS_R: f64 = 1e-8;
 
@@ -422,7 +427,7 @@ fn solve_node(p: &MpmiProgram, fixed: &[Option<f64>], te: &Mat, tf: &[f64], alg:
     sub.copy_tolerances_from(b); // the sub-program solves under the parent's tolerances
     sub.c_c = c_c;
     sub.c_t = b.c_t.clone();
-    let sol = solve_mpqp_with(&Arc::new(sub), alg, opts);
+    let sol = solve_mpqp_with(&Arc::new(sub), alg, &sub_opts(opts));
     let mut out = vec![];
     for cr in sol.critical_regions {
         let mut g = b.c_t.clone();
@@ -767,7 +772,7 @@ pub fn solve_mpmilp_bb_general(program: &Arc<MpmiProgram>, upper: &[u32], alg: M
         sub.copy_tolerances_from(b);
         sub.c_c = b.c_c;
         sub.c_t = b.c_t.clone();
-        let sol = solve_mpqp_with(&Arc::new(sub), alg, opts);
+        let sol = solve_mpqp_with(&Arc::new(sub), alg, &sub_opts(opts));
         stats.relaxed_regions += sol.critical_regions.len();
         let mut frac = vec![];
         for cr in sol.critical_regions {

@@ -605,6 +605,7 @@ const AUDIT_MIN_CANDIDATES: f64 = 3000.0;
 const AUDIT_MAX_PARENTS: usize = 768;
 
 /// Region set of `combinatorial` (m <= 64) with the counters.
+/// Row numbering: the sets of the returned regions are rows of `program` as it stands (after the implied-row removal), not the labels the dispatcher `solve_mpqp_with` reports; map them with `MpProgram::to_labels`.
 pub fn solve_with_stats(program: &MpProgram, parallel: bool, opts: KpOptions) -> (Vec<CriticalRegion>, KpStats) {
     let m = program.num_constraints();
     assert!(m <= 64, "bit mask path needs at most 64 constraints");
@@ -757,6 +758,7 @@ pub fn classification(program: &MpProgram, pairs: Pairs) -> (Vec<usize>, Vec<(us
     (e, w)
 }
 
+/// Row numbering: the sets of the returned regions are rows of `program` as it stands (after the implied-row removal), not the labels the dispatcher `solve_mpqp_with` reports; map them with `MpProgram::to_labels`.
 pub fn combinatorial_kp(program: &MpProgram, parallel: bool) -> Vec<CriticalRegion> {
     if program.num_constraints() > 64 {
         return combinatorial(program, parallel);

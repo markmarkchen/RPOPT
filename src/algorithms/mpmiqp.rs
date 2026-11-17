@@ -212,7 +212,7 @@ pub fn solve_mpmiqp_enumeration(program: &Arc<MpmiProgram>, cont_algorithm: Mpqp
         .par_iter()
         .map(|fix| {
             let sub = Arc::new(program.generate_substituted_problem(fix));
-            (fix.clone(), solve_mpqp_with(&sub, cont_algorithm, opts))
+            (fix.clone(), solve_mpqp_with(&sub, cont_algorithm, &super::mpmilp_bb::sub_opts(opts)))
         })
         .collect();
     let mut regions = vec![];

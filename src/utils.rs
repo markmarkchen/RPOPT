@@ -198,6 +198,11 @@ pub fn remove_near_duplicate_rows(a: &Mat, b: &[f64], tol: f64) -> (Mat, Vec<f64
 /// Keeps constraint i iff the polytope with row i (plus `equality_set`) held at equality is
 /// nonempty; returns the kept indices (PPOPT `find_redundant_constraints`).
 pub fn find_redundant_constraints(a: &Mat, b: &[f64], equality_set: &[usize]) -> Vec<usize> {
+    find_redundant_constraints_known(a, b, equality_set, &[])
+}
+
+/// `find_redundant_constraints` for rows already known to be kept (`known[i]`, entries past the end of `known` are false): their LP is not run.
+pub fn find_redundant_constraints_known(a: &Mat, b: &[f64], equality_set: &[usize], known: &[bool]) -> Vec<usize> {
     crate::census_purpose!(Redundancy);
     let mut is_eq = vec![false; a.rows];
     for &e in equality_set {
@@ -206,7 +211,7 @@ pub fn find_redundant_constraints(a: &Mat, b: &[f64], equality_set: &[usize]) ->
     let mut kept = Vec::with_capacity(a.rows);
     let mut eqs = equality_set.to_vec();
     for i in 0..a.rows {
-        if is_eq[i] {
+        if is_eq[i] || known.get(i).copied().unwrap_or(false) {
             kept.push(i);
             continue;
         }

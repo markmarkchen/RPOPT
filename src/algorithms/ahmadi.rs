@@ -71,6 +71,7 @@ struct Ctx<'a> {
     prep: RefCell<Option<Prep>>,
 }
 
+/// Row numbering: the sets of the returned regions are rows of `program` as it stands (after the implied-row removal), not the labels the dispatcher `solve_mpqp_with` reports; map them with `MpProgram::to_labels`.
 pub fn ahmadi(program: &MpProgram) -> Vec<CriticalRegion> {
     if !program.is_qp() {
         return super::combinatorial(program, false);

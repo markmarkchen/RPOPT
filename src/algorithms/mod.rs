@@ -126,7 +126,7 @@ pub fn solve_mpqp_with(program: &Arc<MpProgram>, algorithm: MpqpAlgorithm, opts:
             panic!("SolveOptions::tolerances: {e}");
         }
     }
-    // per-solve tolerances: a copy of the program that carries them (no copy when they equal the program's, so the defaults take the old path unchanged)
+    // per-solve presolve: a copy of the program built with these options (no copy when it already runs the same steps)
     if let Some(p) = &opts.presolve {
         if let Err(e) = p.validate() {
             panic!("SolveOptions::presolve: {e}");
@@ -134,12 +134,13 @@ pub fn solve_mpqp_with(program: &Arc<MpProgram>, algorithm: MpqpAlgorithm, opts:
     }
     let pre_program;
     let program = match opts.presolve {
-        Some(p) if p != *program.presolve() => {
+        Some(p) if !p.equivalent(program.presolve()) => {
             pre_program = Arc::new(program.with_presolve(p));
             &pre_program
         }
         _ => program,
     };
+    // per-solve tolerances: a copy of the program that carries them (no copy when they equal the program's, so the defaults take the old path unchanged)
     let tol_program;
     let program = match opts.tolerances {
         Some(t) if crate::tolerances::Tolerances { pre: program.tolerances().pre, ..t } != *program.tolerances() => {

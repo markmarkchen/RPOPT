@@ -303,6 +303,11 @@ pub(crate) struct Reader<'a> {
 impl<'a> Reader<'a> {
     /// Validates magic, version, length and checksum; the reader then covers the payload.
     pub fn open(bytes: &'a [u8], magic: &[u8; 8], version: u32) -> Result<Self, Error> {
+        Self::open_any(bytes, magic, &[version]).map(|r| r.0)
+    }
+
+    /// `open` accepting any of `versions`; returns the version found.
+    pub fn open_any(bytes: &'a [u8], magic: &[u8; 8], versions: &[u32]) -> Result<(Self, u32), Error> {
         if bytes.len() < 8 {
             return Err(Error::Truncated);
         }
@@ -313,7 +318,7 @@ impl<'a> Reader<'a> {
             return Err(Error::Truncated);
         }
         let v = u32::from_le_bytes(bytes[8..12].try_into().unwrap());
-        if v != version {
+        if !versions.contains(&v) {
             return Err(Error::UnsupportedVersion(v));
         }
         let plen = u64::from_le_bytes(bytes[12..20].try_into().unwrap());
@@ -328,7 +333,7 @@ impl<'a> Reader<'a> {
         if checksum(&bytes[..body]) != stored {
             return Err(Error::Corrupt("checksum mismatch".into()));
         }
-        Ok(Reader { b: &bytes[HEADER_LEN..body], p: 0 })
+        Ok((Reader { b: &bytes[HEADER_LEN..body], p: 0 }, v))
     }
     pub fn finish(&self) -> Result<(), Error> {
         if self.p == self.b.len() { Ok(()) } else { Err(Error::Corrupt("trailing bytes in payload".into())) }

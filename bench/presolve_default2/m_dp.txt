@@ -1,0 +1,6 @@
+N1 di_N8 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/di_N8.json
+N0 di_N8 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/di_N8.json
+N1 di_N10 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/di_N10.json
+N0 di_N10 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/di_N10.json
+N1 di_N12 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/di_N12.json
+N0 di_N12 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/di_N12.json

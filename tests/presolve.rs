@@ -1,13 +1,13 @@
 //! Presolve option (`rpopt::Presolve`): implied rows are removed when a program is built (default on), the Removal is reported on the program and every solver reports
 //! labels in the numbering of the program before the removal. Fixture: x in R^2, theta in R, box |x_i| <= 1 with theta-dependent right sides on rows 0 and 2, and
-//! row 4 = row 0 + row 2 (so x1 + x2 <= 2 + 0.75 theta is implied).
+//! row 1 = rows 0 and 3 added (x1 + x2 <= 2 + 0.75 theta is implied). The implied row is in the middle on purpose: the kept rows [0, 2, 3, 4] are the labels [0, 2, 3, 4] of the program, so a missing relabel moves every label above 1.
 use rpopt::algorithms::{solve_mpqp, solve_mpqp_with, MpqpAlgorithm, SolveOptions};
 use rpopt::linalg::Mat;
 use rpopt::{MpProgram, Presolve, Tolerances};
 use std::sync::Arc;
 
 fn build(pre: Presolve) -> MpProgram {
-    let rows: Vec<([f64; 2], f64, f64)> = vec![([1.0, 0.0], 1.0, 0.5), ([-1.0, 0.0], 1.0, 0.0), ([0.0, 1.0], 1.0, 0.25), ([0.0, -1.0], 1.0, 0.0), ([1.0, 1.0], 2.0, 0.75)];
+    let rows: Vec<([f64; 2], f64, f64)> = vec![([1.0, 0.0], 1.0, 0.5), ([1.0, 1.0], 2.0, 0.75), ([-1.0, 0.0], 1.0, 0.0), ([0.0, 1.0], 1.0, 0.25), ([0.0, -1.0], 1.0, 0.0)];
     let a = Mat::from_rows(&rows.iter().map(|r| r.0.to_vec()).collect::<Vec<_>>());
     let b: Vec<f64> = rows.iter().map(|r| r.1).collect();
     let f = Mat::from_rows(&rows.iter().map(|r| vec![r.2]).collect::<Vec<_>>());
@@ -32,8 +32,8 @@ fn sorted_sets(s: &rpopt::Solution) -> Vec<Vec<usize>> {
 fn default_removes_the_implied_row_and_reports_it() {
     let on = build(Presolve::default());
     let rem = on.removal().expect("presolve ran");
-    assert_eq!(rem.removed.iter().map(|r| r.k).collect::<Vec<_>>(), vec![4]);
-    assert_eq!(rem.kept, vec![0, 1, 2, 3]);
+    assert_eq!(rem.removed.iter().map(|r| r.k).collect::<Vec<_>>(), vec![1]);
+    assert_eq!(rem.kept, vec![0, 2, 3, 4]);
     assert_eq!((rem.undecided, rem.uncertified, rem.guarded.len(), rem.rows_before), (0, 0, 0, 5));
     assert_eq!(on.num_constraints(), 4);
     assert_eq!(on.num_labels(), 5);
@@ -55,11 +55,14 @@ fn every_solver_reports_original_labels_and_never_the_removed_row() {
         MpqpAlgorithm::ParametricDaqp,
         MpqpAlgorithm::Geometric,
         MpqpAlgorithm::Combinatorial,
+        MpqpAlgorithm::GraphParallel,
+        MpqpAlgorithm::CombinatorialGraphParallel,
+        MpqpAlgorithm::MplcpParallel,
     ] {
         let s_on = solve_mpqp(&on, alg);
         let s_off = solve_mpqp(&off, alg);
         for r in &s_on.critical_regions {
-            assert!(!r.active_set.contains(&4) && !r.lambda_set.contains(&4) && !r.regular_set.1.contains(&4), "{}: removed row in a label", alg.name());
+            assert!(!r.active_set.contains(&1) && !r.lambda_set.contains(&1) && !r.regular_set.1.contains(&1), "{}: removed row in a label", alg.name());
             // regular_set.0 is the position among the inactive rows of the full numbering
             for (&pos, &idx) in r.regular_set.0.iter().zip(&r.regular_set.1) {
                 let rank = (0..idx).filter(|i| !r.active_set.contains(i)).count();
@@ -79,9 +82,9 @@ fn every_solver_reports_original_labels_and_never_the_removed_row() {
         let mapped: std::collections::BTreeSet<Vec<usize>> = sorted_sets(&s_off)
             .into_iter()
             .map(|s| {
-                let mut t: std::collections::BTreeSet<usize> = s.iter().cloned().filter(|&x| x != 4).collect();
-                if s.contains(&4) {
-                    t.extend([0usize, 2]);
+                let mut t: std::collections::BTreeSet<usize> = s.iter().cloned().filter(|&x| x != 1).collect();
+                if s.contains(&1) {
+                    t.extend([0usize, 3]);
                 }
                 t.into_iter().collect()
             })
@@ -110,14 +113,14 @@ fn solve_options_presolve_overrides_the_program() {
 fn bound_guard_keeps_a_row_whose_bound_exceeds_it() {
     let p = build(Presolve::off());
     let free = p.implied_rows_cert_guarded(1e-8, f64::INFINITY);
-    assert_eq!(free.rows.iter().map(|r| r.k).collect::<Vec<_>>(), vec![4]);
+    assert_eq!(free.rows.iter().map(|r| r.k).collect::<Vec<_>>(), vec![1]);
     assert!(free.guarded.is_empty());
     let bound = free.rows[0].bound;
     assert!(bound > 0.0 && bound.is_finite());
     // a guard below the bound keeps the row and lists it
     let g = p.implied_rows_cert_guarded(1e-8, 0.0);
     assert!(g.rows.is_empty());
-    assert_eq!(g.guarded.iter().map(|r| r.k).collect::<Vec<_>>(), vec![4]);
+    assert_eq!(g.guarded.iter().map(|r| r.k).collect::<Vec<_>>(), vec![1]);
     // the default guard (1e-8 (1 + |b|)) accepts this exact certificate
     let d = build(Presolve::default());
     assert_eq!(d.removal().unwrap().guarded.len(), 0);
@@ -134,4 +137,91 @@ fn presolve_spec_parses() {
     assert!(Presolve::default().parse("off").unwrap() == Presolve::off());
     assert!(Presolve::default().parse("implied_rows=maybe").is_err());
     assert!(Presolve::default().parse("steps=1").is_err());
+}
+
+#[test]
+fn removed_row_is_not_a_label_and_the_two_stage_pass_matches_the_sequential_one() {
+    let on = build(Presolve::default());
+    // the merged construction (implied-test LP first) removes what the sequential pass removes on the program built without presolve
+    let mut off = build(Presolve::off());
+    let seq = off.remove_implied_rows_guarded(1e-8, 1e-8);
+    assert_eq!(seq.kept, on.removal().unwrap().kept);
+    assert_eq!(seq.removed.iter().map(|r| r.k).collect::<Vec<_>>(), on.removal().unwrap().removed.iter().map(|r| r.k).collect::<Vec<_>>());
+    // label conversion
+    assert_eq!(on.to_labels(&[0, 1, 2, 3]), vec![0, 2, 3, 4]);
+    assert_eq!(on.from_labels(&[0, 2, 4]), Some(vec![0, 1, 3]));
+    assert_eq!(on.from_labels(&[1]), None);
+    assert_eq!(on.reduced_index(3), Some(2));
+    assert_eq!(on.reduced_index(1), None);
+    let off2 = build(Presolve::off());
+    assert_eq!(off2.to_labels(&[0, 3]), vec![0, 3]);
+    assert_eq!(off2.from_labels(&[1]), Some(vec![1]));
+}
+
+#[test]
+fn a_mutator_drops_the_stale_label_map() {
+    let mut p = build(Presolve::default());
+    assert!(p.has_label_map());
+    p.process_constraints();
+    assert!(!p.has_label_map() && p.removal().is_none() && p.full_rows().is_none());
+    let mut q = build(Presolve::default());
+    q.scale_constraints();
+    assert!(!q.has_label_map());
+}
+
+#[test]
+fn saved_solutions_keep_the_label_map() {
+    let on = Arc::new(build(Presolve::default()));
+    let sol = solve_mpqp(&on, MpqpAlgorithm::Mplcp);
+    assert!(sol.critical_regions.iter().any(|r| r.active_set.iter().any(|&l| l >= 2)),"the fixture must use a label above the removed row");
+    assert!(sol.verify_solution());
+    let dir = std::env::temp_dir().join(format!("rpopt_presolve_test_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let want = rpopt::lowrank::compress(&sol).expect("compress before saving");
+    for (name, fmt) in [("sol.bin", rpopt::Format::Binary), ("sol.json", rpopt::Format::Json)] {
+        let path = dir.join(name);
+        sol.save(&path, fmt).unwrap();
+        let back = rpopt::Solution::load(&path).unwrap();
+        let prog = back.continuous.as_ref().unwrap();
+        assert_eq!(prog.num_labels(), 5, "{name}");
+        assert_eq!(prog.num_constraints(), 4, "{name}");
+        assert_eq!(prog.to_labels(&[0, 1, 2, 3]), vec![0, 2, 3, 4], "{name}");
+        assert_eq!(sorted_sets(&back), sorted_sets(&sol), "{name}");
+        assert!(back.verify_solution(), "{name}: verify_solution after load");
+        let got = rpopt::lowrank::compress(&back).expect("compress after load");
+        assert_eq!(got.len(), want.len(), "{name}");
+        for i in -9..=9 {
+            let th = [i as f64 / 10.0];
+            assert_eq!(got.evaluate(&th).is_some(), want.evaluate(&th).is_some(), "{name} {th:?}");
+            if let (Some(x), Some(y)) = (got.evaluate(&th), want.evaluate(&th)) {
+                assert!(x.iter().zip(&y).all(|(p, q)| (p - q).abs() < 1e-6), "{name} {th:?}");
+            }
+        }
+        if name == "sol.bin" {
+            assert!(sol.bit_identical(&back, false) || sorted_sets(&sol) == sorted_sets(&back));
+        }
+    }
+    // a solution without a removal saves and loads as before (no map)
+    let off = Arc::new(build(Presolve::off()));
+    let s2 = solve_mpqp(&off, MpqpAlgorithm::Mplcp);
+    let back = rpopt::Solution::from_bytes(&s2.to_bytes().unwrap()).unwrap();
+    assert!(!back.continuous.as_ref().unwrap().has_label_map());
+    assert!(back.verify_solution());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_label_out_of_range_is_rejected_on_load() {
+    let on = Arc::new(build(Presolve::default()));
+    let mut sol = solve_mpqp(&on, MpqpAlgorithm::Mplcp);
+    sol.critical_regions[0].active_set.push(99);
+    assert!(sol.to_bytes().is_err());
+}
+
+#[test]
+fn a_deserialised_program_does_not_claim_the_presolve() {
+    let on = build(Presolve::default());
+    let js = serde_json::to_string(&on).unwrap();
+    let back: MpProgram = serde_json::from_str(&js).unwrap();
+    assert!(!back.presolve().implied_rows && back.removal().is_none());
 }

@@ -257,6 +257,17 @@ impl MpqpProgram {
     }
 }
 
+impl MplpProgram {
+    /// The rows before the implied-row removal (None when nothing was removed); an error when the program lost them (loaded from a saved solution).
+    fn full_rows(&self) -> PyResult<Option<&rpopt::program::FullRows>> {
+        match self.inner.full_rows() {
+            Some(f) => Ok(Some(f)),
+            None if self.inner.has_label_map() => Err(pyo3::exceptions::PyValueError::new_err("the removed rows are not stored in a saved solution; use to_labels / from_labels")),
+            None => Ok(None),
+        }
+    }
+}
+
 #[pymethods]
 impl MplpProgram {
     fn num_x(&self) -> usize {
@@ -274,10 +285,8 @@ impl MplpProgram {
     }
     /// `kept_rows()[i]` is the label (row of the program before the removal) of row `i` of the program. The identity when nothing was removed.
     fn kept_rows(&self) -> Vec<usize> {
-        match self.inner.removal() {
-            Some(r) if !r.removed.is_empty() => r.kept.clone(),
-            _ => (0..self.inner.num_constraints()).collect(),
-        }
+        let rows: Vec<usize> = (0..self.inner.num_constraints()).collect();
+        self.inner.to_labels(&rows)
     }
     /// `(undecided, uncertified, guarded, largest bound)` of the implied-row removal, or None when it did not run.
     fn removal_stats(&self) -> Option<(usize, usize, usize, f64)> {
@@ -321,6 +330,40 @@ impl MplpProgram {
     #[getter(F)]
     fn get_f<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray2<f64>> {
         mat_to(py, &self.inner.f)
+    }
+    /// `A` in the numbering of the active sets the solvers report (the rows before the implied-row removal). `A`, `b`, `F` and the row indices of
+    /// `check_feasibility` / `check_active_set_rank` use the rows of the program after the removal; `A_full[cr.active_set]` is the right matrix for a region.
+    /// Raises ValueError for a program loaded from a saved solution that had rows removed (the removed rows are not stored; use `to_labels` / `from_labels`).
+    #[getter(A_full)]
+    fn get_a_full<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<f64>>> {
+        Ok(match self.full_rows()? {
+            Some(f) => mat_to(py, &f.a),
+            None => mat_to(py, &self.inner.a),
+        })
+    }
+    /// `b` for `A_full`.
+    #[getter(b_full)]
+    fn get_b_full<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<f64>>> {
+        Ok(match self.full_rows()? {
+            Some(f) => col_to(py, &f.b),
+            None => col_to(py, &self.inner.b),
+        })
+    }
+    /// `F` for `A_full`.
+    #[getter(F_full)]
+    fn get_f_full<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<f64>>> {
+        Ok(match self.full_rows()? {
+            Some(f) => mat_to(py, &f.f),
+            None => mat_to(py, &self.inner.f),
+        })
+    }
+    /// Labels (the numbering of reported active sets) of rows of this program.
+    fn to_labels(&self, rows: Vec<usize>) -> Vec<usize> {
+        self.inner.to_labels(&rows)
+    }
+    /// Rows of this program for labels; None when a label is a removed row.
+    fn from_labels(&self, labels: Vec<usize>) -> Option<Vec<usize>> {
+        self.inner.from_labels(&labels)
     }
     #[getter]
     fn c_c(&self) -> f64 {

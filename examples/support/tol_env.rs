@@ -55,3 +55,33 @@ pub fn load(path: &std::path::Path, tol: rpopt::Tolerances) -> rpopt::program::M
     eprintln!("LOAD ms {:.3} presolve {}", load_ms, if p.presolve().implied_rows { "on" } else { "off" });
     p
 }
+
+/// What the presolve adds to building the program, in ms: the median over `reps` alternating pairs of (load with the presolve of `presolve_from_env`) minus (load with
+/// `Presolve::off()`), both through the whole constructor. 0 when the environment turns the presolve off. The removal's own time (`Removal::seconds`) misses the
+/// first stage of the two-stage test, which runs inside the constructor's row processing.
+#[allow(dead_code)]
+pub fn presolve_added_ms(path: &std::path::Path, tol: rpopt::Tolerances, reps: usize) -> f64 {
+    let on = presolve_from_env();
+    if !on.implied_rows {
+        return 0.0;
+    }
+    let load = |pre: rpopt::Presolve| {
+        let t = std::time::Instant::now();
+        let p = rpopt::program::MpProgram::from_json_file_pre(path, true, tol, pre).unwrap();
+        std::hint::black_box(&p);
+        t.elapsed().as_secs_f64() * 1e3
+    };
+    let mut d = vec![];
+    for i in 0..reps {
+        let (a, b) = if i % 2 == 0 {
+            let a = load(rpopt::Presolve::off());
+            (a, load(on))
+        } else {
+            let b = load(on);
+            (load(rpopt::Presolve::off()), b)
+        };
+        d.push(b - a);
+    }
+    d.sort_by(|x, y| x.total_cmp(y));
+    d[d.len() / 2].max(0.0)
+}

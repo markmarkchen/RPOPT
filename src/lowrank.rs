@@ -176,13 +176,32 @@ fn primal_row(p: &MpProgram, xl: &Mat, j: usize, nt: usize) -> Vec<f64> {
 
 /// Compresses a solution of a continuous `MpProgram`; `None` for mixed-integer solutions.
 pub fn compress(sol: &Solution) -> Option<CompressedSolution> {
-    // reported labels are rows of the program before the implied-row removal: compress against that program
+    // reported labels are rows of the program before the implied-row removal; the program holds the reduced rows (also after a load), and no removed row is a
+    // label, so the sets are mapped to the program's own numbering
     let program = sol.continuous.clone()?;
-    let program = if program.full_rows().is_some() { Arc::new(program.without_presolve()) } else { program };
+    let mapped: Vec<crate::critical_region::CriticalRegion>;
+    let regs: &[crate::critical_region::CriticalRegion] = if program.has_label_map() {
+        let mut v = Vec::with_capacity(sol.critical_regions.len());
+        for r in &sol.critical_regions {
+            let mut r = r.clone();
+            r.active_set = program.from_labels(&r.active_set)?;
+            r.lambda_set = program.from_labels(&r.lambda_set)?;
+            r.regular_set.1 = program.from_labels(&r.regular_set.1)?;
+            // positions among the inactive rows of the program's numbering
+            let mut active = vec![false; program.num_constraints()];
+            r.active_set.iter().for_each(|&i| active[i] = true);
+            let before: Vec<usize> = active.iter().scan(0usize, |c, &a| { let b = *c; if !a { *c += 1 } Some(b) }).collect();
+            r.regular_set.0 = r.regular_set.1.iter().map(|&i| before[i]).collect();
+            v.push(r);
+        }
+        mapped = v;
+        &mapped
+    } else {
+        &sol.critical_regions
+    };
     let nx = program.num_x();
     let nt = program.num_t();
     let m = program.num_constraints();
-    let regs = &sol.critical_regions;
     let n = regs.len();
     if regs.iter().any(|r| r.y_fixation.is_some()) {
         return None;

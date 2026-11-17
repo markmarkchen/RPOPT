@@ -29,6 +29,11 @@ impl Presolve {
         Presolve { implied_rows: false, ..Presolve::default() }
     }
 
+    /// True when both run the same steps: with `implied_rows` false the other fields do nothing, so any two "off" values are equivalent.
+    pub fn equivalent(&self, o: &Presolve) -> bool {
+        (!self.implied_rows && !o.implied_rows) || self == o
+    }
+
     /// Parses `implied_rows=0|1|true|false`, `implied_eps=<x>`, `bound_guard=<x>` entries separated by commas or semicolons, over `self`. `off` and `on` are shorthands.
     pub fn parse(mut self, spec: &str) -> Result<Presolve, String> {
         for e in spec.split(|c| c == ',' || c == ';').map(str::trim).filter(|e| !e.is_empty()) {

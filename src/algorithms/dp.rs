@@ -164,6 +164,15 @@ pub fn enumerate_active_sets(mpc: &MpcProblem, opts: &DpOptions, stats: &mut DpS
 /// Solves the explicit MPC problem; `program` is the condensed mpQP of the same problem (it must
 /// have been built from the data `mpc.original` describes) and supplies the critical regions.
 pub fn solve_mpc_dp(mpc: &MpcProblem, program: &Arc<MpProgram>, opts: &DpOptions) -> DpResult {
+    // the DP rows are matched against the rows of the program, and an implied row can still be active in the MPC problem: solve on the rows before the removal
+    // (the labels are then the program's own numbering)
+    let unreduced;
+    let program = if program.full_rows().is_some() {
+        unreduced = Arc::new(program.without_presolve());
+        &unreduced
+    } else {
+        program
+    };
     let mut stats = DpStats::default();
     let nbar = opts.horizon.unwrap_or(mpc.n);
     let (cur, last) = enumerate_active_sets(mpc, opts, &mut stats);
