@@ -29,6 +29,10 @@ fn main() {
     if let Some(m) = std::env::var("RPOPT_LPDUAL").ok().and_then(|v| v.parse().ok()) {
         rpopt::solver::lp::set_dual_check_mode(m);
     }
+    // RPOPT_GUARD_FRAC=inf: the chain run never switches the chain off (the shared run does not use the chain), so the comparison is chain against shared on every region
+    if let Some(x) = std::env::var("RPOPT_GUARD_FRAC").ok().and_then(|v| v.parse::<f64>().ok()) {
+        rpopt::algorithms::mplcp::set_guard_frac(x);
+    }
     for f in &args[1..] {
         let p = Arc::new(MpProgram::from_json_file(std::path::Path::new(f)).unwrap());
         rpopt::algorithms::mplcp::set_box_chain(true);

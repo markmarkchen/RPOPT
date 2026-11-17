@@ -1,0 +1,10 @@
+ab masses4_N4 2 0 inf
+ab masses4_N4 2 1 inf
+ab masses4_N4 2 2 inf
+ab masses4_N4 2 3 inf
+ab masses4_N4 2 4 inf
+aa masses4_N4 2 0 inf
+aa masses4_N4 2 1 inf
+aa masses4_N4 2 2 inf
+aa masses4_N4 2 3 inf
+aa masses4_N4 2 4 inf

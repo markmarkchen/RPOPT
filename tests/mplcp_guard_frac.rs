@@ -1,0 +1,43 @@
+//! The fallback guard of the box chain (`mplcp::set_guard_frac`, bench/results/mplcp_masses_build.md): the chain is switched off for the rest of a solve when, after
+//! 100 regions, more than the given fraction of the 2n objectives fell back to the engine. The fraction decides which builder (chain or shared) makes the later regions
+//! and nothing else, so the sorted active sets must not depend on it; the default 0.2 is the value of the switch's absence. One test function, since the switch is process-wide.
+use rpopt::algorithms::mplcp::{box_chain_stats, set_guard_frac};
+use rpopt::algorithms::{solve_mpqp, MpqpAlgorithm};
+use rpopt::program::MpProgram;
+use std::sync::Arc;
+
+fn sets(p: &Arc<MpProgram>) -> Vec<Vec<usize>> {
+    let mut v: Vec<Vec<usize>> = solve_mpqp(p, MpqpAlgorithm::Mplcp)
+        .critical_regions
+        .iter()
+        .map(|r| {
+            let mut a = r.active_set.clone();
+            a.sort_unstable();
+            a
+        })
+        .collect();
+    v.sort();
+    v
+}
+
+#[test]
+fn guard_fraction_changes_the_builder_not_the_regions() {
+    // 169 regions at 6 parameters: the guard looks after 100 regions; masses3_N3 (955 regions) is the larger case
+    for name in ["masses3_N2", "masses3_N3"] {
+        let p = Arc::new(MpProgram::from_json_file(std::path::Path::new(&format!("bench/problems_large/{name}.json"))).unwrap());
+        set_guard_frac(0.2);
+        let base = sets(&p);
+        let (_, _, _, off_default) = box_chain_stats();
+        set_guard_frac(0.0);
+        let zero = sets(&p);
+        let (regions0, fb0, _, off_zero) = box_chain_stats();
+        set_guard_frac(f64::INFINITY);
+        let never = sets(&p);
+        let (_, _, _, off_never) = box_chain_stats();
+        set_guard_frac(0.2);
+        assert!(!off_default && !off_never, "{name}: the default and infinity do not switch the chain off here");
+        assert!(regions0 >= 100 && (fb0 == 0 || off_zero), "{name}: a fraction of 0 switches the chain off as soon as one objective fell back");
+        assert_eq!(base, zero, "{name}: sets with fraction 0");
+        assert_eq!(base, never, "{name}: sets with fraction infinity");
+    }
+}

@@ -628,6 +628,10 @@ Injecting rows `A_i + A_j` (b and F summed) makes mplcp 3.6x to 45.6x slower on 
 
 `MPLCP_SATFAST=1` (not merged: code on tag `sat-fast-49d2c517`): for a facet of an inactive constraint of a region with |A| = nx that is alone on its hyperplane (`facet_single`), `adjacent` tests only the facet's own tableau row for vanishing instead of all n rows, and runs the full scan only if the walk is reached. Sorted region sets are identical to the unchanged path on the 163 gate problems and the 50 walk variants, with and without `RPOPT_DEP_ROWS=1`. Warm instructions -1.8% to -4.5% on pop_059, pop_014, pop_009, pop_021, pop_045 and -11% on pop_010; time 1.1% to 2.1% faster on the four losers (bar 5% missed) and 6.6% on pop_010, never slower. The scan is 1.5% to 2.8% of the solve on the losers; the multiplier part of `rank1_inner` (6% to 9% with the scan) cannot be dropped bit-identically. See `bench/results/mplcp_sat_fast.md`.
 
+### Box-chain guard on the masses problems (masses-build)
+
+The census column "other construction" of `mplcp` on masses5_N3 and masses4_N3 (54% to 59%) is the shared region builder, which takes over after the box chain's fallback guard fires (more than 20% of the 2n box objectives answered by the engine, after 100 regions): 52.7% and 48.2% of the instructions (callgrind), 7.99 M instructions per region against 6.45 M for the chain. Never switching the chain off (`mplcp::set_guard_frac(f64::INFINITY)`, `RPOPT_GUARD_FRAC=inf` in the examples; default 0.2, off by default) gives the same sorted active sets on the 163 gate problems and the 50 walk variants (`region_hash` identical on 159 of 163; the other 4 masses problems keep 8 to 245 more tie rows, none cutting by more than 1e-9) and paired times of 0.925 (masses4_N3), 0.946 (masses5_N3) and 0.916 (masses4_N4), A/A 0.999 to 1.004. The guard fires on 5 of the 163 problems, all masses. The default is not changed. Details: `bench/results/mplcp_masses_build.md`, `docs/review/changes/masses-build.md`.
+
 ## How it is fast
 
 <details>
