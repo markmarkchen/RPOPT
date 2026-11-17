@@ -3,6 +3,15 @@
 use crate::linalg::{dot, is_full_rank_rows, norm, rank, Mat};
 use crate::solver::lp::{solve_lp, LpSolution};
 
+static CHEB_MARGIN_BITS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0x3D719799812DEA11); // 1e-12
+
+/// Relative band of the Farkas claim of the Chebyshev LP (default 1e-12; at or above `FARKAS_MARGIN` the wide band stays). See `lp_core::farkas_margin`.
+pub fn set_cheb_margin(m: f64) {
+    // A negative band would make the acceptance unsound and NaN would read as the wide band: keep it finite and >= 0.
+    let m = if m.is_finite() { m.max(0.0) } else { 1e-12 };
+    CHEB_MARGIN_BITS.store(m.to_bits(), std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Chebyshev ball of {x : A x <= b, A[eq] x = b[eq]}: max r s.t. A x + ||A_i|| r <= b, r >= 0.
 /// Returns the LP solution with the variables ordered (x, r).
 pub fn chebyshev_ball(a: &Mat, b: &[f64], eq: &[usize]) -> Option<LpSolution> {
@@ -24,6 +33,8 @@ pub fn chebyshev_ball(a: &Mat, b: &[f64], eq: &[usize]) -> Option<LpSolution> {
     let mut c = vec![0.0; n + 1];
     c[n] = -1.0;
     // callers only use the point (x, r)
+    let cm = f64::from_bits(CHEB_MARGIN_BITS.load(std::sync::atomic::Ordering::Relaxed));
+    let _g = (cm < crate::solver::lp_core::FARKAS_MARGIN).then(|| crate::solver::lp::farkas_margin(cm));
     let x = crate::solver::lp::lp_point(Some(&c), &ab, &bb, eq)?;
     let obj = -x[n];
     Some(LpSolution { x, obj, dual: vec![], slack: vec![], active_set: vec![] })
