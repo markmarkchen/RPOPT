@@ -1,0 +1,3 @@
+node a002 load0 53.46
+plain pop_009 mplcp 63 1.802 load_ms 0.383 presolve_ms 0.030
+load1 53.46

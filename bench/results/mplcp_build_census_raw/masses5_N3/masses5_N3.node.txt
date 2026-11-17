@@ -1,0 +1,3 @@
+node a001 load0 57.90
+plain masses5_N3 mplcp 5273 5646.003 load_ms 0.705 presolve_ms 0.018
+load1 62.69
