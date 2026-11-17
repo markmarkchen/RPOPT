@@ -125,12 +125,14 @@ fn trim_generic(
 }
 
 /// A copy of `prog` with only the constraints in `kept` (sorted, equalities first as in `prog`).
-/// Returns the program and the map new index -> old index. The parameter set is unchanged.
+/// Returns the program and the map new index -> row of `prog` (not a label of the program before its presolve; use `prog.to_labels` for that). The copy has no label map. The parameter set is unchanged.
 pub fn trimmed_program(prog: &MpProgram, kept: &[usize]) -> (MpProgram, Vec<usize>) {
     let mut keep: Vec<usize> = kept.to_vec();
     keep.sort_unstable();
     keep.dedup();
     let mut p = prog.clone();
+    // the rows change: the label map of `prog` (if its presolve removed rows) would refer to rows that no longer exist. The returned map refers to the rows of `prog`.
+    p.clear_label_map();
     p.a = prog.a.select_rows(&keep);
     p.f = prog.f.select_rows(&keep);
     p.b = keep.iter().map(|&i| prog.b[i]).collect();

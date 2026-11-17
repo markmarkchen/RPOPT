@@ -51,6 +51,7 @@ impl MpmiProgram {
     /// MILP-based removal of strongly redundant inequality rows (PPOPT MPMILP `process_constraints`).
     pub fn process_constraints(&mut self) {
         let b = &mut self.base;
+        b.clear_label_map();
         b.scale_constraints();
         // implicit equalities
         let negf = b.f.neg();

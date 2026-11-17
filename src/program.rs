@@ -917,7 +917,7 @@ impl MpProgram {
 
     /// Drops the label map (`removal`, `full`): after a change of the rows it would refer to rows that no longer exist. `without_presolve()` first keeps the
     /// numbering of the rows before the removal.
-    fn clear_label_map(&mut self) {
+    pub(crate) fn clear_label_map(&mut self) {
         self.removal = None;
         self.full = None;
     }
@@ -1211,16 +1211,17 @@ impl MpProgram {
     }
 
     /// A copy built with the presolve options `pre`: undoes the removal if there was one, then runs the steps of `pre`. On a program loaded from a saved solution with a
-    /// label map the removed rows are gone, so the options are stored but no step runs (the labels stay those of the file).
+    /// label map the removed rows are gone, so no step runs and the copy keeps `Presolve::off()` (the labels stay those of the file).
     pub fn with_presolve(&self, pre: Presolve) -> MpProgram {
         if let Err(e) = pre.validate() {
             panic!("MpProgram::with_presolve: {e}");
         }
         let mut p = self.without_presolve();
-        p.presolve = pre;
         if !p.has_label_map() {
+            p.presolve = pre;
             p.run_presolve(None);
         }
+        // else: a loaded program cannot run a step, so it keeps `Presolve::off()`
         p
     }
 
@@ -2205,6 +2206,10 @@ mod two_stage_tests {
             assert_eq!((two.uncertified, two.undecided), (seq.uncertified, seq.undecided), "eq={eq}");
             if !eq {
                 assert_eq!(ks(&two), vec![1]);
+            } else {
+                // on the line x1 = x2 the sum row (index 1) is never the tightest and the two twin rows imply each other
+                assert!(!ks(&two).is_empty(), "eq fixture removes rows");
+                assert!(ks(&two).iter().all(|k| !p.equality_indices.contains(k)));
             }
         }
     }

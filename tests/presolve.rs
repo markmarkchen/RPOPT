@@ -276,3 +276,40 @@ fn a_loaded_program_keeps_its_label_map_through_without_presolve() {
     let w2 = prog.with_presolve(Presolve::default());
     assert!(w2.has_label_map() && w2.num_constraints() == 4);
 }
+
+#[test]
+fn trimming_a_program_with_a_removed_row_solves_and_reports_rows_of_the_program() {
+    let on = build(Presolve::default());
+    assert!(on.has_label_map());
+    // keep rows 0, 1 and 3 of the reduced program (labels 0, 2, 4)
+    let (tp, map) = rpopt::trimming::trimmed_program(&on, &[0, 1, 3]);
+    assert_eq!(map, vec![0, 1, 3]);
+    assert!(!tp.has_label_map());
+    let sol = solve_mpqp(&Arc::new(tp), MpqpAlgorithm::Mplcp);
+    assert!(sol.critical_regions.iter().all(|r| r.active_set.iter().all(|&i| i < 3)));
+}
+
+#[test]
+fn relabelled_regions_use_only_kept_labels() {
+    let on = Arc::new(build(Presolve::default()));
+    for alg in [MpqpAlgorithm::Mplcp, MpqpAlgorithm::Geometric] {
+        let sol = solve_mpqp(&on, alg);
+        assert!(!sol.critical_regions.is_empty());
+        for r in &sol.critical_regions {
+            for &l in r.active_set.iter().chain(&r.lambda_set) {
+                assert!([0, 2, 3, 4].contains(&l), "{alg:?}: label {l}");
+            }
+            assert!(r.regular_set.1.iter().all(|l| [0, 2, 3, 4].contains(l)));
+        }
+    }
+}
+
+#[test]
+#[should_panic(expected = "label map does not match")]
+fn editing_rows_after_a_removal_panics_instead_of_mislabelling() {
+    let mut p = build(Presolve::default());
+    p.a = p.a.select_rows(&[0, 1, 2]);
+    p.f = p.f.select_rows(&[0, 1, 2]);
+    p.b.truncate(3);
+    let _ = p.to_labels(&[0]);
+}

@@ -201,7 +201,7 @@ fn trimming_pointwise_and_region() {
             let s_full = solve_mpqp(&Arc::new(full_box), MpqpAlgorithm::Geometric);
             let s_trim = solve_mpqp(&Arc::new(trim_box), MpqpAlgorithm::Geometric);
             let mapped: Vec<Vec<usize>> = {
-                let mut v: Vec<Vec<usize>> = s_trim.critical_regions.iter().map(|r| r.active_set.iter().map(|&i| map[i]).collect()).collect();
+                let mut v: Vec<Vec<usize>> = s_trim.critical_regions.iter().map(|r| r.active_set.iter().map(|&i| prog.to_labels(&[map[i]]).unwrap()[0]).collect()).collect();
                 v.sort();
                 v
             };
