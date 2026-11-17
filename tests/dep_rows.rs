@@ -234,3 +234,38 @@ fn chained_removals_compose_the_certificate_and_the_labels_close() {
     assert_eq!(rem.kept, vec![1, 2, 3, 5]);
     check_labels(&full, &red, &rem, &[-5]);
 }
+
+#[test]
+fn infinite_entry_in_another_row_keeps_the_row_uncertified() {
+    // finding 50: row 4 is the sum of rows 0 and 2, but row 5 has an infinite F entry; 0 * inf is NaN in the residual, so no row may be removed on a
+    // certificate that hides the column; the rows are kept and counted as uncertified or undecided
+    let mut r = boxrows();
+    r[0].2 = 0.5;
+    r[2].2 = 0.25;
+    r.push(([1.0, 1.0], 2.0, 0.75));
+    r.push(([0.6, 0.8], 1.0, f64::INFINITY));
+    let p = prog(&r, &THETA, &[]);
+    let c = p.implied_rows_cert(1e-8);
+    assert!(!c.rows.iter().any(|x| x.k == 4), "{:?}", c);
+    assert!(c.rows.iter().all(|x| x.bound.is_finite() && x.resid.is_finite() && x.gap.is_finite()), "{:?}", c);
+    // the infinite entry makes the LP undecided or the certificate non-finite; with the LP deciding Infeasible the NaN residual fires `uncertified`
+    assert!(c.uncertified >= 1 || c.undecided >= 1, "which counter fired: uncertified {} undecided {}", c.uncertified, c.undecided);
+    eprintln!("infinite-entry test: uncertified {} undecided {}", c.uncertified, c.undecided);
+}
+
+#[test]
+fn bound_contains_a_rounding_allowance() {
+    let mut r = boxrows();
+    r[0].2 = 0.5;
+    r[2].2 = 0.25;
+    r.push(([1.0, 1.0], 2.0, 0.75));
+    let c = prog(&r, &THETA, &[]).implied_rows_cert(1e-8);
+    let x = &c.rows[0];
+    // n = 3 columns (x1, x2, theta); a resid of 0 and a gap of at most 0 make the old formula 0, so the whole bound is the rounding allowance
+    let n = 3.0;
+    assert!(x.resid == 0.0 || x.resid < 1e-12, "{:?}", x);
+    let old = n * x.resid * c.box_r + x.gap.max(0.0);
+    assert!(x.bound > old, "{:?}", x);
+    assert!(x.bound - old < 1e-6, "allowance far above the order of gamma n R: {:?}", x);
+    assert!(x.bound < 1e-6, "{:?}", x);
+}

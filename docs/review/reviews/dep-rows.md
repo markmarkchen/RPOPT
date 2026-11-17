@@ -50,3 +50,14 @@ Verdict: merge as an option, default off, after two small fixes (R1, R2). Read o
 - README, changes/dep-rows.md and Answers 6-9 agree on 60 problems, 174 rows, 58 identical, pop_059 and pop_045 only.
 
 Default on: not yet. With R1 to R3 applied (sign-clean certificate, composed bound against the final set, box wording) it is sound enough to turn on if the user accepts the two changed counts and a relaxation of at most the reported bound.
+
+## Review 3 (Fable review of `dep-rows-r3`, ee3f8b53): merge after small fixes
+
+Verdict: dropped-after-composition is consistent, NaN is caught at acceptance, the default path is untouched. Fixes applied on branch `dep-rows-r3`:
+
+- F1 (rounding allowance): `gamma_s` with s = len + 2 did not cover the rounding of the sums `mag` and `gabs` and the bound's own arithmetic (`n R mag`, `gamma (...)`, the final sum, about 4 more operations). Now s = len + 6, stated in the doc comment; underflow of `l a` is outside the relative model (doc note).
+- F2 (tests): unit test on `certificate_check` (an infinite entry with a zero multiplier gives a non-finite resid, and a non-finite gap and `round` for b); the integration test asserts which counter fired; `bound_contains_a_rounding_allowance` uses n = 3 and checks the bound minus the old formula against the order of magnitude; comment that the composition-pass drop is reachable only by overflow (or a composed value failing the gate).
+- F3 (gate needed before default-on): a NaN composed multiplier is no longer filtered out by `v.abs() > 1e-12` (it now reaches the check and the row is dropped); the composed certificate is gated like the direct one (finite, resid <= 1e-9, gap <= eps_k), a failing row is kept and counted in `uncertified`. The number of removals this changes on the 60 problems is in `bench/results/mplcp_dep_rows.md`.
+- F4 (comment): "in row k or a row of the certificate", and a note on the NaN `round`.
+
+Result of F3 on the 60 problems (Negishi, release): the composed gate changes no removal (174 rows in 60 problems, 42 undecided, 0 uncertified, as before; the removal sets are therefore the ones of the earlier gate and the set gate was not rerun). Largest bound with the rounding allowance at s = len + 6: 5.26e-4 (pop_063, R = 1e9). Tests: tests/dep_rows.rs 14 of 14, lib 50 passed (the two new certificate unit tests included).

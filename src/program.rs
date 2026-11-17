@@ -138,11 +138,44 @@ pub struct ImpliedRows {
     pub box_r: f64,
 }
 
-/// `max_i |a_k,i - sum_j l_j a_j,i|` and `sum_j l_j b_j - b_k` for a certificate `(j, l_j)` against the rows of the (x, theta) polytope.
-fn certificate_check(pa: &Mat, pb: &[f64], k: usize, cert: impl Iterator<Item = (usize, f64)> + Clone) -> (f64, f64) {
-    let resid = (0..pa.cols).map(|r| (pa[(k, r)] - cert.clone().map(|(j, l)| l * pa[(j, r)]).sum::<f64>()).abs()).fold(0.0, f64::max);
-    let gap = cert.map(|(j, l)| l * pb[j]).sum::<f64>() - pb[k];
-    (resid, gap)
+/// `max_i |a_k,i - sum_j l_j a_j,i|`, `sum_j l_j b_j - b_k` and the rounding allowance for a certificate `(j, l_j)` against the rows of the (x, theta) polytope.
+/// The allowance, in the style of `farkas_accept`, is `gamma_s (n R max_r(|a_kr| + sum_j |l_j a_jr|) + |b_k| + sum_j |l_j b_j|)` with `s` the number of
+/// rounded operations (the certificate length plus 6: the products and sums per entry, the rounding of the sums `mag` and `gabs` themselves, and about 4 more
+/// operations in the bound's own arithmetic `n R mag`, `gamma (...)` and the final `n resid R + gap + round`) and `gamma_s = s u / (1 - s u)`, `u = 2^-53`; it covers the rounding of the residual and of the gap
+/// inside the box |z_i| <= `r`. Underflow of `l a` is outside the relative model (an absolute error below the smallest subnormal per product is not covered).
+/// A NaN or infinity in row k or in a row of the certificate (an infinite entry times a zero multiplier included) is propagated: resid, gap or `round` is
+/// then non-finite (`round` is NaN when `mag` or `gabs` is, or when R = 0 meets an infinite `mag`) and the caller must treat the row as uncertified.
+fn certificate_check(pa: &Mat, pb: &[f64], k: usize, r_box: f64, cert: impl Iterator<Item = (usize, f64)> + Clone) -> (f64, f64, f64) {
+    let mut resid = 0.0f64;
+    let mut mag = 0.0f64;
+    for r in 0..pa.cols {
+        let mut sum = 0.0f64;
+        let mut abs = pa[(k, r)].abs();
+        for (j, l) in cert.clone() {
+            let t = l * pa[(j, r)];
+            sum += t;
+            abs += t.abs();
+        }
+        let d = (pa[(k, r)] - sum).abs();
+        // NaN-propagating maximum (f64::max would drop a NaN)
+        resid = if d.is_nan() || resid.is_nan() { f64::NAN } else { resid.max(d) };
+        mag = if abs.is_nan() || mag.is_nan() { f64::NAN } else { mag.max(abs) };
+    }
+    let mut len = 0usize;
+    let mut gsum = 0.0f64;
+    let mut gabs = pb[k].abs();
+    for (j, l) in cert {
+        let t = l * pb[j];
+        gsum += t;
+        gabs += t.abs();
+        len += 1;
+    }
+    let gap = gsum - pb[k];
+    let s = (len + 6) as f64;
+    let u = 0.5f64.powi(53);
+    let gamma = s * u / (1.0 - s * u);
+    let round = gamma * (pa.cols as f64 * r_box * mag + gabs);
+    (resid, gap, round)
 }
 
 /// Result of `MpProgram::remove_implied_rows`: the removed rows with their certificates, `kept[new_index]` = index in the program before the removal.
@@ -749,16 +782,17 @@ impl MpProgram {
     /// and `sum_j l_j b_j - b_k <= eps_k`. A row whose certificate does not verify is kept and counted in `uncertified`.
     ///
     /// Exactness. The infeasibility of the LP is certified inside the box of the Farkas test (half-width `max(1e4, 100 offset)` per variable, `lp_core`), so
-    /// "implied" means that no point of that box violates row k by the margin; the verified `l` is valid for |z_i| <= R (R = `ImpliedRows::box_r`, the Farkas box `max(1e4, 100 offset)`, offset taken over all rows of the polytope, so R is at least the box the LP used): the row can be
-    /// violated by at most `bound = n resid R + max(0, gap)` there. The certificate is sign-cleaned (`l_j >= 0` on inequality rows enforced before the check) and
+    /// "implied" means that no point of that box violates row k by the margin (the LP's box may exceed `box_r` by 100 eps_k/amx_k per variable, which does not affect the bound: the bound is stated for |z_i| <= R); the verified `l` is valid for |z_i| <= R (R = `ImpliedRows::box_r`, the Farkas box `max(1e4, 100 offset)`, offset taken over all rows of the polytope, so R is at least the box the LP used): the row can be
+    /// violated by at most `bound = n resid R + max(0, gap) + round` there, `round` being the floating-point allowance
+    /// `gamma_s (n R max_r(|a_kr| + sum_j |l_j a_jr|) + |b_k| + sum_j |l_j b_j|)` of `certificate_check`. A non-finite resid, gap or bound makes the row uncertified (kept, counted in `uncertified`). The certificate is sign-cleaned (`l_j >= 0` on inequality rows enforced before the check) and
     /// composed over chained removals (a support row removed later is replaced by its own certificate, in descending k), so `support`, `resid`, `gap` and
     /// `bound` are against the final kept rows (reported per row). A removed row relaxes the feasible set by at most its margin, and the relaxations can add up (row k accepted through a
-    /// certificate that uses a row j removed later: implied within `eps_k + l_j eps_j`). The effective margin is `eps` plus or minus the Farkas band
+    /// certificate that uses a row j removed later: the chain composes as `gap_k^c = gap_k + sum_j l_j gap_j^c`, reported per row as `gap`, not only as `eps_k + l_j eps_j`). The effective margin is `eps` plus or minus the Farkas band
     /// `1e-9 (1 + |b|)` weighted by the ray (at `eps = 1e-9` 2 of 42 injected rows were missed).
     ///
     /// Rows are tested in index order and an accepted row is dropped before the next test, so of two rows that imply each other the lower index goes
-    /// and the higher stays. Removing implied rows leaves the feasible set, the optimal value function, the set of θ for each tight set T(θ) and, for
-    /// strictly convex Q, x*(θ) unchanged. It does not leave a solver's output unchanged: where T(θ) is dependent a solver reports bases, and the original
+    /// and the higher stays. For exact certificates (resid = 0, gap <= 0), removing implied rows leaves the feasible set, the optimal value function, the set of θ for each tight set T(θ) and, for
+    /// strictly convex Q, x*(θ) unchanged; for accepted certificates this holds up to the reported `bound`. It does not leave a solver's output unchanged: where T(θ) is dependent a solver reports bases, and the original
     /// problem can have several bases for one tight-set region (mplcp then reports pieces, one per basis, which differ only in which multipliers are nonzero).
     /// For an mpLP or a dual-degenerate QP the value function is unchanged but x* may be another optimal vertex.
     pub fn implied_rows_cert(&self, eps_rel: f64) -> ImpliedRows {
@@ -820,8 +854,9 @@ impl MpProgram {
                     *l = 0.0;
                 }
             }
-            let (resid, gap) = certificate_check(&pa, &pb, k, rows.iter().enumerate().map(|(c, &i)| (i, lam[c])));
-            if !(resid <= 1e-9 && gap <= eps_k) {
+            let (resid, gap, _) = certificate_check(&pa, &pb, k, 0.0, rows.iter().enumerate().map(|(c, &i)| (i, lam[c])));
+            // NaN fails both comparisons: a non-finite resid or gap keeps the row (finding 50)
+            if !(resid.is_finite() && gap.is_finite() && resid <= 1e-9 && gap <= eps_k) {
                 out.uncertified += 1;
                 continue;
             }
@@ -840,6 +875,7 @@ impl MpProgram {
         }
         out.box_r = 1e4f64.max(100.0 * offset);
         let mut composed: std::collections::HashMap<usize, Vec<(usize, f64)>> = std::collections::HashMap::new();
+        let mut drop_rows: Vec<usize> = vec![];
         for idx in (0..out.rows.len()).rev() {
             let mut acc: std::collections::BTreeMap<usize, f64> = std::collections::BTreeMap::new();
             for &(j, l) in &out.rows[idx].direct {
@@ -852,15 +888,28 @@ impl MpProgram {
                     None => *acc.entry(j).or_insert(0.0) += l,
                 }
             }
-            let sup: Vec<(usize, f64)> = acc.into_iter().filter(|(_, v)| v.abs() > 1e-12).collect();
+            // `!(|v| <= 1e-12)` keeps a NaN multiplier (it fails every comparison), so the check below sees it and the row is dropped
+            let sup: Vec<(usize, f64)> = acc.into_iter().filter(|(_, v)| !(v.abs() <= 1e-12)).collect();
             let k = out.rows[idx].k;
-            let (resid, gap) = certificate_check(&pa, &pb, k, sup.iter().cloned());
+            let (resid, gap, round) = certificate_check(&pa, &pb, k, out.box_r, sup.iter().cloned());
             let row = &mut out.rows[idx];
             row.resid = resid;
             row.gap = gap;
-            row.bound = n as f64 * resid * out.box_r + gap.max(0.0);
+            // the rounding allowance (finding 49) is part of the reported bound; a non-finite resid, gap or bound is NaN or infinite here and is caught below
+            row.bound = n as f64 * resid * out.box_r + if gap > 0.0 || gap.is_nan() { gap } else { 0.0 } + round;
             row.support = sup.clone();
-            composed.insert(k, sup);
+            // the composed certificate is gated like the direct one: finite values, resid <= 1e-9 and gap <= eps_k (review 3, F3)
+            let eps_k = eps_rel * (1.0 + pb[k].abs());
+            if row.bound.is_finite() && resid.is_finite() && gap.is_finite() && resid <= 1e-9 && gap <= eps_k {
+                composed.insert(k, sup);
+            } else {
+                // finding 50 (reachable only by overflow or a composed value that fails the gate): a non-finite resid, gap or bound is uncertified; the row stays (rows below it in the loop then treat k as a kept row)
+                drop_rows.push(idx);
+            }
+        }
+        for &idx in &drop_rows {
+            out.rows.remove(idx);
+            out.uncertified += 1;
         }
         out
     }
@@ -1736,5 +1785,32 @@ pub(crate) fn plain_box(a: &Mat, b: &[f64]) -> Option<(Vec<f64>, Vec<f64>)> {
         Some((lo, hi))
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod certificate_tests {
+    use super::*;
+
+    #[test]
+    fn infinite_entry_with_a_zero_multiplier_is_not_finite() {
+        // rows 0, 1 and 2 of A (x in R^2, theta in R^1 -> 3 columns); row 2 carries an infinite entry in a theta column or in b
+        let pa = Mat::from_rows(&[vec![1.0, 0.0, 0.0], vec![0.0, 1.0, 0.0], vec![1.0, 1.0, f64::INFINITY]]);
+        let pb = vec![1.0, 1.0, 2.0];
+        // row 2 as candidate k = 2? use k = 0 with the certificate (1, 1.0) and (2, 0.0): the zero multiplier meets the infinite entry
+        let (resid, _, _) = certificate_check(&pa, &pb, 0, 1e4, vec![(1usize, 0.0), (2usize, 0.0)].into_iter());
+        assert!(!resid.is_finite(), "{}", resid);
+        let pa = Mat::from_rows(&[vec![1.0, 0.0], vec![0.0, 1.0], vec![1.0, 1.0]]);
+        let pb = vec![1.0, 1.0, f64::INFINITY];
+        let (_, gap, round) = certificate_check(&pa, &pb, 0, 1e4, vec![(1usize, 0.0), (2usize, 0.0)].into_iter());
+        assert!(!gap.is_finite() && !round.is_finite(), "{} {}", gap, round);
+    }
+
+    #[test]
+    fn finite_certificate_has_a_small_positive_allowance() {
+        let pa = Mat::from_rows(&[vec![1.0, 1.0], vec![1.0, 0.0], vec![0.0, 1.0]]);
+        let pb = vec![2.0, 1.0, 1.0];
+        let (resid, gap, round) = certificate_check(&pa, &pb, 0, 1e9, vec![(1usize, 1.0), (2usize, 1.0)].into_iter());
+        assert!(resid == 0.0 && gap == 0.0 && round > 0.0 && round < 1e-5, "{} {} {}", resid, gap, round);
     }
 }
