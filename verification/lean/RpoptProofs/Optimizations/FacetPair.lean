@@ -1,5 +1,6 @@
 /-
-The facet-pair certificate (merged at 5ab53dc, on by default at fraction 0.1): mplcp_build.rs
+The facet-pair certificate (merged at 5ab53dc, on by default at fraction 0.1; 0.85 since fp-frac,
+b8e532f): mplcp_build.rs
 `pair_bound` (147-201) and its use in `build_region` (314-345); the law retry of mplcp.rs
 `build_cand` (6078-6151, `RETRY_MASK` 0x4f at 4863, `LAW_RETRY_ON` 5134).
 
@@ -149,9 +150,10 @@ theorem law_active_of_eq {ρι ξ : Type*} [Fintype ξ] (G : Matrix ρι ξ ℝ)
 
 /-! ### The builder's rule and the final refusal -/
 
-/-- `THIN_RADIUS` (mplcp_build.rs 104) and the default `FP_FRAC` (122). -/
+/-- `THIN_RADIUS` (mplcp_build.rs 104) and the default `FP_FRAC` (122): 0.1 at 5ab53dc, 0.85 since
+fp-frac (b8e532f). The proofs need only `FP_FRAC ≤ 1` (`pair_fired_not_region_tol`). -/
 noncomputable def thinRadius : ℝ := 1 / 10 ^ 8
-noncomputable def fpFrac : ℝ := 1 / 10
+noncomputable def fpFrac : ℝ := 85 / 100
 
 /-- The rows `e·θ ≤ f` have a Chebyshev ball of radius above `τ`. The builder builds a set only when
 its rows have one with `τ = THIN_RADIUS` (the warm LP's radius must exceed it, the cold LP's too). -/

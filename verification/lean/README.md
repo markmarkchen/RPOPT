@@ -9,13 +9,14 @@ Lean 4 and Mathlib proofs of the mathematics behind two RPOPT solvers:
 
 The proofs are at the model level, in exact real arithmetic. They justify the steps the Rust code
 takes, not its floating point execution. Every result listed as proved has no `sorry`, and
-`Audit.lean` prints the axioms of all 240 main theorems: each uses at most `propext`,
-`Classical.choice` and `Quot.sound` (eight use none, five only `propext` and `Quot.sound`, six only
+`Audit.lean` prints the axioms of all 287 main theorems: each uses at most `propext`,
+`Classical.choice` and `Quot.sound` (nine use none, six only `propext` and `Quot.sound`, six only
 `propext`). Modelling assumptions are explicit hypotheses, never axioms.
 
 Rust line numbers refer to main at commit `1e32363`, except in findings 29 to 31 and their rows,
 which use `2b2412f`, in findings 32 to 35 and their rows, which use `05e7aee`, in findings 36 to 38
-and their rows, which use `6a44485`, and in findings 39 to 41 and their rows, which use `5ab53dc`.
+and their rows, which use `6a44485`, in findings 39 to 41 and their rows, which use `5ab53dc`, and in
+findings 42 to 44 and their rows, which use `d9d8382`.
 
 ## Build
 
@@ -41,6 +42,7 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | `Foundations/LCP.lean` | the pLCP of the KKT system (`M`, `q`, `Q`, `x(λ)`), uniqueness of `w` |
 | `Foundations/Farkas.lean` | checked infeasibility certificates on a box (the DAQP emptiness filter) |
 | `Foundations/FarkasAccept.lean` | the LP's Farkas acceptance (lp-cert2): sound on the box about the shift point within the primal band, the row tests, `farkas_box` as a case; what it does not cover; review A1 |
+| `Foundations/FarkasRefine.lean` | lemke-regress's ray refinement: the acceptance at any band `m`, the retry with any refined ray, exact null rays, audit-lp's own-row box |
 | `Foundations/Twins.lean` | duplicated constraints: same feasible set, tight together, multipliers split among twins |
 | `Foundations/Chebyshev.lean` | points of a Chebyshev ball are feasible (start samplers); a dual certificate bounds the radius |
 | `Tableau.lean` | complementary bases, semantic tableaux, basic solutions, region law |
@@ -69,6 +71,8 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | `Optimizations/Layer1.lean` | layer 1, the reason-5 fallback: exact tableaux are sign-symmetric, the floor of a tableau verdict is vacuous, the KKT facet law is the region's law, and the fallback's members, pieces and ties are the rank-1 lemmas' |
 | `Optimizations/TwoRow.lean` | the two-row emptiness test of rank-1 members (rank1-cost): the radius bounds, and the LP rule's discard |
 | `Optimizations/FacetPair.lean` | the facet-pair certificate: the bound, the box from the law, the final `Empty`, and the law retry of a tableau-law call |
+| `Optimizations/ChebBand.lean` | the Chebyshev LP's band `1e-12`: its rows, emptiness at any band `m ≥ 0`, the walk's dropped branches, the builder's final `Empty` |
+| `Optimizations/Thresholds.lean` | tol-params: `T = max(abs, rel × scale)`, the two-row test, the facet pair and the thin rule at any threshold, scaling |
 | `MplpLex/Certificate.lean` | LP weak duality and the basis certificate |
 | `MplpLex/Pivot.lean` | ratio tests, rank-1 basis update, dual and primal simplex steps |
 | `MplpLex/LexUnique.lean` | uniqueness of the lexico-optimal basis |
@@ -165,7 +169,7 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | LP | `farkas_accept_sound`, `farkas_accept_code`, `farkas_accept_exact`, `farkas_accept_shift` | lp-cert2's acceptance: clamped `y` with `b·y + Σ_k abs(s_k) R_k + Σ_i abs(y_i) 1e-9 (1 + abs(b_i)) + γ absTerms < 0` excludes every point of the box about the shift point that meets the rows within `1e-9 (1 + abs(b_i))` | proved |
 | LP | `rowBox_covers`, `row_test_sound`, `farkas_box_of_accept` | the row tests' half-widths cover the declared box, so an accepted ray there proves that the row does not bind; `farkas_box` is a special case | proved (the set inside the box) |
 | LP | `farkas_default_box_gap` | with `R = FARKAS_R_DEFAULT` the acceptance (old checks and bound) holds on a feasible system whose points lie `1e9` from the shift point | **counterexample** (the box is an assumption) |
-| LP | `a1_old_accepts`, `a1_feasible`, `a1_new_refuses` | review A1: the old test, still in `lp_small::certificate_revised`, accepts a ray of a feasible LP; the merged bound refuses every ray on it | proved (A1 survives in `lp_small` only) |
+| LP | `a1_old_accepts`, `a1_feasible`, `a1_new_refuses` | review A1: the old test, still in `lp_small::certificate_revised`, accepts a ray of a feasible LP; the merged bound refuses every ray on it | proved (A1 survived in `lp_small` only; closed there by audit-lp, finding 42) |
 | Two-row | `row_of_ball`, `one_row_radius`, `two_row_radius`, `two_row_skip_exact`, `two_row_empty_sound` | on `‖c‖∞ ≤ B`, a ball of unit rows has `r ≤ f_i + ‖e_i‖₁ B` and `2r ≤ f_i + f_j + ‖e_i + e_j‖₁ B`; the skip on `f_i + f_j ≥ 2R` loses nothing | proved |
 | Two-row | `facet_coord_abs_le`, `two_row_no_ball` | a fired test leaves the member's piece no ball of radius above `1e-9`: it discards only what the LP rule discards | proved (the piece inside `theta_bbox`) |
 | Facet pair | `box_support`, `pair_bound_sound`, `pair_fired_bound`, `pair_bound_widened`, `facet_pair_sum_sq`, `near_opposite_sum_sq` | for any two unit rows and a centre in the box, `r ≤ (f_i + f_j + Σ_k max(-s_k l_k, -s_k h_k)) / 2`; a centre `δ` outside adds `Σ_k abs(s_k) δ_k / 2`, with `‖s‖₂ ≤ 2.83e-3` on the selected pairs | proved |
@@ -173,6 +177,20 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | Facet pair | `pair_fired_not_region`, `certified_not_region`, `certified_refused_step` | a fired certificate leaves no ball above `THIN_RADIUS`: the active-set-law `Empty` refuses a non-region by the builder's rule, a `refused` step of `LoopStep` | proved |
 | Facet pair | `retry_mask_default`, `certified_tableau_outcome`, `certified_tableau_final`, `retry_final_sound` | with `RETRY_MASK` bit 3 and the law retry on, a certified tableau-law call ends as the active-set-law build ends; its final refusals are that build's | proved |
 | Facet pair | `certified_tableau_no_retry`, `tableau_cert_not_proof` | without bit 3 the call is final, and a certificate fired on a tableau law's rows says nothing about the active-set law's rows | **counterexample** (why bit 3 is needed) |
+| Refine | `retry_sound`, `farkas_retry_sound`, `farkas_retry_exact` | `farkas_accept` with any refinement procedure accepts only rays that pass one `farkas_raw` bound, so each acceptance excludes the box as in finding 39, however the refined ray was found | proved (the box an assumption) |
+| Refine | `farkas_null_ray`, `refine_example` | an exact null ray (`yᵀA = 0`) proves emptiness with no box; a noisy ray refused at `R = 1e4` becomes, after one minimum-norm step, a null ray that passes | proved |
+| Refine | `own_row_box`, `farkas_band_own`, `mulVec_one_nonzero` | audit-lp's box from the LP's own one-nonzero rows holds every point of the band system: the box is an assumption only on the other coordinates | proved |
+| Band | `farkas_accept_band`, `farkas_band_exact`, `band_accept_anti` | finding 39's lemma at any band `m`; for `m ≥ 0` the exact system has no point in the box; a narrower band accepts every ray a wider one accepts | proved |
+| Band | `farkas_band_neg` | with `m < 0` the bound accepts a ray of the feasible row `0 · z ≤ 0` | **counterexample** (why `set_cheb_margin` clamps at 0) |
+| Band | `cheb_band_empty`, `cheb_band_loosened`, `cheb_infeasible_no_ball` | an `Infeasible` Chebyshev LP at any band `m ≥ 0` leaves the rows no point in the box (not even loosened by `m (1 + abs(f_i)) + m ‖e_i‖`), so no ball above any `τ ≥ 0` | proved (the box an assumption) |
+| Band | `reach_drop_branches`, `reach_drop_eq`, `walk_drop_sound` | the walk's drop rule (`Infeasible`, or a solved radius at most `τ`) drops only branches without a ball above `τ`, so the explored set is that of the thresholded search (`reach_mixed_facets` with no candidates) | proved |
+| Band | `cheb_infeasible_not_region`, `cheb_infeasible_refused_step` | the builder's cold `Infeasible` under the active-set law, now a final `Empty`, refuses a non-region: a `refused` step of `LoopStep` | proved (the box an assumption) |
+| Tolerances | `tolThreshold_default`, `tolThreshold_ge_abs`, `tolThreshold_nonneg`, `tolThreshold_relative` | `T = abs` at `rel = 0`; a relative part only raises `T`; `T ≥ 0` for valid parts; `Tolerances::relative` gives `rel × scale` | proved |
+| Tolerances | `two_row_no_ball_tol`, `two_row_code_cut`, `two_row_no_ball_code` | finding 40 at any threshold: a cut `ρ ≤ max(τ, 0)` discards only members the LP rule at `τ` discards; the code's `5e-10 · tu` against `1e-9 · tu` for every `tu` | proved (any `T`) |
+| Tolerances | `pair_fired_not_region_tol`, `certified_not_region_tol`, `certified_refused_step_tol`, `pair_bound_padded` | finding 41 at any `T ≥ 0` and fraction at most 1; any pad `≥ 0` | proved (`T ≥ 0`, `frac ≤ 1`) |
+| Tolerances | `pair_frac_gt_one` | a fraction above 1 fires on rows with a ball of radius `frac · T > T` | **counterexample** (the fraction bound) |
+| Tolerances | `thin_rule_sound`, `hasBallAbove_anti`, `regions_anti`, `relative_regions_sub` | the thin rule at any `T`; raising `T` only removes regions by the builder's rule, and a relative part never adds one | proved |
+| Tolerances | `hasBallAbove_scale`, `absolute_not_scale_invariant` | scaling the parameters by `s` scales every ball by `s`, so `T ∝ scale` keeps the regions; the absolute `1e-8` does not | proved |
 | B1 | `lp_certificate`, `basis_certificate`, `lp_weak_duality` | primal and dual feasibility (with complementarity) imply optimality | proved |
 | B2 | `rank1_inverse`, `rank1_tableau` | `Lex::pivot` keeps `β = A_B⁻¹` and `T = Aβ` | proved |
 | B2 | `dual_pivot` | phase 1: the ratio test keeps the multipliers dual feasible and drives the leaving one to 0 | proved |
@@ -269,6 +287,13 @@ rather than returns.
 | `two_row_empty_sound`, `facet_coord_abs_le`, `two_row_no_ball` | at `5ab53dc`: mplcp.rs `two_row_empty` (2569-2591), called in `rank1_members_flat` (2502-2513) when `coord_bound >= 0` (203-206); unit rows (2388-2398, 2436-2447); the LP rule `s.x[d1] > 1e-9` (2535) | a discarded member's piece has no ball above `1e-9`, as under the LP rule; nothing is claimed (finding 40) |
 | `pair_bound_sound`, `pair_fired_bound`, `pair_bound_widened`, `facet_pair_sum_sq` | at `5ab53dc`: mplcp_build.rs `pair_bound` (147-201: pad 160, NaN and infinite sides 161-167, facet selection 174-189, all near-opposite pairs 190-198), rows normalised (255-261), fired at 333 | the bound on the builder's rows inside the padded box (finding 41) |
 | `pair_fired_not_region`, `certified_refused_step`, `lawRetry`, `certified_tableau_final`, `retry_final_sound` | at `5ab53dc`: `build_region` 314-345 (refusal 342, `flat_or_infeasible` 93-96, `THIN_RADIUS` 104, `FP_FRAC` 122); mplcp.rs `build_cand` (retry 6078-6151, outcome 6186-6213), `RETRY_MASK` 4863, `LAW_RETRY_ON` 5134, `memo_skip` 4765 | the certified `Empty` refuses a non-region; a certified tableau-law call is decided by the active-set law (finding 41) |
+| `RetryAccept`, `farkas_retry_sound`, `farkas_null_ray`, `refine_example` | at `d9d8382`: lp_core.rs `farkas_accept` (297-314: `farkas_raw` as given, then `farkas_retry` when `REFINE_ON` (237) and `MARGINAL` (177, set at 506)), `farkas_retry` (319-329), `refine_ray` (251-292: support rows with a positive or free multiplier 257, one SVD 268, two steps with the inequality clamp 270-286, `None` on a non-finite entry or growth above `1e3` 287-289, `n ≤ REFINE_MAX_N` 244), `farkas_raw` (333-513, `count = false` on the retry); the four call sites lp_core.rs 870, 896, lp_rev.rs 512, lp_small.rs 302 | an accepted refined ray is an accepted ray of `farkas_raw`; nothing depends on how it was found (finding 42) |
+| `own_row_box`, `farkas_band_own` | at `d9d8382`: `farkas_raw` box (393-475: declared `FARKAS_R` 399-402 and 438-441, own one-nonzero rows 405-427 with the band at 421, half-width `/ (1 - 1e-9)` 444, the smaller of the two 445-453, else `r_default = max(1e4, 100 · offset)` 428) | the own-row box needs no assumption; the declared and assumed ones are the box assumption (finding 42) |
+| `farkas_accept_band`, `band_accept_anti`, `farkas_band_neg` | at `d9d8382`: the thread-local band `MARGIN` (138-156; guard `farkas_margin` 148), read at 374 for `allow` (389) and the own-row box (421); utils.rs `set_cheb_margin` (9-13: clamp to a finite `m ≥ 0`), the guard in `chebyshev_ball` (36-37, only for `m < FARKAS_MARGIN`) | the acceptance at the band `1e-12` is the same theorem; a negative band would be unsound (finding 43) |
+| `cheb_band_empty`, `walk_drop_sound`, `reach_drop_branches`, `reach_drop_eq` | at `d9d8382`: utils.rs `chebyshev_ball` (17-41, rows 25-30) and `chebyshev_ball_status` (46-49); mplcp.rs `walk_one` sub-facet LP (1345-1383: kept at `> 1e-9 · p.tu` 1368, dropped on `Infeasible` or a smaller radius 1372-1382, undecided to the probe 1376-1380), `rank1_inner` (2593-2612), `rank1_members_flat` (2799-2831) | an `Infeasible` branch has no ball above the piece threshold, so dropping it changes no explored set (finding 43) |
+| `cheb_infeasible_not_region`, `cheb_infeasible_refused_step`, `retry_final_sound` | at `d9d8382`: mplcp_build.rs cold LP (370-427: `Infeasible` 392-407, `Empty` under the active-set law 405, `flat_or_infeasible` (class 3) under a tableau law 403; radius cuts 410-426) | the final `Empty` refuses a non-region by the builder's rule; the tableau-law case is retried (finding 43) |
+| `tolThreshold`, `tolThreshold_default`, `tolThreshold_ge_abs` | at `d9d8382`: tolerances.rs `Tol::threshold` (38-44), `Tol::unit` (48-50), `validate` (133-142); program.rs `radius_u` (358-364), `theta_unit` (341-346); `solve_mpqp_with` validates `SolveOptions::tolerances` (algorithms/mod.rs 121-125) | the threshold `T` of a group, `abs` exactly at `rel = 0` (finding 44) |
+| `two_row_no_ball_code`, `pair_fired_not_region_tol`, `pair_bound_padded`, `thin_rule_sound`, `relative_regions_sub` | at `d9d8382`: mplcp.rs `two_row_empty` (2843-2865, `r_cut = 5e-10 · tu` 2845; called at 2778), LP rules `1e-9 · p.tu` (1368, 2600, 2809), `tu` (235); mplcp_build.rs `thin = THIN_RADIUS · ru` (221-222), `pair_bound` pad `1e-9 (ru + abs(v))` (160), fire at `thin · FP_FRAC` (338, `FP_FRAC` 0.85 at 122), cold cuts (410-426) | the certificates and the thin rule at any threshold; the fraction must stay at most 1 (finding 44) |
 | `box_gap_certified`, `box_lp_optimal`, `box_lp_gap` | boxlp.rs `box_chain_in` (436-489): primal simplex from the previous optimum (`optimise`, 288-409), an optimum accepted when the slacks at the vertex are at least `-1e-8 (1 + abs b)` and the certified gap `g` (`certify`, 240-283) is at most `1e-6 (1 + abs bound)`, after one rebuild on a failure (`rebuild_state`, 211-236); the returned box widened by `g` (484-485); a fallback objective goes to the engine, uncertified (474); called by mplcp_build.rs `lp_path` (283, 321) at 6 or more parameters with the propagated outer box | the widened box contains the region for any multipliers, residual and conditioning, given a valid outer box (finding 19) |
 | `Case1.shared_point`, `facet_eq` | boxlp.rs `shared_start` (414-429): a parent box point on the entry hyperplane that satisfies every child row; `init_state` (162-207) needs `n` independent tight rows; only for a Case-1 child (`entry`, mplcp_build.rs 314-317) | on the shared facet the parent's points are the child's, with the same tight rows; the code checks it anyway |
 | (exact screen, no theorem) | mplcp_build.rs `lp_path` screen (301-353): reject by a box (301), keep when tight at a box point or the projected centre (342-350), else the LP (352) | in exact arithmetic the kept rows are those that touch the polytope, for any valid outer box; grazing rows at degenerate vertices are a tolerance decision (finding 19) |
@@ -352,10 +377,15 @@ All of these appear as explicit hypotheses of the theorems that need them.
   tests' Farkas bound that the polytope lies in the box `row_box` declares. `theta_bbox` is a proof on
   the `plain_box` path since lp-cert2, the engine's point otherwise (lp-cert2's risk 5). From the
   `(x, θ)` projection the containment holds as far as the law satisfies its active rows
-  (`mem_box_of_law`, a hypothesis). LPs without a declared box use `FARKAS_R_DEFAULT` = 1e4.
-- **The builder's rule** (findings 40 and 41). A set is a region only if its rows under the active-set
-  law have a Chebyshev ball of radius above `THIN_RADIUS` (the `R` of `certified_not_region`), and the
-  search's adjacency is read at its piece threshold `1e-9`.
+  (`mem_box_of_law`, a hypothesis). Since audit-lp an LP without a declared box takes the box of its own
+  one-nonzero rows, which needs no assumption (`own_row_box`), and else assumes
+  `max(FARKAS_R_DEFAULT, 100 · offset)` (finding 42). A Chebyshev LP has no own-row box on `x`: every
+  row carries the radius column, so there the assumed box is the assumption (findings 42, 43).
+- **The builder's rule** (findings 40, 41 and 44). A set is a region only if its rows under the
+  active-set law have a Chebyshev ball of radius above the threshold `T` (`THIN_RADIUS` at the
+  defaults, `max(abs, rel × scale)` of the radius group since tol-params; the `R` of
+  `certified_not_region`), and the search's adjacency is read at its piece threshold `T / 10`
+  (`1e-9` at the defaults).
 - **LP oracle.** Where an argument uses an LP answer that no certificate checks (the screen's per-row LP,
   the Chebyshev LPs, the `theta_bbox` LPs, the box chain's engine fallbacks), it assumes the LP engine returns
   a true optimum or a true infeasibility verdict (finding 24).
@@ -372,7 +402,8 @@ All of these appear as explicit hypotheses of the theorems that need them.
   Chebyshev center and the facet hint. The model treats a region as the set `CR`; its row list only matters
   through the facets that get searched. Only the box LPs of the redundancy screen at 6 or more parameters are
   covered: their acceptance certificate (`box_lp_optimal`) and the shared start (`Case1.shared_point`), see
-  finding 19; and the facet-pair certificate before the Chebyshev LPs (`pair_fired_not_region`, finding 41). The v3 policy around the builder (law retry, retry classes, margin test, memo) is
+  finding 19; the facet-pair certificate before the Chebyshev LPs (`pair_fired_not_region`, finding 41); and the
+  cold LP's `Infeasible` at the band `1e-12` (`cheb_infeasible_not_region`, finding 43). The v3 policy around the builder (law retry, retry classes, margin test, memo) is
   floating-point policy and not modelled, except the retry of a class-3 refusal (`lawRetry`, finding
   41); the claim and release logic around it is (`Release.lean`, findings 29 and 30).
 - Tableau refactoring and drift (`REFACTOR`, `mplp_lex` `REFRESH`), beyond the exact statement
@@ -1828,7 +1859,8 @@ All of these appear as explicit hypotheses of the theorems that need them.
       the candidate's parent facet normal `a` (`Cand.facet`), `pair_bound` (147-201) pairs every row with
       `e·a ≥ 1 - 1e-6` with every row with `e·a ≤ -(1 - 1e-6)` and takes the least
       `(f_i + f_j + Σ_k max(-s_k l_k, -s_k h_k)) / 2`, `s = e_i + e_j`, on `theta_bbox` padded by
-      `1e-9 (1 + |v|)` on each side (160). It fires at `b ≤ FP_FRAC · THIN_RADIUS = 0.1 · 1e-8` (333). In mode
+      `1e-9 (1 + |v|)` on each side (160). It fires at `b ≤ FP_FRAC · THIN_RADIUS = 0.1 · 1e-8` (333; 0.85 since
+      fp-frac, b8e532f, and `fpFrac` follows it; the proofs need only a fraction at most 1, finding 44). In mode
       1 (default) an active-set-law build is refused `Empty`, a tableau-law build `Thin` with class 3
       (`flat_or_infeasible`, 93-96; 342).
     - *Proved.*
@@ -1893,6 +1925,158 @@ All of these appear as explicit hypotheses of the theorems that need them.
       - No facet, no box, or a NaN or infinite side where `s_k ≠ 0`: bound infinity, no certificate (148,
         161-167). Exact.
       - The sums of `pair_bound` and the pad are floating point, not modelled.
+42. **lemke-regress's ray refinement (merged at 3c36839; lines at d9d8382; `Foundations/FarkasRefine.lean`).**
+    - *The rule.* `farkas_accept` (lp_core.rs 297-314) runs `farkas_raw` (333-513) on the ray as given. On a
+      marginal refusal (the old checks pass and the bound fails, 492-506) with `REFINE_ON` (237), `farkas_retry`
+      (319-329) asks `refine_ray` (251-292) for a candidate: the support rows with a free or positive
+      multiplier, one SVD, two minimum-norm steps `δ = -pinv(M) s` with the inequality multipliers clamped
+      at 0, and `None` for `n > 64`, a non-finite entry or growth above `1e3` of the largest multiplier. The
+      candidate goes through `farkas_raw` again (`count = false`): clamped, and `b·y`, `s`, `allow`,
+      `abs_terms` and the box recomputed from it. All four sites use it (lp_core.rs 870, 896, lp_rev.rs 512,
+      lp_small.rs 302).
+    - *Proved.*
+      - `retry_sound`, `farkas_retry_sound`, `farkas_retry_exact`: `RetryAccept` is `farkas_accept` with
+        `refine` any function into `Option`. Each acceptance is an acceptance of one `farkas_raw` call on some
+        ray, the given one or the refined one, so finding 39's conclusion holds as it stands: no point of the
+        box meets the rows within the band, and for a band `m ≥ 0` the exact system has none. How the ray was
+        found (the SVD, its cutoff `1e-14`, the clamps, the number of steps) plays no part, and neither do the
+        old checks (`old` is arbitrary in the statement).
+      - `farkas_null_ray`: an exact null ray (`yᵀA = 0`, the target of the two steps) with
+        `b·y + Σ_i abs(y_i) t_i < 0` excludes every point of the band system, with no box. The box enters the
+        bound only through `Σ_k abs(s_k) R_k` and the rounding term `γ absTerms`, so a smaller residual makes
+        an acceptance depend less on the assumed box, as the review says. In floating point `s` stays at the
+        rounding level, so the box assumption remains.
+      - `refine_example`: rows `z ≤ 0`, `-z ≤ -1e-7` (empty by `1e-7`), `R = 1e4`, band `1e-9`, `γ = 6e-15`. The
+        ray `(1, 1 + 1e-10)` has `s = -1e-10`: it passes the old checks (residual `1e-10` against the cap `2e-9`)
+        and fails the bound (`-1.0000000001e-7 + 1e-6 + 2e-9 > 0`). One step `y - Mᵀ (M Mᵀ)⁻¹ M y` gives
+        `(1 + 5e-11, 1 + 5e-11)`, a null ray with bound about `-1e-7 + 2e-9 + 1.2e-10 < 0`: accepted.
+      - The box since audit-lp (merged at 6ca552e after round 30; the refined ray uses the same box).
+        `own_row_box`: two inequality rows with one nonzero at `k`, one of each sign, met within the band,
+        bound `z_k` by the code's half-width `max(abs(lo), abs(hi)) / (1 - 1e-9)` (`mulVec_one_nonzero`,
+        `own_row_upper`, `own_row_lower`, `own_box_abs`). `farkas_band_own`: so the box is an assumption only on
+        the coordinates that take a declared half-width (proved for the row tests, `rowBox_covers`) or the
+        assumed `max(1e4, 100 · offset)`.
+    - *Assumed.* The box on those coordinates, as in finding 39. `farkas_default_box_gap` stands: its rows give
+      `offset = 1`, so `R = (1e4, 1e4)` as before, and its ray is accepted as given, without the refinement.
+    - *Where the code departs.*
+      - The recomputed sums are rounded; `γ absTerms` is the code's allowance for that, not modelled.
+      - A failed refinement restores `MARGINAL` (326), so the solve ends `Undecided` as before; nothing is
+        claimed.
+      - Finding 39's review-A1 bullet is closed: `lp_small::certificate_revised` now calls `farkas_accept`
+        (lp_small.rs 302) and returns `Undecided` on a refusal (305), so `a1_new_refuses` applies there too.
+43. **lemke-regress's band `1e-12` of the Chebyshev LP (merged at 3c36839; lines at d9d8382;
+    `Optimizations/ChebBand.lean`).**
+    - *The rule.* `chebyshev_ball` (utils.rs 17-41) installs the band `set_cheb_margin` (9-13, default `1e-12`,
+      clamped to a finite `m ≥ 0`) while its LP runs, when it is below `FARKAS_MARGIN` (36-37). The band enters
+      `allow` (lp_core.rs 389) and the own-row box (421). Its callers read the status: the walk's sub-facet LP
+      (`walk_one`, mplcp.rs 1345-1383), the rank-1 pieces (`rank1_inner` 2593-2612, `rank1_members_flat`
+      2799-2831), the builder's cold LP (mplcp_build.rs 370-427) and mplp_lex's counters. The row tests keep
+      `1e-9`.
+    - *The band, proved.* `farkas_accept_band` is finding 39's lemma with `m` for `1e-9`, and
+      `farkas_band_exact` gives the exact system for every `m ≥ 0`. `band_accept_anti`: a ray accepted at a
+      band `m'` is accepted at every `m ≤ m'`, so `1e-12` accepts every ray `1e-9` accepted, and more; each is
+      a proof of what it claims. `farkas_band_neg`: for `m < 0` the feasible row `0 · z ≤ 0` has a ray with
+      bound `m < 0`, so the clamp of `set_cheb_margin` (review F3) is exactly what soundness needs.
+    - *The Chebyshev rows.* `chebA`, `chebB`, `chebPt` are the LP's rows on `(x, r)`. `cheb_band_empty`: an
+      accepted ray at any `m ≥ 0` leaves `e x ≤ f` no point in the box (the radius 0 is in the box).
+      `cheb_band_loosened`: with `m ≤ R_r`, no point even after row `i` is loosened by
+      `m (1 + abs(f_i)) + m ‖e_i‖`. So the band `1e-12` claims emptiness of the data up to about `1e-12`,
+      where `1e-9` claimed it up to `1e-9`: a weaker claim that holds more often. `cheb_infeasible_no_ball`:
+      then the rows have no ball above any `τ ≥ 0` (`no_ball_of_empty`).
+    - *The walk.* A branch is dropped on `Infeasible` or a solved radius at most `1e-9 · tu`; an undecided LP
+      sends the centre to the probe (1372-1382). Let `nbr x F y` be the thresholded search: `y` is returned
+      through branch `F` only if the piece has a ball above `τ` (`K x F`), the piece threshold of finding 40.
+      - `walk_drop_sound`: both drop reasons give `¬ K x F`, the first under the box assumption, the second
+        under the LP oracle.
+      - `reach_drop_branches` (`reach_mixed_facets` with no candidates) and `reach_drop_eq`: a rule that drops
+        only such branches explores exactly what the thresholded search explores, and only regions.
+      - Nothing is claimed in `Seen` on a drop, so the `refused` hypothesis of finding 29 is untouched; the one
+        concerned is `LoopStep.pop`'s, and it holds exactly when it held with the band `1e-9`. Before, these
+        LPs ended `Undecided` (a marginal ray) and the probe searched; in the model the probe could add only
+        bases across a piece without a point, that is nothing.
+    - *The builder.* Under the active-set law the cold `Infeasible` is a final `Empty` (405); these sets used to
+      end `Undecided` (released, up to 3 builds) because their rays were refused.
+      `cheb_infeasible_not_region`, `cheb_infeasible_refused_step`: with the builder's threshold `T ≥ 0` and the
+      box holding the rows, the set has no ball above `T`, so it is no region by the builder's rule, and the
+      `Empty` is a `refused` step of `LoopStep`. `release_complete` and `built_eq_reach_iff` hold on runs that
+      take it; the set moves from `U` (the map) to `F`, so the guarantee is relative to a smaller `U`, and
+      `undecided_sets().3` no longer counts it. Under a tableau law `Infeasible` is `Thin` of class 3
+      (`flat_or_infeasible`, 403), retried with the active-set law: `retry_final_sound` (finding 41).
+    - *Assumed.* The box. A Chebyshev LP has no own-row box on `x`: every row carries the radius column
+      `‖e_i‖ > 0`, and `-r ≤ 0` bounds `r` from one side only. So every `x` coordinate takes the assumed
+      `max(1e4, 100 · offset)` about the origin (`lp_point` does not shift). For a facet piece,
+      `coord_bound ≤ 1e4` is enough (`facet_coord_abs_le`).
+    - *Where the code departs.*
+      - "Empty on the data" is not "empty in the exact polytope": the rows come from a tableau with noise up to
+        about `1e-9`. The four differing sets (masses3_N6, masses3_N7, masses4_N4, masses4_N5; radius 1.1e-8 to
+        2.7e-8, no QP solution at the centre) and the 10 fewer QP-genuine sets of the `theta:1e3` variants are
+        differences between the data rows and the exact partition, outside the model (as `[18,37,51]` in
+        finding 41). The model says that such a run is a run of `LoopStep` with sound refusals on the rows as
+        computed.
+      - Unchanged by this round: under a tableau law a cold radius in `[1e-12, 1e-9) · ru` is a final `Empty`
+        (420-421) on a tableau law's rows. In exact arithmetic the laws agree (`law_eq_kkt`), so it refuses a
+        non-region; in floating point it is a departure like class 5 of finding 29.
+44. **tol-params (merged at d9d8382; `Optimizations/Thresholds.lean`).**
+    - *The rule.* Each group has `T = max(abs, rel × scale)`, exactly `abs` when `rel = 0` (tolerances.rs 38-44).
+      The radius group reaches the certificates through `ru = radius_u() = T / 1e-8` (program.rs 358-364; the
+      scale is the longest finite side of the Θ box, 341-346): the builder's threshold `thin = T`
+      (mplcp_build.rs 221-222), the facet-pair fire at `FP_FRAC · T` (338) with the pad `1e-9 (ru + abs(v))`
+      (160), the two-row cut `5e-10 · tu = T / 20` (mplcp.rs 2845) and the members' and walk branches' LP rule
+      `1e-9 · tu = T / 10` (1368, 2600, 2809). The `pre`, `zero`, `margin` and `floor` groups set tolerance
+      decisions that no theorem here certifies.
+    - *Proved.*
+      - `tolThreshold_default`, `tolThreshold_ge_abs`, `tolThreshold_nonneg`, `tolThreshold_relative`: `T = abs`
+        at the default, a relative part only raises `T`, valid parts give `T ≥ 0`, and `Tolerances::relative`
+        gives `rel × scale`.
+      - Finding 40 at any threshold. `two_row_no_ball_tol`: a test fired at `ρ ≤ max(τ, 0)` leaves the piece no
+        ball of radius `r ≥ 0` above `τ`. `two_row_code_cut`, `two_row_no_ball_code`: the code's
+        `ρ = 5e-10 · tu`, `τ = 1e-9 · tu` satisfy it for every `tu`, of either sign. The test discards only
+        members the LP rule discards at any setting of the radius group.
+      - Finding 41 at any threshold. `pair_fired_not_region_tol`, `certified_not_region_tol`,
+        `certified_refused_step_tol`: with `T ≥ 0` and a fraction at most 1, a fired pair leaves no ball above
+        `T`, and the active-set-law `Empty` is a `refused` step. `pair_bound_padded`: any pad `≥ 0` keeps the
+        bound sound. `fpFrac` now follows fp-frac (0.85); `certified_not_region` holds unchanged.
+      - The thin rule. `thin_rule_sound`: under the LP oracle a radius `r* ≤ T` leaves no ball above `T`, for any
+        `T`. `hasBallAbove_anti`, `regions_anti`: raising `T` only removes regions by the builder's rule.
+    - *Which statements need a bound on `T`.*
+      - Any `T`: the thin rule and the two-row test (whose cut and LP threshold share `tu`).
+      - `T ≥ 0`: the facet pair (with a fraction at most 1), the cold `Infeasible` refusal and the walk's drop
+        (finding 43: a ball above `T ≥ 0` has a point).
+      - A fraction at most 1: the facet pair. `pair_frac_gt_one` (counterexample): with `T > 0` and `frac > 1`
+        the rows `θ ≤ frac T`, `-θ ≤ frac T` on `[-1, 1]` fire (bound `frac T`) and have a ball of radius
+        `frac T > T`. The fire threshold and the builder's threshold are both read from `thin`, so no setting of
+        the radius group can put one above the other; fp-frac's `< 0.87` is agreement with an LP, not soundness.
+      - `ru ≥ 0`: the pad.
+      - The ratios `ρ / τ = 1/2`, `τ / T = 1/10` and the fire fraction are fixed by the code and scale with the
+        same `tu`, so the orderings the proofs use hold at every setting.
+    - *Where a relative threshold changes the result.* The certificates stay proofs at every `T ≥ 0`; what
+      changes is the set they are proofs about, the regions `R_T` by the builder's rule.
+      `relative_regions_sub`: since `T ≥ abs`, a relative part removes from `R` the sets whose largest ball has
+      radius in `(abs, T]` and adds none. On masses3_N6 with `radius.rel = 1e-8` the measured 1,226 lost sets
+      (1,097 QP-confirmed) are, in the model, sets of radius in `(1e-8, T]` with `T` = `1e-8` times the longest
+      box side: genuine regions that the rule at `T` calls thin. With `Tolerances::relative` (`abs = 0`) `T` can
+      fall below `1e-8` on a small box and keep thinner sets. What the relative part buys:
+      `hasBallAbove_scale`: under `θ ↦ s θ` every ball scales by `s`, so with `T` proportional to the box side
+      (assumed to scale with `s`: the box LPs are exact) `R_T` is unchanged. `absolute_not_scale_invariant`: at
+      `T = 1e-8` the slab `-2e-8 ≤ θ ≤ 2e-8` is a region and its scaling by `1/10` is not. This is the measured
+      trade-off of task #129: the absolute threshold matches the exact partition at base scale, the relative
+      one is invariant, and no single `T` is both. The `zero` group (pop_005, objective times `1e-9`: 16 sets
+      lost with `zero.rel = 1e-8` against 10,289 at the default) changes which rows count as zero; dropping a
+      row only enlarges the set (finding 41), and the zero-row `Empty` is a tolerance decision outside the model.
+    - *Where the code departs.*
+      - Program-level tolerances are not validated. `validate` runs on `SolveOptions::tolerances`
+        (algorithms/mod.rs 121-125) and in `parse`, but `new_opts_tol`, `from_problem_data_tol` and
+        `from_json_file_tol` accept any `Tolerances` (the fields are public). A negative `abs` gives `T < 0`,
+        outside `pair_fired_not_region_tol`, and a pad `1e-9 (ru + abs(v))` that can be negative, outside
+        `pair_bound_padded`. A NaN makes every comparison false: the warm and cold radius tests (mplcp_build.rs
+        363, 410) accept any radius, so flat sets are built; the LP rules (mplcp.rs 1368, 2600, 2809) keep no
+        branch and no rank-1 member, so neighbours are dropped silently; the two-row test and the facet pair
+        never fire. Suggested fix (not made here): call `validate` in the constructors and in
+        `with_tolerances`.
+      - The band `1e-12` of finding 43 is not part of a group: under `radius.rel` the cold LP's flat cut
+        `1e-12 · ru` (418) scales and the band does not. Harmless for soundness (any band `m ≥ 0`).
+      - The sums of `pair_bound` and `two_row_empty` are floating point; review item 4 of finding 40 (large
+        `coord_bound`) stands. The census and diagnostic counters still use the absolute `1e-9` (counters only).
 
 The measurements in findings 3 to 5 come from an uncommitted debug build run on the laptop (runs of 4
 to 30 s). They are diagnostics, not timings.
