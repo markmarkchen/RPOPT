@@ -268,6 +268,11 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     }
     #[cfg(feature = "lp_census")]
     crate::census_diag::lap(crate::census_diag::s::ROWS_NS, _tr);
+    #[cfg(feature = "degen_profile")]
+    {
+        crate::degprof::cnt(0, e.rows as u64);
+        crate::degprof::cnt(16, 1);
+    }
     #[cfg(feature = "radius_split")]
     crate::bprof::add(crate::bprof::LAW_KKT, _bp_law);
     crate::stats::lp(1);
@@ -293,6 +298,8 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let (_bp_st, _bp_stlp) = (crate::bprof::now(), crate::bprof::lp_mark());
     #[cfg(feature = "degen_profile")]
     let mut _d_st = crate::degprof::SubTimer::new(1);
+    #[cfg(feature = "degen_profile")]
+    let _d_stsp = crate::degprof::LpSpan::new(18);
     let start = match hint {
         Some(h) => h.to_vec(),
         None => match {
@@ -313,6 +320,8 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
             }
         },
     };
+    #[cfg(feature = "degen_profile")]
+    _d_stsp.end();
     #[cfg(feature = "degen_profile")]
     if hint.is_none() {
         _d_st.end();
@@ -377,9 +386,14 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     // a cold Chebyshev LP then decides, as it does for every region built without a hint.
     #[cfg(feature = "degen_profile")]
     let mut _d_warm = crate::degprof::SubTimer::new(3);
+    #[cfg(feature = "degen_profile")]
+    let _d_wsp = crate::degprof::LpSpan::new(20);
     let warm_raw = cheb_from(&e, &f, &start_r);
     #[cfg(feature = "degen_profile")]
-    _d_warm.end();
+    {
+        _d_warm.end();
+        _d_wsp.end();
+    }
     #[cfg(feature = "mplcp_trace")]
     super::trace::note(&format!("warm Chebyshev radius {}", warm_raw.as_ref().map_or("none (LP failed)".to_string(), |s| format!("{:.3e}", s.x[nt]))));
     if fp_fired && warm_raw.as_ref().is_some_and(|s| s.x[nt] > thin) {
@@ -395,9 +409,14 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
             crate::bprof::cnt(crate::bprof::C_COLD, 1);
             #[cfg(feature = "degen_profile")]
             let mut _d_cold = crate::degprof::SubTimer::new(4);
+            #[cfg(feature = "degen_profile")]
+            let _d_csp = crate::degprof::LpSpan::new(22);
             let cold = crate::utils::chebyshev_ball(&e, &f, &[]);
             #[cfg(feature = "degen_profile")]
-            _d_cold.end();
+            {
+                _d_cold.end();
+                _d_csp.end();
+            }
             let cold_status = crate::solver::lp::last_status();
             if fp_fired {
                 if let Some(s) = &cold {
@@ -467,6 +486,8 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     }
     let cheb_radius = Some(s.x[nt]);
     let center: Vec<f64> = s.x[..nt].to_vec();
+    #[cfg(feature = "degen_profile")]
+    let mut _d_pc = crate::degprof::SubTimer::new(9);
     // after the radius test: only the output fields need the primal law
     program.complete_primal_law(active_set, &mut law);
     crate::stats::lp(kept_rows.len() as u64);
@@ -486,7 +507,13 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     #[cfg(feature = "radius_split")]
     let (_bp_cl, _bp_cllp) = (crate::bprof::now(), crate::bprof::lp_mark());
     let _rbox = crate::solver::lp::row_box(&blo, &bhi);
+    #[cfg(feature = "degen_profile")]
+    _d_pc.end();
+    #[cfg(feature = "degen_profile")]
+    let mut _d_clip = crate::degprof::SubTimer::new(8);
     let clip_res = clip_flags(&e, &f, &order, &blo, &bhi, want_verts, ru);
+    #[cfg(feature = "degen_profile")]
+    _d_clip.end();
     #[cfg(feature = "lp_census")]
     {
         crate::census_diag::lap(crate::census_diag::s::PF_CLIP_NS, _tclip);
@@ -727,6 +754,8 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
         Some((l, h)) => (l.clone(), h.clone()),
         None => (vec![f64::NEG_INFINITY; nt], vec![f64::INFINITY; nt]),
     };
+    #[cfg(feature = "degen_profile")]
+    let mut _d_bp = crate::degprof::SubTimer::new(10);
     crate::mpqp_utils::propagate_box_pub(&e, &f, &mut blo, &mut bhi, 6);
     let _rbox = crate::solver::lp::row_box(&blo, &bhi);
     crate::census_bump!(RedRowsIn, e.rows);
@@ -744,6 +773,12 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
         }
         let el = e.select_rows(&live);
         let fl: Vec<f64> = live.iter().map(|&p| f[p]).collect();
+        #[cfg(feature = "degen_profile")]
+        {
+            _d_bp.end();
+            crate::degprof::cnt(1, live.len() as u64);
+            crate::degprof::cnt(2, (e.rows - live.len()) as u64);
+        }
         let bbox = {
             crate::census_purpose!(Bbox);
             let start = match (parent_box, entry) {
@@ -755,7 +790,23 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             let _tbox = crate::census_diag::t0();
             #[cfg(feature = "radius_split")]
             let (_bp_bx, _bp_bxlp) = (crate::bprof::now(), crate::bprof::lp_mark());
+            #[cfg(feature = "degen_profile")]
+            let mut _d_bc = crate::degprof::SubTimer::new(11);
+            #[cfg(feature = "degen_profile")]
+            let _d_bsp = crate::degprof::LpSpan::new(26);
             let r = crate::boxlp::box_chain_cut(&el, &fl, &center, start.as_deref(), Some((&blo, &bhi)), parent_box.map(|pb| (pb, entry.is_some())), &mut st);
+            #[cfg(feature = "degen_profile")]
+            {
+                _d_bc.end();
+                _d_bsp.end();
+                crate::degprof::cnt(7, st.steps);
+                crate::degprof::cnt(8, st.engine_lps);
+                crate::degprof::cnt(9, st.fallbacks);
+                crate::degprof::cnt(10, st.init_failures);
+                crate::degprof::cnt(11, st.rebuilt);
+                crate::degprof::cnt(12, st.skipped);
+                crate::degprof::cnt(15, 2 * nt as u64 - st.skipped);
+            }
             #[cfg(feature = "radius_split")]
             {
                 _bp_box_ns = crate::bprof::add(crate::bprof::BOX, _bp_bx);
@@ -789,9 +840,13 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             let tol = 1e-9 * ru * (1.0 + fp.abs());
             if let Some((lo, hi, pts)) = &bbox {
                 if reject_by(a, fp, lo, hi) {
+                    #[cfg(feature = "degen_profile")]
+                    crate::degprof::cnt(3, 1);
                     return false;
                 }
                 if pts.chunks_exact(nt).any(|v| !v[0].is_nan() && (crate::linalg::dot(a, v) - fp).abs() <= tol) {
+                    #[cfg(feature = "degen_profile")]
+                    crate::degprof::cnt(4, 1);
                     return true;
                 }
             }
@@ -801,21 +856,40 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             if inside && (crate::linalg::dot(a, &q) - fp).abs() <= tol {
                 #[cfg(feature = "radius_split")]
                 crate::boxdiag::bump(crate::boxdiag::PROJ_ROWS, 1);
+                #[cfg(feature = "degen_profile")]
+                crate::degprof::cnt(5, 1);
                 return true;
             }
             #[cfg(feature = "radius_split")]
             crate::boxdiag::bump(crate::boxdiag::LP_ROWS, 1);
-            crate::solver::lp::lp_row_binds(&el, &fl, lp_, &center)
+            #[cfg(feature = "degen_profile")]
+            let mut _d_rl = crate::degprof::SubTimer::new(13);
+            #[cfg(feature = "degen_profile")]
+            let _d_rsp = crate::degprof::LpSpan::new(24);
+            let _d_res = crate::solver::lp::lp_row_binds(&el, &fl, lp_, &center);
+            #[cfg(feature = "degen_profile")]
+            {
+                _d_rl.end();
+                _d_rsp.end();
+                crate::degprof::cnt(6, 1);
+            }
+            _d_res
         };
         #[cfg(feature = "lp_census")]
         let _trow = crate::census_diag::t0();
+        #[cfg(feature = "degen_profile")]
+        let mut _d_rt = crate::degprof::SubTimer::new(12);
         let fl_out: Vec<bool> = (0..e.rows).map(test).collect();
+        #[cfg(feature = "degen_profile")]
+        _d_rt.end();
         #[cfg(feature = "lp_census")]
         crate::census_diag::lap(crate::census_diag::s::PF_PERROW_NS, _trow);
         fl_out
     };
     #[cfg(feature = "box118_diag")]
     crate::boxlp::diag::audit(&e, &f, &flags, false);
+    #[cfg(feature = "degen_profile")]
+    let mut _d_as = crate::degprof::SubTimer::new(14);
     #[cfg(feature = "radius_split")]
     {
         // rows phase = the whole redundancy step less the box chain
@@ -861,6 +935,12 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
     crate::census_bump!(RedRowsKept, non_redundant.len());
     crate::census_bump!(FacetRows, e_red.rows);
     crate::census_keep!(cbuild);
+    #[cfg(feature = "degen_profile")]
+    {
+        _d_as.end();
+        crate::degprof::cnt(13, non_redundant.len() as u64);
+        crate::degprof::cnt(14, e_red.rows as u64);
+    }
     #[cfg(feature = "radius_split")]
     {
         crate::bprof::add(crate::bprof::FACET, _bp_fc2);

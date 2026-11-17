@@ -447,6 +447,8 @@ fn iterate<const N: usize, const P1: bool, const DEGEN: bool>(st: &mut St<N>, ro
     let stall_k = if DEGEN || NO_STALL.with(|c| c.get()) { 0 } else { STALL_K.load(std::sync::atomic::Ordering::Relaxed) };
     let stall_on = stall_k > 0;
     for _ in 0..max_iter {
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::iter_inc();
         if P1 {
             let mut obj = 0.0;
             for r in 0..N {

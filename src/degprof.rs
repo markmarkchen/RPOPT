@@ -221,9 +221,18 @@ static RG: [AtomicU64; 6] = [Z; 6];
 // successful builds of radius below 1e-6 (events, cycles, instructions); a subset of build codes 0 and 1
 static BT: [AtomicU64; 3] = [Z; 3];
 // inside builds, by the final outcome code of the candidate: sub-phases 0 law and KKT rows, 1 start LP (no hint), 2 facet-pair certificate bound, 3 warm Chebyshev LP, 4 cold Chebyshev LP, 5 unused, 6 certificate fired (events only)
-pub const NSUB: usize = 7;
-pub const SUB_NAMES: [&str; NSUB] = ["law_kkt", "start_lp", "cert_bound", "warm_cheb", "cold_cheb", "unused", "cert_fired"];
+// thin-build diagnosis: 5 candidate law (pivot), 7 tightness guard and QP verdict, 8 clip attempt (nt <= 5 only), 9 post-Chebyshev setup (primal law, slack, sort), 10 box propagation and live rows,
+// 11 box chain, 12 per-row tests (all), 13 lp_row_binds inside them (nested in 12), 14 assembly after the flags, 15 margin checks
+pub const NSUB: usize = 16;
+pub const SUB_NAMES: [&str; NSUB] = ["law_kkt", "start_lp", "cert_bound", "warm_cheb", "cold_cheb", "cand_law", "cert_fired", "tight_qp", "clip_try", "post_cheb", "box_prep", "box_chain", "row_tests", "row_lp", "assembly", "margin"];
 static BSUB: [AtomicU64; NB * NSUB * 3] = [Z; NB * NSUB * 3];
+// thin-build diagnosis: builds by final radius bucket (0 below 1e-6, 1 [1e-6,1e-4), 2 [1e-4,1e-2), 3 1e-2 and above, 4 failed builds, 5 built without a radius).
+// Per bucket: builds, cycles, instructions, then NSUB x (events, cycles, instructions) of the sub-phases, then the NC counters of the build.
+pub const NBK: usize = 6;
+pub const NC: usize = 28;
+pub const BK_STRIDE: usize = 3 + 3 * NSUB + NC;
+pub const C_NAMES: [&str; NC] = ["rows_in", "live_rows", "rej_outer", "rej_chain", "tight_pt", "proj", "lp_rows", "steps", "engine_lps", "fallbacks", "init_fail", "rebuilt", "skipped", "kept", "facets", "box_objs", "region_calls", "unused17", "lp_start", "it_start", "lp_warm", "it_warm", "lp_cold", "it_cold", "lp_row", "it_row", "lp_box", "it_box"];
+static BKT: [AtomicU64; NBK * BK_STRIDE] = [Z; NBK * BK_STRIDE];
 
 thread_local! {
     static EXIT: Cell<u8> = const { Cell::new(255) };
@@ -234,6 +243,9 @@ thread_local! {
     static MARKS: Cell<[Tk; 5]> = const { Cell::new([Tk { c: 0, i: 0 }; 5]) };
     static SAT: Cell<bool> = const { Cell::new(false) };
     static SUBACC: Cell<[(u64, u64, u64); NSUB]> = const { Cell::new([(0, 0, 0); NSUB]) };
+    static CNT: Cell<[u64; NC]> = const { Cell::new([0; NC]) };
+    static LPC: Cell<u64> = const { Cell::new(0) };
+    static ITER: Cell<u64> = const { Cell::new(0) };
     static LOG: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) };
 }
 
@@ -308,6 +320,53 @@ pub fn sub_count(sub: usize) {
 }
 pub fn sub_clear() {
     SUBACC.with(|c| c.set([(0, 0, 0); NSUB]));
+    CNT.with(|c| c.set([0; NC]));
+}
+/// Per-build counter (see `C_NAMES`).
+pub fn cnt(k: usize, v: u64) {
+    CNT.with(|c| {
+        let mut a = c.get();
+        a[k] += v;
+        c.set(a);
+    });
+}
+/// LP entry points and simplex iterations of this thread (hooked in lp_core::solve_from and the simplex loops).
+#[inline(always)]
+pub fn lp_inc() {
+    LPC.with(|c| c.set(c.get() + 1));
+}
+#[inline(always)]
+pub fn iter_inc() {
+    ITER.with(|c| c.set(c.get() + 1));
+}
+pub fn lp_now() -> u64 {
+    LPC.with(|c| c.get())
+}
+pub fn iter_now() -> u64 {
+    ITER.with(|c| c.get())
+}
+/// Span over one LP call site: LPs and iterations charged to counters `base` (LPs) and `base + 1` (iterations).
+pub struct LpSpan(usize, u64, u64);
+impl LpSpan {
+    pub fn new(base: usize) -> LpSpan {
+        LpSpan(base, lp_now(), iter_now())
+    }
+    pub fn end(self) {
+        cnt(self.0, lp_now() - self.1);
+        cnt(self.0 + 1, iter_now() - self.2);
+    }
+}
+fn bucket_of(ok: bool, radius: Option<f64>) -> usize {
+    if !ok {
+        return 4;
+    }
+    match radius {
+        None => 5,
+        Some(r) if r < 1e-6 => 0,
+        Some(r) if r < 1e-4 => 1,
+        Some(r) if r < 1e-2 => 2,
+        Some(_) => 3,
+    }
 }
 fn sub_commit(code: usize) {
     let a = SUBACC.with(|c| c.replace([(0, 0, 0); NSUB]));
@@ -446,12 +505,35 @@ pub fn take_build_code(ok: bool) -> u8 {
 pub fn build_commit(code: usize, t0: Tk, radius: Option<f64>, aset: &[usize]) {
     let d = since(t0);
     add3(&BC, code, d);
+    let sub = SUBACC.with(|c| c.get());
+    let cn = CNT.with(|c| c.replace([0; NC]));
     sub_commit(code);
     let ok = code <= 1;
+    let bk = bucket_of(ok, radius);
+    let b = bk * BK_STRIDE;
+    BKT[b].fetch_add(1, Relaxed);
+    BKT[b + 1].fetch_add(d.0, Relaxed);
+    BKT[b + 2].fetch_add(d.1, Relaxed);
+    for (k, x) in sub.iter().enumerate() {
+        BKT[b + 3 + 3 * k].fetch_add(x.0, Relaxed);
+        BKT[b + 4 + 3 * k].fetch_add(x.1, Relaxed);
+        BKT[b + 5 + 3 * k].fetch_add(x.2, Relaxed);
+    }
+    for (k, x) in cn.iter().enumerate() {
+        BKT[b + 3 + 3 * NSUB + k].fetch_add(*x, Relaxed);
+    }
     if ok && radius.is_some_and(|r| r < 1e-6) {
         add3(&BT, 0, d);
     }
-    log_line(|| format!("{}\t{}\t{}\t{}\t{}\t{}", if ok { "B" } else { "F" }, fmt_set(aset), d.0, d.1, code, radius.map_or("nan".to_string(), |r| format!("{r:.3e}"))));
+    log_line(|| {
+        let subs = sub.iter().map(|x| x.2.to_string()).collect::<Vec<_>>().join(",");
+        let cns = cn.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",");
+        format!("{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", if ok { "B" } else { "F" }, fmt_set(aset), d.0, d.1, code, radius.map_or("nan".to_string(), |r| format!("{r:.3e}")), subs, cns)
+    });
+}
+/// parametric_daqp: region build alone (kkt_region_from_law and gen_cr_from_kkt) of a built region: line Q with cycles, instructions, LPs and simplex iterations.
+pub fn pd_build_log(aset: &[usize], d: (u64, u64), lps: u64, iters: u64) {
+    log_line(|| format!("Q\t{}\t{}\t{}\t{}\t{}", fmt_set(aset), d.0, d.1, lps, iters));
 }
 
 /// marks: 0 call, 1 solver entry, 2 loop start, 3 loop end, 4 return
@@ -474,8 +556,8 @@ pub fn end_rep() {
     slot_d(S_TOTAL, d(0, 4));
 }
 
-fn all() -> [&'static [AtomicU64]; 14] {
-    [&FT, &FL, &FX, &FE, &SL, &BC, &PDR, &FTS, &FLS, &FXS, &FES, &RG, &BT, &BSUB]
+fn all() -> [&'static [AtomicU64]; 15] {
+    [&FT, &FL, &FX, &FE, &SL, &BC, &PDR, &FTS, &FLS, &FXS, &FES, &RG, &BT, &BSUB, &BKT]
 }
 
 pub fn reset() {
@@ -527,7 +609,7 @@ pub fn dump() -> String {
     let g = |a: &[AtomicU64]| a.iter().map(|x| x.load(Relaxed).to_string()).collect::<Vec<_>>().join(",");
     let names = |n: &[&str]| n.iter().map(|s| format!("\"{s}\"")).collect::<Vec<_>>().join(",");
     format!(
-        "{{\"tsc_per_ns\":{:.6},\"f_names\":[{}],\"f_total\":[{}],\"f_look\":[{}],\"f_test\":[{}],\"f_emit\":[{}],\"s_names\":[{}],\"slots\":[{}],\"builds\":[{}],\"pd_results\":[{}],\"f_total_sat\":[{}],\"f_look_sat\":[{}],\"f_test_sat\":[{}],\"f_emit_sat\":[{}],\"regions_sat\":[{}],\"built_thin\":[{}],\"sub_names\":[{}],\"build_sub\":[{}]}}",
+        "{{\"tsc_per_ns\":{:.6},\"f_names\":[{}],\"f_total\":[{}],\"f_look\":[{}],\"f_test\":[{}],\"f_emit\":[{}],\"s_names\":[{}],\"slots\":[{}],\"builds\":[{}],\"pd_results\":[{}],\"f_total_sat\":[{}],\"f_look_sat\":[{}],\"f_test_sat\":[{}],\"f_emit_sat\":[{}],\"regions_sat\":[{}],\"built_thin\":[{}],\"sub_names\":[{}],\"build_sub\":[{}],\"bk_stride\":{},\"c_names\":[{}],\"bk\":[{}]}}",
         tsc_per_ns(),
         names(&F_NAMES),
         g(&FT),
@@ -545,6 +627,9 @@ pub fn dump() -> String {
         g(&RG),
         g(&BT),
         names(&SUB_NAMES),
-        g(&BSUB)
+        g(&BSUB),
+        BK_STRIDE,
+        names(&C_NAMES),
+        g(&BKT)
     )
 }
