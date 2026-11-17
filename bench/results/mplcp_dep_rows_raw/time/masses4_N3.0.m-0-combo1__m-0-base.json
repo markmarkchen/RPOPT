@@ -1,0 +1,1 @@
+{"problem": "masses4_N3", "alt": 0, "reps": 1, "entries": ["m:0:combo1", "m:0:base"], "order": ["m:0:combo1", "m:0:base"], "res": {"m:0:combo1": {"ms": 64884.864, "regions": 3469, "dep": null}, "m:0:base": {"ms": 1423.154, "regions": 2954, "dep": null}}, "node": "a019", "load0": 48.63, "load1": 47.31}

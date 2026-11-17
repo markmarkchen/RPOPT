@@ -143,7 +143,7 @@ fn main() {
     // RPOPT_HASH_SCALE: rounding scale of E and f (default 1e9)
     let scale: f64 = std::env::var("RPOPT_HASH_SCALE").ok().and_then(|v| v.parse().ok()).unwrap_or(1e9);
     for f in &args[2..] {
-        let p = Arc::new(MpProgram::from_json_file_tol(std::path::Path::new(f), true, tol).unwrap());
+        let p = Arc::new(tol_env::load(std::path::Path::new(f), tol));
         // RPOPT_CANON=1: active sets are mapped to the lowest-index row of each group of duplicated constraints (so that the
         // solve with and without MPLCP_NO_DEDUPE compare); RPOPT_SETS_OUT=<file>: the sorted sets are also written there
         // The preprocessing merge of duplicate rows (ported from RPOPT) renumbers the processed rows. Under RPOPT_CANON the
@@ -214,6 +214,8 @@ fn main() {
         // RPOPT_ROWS_OUT=<file>: every region as "active set ; rows (E | f) in full precision", sorted by active set (for comparing two builds' rows)
         let rows_out = std::env::var("RPOPT_ROWS_OUT").ok().map(|p| std::io::BufWriter::new(std::fs::File::create(p).unwrap()));
         let mut rows_lines: Vec<(Vec<usize>, String)> = vec![];
+        // label-free partition key (task #123): per region the law (A, b) and the sorted, normalised, deduplicated facet rows (E_k, f_k)/|E_k|, rounded to 1e-6
+        let mut lfree: Vec<Vec<i64>> = vec![];
         let mut recs: Vec<(Vec<usize>, Vec<i64>)> = regions
             .into_iter()
             .map(|r| {
@@ -234,6 +236,21 @@ fn main() {
                     }
                     rows_lines.push((a.clone(), s));
                 }
+                {
+                    let q = |x: f64| (x * 1e6).round() as i64;
+                    let mut key: Vec<i64> = r.a.data.iter().map(|&x| q(x)).chain(r.b.iter().map(|&x| q(x))).collect();
+                    let mut fr: Vec<Vec<i64>> = (0..r.e.rows)
+                        .map(|k| {
+                            let nrm = r.e.row(k).iter().map(|x| x * x).sum::<f64>().sqrt().max(1e-300);
+                            r.e.row(k).iter().map(|&x| q(x / nrm)).chain(std::iter::once(q(r.f[k] / nrm))).collect()
+                        })
+                        .collect();
+                    fr.sort();
+                    fr.dedup();
+                    key.push(fr.len() as i64);
+                    key.extend(fr.into_iter().flatten());
+                    lfree.push(key);
+                }
                 let mut v = vec![r.e.rows as i64];
                 for k in 0..r.e.rows {
                     v.extend(r.e.row(k).iter().map(|x| (x * scale).round() as i64));
@@ -243,6 +260,12 @@ fn main() {
             })
             .collect();
         recs.sort();
+        lfree.sort();
+        {
+            let mut hl = std::collections::hash_map::DefaultHasher::new();
+            lfree.hash(&mut hl);
+            println!("{} LFREE regions {} hash {:016x}", std::path::Path::new(f).file_stem().unwrap().to_string_lossy(), lfree.len(), hl.finish());
+        }
         if let Some(mut w) = rows_out {
             use std::io::Write;
             rows_lines.sort();

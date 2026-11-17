@@ -1,0 +1,1 @@
+{"problem": "rand_t8_x5_m20_s1", "alt": 1, "reps": 5, "entries": ["m:0:combo1", "d:0:combo1"], "order": ["d:0:combo1", "m:0:combo1"], "res": {"d:0:combo1": {"ms": 9318.232, "regions": 21157, "dep": null}, "m:0:combo1": {"ms": 26248.126, "regions": 21441, "dep": null}}, "node": "a025", "load0": 82.41, "load1": 84.58}

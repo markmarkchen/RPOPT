@@ -1,0 +1,1 @@
+{"problem": "rand_t8_x5_m20_s1", "alt": 1, "reps": 5, "entries": ["m:1:base", "m:0:base"], "order": ["m:1:base", "m:0:base"], "res": {"m:1:base": {"ms": 1194.13, "regions": 8737, "dep": "DEPROWS removed 0 of 20 ms 0.241 rows []"}, "m:0:base": {"ms": 1196.472, "regions": 8737, "dep": null}}, "node": "a025", "load0": 81.32, "load1": 83.79}

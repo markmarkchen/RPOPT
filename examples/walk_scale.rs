@@ -12,6 +12,9 @@ use rpopt::linalg::Mat;
 use rpopt::program::MpProgram;
 use std::sync::Arc;
 
+#[path = "support/tol_env.rs"]
+mod tol_env;
+
 #[allow(clippy::too_many_arguments)]
 fn rebuilt(p: &MpProgram, a: Mat, b: Vec<f64>, h: Mat, a_t: Mat, f: Mat, c_t: Vec<f64>, q_t: Mat) -> MpProgram {
     MpProgram::from_raw_parts(a, b, p.c.clone(), h, p.q.clone(), a_t, p.b_t.clone(), f, p.c_c, c_t, q_t, p.equality_indices.clone())
@@ -52,7 +55,7 @@ fn main() {
     if std::env::var("RPOPT_GUARD_SINGULAR_RELEASE").map_or(false, |v| v == "0") {
         rpopt::algorithms::mplcp::set_guard_singular_release(false);
     }
-    let p = MpProgram::from_json_file(std::path::Path::new(&args[1])).unwrap();
+    let p = tol_env::load(std::path::Path::new(&args[1]), rpopt::Tolerances::default());
     let variant = args[2].as_str();
     let parts: Vec<&str> = variant.split(':').collect();
     let q = match parts[0] {

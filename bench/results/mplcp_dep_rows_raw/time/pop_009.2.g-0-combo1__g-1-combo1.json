@@ -1,0 +1,1 @@
+{"problem": "pop_009", "alt": 2, "reps": 15, "entries": ["g:0:combo1", "g:1:combo1"], "order": ["g:1:combo1", "g:0:combo1"], "res": {"g:1:combo1": {"ms": 5.049, "regions": 63, "dep": "DEPROWS removed 10 of 27 ms 0.067 rows [17, 18, 19, 20, 21, 22, 23, 24, 25, 26]"}, "g:0:combo1": {"ms": 86.328, "regions": 69, "dep": null}}, "node": "a031", "load0": 30.19, "load1": 30.17}

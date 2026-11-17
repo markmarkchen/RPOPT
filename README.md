@@ -620,6 +620,10 @@ Measured with a counter build (feature `sat_census`, kept on tag `sat-census-50e
  The code (`MPLCP_MULTIROW`, feature `multirow_dump`) is kept on tag `multirow-1dbc3b4` and is not on main.
 Measured, bar missed. The walks on pop_059 (36 of 38) and pop_045 (17 of 23) are facets with two vanishing rows; the sets the walk returns are always `A + U - S` with U in the vanishing slack rows and S in A (Lean `basis_change_in_Z`). `MPLCP_MULTIROW=1` (default off) skips the walk when every such set is already in Seen: complete, region sets identical on the 14 pilot problems, but it skips 0 of 36 facets on pop_059 and 0 of 17 on pop_045, because 33% (pop_059) to 94% (pop_029) of the candidates are non-regions that no facet ever generated. An exact test per unknown candidate costs about a walk; see `bench/results/mplcp_multirow.md`.
 
+### Rows that are combinations of other rows (dep-rows)
+
+Injecting rows `A_i + A_j` (b and F summed) makes mplcp 3.6x to 45.6x slower on pop_014, pop_009, pop_021, rand_t8_x5_m20_s1 and masses4_N3, and graph 3x to 17x: the walk and the builds of the dependent sets dominate (masses4_N3: walk 120 ms to 46.7 s, Empty builds 561 to 4,063, 80% of the 75,705 candidates already in Seen). Preprocessing keeps such rows (it removes strongly redundant rows and positive multiples only). `MpProgram::remove_implied_rows` (default off, no constructor calls it; examples with `RPOPT_DEP_ROWS=1`) removes every row the others imply, one LP per row (at most 2.5 ms on the 168 test programs): the feasible set, x*(theta) and the critical-region partition are unchanged, and the injected problems then give the sorted sets and region counts of the uninjected ones at their times (ratios 0.95 to 1.23 against the base, the 1.23 on pop_009 from two theta rows that are not removed). 68 of the 163 benchmark problems have implied rows; sets are identical in 65 and the region count changes on pop_059 (53 to 52), pop_045 (61 to 59) and pop_028 (82,118 to 82,116), where the original run splits one region along the hyperplane of the redundant row. Results `bench/results/mplcp_dep_rows.md`.
+
 ## How it is fast
 
 <details>

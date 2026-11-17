@@ -1,0 +1,1 @@
+{"problem": "pop_021", "alt": 0, "reps": 5, "entries": ["m:0:combo1", "c:0:combo1"], "order": ["c:0:combo1", "m:0:combo1"], "res": {"c:0:combo1": {"ms": 229.428, "regions": 1018, "dep": null}, "m:0:combo1": {"ms": 1082.072, "regions": 1014, "dep": null}}, "node": "a037", "load0": 43.43, "load1": 43.08}

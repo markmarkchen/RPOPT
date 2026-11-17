@@ -7,3 +7,18 @@ pub fn from_env() -> rpopt::Tolerances {
         Err(_) => rpopt::Tolerances::default(),
     }
 }
+
+/// Loads a problem file; `RPOPT_DEP_ROWS=1` removes the rows implied by other rows (task #123, `MpProgram::remove_implied_rows`) and prints their count
+/// and the time of the removal to stderr (`DEPROWS removed <n> of <m> ms <t> rows [...]`).
+#[allow(dead_code)]
+pub fn load(path: &std::path::Path, tol: rpopt::Tolerances) -> rpopt::program::MpProgram {
+    let mut p = rpopt::program::MpProgram::from_json_file_tol(path, true, tol).unwrap();
+    if std::env::var("RPOPT_DEP_ROWS").map_or(false, |v| v == "1") {
+        let m = p.num_constraints();
+        let t = std::time::Instant::now();
+        let eps = std::env::var("RPOPT_DEP_EPS").ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(1e-8);
+        let r = p.remove_implied_rows_eps(eps);
+        eprintln!("DEPROWS removed {} of {m} ms {:.3} rows {:?}", r.len(), t.elapsed().as_secs_f64() * 1e3, r);
+    }
+    p
+}

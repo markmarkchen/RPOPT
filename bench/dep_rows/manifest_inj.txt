@@ -1,0 +1,15 @@
+pop_014__base /home/hsuhsing/rpopt/dd/prob/pop_014__base.json 0
+pop_014__base /home/hsuhsing/rpopt/dd/prob/pop_014__base.json 1
+pop_014__combo1 /home/hsuhsing/rpopt/dd/prob/pop_014__combo1.json 1
+pop_009__base /home/hsuhsing/rpopt/dd/prob/pop_009__base.json 0
+pop_009__base /home/hsuhsing/rpopt/dd/prob/pop_009__base.json 1
+pop_009__combo1 /home/hsuhsing/rpopt/dd/prob/pop_009__combo1.json 1
+pop_021__base /home/hsuhsing/rpopt/dd/prob/pop_021__base.json 0
+pop_021__base /home/hsuhsing/rpopt/dd/prob/pop_021__base.json 1
+pop_021__combo1 /home/hsuhsing/rpopt/dd/prob/pop_021__combo1.json 1
+rand_t8_x5_m20_s1__base /home/hsuhsing/rpopt/dd/prob/rand_t8_x5_m20_s1__base.json 0
+rand_t8_x5_m20_s1__base /home/hsuhsing/rpopt/dd/prob/rand_t8_x5_m20_s1__base.json 1
+rand_t8_x5_m20_s1__combo1 /home/hsuhsing/rpopt/dd/prob/rand_t8_x5_m20_s1__combo1.json 1
+masses4_N3__base /home/hsuhsing/rpopt/dd/prob/masses4_N3__base.json 0
+masses4_N3__base /home/hsuhsing/rpopt/dd/prob/masses4_N3__base.json 1
+masses4_N3__combo1 /home/hsuhsing/rpopt/dd/prob/masses4_N3__combo1.json 1

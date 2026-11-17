@@ -7,6 +7,9 @@ use rpopt::program::MpProgram;
 use std::sync::Arc;
 use std::time::Instant;
 
+#[path = "support/tol_env.rs"]
+mod tol_env;
+
 #[cfg(feature = "mimalloc")]
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
@@ -22,7 +25,7 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let alg = MpqpAlgorithm::from_name(&args[1]).expect("algorithm");
     let f = &args[2];
-    let p = Arc::new(MpProgram::from_json_file(std::path::Path::new(f)).unwrap());
+    let p = Arc::new(tol_env::load(std::path::Path::new(f), rpopt::Tolerances::default()));
     bprof::reset();
     rpopt::boxdiag::reset();
     let lp0 = rpopt::solver::lp::LP_CALLS.load();

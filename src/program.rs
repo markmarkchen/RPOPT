@@ -696,6 +696,64 @@ impl MpProgram {
         self.b_t = lower.iter().map(|&i| self.b_t[i]).collect();
     }
 
+    /// Rows of `A x <= b + F θ` that the other rows of the (x, θ) polytope imply (task #123): row k is implied when
+    /// `[A_k, -F_k] z >= b_k + eps_k` has no solution with the other rows (the rows already found implied dropped) and `A_t θ <= b_t`
+    /// in force, `eps_k = 1e-8 (1 + |b_k|)` (rows are unit norm after `scale_constraints`). By LP duality that is a certificate
+    /// `[A_k, -F_k] = sum_j l_j [A_j, -F_j]`, `l >= 0`, `sum_j l_j b_j <= b_k + eps_k`: a nonnegative combination of other rows
+    /// (a twin, a sum of two rows, ...). Such a row is tight exactly where the rows of its certificate are tight (or never), so removing
+    /// it leaves the feasible set, the optimal solution and the partition of θ unchanged; only the active-set labels change, a region
+    /// whose set contains the certificate's rows loses the row `k` (see `bench/results/mplcp_dep_rows.md`). Equality rows are never
+    /// removed, rows are tested in order, so of two rows implying each other the later one goes. Returns the removed indices, ascending.
+    pub fn implied_rows(&self) -> Vec<usize> {
+        self.implied_rows_eps(1e-8)
+    }
+
+    /// `implied_rows` with the margin `eps_rel` (relative to `1 + |b_k|`) of the violated copy of the row.
+    pub fn implied_rows_eps(&self, eps_rel: f64) -> Vec<usize> {
+        let (pa, pb) = self.xtheta_polytope();
+        let m = self.num_constraints();
+        let mut alive = vec![true; pa.rows];
+        let mut removed = vec![];
+        for k in 0..m {
+            if self.equality_indices.contains(&k) {
+                continue;
+            }
+            let rows: Vec<usize> = (0..pa.rows).filter(|&i| i != k && alive[i]).collect();
+            let eq: Vec<usize> = rows.iter().enumerate().filter(|(_, i)| **i < m && self.equality_indices.contains(i)).map(|(p, _)| p).collect();
+            let mut a = pa.select_rows(&rows);
+            let mut b: Vec<f64> = rows.iter().map(|&i| pb[i]).collect();
+            let neg: Vec<f64> = pa.row(k).iter().map(|v| -v).collect();
+            a.push_row(&neg);
+            b.push(-(pb[k] + eps_rel * (1.0 + pb[k].abs())));
+            if !crate::solver::lp::lp_feasible(&a, &b, &eq) {
+                alive[k] = false;
+                removed.push(k);
+            }
+        }
+        removed
+    }
+
+    /// Removes `implied_rows()` from the program (default off, not part of any constructor); returns the removed indices of the
+    /// program as it was.
+    pub fn remove_implied_rows(&mut self) -> Vec<usize> {
+        self.remove_implied_rows_eps(1e-8)
+    }
+
+    /// `remove_implied_rows` with the margin `eps_rel` of `implied_rows_eps`.
+    pub fn remove_implied_rows_eps(&mut self, eps_rel: f64) -> Vec<usize> {
+        let removed = self.implied_rows_eps(eps_rel);
+        if removed.is_empty() {
+            return removed;
+        }
+        let m = self.num_constraints();
+        let keep: Vec<usize> = (0..m).filter(|i| !removed.contains(i)).collect();
+        let new_eq: Vec<usize> = keep.iter().enumerate().filter(|(_, i)| self.equality_indices.contains(i)).map(|(k, _)| k).collect();
+        self.reorder_rows(&keep);
+        self.equality_indices = new_eq;
+        self.invalidate();
+        removed
+    }
+
     fn compute_warnings(&self) -> Vec<String> {
         let mut w = vec![];
         if self.c.len() != self.num_x() {

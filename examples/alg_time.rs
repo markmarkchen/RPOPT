@@ -47,7 +47,7 @@ fn main() {
     let alg = MpqpAlgorithm::from_name(&args[1]).expect("algorithm");
     let reps: usize = args[2].parse().unwrap();
     for f in &args[3..] {
-        let p = Arc::new(MpProgram::from_json_file_tol(std::path::Path::new(f), true, tol).unwrap());
+        let p = Arc::new(tol_env::load(std::path::Path::new(f), tol));
         let n = solve_mpqp_with(&p, alg, &opts).critical_regions.len();
         let mut ts: Vec<f64> = (0..reps)
             .map(|_| {

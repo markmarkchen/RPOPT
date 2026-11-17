@@ -1,0 +1,1 @@
+{"problem": "pop_021", "alt": 0, "reps": 5, "entries": ["m:0:base", "c:0:base"], "order": ["m:0:base", "c:0:base"], "res": {"m:0:base": {"ms": 79.154, "regions": 679, "dep": null}, "c:0:base": {"ms": 74.529, "regions": 679, "dep": null}}, "node": "a037", "load0": 43.91, "load1": 43.43}
