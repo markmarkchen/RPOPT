@@ -1,0 +1,14 @@
+2f61a6b masses4_N4 regions 16342 solve_s 16.88 lemke_calls 0 lemke_some 0 lemke_s 0.00 lemke_share 0.000 cycle_stop 0 probe_failed 0
+2f61a6b masses5_N3 regions 5273 solve_s 9.59 lemke_calls 3 lemke_some 3 lemke_s 0.00 lemke_share 0.000 cycle_stop 1 probe_failed 0
+ed5a1e9 masses4_N4 regions 16342 solve_s 17.06 lemke_calls 0 lemke_some 0 lemke_s 0.00 lemke_share 0.000 cycle_stop 0 probe_failed 0
+ed5a1e9 masses5_N3 regions 5273 solve_s 9.60 lemke_calls 3 lemke_some 3 lemke_s 0.00 lemke_share 0.000 cycle_stop 1 probe_failed 0
+6e0eec4 masses4_N4 regions 16342 solve_s 17.27 lemke_calls 0 lemke_some 0 lemke_s 0.00 lemke_share 0.000 cycle_stop 0 probe_failed 0
+6e0eec4 masses5_N3 regions 5273 solve_s 9.71 lemke_calls 3 lemke_some 3 lemke_s 0.00 lemke_share 0.000 cycle_stop 1 probe_failed 0
+b8e532f masses4_N4 regions 16342 solve_s 16.85 lemke_calls 0 lemke_some 0 lemke_s 0.00 lemke_share 0.000 cycle_stop 0 probe_failed 0
+b8e532f masses5_N3 regions 5273 solve_s 9.72 lemke_calls 3 lemke_some 3 lemke_s 0.00 lemke_share 0.000 cycle_stop 1 probe_failed 0
+e3fac37 masses4_N4 regions 16343 solve_s 21.93 lemke_calls 4020 lemke_some 3187 lemke_s 1.93 lemke_share 0.088 cycle_stop 1365 probe_failed 1121
+e3fac37 masses5_N3 regions 5273 solve_s 12.09 lemke_calls 1425 lemke_some 1140 lemke_s 1.11 lemke_share 0.092 cycle_stop 475 probe_failed 368
+1d91c1d masses4_N4 regions 16343 solve_s 21.76 lemke_calls 4020 lemke_some 3187 lemke_s 1.87 lemke_share 0.086 cycle_stop 1365 probe_failed 1121
+1d91c1d masses5_N3 regions 5273 solve_s 11.96 lemke_calls 1425 lemke_some 1140 lemke_s 1.12 lemke_share 0.093 cycle_stop 475 probe_failed 368
+b821fce masses4_N4 regions 16343 solve_s 21.90 lemke_calls 4020 lemke_some 3187 lemke_s 1.87 lemke_share 0.086 cycle_stop 1365 probe_failed 1121
+b821fce masses5_N3 regions 5273 solve_s 11.83 lemke_calls 1425 lemke_some 1140 lemke_s 1.07 lemke_share 0.091 cycle_stop 475 probe_failed 368
