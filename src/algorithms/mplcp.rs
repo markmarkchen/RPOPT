@@ -3747,23 +3747,20 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     // the gradient norm of a law row depends on the region only: the first facet of a region fills `gcache`, the others read it
     let epoch = REGION_EPOCH.with(|c| c.get());
     let gc_use = search_cut() & SC_GNORM != 0 && epoch != 0;
-    let gc_hit = gc_use && *gcache_epoch == epoch && gcache.len() == n;
-    if gc_use && !gc_hit {
+    if gc_use && !(*gcache_epoch == epoch && gcache.len() == n) {
         gcache.clear();
+        for i in 0..n {
+            let rr: &[f64] = tab.law_row(i, &mut lbuf);
+            gcache.push(row_gnorm(nt, rr));
+        }
+        *gcache_epoch = epoch;
     }
+    let gcs: &[f64] = &gcache[..];
     for i in 0..n {
         let rr: &[f64] = tab.law_row(i, &mut lbuf);
         let gi: f64 = (0..nt).map(|k| rr[1 + k] * g[k]).sum();
         gam[i] = gi;
-        let vr = if gc_hit {
-            vanish_row_g(p, tab, i, rr, g, b, gi, gcache[i])
-        } else {
-            let gnorm = row_gnorm(nt, rr);
-            if gc_use {
-                gcache.push(gnorm);
-            }
-            vanish_row_g(p, tab, i, rr, g, b, gi, gnorm)
-        };
+        let vr = vanish_row_g(p, tab, i, rr, g, b, gi, if gc_use { gcs[i] } else { row_gnorm(nt, rr) });
         // a gradient at the rounding level of its constraint's gradient data is no direction to measure the alpha column against (the dump on
         // masses3_N7: slack rows with gradient 1e-15, gam 1e-15, ratio 1, counted as decreasing)
         // (the gate `gnorm < 1e-6` is an absolute constant: it only skips the floor for ordinary gradients, since a multiplier row's gradient
@@ -3775,9 +3772,6 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         } else if vr.gap {
             vanish_gap = true;
         }
-    }
-    if gc_use {
-        *gcache_epoch = epoch;
     }
     if vanish_gap {
         walk_stat_bump(WALK_VANISH_GAP);
