@@ -12,7 +12,8 @@ TITLE = {"pop_014": "pop_014 (19 regions)", "pop_009": "pop_009 (63)", "pop_059"
 
 # stack order bottom to top; (key, label, colour)
 SEG = [
-    ("construction", "construction inside the solve", "#8c8c8c"),
+    ("construction", "construction proper (pd: p1)", "#8c8c8c"),
+    ("initial", "initial region (estimate)", "#525252"),
     ("bookkeeping", "bookkeeping, hashing, other", "#c9c9c9"),
     ("idx", "index-first, entry skip", "#9ecae1"),
     ("nd", "nondegenerate crossing", "#4292c6"),
@@ -25,7 +26,7 @@ SEG = [
     ("pd_test", "pd: count, LICQ, Gram, law", "#fed976"),
     ("pd_daqp", "pd: DAQP, LP verification", "#e7298a"),
 ]
-MAP_M = {"1": "idx", "2a": "nd", "2b": "nd", "2c": "nd", "3a": "z3a", "3b": "z3b", "3c-found": "z3c", "3c-empty": "z3c", "4": "tie", "5a": "near", "5b": "near", "6": "build", "7": "bookkeeping", "8": "construction"}
+MAP_M = {"1": "idx", "2a": "nd", "2b": "nd", "2c": "nd", "3a": "z3a", "3b": "z3b", "3c-found": "z3c", "3c-empty": "z3c", "4": "tie", "5a": "near", "5b": "near", "6": "build", "7": "bookkeeping", "8a": "initial", "8b": "construction"}
 MAP_P = {"p1": "construction", "p2": "pd_test", "p3": "pd_test", "p4": "pd_daqp", "p5": "pd_daqp", "p6": "build", "p7": "bookkeeping"}
 
 

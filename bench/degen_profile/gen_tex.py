@@ -18,7 +18,8 @@ MROWS = [
     ("5", "5 near-degenerate", ["5a", "5b"]),
     ("6", "6 successful builds", ["6"]),
     ("7", "7 bookkeeping, other", ["7"]),
-    ("8", "8 construction in the solve", ["8"]),
+    ("8a", "8a initial region (est.)", ["8a"]),
+    ("8b", "8b construction proper", ["8b"]),
 ]
 PROWS = [
     ("p1", "p1 construction", ["p1"]),
@@ -75,8 +76,9 @@ def block(group, rows_def, key, field_map):
 
 def time_table(group, label, caption):
     n = len(group)
-    out = [r"\begin{table}[ht]", r"\centering", r"\footnotesize", r"\setlength{\tabcolsep}{2.6pt}", r"\renewcommand{\arraystretch}{1.1}"]
-    out.append(r"\begin{tabular}{@{}l" + "rr" + r"r@{\hspace{9pt}}" + ("rr" + r"r@{\hspace{9pt}}") * (n - 2) + "rrr" + "@{}}")
+    out = [r"\begin{table}[htbp]", r"\centering", r"\footnotesize", r"\setlength{\tabcolsep}{0pt}", r"\renewcommand{\arraystretch}{1.0}"]
+    grp = r"r@{\extracolsep{5pt}}r@{\extracolsep{5pt}}r@{\extracolsep{\fill}}"
+    out.append(r"\begin{tabular*}{\textwidth}{@{}l@{\extracolsep{\fill}}" + grp * n + "@{}}")
     out.append(r"\toprule")
     out.append(" & " + " & ".join(r"\multicolumn{3}{c}{\texttt{" + NAME(p) + "}}" for p in group) + r" \\")
     out.append(" ".join(f"\\cmidrule(lr){{{2 + 3 * i}-{4 + 3 * i}}}" for i in range(n)))
@@ -88,7 +90,7 @@ def time_table(group, label, caption):
     out.append(r"\multicolumn{" + str(1 + 3 * n) + r"}{@{}l}{\textit{\texttt{parametric\_daqp}, by phase}} \\")
     out += block(group, PROWS, "pdaqp", None)
     out.append(r"\bottomrule")
-    out.append(r"\end{tabular}")
+    out.append(r"\end{tabular*}")
     out.append(r"\caption{" + caption + "}")
     out.append(r"\label{" + label + "}")
     out.append(r"\end{table}")
@@ -97,8 +99,8 @@ def time_table(group, label, caption):
 
 def items_table():
     allp = GROUPS[0] + GROUPS[1]
-    out = [r"\begin{table}[ht]", r"\centering", r"\footnotesize", r"\setlength{\tabcolsep}{3.4pt}", r"\renewcommand{\arraystretch}{1.1}"]
-    out.append(r"\begin{tabular}{@{}l" + "r" * len(allp) + "@{}}")
+    out = [r"\begin{table}[htbp]", r"\centering", r"\footnotesize", r"\setlength{\tabcolsep}{0pt}", r"\renewcommand{\arraystretch}{1.0}"]
+    out.append(r"\begin{tabular*}{\textwidth}{@{}l@{\extracolsep{\fill}}" + "r" * len(allp) + "@{}}")
     out.append(r"\toprule")
     out.append("items per solve & " + " & ".join(r"\texttt{" + NAME(p).replace("pop\\_", "") + "}" for p in allp) + r" \\")
     out.append(r"\midrule")
@@ -108,7 +110,7 @@ def items_table():
 
     fmt = lambda x: "--" if x < 0.05 else (f"{x:.0f}" if x >= 10 or abs(x - round(x)) < 0.05 else f"{x:.1f}")
     for rid, lab, ids in MROWS:
-        if rid in ("7",):
+        if rid in ("7", "3b", "5"):
             continue
         out.append(f"{lab} & " + " & ".join(fmt(cnt(p, 'mplcp', ids)) for p in allp) + r" \\")
     out.append(r"regions & " + " & ".join(str(T[p]["d"]["regions"]) for p in allp) + r" \\")
@@ -116,14 +118,14 @@ def items_table():
     for rid, lab, ids in PROWS:
         out.append(f"{lab} & " + " & ".join(fmt(cnt(p, 'pdaqp', ids)) for p in allp) + r" \\")
     out.append(r"\bottomrule")
-    out.append(r"\end{tabular}")
-    out.append(r"\caption{Items behind the rows of Tables~\ref{tab:prof1} and~\ref{tab:prof2}, per solve: facets for the classes 1 to 4 and for 5 (certificate and other exits), builds for 5 and 6, one for the constructions; tests, calls and candidates for the phases of \texttt{parametric\_daqp}. Column heads are the instance numbers.}")
+    out.append(r"\end{tabular*}")
+    out.append(r"\caption{Items behind the rows of Tables~\ref{tab:prof1} and~\ref{tab:prof2}, per solve: facets for the classes 1 to 4 and for 5 (certificate and other exits), builds for 5 and 6, one for the constructions; tests, calls and candidates for the phases of \texttt{parametric\_daqp}. Class 3b has the same count as 3a, and class 5 is empty on every instance. Column heads are the instance numbers. On \texttt{pop\_021}, \texttt{parametric\_daqp} returns 678 regions and \texttt{mplcp} 679 (the same in all three alternations); the count of regions is \texttt{mplcp}'s, and its 8a is the first of them.}")
     out.append(r"\label{tab:profn}")
     out.append(r"\end{table}")
     return out
 
 
-lines = time_table(GROUPS[0], "tab:prof1", r"Time and instructions per solve on the four losers: \texttt{mplcp} by degeneracy class, \texttt{parametric\_daqp} by phase. ms is the class's share of the instrumented cycles times the uninstrumented median solve, \% is of the solve, kinstr is thousands of retired instructions. A dash is zero.")
-lines += [""] + time_table(GROUPS[1], "tab:prof2", r"The same for the two instances near the boundary (\texttt{pop\_010}, \texttt{pop\_081}) and the control (\texttt{pop\_012}, which \texttt{mplcp} wins).")
+lines = time_table(GROUPS[0], "tab:prof1", r"Time and instructions per solve on the four losers: \texttt{mplcp} by degeneracy class, \texttt{parametric\_daqp} by phase. ms is the class's share of the instrumented cycles times the uninstrumented median solve, \% is of the solve, kinstr is thousands of retired instructions. A dash is zero. Class 8a is an estimate: the callgrind instructions of \texttt{initial\_region} (which includes the search for the start point) times the TSC per instruction of class 8; it is not resolved on \texttt{pop\_021}, where it stays inside 8b.")
+lines += [""] + time_table(GROUPS[1], "tab:prof2", r"The same for the two instances near the boundary (\texttt{pop\_010}, \texttt{pop\_081}) and the control (\texttt{pop\_012}, which \texttt{mplcp} wins). Class 8a is an estimate as in Table~\ref{tab:prof1}; on \texttt{pop\_012} it is not resolved and stays inside 8b.")
 lines += [""] + items_table()
 open(sys.argv[2], "w").write("\n".join(lines) + "\n")

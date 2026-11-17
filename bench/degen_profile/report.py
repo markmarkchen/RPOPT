@@ -25,9 +25,9 @@ def gap(p):
     q = {r["id"]: r for r in T[p]["pdaqp"]}
     s = lambda d, ks, k: sum(d[i][k] for i in ks if i in d)
     parts = [
-        ("successful region builds (6 / p6)", ["6"], ["p6"]),
+        ("region builds, initial region included (6 + 8a / p6)", ["6", "8a"], ["p6"]),
         ("neighbour search and decisions (1 to 5 / p2 to p5)", ["1", "2a", "2b", "2c", "3a", "3b", "3c-found", "3c-empty", "4", "5a", "5b"], ["p2", "p3", "p4", "p5"]),
-        ("construction inside the solve (8 / p1)", ["8"], ["p1"]),
+        ("construction proper (8b / p1)", ["8b"], ["p1"]),
         ("bookkeeping and other (7 / p7)", ["7"], ["p7"]),
     ]
     return [(lab, s(m, mk, "ms"), s(q, qk, "ms"), s(m, mk, "ins"), s(q, qk, "ins")) for lab, mk, qk in parts]
@@ -57,6 +57,18 @@ out.append("|---|---|---:|---:|---:|---:|---:|---:|")
 for p in ORDER:
     for lab, a, b, ai, bi in gap(p):
         out.append(f"| {p} | {lab} | {a:.4f} | {b:.4f} | {a - b:+.4f} | {ai / 1e3:.0f} | {bi / 1e3:.0f} | {(ai - bi) / 1e3:+.0f} |")
+out.append("\nIn the decomposition, mplcp's first region (8a) is counted with its builds, because `parametric_daqp` builds its first region inside p6 (mplcp has one build fewer than regions in class 6). The initial region (8a) is the callgrind inclusive Ir of `initial_region` per solve; its time is an estimate (instructions times class 8's TSC per instruction). The listing cannot separate the start-point search from the build inside `initial_region`. `parametric_daqp` builds its first region inside the loop (p6), so the fair comparison is 8a against p1's initial set plus one average p6 build:\n")
+out.append("| instance | 8a ms (est.) | 8a kinstr | p1 ms | one average p6 build ms | p1 + build ms | p1 + build kinstr | diff ms | diff kinstr |")
+out.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
+for p in ORDER:
+    m = {r["id"]: r for r in T[p]["mplcp"]}
+    q = {r["id"]: r for r in T[p]["pdaqp"]}
+    if not m["8a"]["ins"]:
+        out.append(f"| {p} | not resolved | not resolved | {q['p1']['ms']:.4f} | - | - | - | - | - |")
+        continue
+    b_ms = q["p6"]["ms"] / q["p6"]["n"]
+    b_in = q["p6"]["ins"] / q["p6"]["n"]
+    out.append(f"| {p} | {m['8a']['ms']:.4f} | {m['8a']['ins'] / 1e3:.0f} | {q['p1']['ms']:.4f} | {b_ms:.4f} | {q['p1']['ms'] + b_ms:.4f} | {(q['p1']['ins'] + b_in) / 1e3:.0f} | {m['8a']['ms'] - q['p1']['ms'] - b_ms:+.4f} | {(m['8a']['ins'] - q['p1']['ins'] - b_in) / 1e3:+.0f} |")
 out.append("\n## Overhead of the instrumentation\n")
 out.append("| instance | uninstrumented mplcp ms | instrumented / plain, mplcp | uninstrumented pd ms | instrumented / plain, pd | A/A (mplcp) | node, load | instr per solve: counter / callgrind (mplcp) |")
 out.append("|---|---:|---:|---:|---:|---:|---|---:|")
@@ -88,7 +100,15 @@ e = PS["pop_059"]
 out.append("\npop_059 by class, presolve off against on (mplcp, per solve):\n")
 out.append("| id | class | items off | items on | kinstr off | kinstr on |")
 out.append("|---|---|---:|---:|---:|---:|")
-for a, b in zip(e["rows_off"], T["pop_059"]["mplcp"]):
+cur = []
+for b in T["pop_059"]["mplcp"]:
+    if b["id"] == "8a":
+        cur.append(dict(b))
+    elif b["id"] == "8b":
+        cur[-1].update(id="8", label="construction inside the solve (8a + 8b)", n=cur[-1]["n"] + b["n"] if False else b["n"], ins=cur[-1]["ins"] + b["ins"])
+    else:
+        cur.append(b)
+for a, b in zip(e["rows_off"], cur):
     out.append(f"| {a[0]} | {a[1]} | {a[2]:.1f} | {b['n']:.1f} | {a[4] / 1e3:.0f} | {b['ins'] / 1e3:.0f} |")
 out.append(f"| | total | | | {e['total_off'][1] / 1e3:.0f} | {T['pop_059']['mi'] / 1e3:.0f} |")
 open(sys.argv[2], "w").write("\n".join(out) + "\n")

@@ -11,7 +11,8 @@ pop_014,mplcp,4,"ties: walk (pivot_facet)",0.00000,0.00,0,0.00,0.00,0,nan
 pop_014,mplcp,5a,"failed region builds (Empty, Thin, Singular, Undecided)",0.00000,0.00,0,0.00,0.00,0,nan
 pop_014,mplcp,5b,"certificate skips, probes, other",0.00000,0.00,0,0.00,0.00,0,nan
 pop_014,mplcp,6,"successful region builds",0.28747,63.04,2301182,64.47,18.00,127843,0.329
-pop_014,mplcp,8,"construction inside the solve",0.03006,6.59,216482,6.06,1.00,216482,0.366
+pop_014,mplcp,8a,"initial region (estimate), incl. start-point search",0.02418,5.30,174176,4.88,1.00,174176,0.366
+pop_014,mplcp,8b,"construction proper (dispatch, dedupe, Plcp::new, Seen, queue)",0.00587,1.29,42306,1.19,1.00,42306,0.366
 pop_014,mplcp,7,"per-region bookkeeping and other",0.02763,6.06,163502,4.58,0.00,0,0.445
 pop_014,parametric_daqp,p1,"construction (Ldp, initial set)",0.00630,1.67,61351,1.95,1.00,61351,0.271
 pop_014,parametric_daqp,p2,"count, LICQ and Gram tests",0.00439,1.16,20816,0.66,176.00,118,0.558
@@ -33,7 +34,8 @@ pop_009,mplcp,4,"ties: walk (pivot_facet)",0.00000,0.00,0,0.00,0.00,0,nan
 pop_009,mplcp,5a,"failed region builds (Empty, Thin, Singular, Undecided)",0.00000,0.00,0,0.00,0.00,0,nan
 pop_009,mplcp,5b,"certificate skips, probes, other",0.00000,0.00,0,0.00,0.00,0,nan
 pop_009,mplcp,6,"successful region builds",1.24355,68.36,9725909,69.39,62.00,156870,0.323
-pop_009,mplcp,8,"construction inside the solve",0.05285,2.91,356332,2.54,1.00,356332,0.375
+pop_009,mplcp,8a,"initial region (estimate), incl. start-point search",0.04300,2.36,289924,2.07,1.00,289924,0.375
+pop_009,mplcp,8b,"construction proper (dispatch, dedupe, Plcp::new, Seen, queue)",0.00985,0.54,66408,0.47,1.00,66408,0.375
 pop_009,mplcp,7,"per-region bookkeeping and other",0.08691,4.78,489532,3.49,0.00,0,0.449
 pop_009,parametric_daqp,p1,"construction (Ldp, initial set)",0.01006,0.63,85169,0.64,1.00,85169,0.304
 pop_009,parametric_daqp,p2,"count, LICQ and Gram tests",0.01376,0.86,47371,0.35,602.00,79,0.747
@@ -55,7 +57,8 @@ pop_059,mplcp,4,"ties: walk (pivot_facet)",0.00000,0.00,0,0.00,0.00,0,nan
 pop_059,mplcp,5a,"failed region builds (Empty, Thin, Singular, Undecided)",0.00000,0.00,0,0.00,0.00,0,nan
 pop_059,mplcp,5b,"certificate skips, probes, other",0.00000,0.00,0,0.00,0.00,0,nan
 pop_059,mplcp,6,"successful region builds",0.84313,64.96,6575484,66.93,51.00,128931,0.329
-pop_059,mplcp,8,"construction inside the solve",0.05280,4.07,359048,3.65,1.00,359048,0.378
+pop_059,mplcp,8a,"initial region (estimate), incl. start-point search",0.04271,3.29,290458,2.96,1.00,290458,0.378
+pop_059,mplcp,8b,"construction proper (dispatch, dedupe, Plcp::new, Seen, queue)",0.01009,0.78,68590,0.70,1.00,68590,0.378
 pop_059,mplcp,7,"per-region bookkeeping and other",0.06517,5.02,386329,3.93,0.00,0,0.433
 pop_059,parametric_daqp,p1,"construction (Ldp, initial set)",0.00776,0.69,64260,0.73,1.00,64260,0.309
 pop_059,parametric_daqp,p2,"count, LICQ and Gram tests",0.00886,0.79,39083,0.44,391.00,100,0.580
@@ -77,7 +80,8 @@ pop_021,mplcp,4,"ties: walk (pivot_facet)",0.07649,0.09,446748,0.06,2.00,223374,
 pop_021,mplcp,5a,"failed region builds (Empty, Thin, Singular, Undecided)",0.00000,0.00,0,0.00,0.00,0,nan
 pop_021,mplcp,5b,"certificate skips, probes, other",0.00000,0.00,0,0.00,0.00,0,nan
 pop_021,mplcp,6,"successful region builds",53.12308,65.29,491453550,68.56,678.00,724858,0.268
-pop_021,mplcp,8,"construction inside the solve",0.16226,0.20,873783,0.12,1.00,873783,0.460
+pop_021,mplcp,8a,"initial region (estimate), incl. start-point search",0.00000,0.00,0,0.00,0.00,0,nan
+pop_021,mplcp,8b,"construction proper (dispatch, dedupe, Plcp::new, Seen, queue)",0.16226,0.20,873783,0.12,1.00,873783,0.460
 pop_021,mplcp,7,"per-region bookkeeping and other",1.52475,1.87,5195922,0.72,0.00,0,0.727
 pop_021,parametric_daqp,p1,"construction (Ldp, initial set)",0.04490,0.06,204097,0.03,1.00,204097,0.542
 pop_021,parametric_daqp,p2,"count, LICQ and Gram tests",0.14483,0.20,685040,0.12,4926.00,139,0.521
@@ -99,7 +103,8 @@ pop_010,mplcp,4,"ties: walk (pivot_facet)",0.00000,0.00,0,0.00,0.00,0,nan
 pop_010,mplcp,5a,"failed region builds (Empty, Thin, Singular, Undecided)",0.00000,0.00,0,0.00,0.00,0,nan
 pop_010,mplcp,5b,"certificate skips, probes, other",0.00000,0.00,0,0.00,0.00,0,nan
 pop_010,mplcp,6,"successful region builds",3.90484,71.91,33790667,69.66,35.00,965448,0.294
-pop_010,mplcp,8,"construction inside the solve",0.18415,3.39,1342733,2.77,1.00,1342733,0.349
+pop_010,mplcp,8a,"initial region (estimate), incl. start-point search",0.17033,3.14,1241973,2.56,1.00,1241973,0.349
+pop_010,mplcp,8b,"construction proper (dispatch, dedupe, Plcp::new, Seen, queue)",0.01382,0.25,100760,0.21,1.00,100760,0.349
 pop_010,mplcp,7,"per-region bookkeeping and other",0.09510,1.75,384884,0.79,0.00,0,0.629
 pop_010,parametric_daqp,p1,"construction (Ldp, initial set)",0.02076,0.39,190685,0.46,1.00,190685,0.276
 pop_010,parametric_daqp,p2,"count, LICQ and Gram tests",0.01237,0.23,26867,0.07,631.00,43,1.166
@@ -121,7 +126,8 @@ pop_081,mplcp,4,"ties: walk (pivot_facet)",0.00000,0.00,0,0.00,0.00,0,nan
 pop_081,mplcp,5a,"failed region builds (Empty, Thin, Singular, Undecided)",0.00000,0.00,0,0.00,0.00,0,nan
 pop_081,mplcp,5b,"certificate skips, probes, other",0.00000,0.00,0,0.00,0.00,0,nan
 pop_081,mplcp,6,"successful region builds",0.04773,59.29,493361,65.34,3.00,164454,0.250
-pop_081,mplcp,8,"construction inside the solve",0.02169,26.94,186729,24.73,1.00,186729,0.300
+pop_081,mplcp,8a,"initial region (estimate), incl. start-point search",0.01989,24.71,171292,22.69,1.00,171292,0.300
+pop_081,mplcp,8b,"construction proper (dispatch, dedupe, Plcp::new, Seen, queue)",0.00179,2.23,15437,2.04,1.00,15437,0.300
 pop_081,mplcp,7,"per-region bookkeeping and other",0.00542,6.74,35008,4.64,0.00,0,0.400
 pop_081,parametric_daqp,p1,"construction (Ldp, initial set)",0.00410,6.12,38805,5.99,1.00,38805,0.271
 pop_081,parametric_daqp,p2,"count, LICQ and Gram tests",0.00024,0.35,1100,0.17,7.00,157,0.548
@@ -143,7 +149,8 @@ pop_012,mplcp,4,"ties: walk (pivot_facet)",0.00000,0.00,0,0.00,0.00,0,nan
 pop_012,mplcp,5a,"failed region builds (Empty, Thin, Singular, Undecided)",0.00000,0.00,0,0.00,0.00,0,nan
 pop_012,mplcp,5b,"certificate skips, probes, other",0.00000,0.00,0,0.00,0.00,0,nan
 pop_012,mplcp,6,"successful region builds",46.53324,81.51,413599620,83.65,1046.00,395411,0.282
-pop_012,mplcp,8,"construction inside the solve",0.29829,0.52,3004996,0.61,1.00,3004996,0.249
+pop_012,mplcp,8a,"initial region (estimate), incl. start-point search",0.00000,0.00,0,0.00,0.00,0,nan
+pop_012,mplcp,8b,"construction proper (dispatch, dedupe, Plcp::new, Seen, queue)",0.29829,0.52,3004996,0.61,1.00,3004996,0.249
 pop_012,mplcp,7,"per-region bookkeeping and other",1.89383,3.32,7677925,1.55,0.00,0,0.618
 pop_012,parametric_daqp,p1,"construction (Ldp, initial set)",0.04219,0.06,228763,0.04,1.00,228763,0.473
 pop_012,parametric_daqp,p2,"count, LICQ and Gram tests",0.84974,1.25,6087200,0.96,19723.00,309,0.358

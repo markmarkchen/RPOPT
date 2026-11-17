@@ -15,7 +15,8 @@ pub struct Tk {
 }
 
 const MASK48: u64 = (1u64 << 48) - 1;
-/// address of the `index` field of the perf mmap page (0: no instruction counter)
+/// address of the perf mmap page (`struct perf_event_mmap_page`; 0: no instruction counter). Fields used, by byte offset:
+/// lock (u32) at 8, index (u32) at 12, offset (i64) at 16, capabilities (u64, bit 2 = cap_user_rdpmc) at 40, pmc_width (u16) at 48.
 static PAGE: AtomicUsize = AtomicUsize::new(0);
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
@@ -41,10 +42,11 @@ pub fn open_counter() -> bool {
             return false;
         }
         let idx = std::ptr::read_volatile(p.add(12) as *const u32);
-        if idx == 0 {
+        let caps = std::ptr::read_volatile(p.add(40) as *const u64);
+        if idx == 0 || caps & 4 == 0 {
             return false;
         }
-        PAGE.store(p as usize + 12, Relaxed);
+        PAGE.store(p as usize, Relaxed);
         true
     }
     #[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
@@ -61,11 +63,28 @@ pub fn tick() -> Tk {
         let pg = PAGE.load(Relaxed);
         let mut i = 0u64;
         if pg != 0 {
-            let idx = std::ptr::read_volatile(pg as *const u32);
-            if idx != 0 {
-                let (lo, hi): (u32, u32);
-                core::arch::asm!("rdpmc", in("ecx") idx - 1, out("eax") lo, out("edx") hi, options(nomem, nostack, preserves_flags));
-                i = ((hi as u64) << 32 | lo as u64) & MASK48;
+            // the perf mmap read protocol: retry while the kernel updates the page (lock sequence), add the offset, and sign-extend the
+            // counter by pmc_width. If the event is not on the PMU (index 0) the count is the offset alone.
+            let rd32 = |off: usize| std::ptr::read_volatile((pg + off) as *const u32);
+            loop {
+                let seq = rd32(8);
+                std::sync::atomic::compiler_fence(std::sync::atomic::Ordering::SeqCst);
+                let idx = rd32(12);
+                let mut count = std::ptr::read_volatile((pg + 16) as *const i64);
+                if idx != 0 {
+                    let width = std::ptr::read_volatile((pg + 48) as *const u16) as u32;
+                    let (lo, hi): (u32, u32);
+                    core::arch::asm!("rdpmc", in("ecx") idx - 1, out("eax") lo, out("edx") hi, options(nomem, nostack, preserves_flags));
+                    let raw = (hi as u64) << 32 | lo as u64;
+                    let sh = 64 - width.clamp(1, 64);
+                    let pmc = ((raw << sh) as i64) >> sh;
+                    count = count.wrapping_add(pmc);
+                }
+                std::sync::atomic::compiler_fence(std::sync::atomic::Ordering::SeqCst);
+                if rd32(8) == seq {
+                    i = count as u64;
+                    break;
+                }
             }
         }
         Tk { c, i }

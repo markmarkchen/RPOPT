@@ -81,7 +81,8 @@ def mplcp_rows(P, reps):
     parts = {"expand setup": S["exp_setup"], "seen_claim (hashing)": S["seen_claim"], "enqueue": S["enqueue"], "tableau rebuild (no pivot)": S["resolve_other"], "post-solve (unreduce, relabel, Solution)": S["post"]}
     detail7 = {k: (v[0] / r, v[1] / r, v[2] / r) for k, v in parts.items()}
     extra = {"retry_builds": tuple(x / r for x in S["retry"]), "builds_by_code": [tuple(x / r for x in b) for b in B], "regions": S["pop_check"][0] / r, "total": (tot[1] / r, tot[2] / r),
-             "facet_ins": (sum(F[k][2] for k in fn) + S["exp_setup"][2]) / r, "test_ins": sum(X[k][1] for k in fn) / r, "tie_ins": (F["tie_empty"][2] + F["tie_cand"][2]) / r}
+             "facet_ins": (sum(F[k][2] for k in fn) + S["exp_setup"][2]) / r, "test_ins": sum(X[k][1] for k in fn) / r, "tie_ins": (F["tie_empty"][2] + F["tie_cand"][2]) / r,
+             "r1_exits": {"no_member": F["r1_no_member"][0] / r, "all_known": F["r1_all_known"][0] / r, "empty": F["r1_members_empty"][0] / r, "found": F["r1_member_found"][0] / r}}
     return rows, detail7, extra
 
 
@@ -127,8 +128,25 @@ def agg(results):
     for k in ("facet_ins", "test_ins", "tie_ins"):
         if k in extra:
             extra[k] = med(r[2][k] for r in results)
+    if "r1_exits" in extra:
+        extra["r1_exits"] = {k: med(r[2]["r1_exits"][k] for r in results) for k in extra["r1_exits"]}
     extra["total"] = (tc, ti)
     return [tuple(x) for x in rows], results[0][1], extra
+
+
+def split8(rows, ir_per_solve):
+    """class 8 into 8a (initial region, an estimate: its callgrind instructions times class 8's TSC per instruction) and 8b (construction proper).
+    ir_per_solve is None when the listing does not resolve initial_region (below 1% of the run): then 8a is zero and 8b is all of class 8."""
+    out = []
+    for (i, lab, n, c, ins) in rows:
+        if i != "8":
+            out.append((i, lab, n, c, ins))
+            continue
+        a_ins = min(ir_per_solve, ins) if ir_per_solve else 0.0
+        a_c = c * a_ins / ins if ins else 0.0
+        out.append(("8a", "initial region (estimate), incl. start-point search", 1 if a_ins else 0, a_c, a_ins))
+        out.append(("8b", "construction proper (dispatch, dedupe, Plcp::new, Seen, queue)", n, c - a_c, ins - a_ins))
+    return out
 
 
 def pick(runs, key):
@@ -183,6 +201,9 @@ def main():
         for alg, tag in (("mplcp", "cgM"), ("parametric_daqp", "cgP")):
             f = f"{D}/cg/{p}.{alg}.incl.txt"
             d[tag] = cg_parse(f) if os.path.exists(f) else {}
+        ir = d["cgM"].get("rpopt::algorithms::mplcp::initial_region")
+        d["init_ir"] = ir / 5 if ir else None
+        d["mrows"] = split8(d["mrows"], d["init_ir"])
         res[p] = d
     return res
 
@@ -248,7 +269,7 @@ if __name__ == "__main__":
         pt, pi = d["pextra"]["total"]
         mr = fmt_rows(d["mrows"], mt, mi, d["plain_mplcp_ms"], d["tsc"])
         pr = fmt_rows(d["prows"], pt, pi, d["plain_pdaqp_ms"], d["tsc"])
-        tables[p] = {"mplcp": mr, "pdaqp": pr, "mi": mi, "pi": pi, "d": {k: v for k, v in d.items() if k in ("regions", "plain_mplcp_ms", "plain_pdaqp_ms", "aa", "ovM", "ovP", "load_ms", "presolve_ms", "reps", "nodes", "load", "runs")}}
+        tables[p] = {"mplcp": mr, "pdaqp": pr, "mi": mi, "pi": pi, "d": {k: v for k, v in d.items() if k in ("regions", "plain_mplcp_ms", "plain_pdaqp_ms", "aa", "ovM", "ovP", "load_ms", "presolve_ms", "reps", "nodes", "load", "runs", "init_ir")}}
         for solver, rr in (("mplcp", mr), ("parametric_daqp", pr)):
             for x in rr:
                 csv.append(f"{p},{solver},{x['id']},\"{x['label']}\",{x['ms']:.5f},{x['pct_t']:.2f},{x['ins']:.0f},{x['pct_i']:.2f},{x['n']:.2f},{(x['ins'] / x['n'] if x['n'] else 0):.0f},{x['tpi']:.3f}")

@@ -3782,9 +3782,10 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
                     {
                         crate::bprof::r1add(14, 1);
                         crate::bprof::set_exit(5);
-                        #[cfg(feature = "degen_profile")]
+                    }
+                    #[cfg(feature = "degen_profile")]
+                    {
                         crate::degprof::set_early();
-                        #[cfg(feature = "degen_profile")]
                         crate::degprof::set_exit(5);
                     }
                     return (vec![], None);

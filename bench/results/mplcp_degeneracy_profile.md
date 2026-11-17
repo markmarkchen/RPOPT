@@ -11,22 +11,23 @@ Figures: `mplcp_degeneracy_profile.png` (time) and `mplcp_degeneracy_profile_ins
 
 ## How it was measured
 
-* **Counters.** At each class boundary the build reads the TSC (`rdtsc`) and the retired-instruction counter of the thread (`perf_event_open`, user mode, read from user space with `rdpmc`; the probe on a compute node, a004, showed `cap_user_rdpmc = 1`). Every interval is charged to one class, so the classes add up to the solve by construction; the class "bookkeeping and other" (7) is the remainder. No `radius_split` timer is switched on by the feature, so the instruction counts do not contain clock reads.
+* **Counters.** At each class boundary the build reads the TSC (`rdtsc`) and the retired-instruction counter of the thread (`perf_event_open`, user mode, read from user space with `rdpmc`; the probe on a compute node, a004, showed `cap_user_rdpmc = 1`). Every interval is charged to one class, so the classes add up to the solve by construction; the class "bookkeeping and other" (7) is the remainder. No `radius_split` timer is switched on by the feature, so the instruction counts do not contain clock reads. Since the review fix the counter is read with the perf mmap protocol in `src/degprof.rs` (lock sequence, offset, sign extension by `pmc_width`); the stored data were taken with the earlier plain `rdpmc` read, so the limit below stands for them.
   Cost: about 6 to 20 instructions and one `rdpmc` per boundary, two to three boundaries per facet and two per build.
 * **What a class contains.**
   1. index-first: the facets skipped as the entry facet or settled by the index lookup, plus the index-first check of every popped region;
   2. nondegenerate crossing: 2a toggle already known (scan and lookup), 2b new toggle (scan, emission, and the pivot done when the child is popped), 2c facets with no vanishing row (boundary of Theta);
-  3. zero pivot (rank-1): 3a scan, multiplier dependency and sign set; 3b member lookups in Seen (timed inside `rank1_inner`, charged to every rank-1 facet, plus the early all-known check); 3c member tests on unknown members (cuts, witness, DAQP, LP, emission), split by the facet's outcome into region found and all empty;
+  3. zero pivot (rank-1): 3a scan, multiplier dependency and sign set (a residual: the facet time minus its lookups, tests and emission, so it also holds the failed index lookup and the adjacent overhead); 3b member lookups in Seen (timed inside `rank1_inner`, charged to every rank-1 facet, plus the early all-known check); 3c member tests on unknown members (cuts, witness, DAQP, LP, emission), split by the facet's outcome into region found and all empty;
   4. ties: the whole facet iteration of the facets that end in the walk (`pivot_facet`), which includes the refused rank-1 attempt that precedes it and the walk's Chebyshev LPs;
   5. near-degenerate: 5a every build that ended Empty, Thin, Singular, Undecided or refused (including its retry), 5b certificate skips, probes and other facet exits. Farkas certificates sit inside the build LPs (5a or 6) and the two-row emptiness test inside 3c; they are not timed separately;
   6. successful region builds (first attempt and retry), with box chain, LPs and law;
   7. remainder: region setup, `seen_claim` hashing, enqueue, tableau rebuilds of children that arrive without a pivot, the post-solve steps (unreduce, relabel, Solution), loop overhead;
-  8. construction inside the solve: call dispatch, `dedupe_program`, `Plcp::new`, initial region, Seen and queue setup.
-  The program constructor (JSON, row processing, presolve) runs before the solver is called and is not in the solve time of `mplcp_goal_status_6.md`; it is shared by all solvers and listed in the CSV as its own row (`construction_outside_solve`) and in the presolve table. Class 8 here is only what happens inside the solve.
+  8. construction inside the solve, split in two. 8a initial region: the call to `initial_region` (start-point search and the first region build); 8b construction proper: call dispatch, `dedupe_program`, `Plcp::new`, Seen and queue setup. **8a is an estimate**: the in-process counters charge 8a and 8b together, so 8a takes the inclusive callgrind Ir of `initial_region` per solve (`cg/<instance>.mplcp.incl.txt`, five solves per run, plain binary) and its time is those instructions times class 8's TSC per instruction. The inclusive listing cannot separate the start-point search from the build inside `initial_region`. On pop_021 and pop_012 the function is below the listing threshold (1% of the run), so their class 8 is not split (8a empty, 8b holds both). `parametric_daqp` builds its first region inside its loop (p6), so the comparison counts 8a with the region builds.
+  The program constructor (JSON, row processing, presolve) runs before the solver is called and is not in the solve time of `mplcp_goal_status_6.md`; it is shared by all solvers and listed in the CSV as its own row (`construction_outside_solve`) and in the presolve table. Classes 8a and 8b are only what happens inside the solve.
 * **parametric_daqp phases.** p1 construction (Ldp, initial set), p2 count, parallel-row and Gram LDL tests, p3 multiplier law and box early-empty test, p4 DAQP feasibility (stage 1, stage 2 assembly, stage 2), p5 LP verification after a DAQP breakdown, p6 region build (`kkt_region_from_law`, `gen_cr_from_kkt`, with its LPs), p7 candidate generation, explored-set hashing, queue and the rest. "Items" of p7 are the candidate sets pushed.
 * **Runs.** Build: job 46116620 (`rp_build`, node-local `/tmp` target, `timeout 20m`, release with line tables; `alg_time` and `degen_profile` from the same source tree, sources of commit 93f25bfb plus the scripts). Profile: array 46117235 and 46117384, one 1-CPU task per (instance, alternation), 3 alternations, `--mem=1900M`. A task runs, in shuffled order on one node, plain `alg_time` for mplcp (twice, the A/A pair) and parametric_daqp, then `degen_profile` for both; each run does one warm-up solve and then 301 / 101 / 31 / 11 / 5 timed solves (for solves under 0.4 ms / 4 ms / 40 ms / 150 ms / longer) inside the process. All tasks ran on a004 (pop_012 also on a007) at load 53 to 77. Tables use the median over the three alternations of every item; the classes of one alternation add up to its solve, the medians are renormalised through the remainder class.
 * **Time scaling.** Class time is the class's share of the instrumented cycles times the uninstrumented median solve of the same task, so the ms columns add up to the uninstrumented solve. Instruction counts are the instrumented ones (they include the instrumentation itself, see the overhead table: 0.985 to 1.017 of callgrind's count of the plain binary).
 * **Callgrind.** One uninstrumented callgrind run per instance and solver (arrays 46117236; `valgrind-3.22.0` is on the compute nodes), five solves per run, per-function inclusive Ir; compared with the counters in the cross-check table. The parametric_daqp "build" counter includes `kkt_region_from_law` and the wrapper, which `gen_cr_from_kkt` alone does not, so its callgrind figure is lower by about 10% to 20%.
+
 
 ## Per instance: mplcp by class, parametric_daqp by phase
 
@@ -48,7 +49,8 @@ mplcp, 3569 kinstr per solve:
 | 5a | failed region builds (Empty, Thin, Singular, Undecided) | 0.0000 | 0.0 | 0.0 | 0.0 | 0.0 | - | - | - |
 | 5b | certificate skips, probes, other | 0.0000 | 0.0 | 0.0 | 0.0 | 0.0 | - | - | - |
 | 6 | successful region builds | 0.2875 | 63.0 | 2301.2 | 64.5 | 18.0 | 15.97 | 127.8 | 0.33 |
-| 8 | construction inside the solve | 0.0301 | 6.6 | 216.5 | 6.1 | 1.0 | 30.06 | 216.5 | 0.37 |
+| 8a | initial region (estimate), incl. start-point search | 0.0242 | 5.3 | 174.2 | 4.9 | 1.0 | 24.18 | 174.2 | 0.37 |
+| 8b | construction proper (dispatch, dedupe, Plcp::new, Seen, queue) | 0.0059 | 1.3 | 42.3 | 1.2 | 1.0 | 5.87 | 42.3 | 0.37 |
 | 7 | per-region bookkeeping and other | 0.0276 | 6.1 | 163.5 | 4.6 | 0.0 | - | - | 0.44 |
 
 parametric_daqp, 3143 kinstr per solve:
@@ -81,7 +83,8 @@ mplcp, 14017 kinstr per solve:
 | 5a | failed region builds (Empty, Thin, Singular, Undecided) | 0.0000 | 0.0 | 0.0 | 0.0 | 0.0 | - | - | - |
 | 5b | certificate skips, probes, other | 0.0000 | 0.0 | 0.0 | 0.0 | 0.0 | - | - | - |
 | 6 | successful region builds | 1.2436 | 68.4 | 9725.9 | 69.4 | 62.0 | 20.06 | 156.9 | 0.32 |
-| 8 | construction inside the solve | 0.0529 | 2.9 | 356.3 | 2.5 | 1.0 | 52.85 | 356.3 | 0.38 |
+| 8a | initial region (estimate), incl. start-point search | 0.0430 | 2.4 | 289.9 | 2.1 | 1.0 | 43.00 | 289.9 | 0.38 |
+| 8b | construction proper (dispatch, dedupe, Plcp::new, Seen, queue) | 0.0098 | 0.5 | 66.4 | 0.5 | 1.0 | 9.85 | 66.4 | 0.38 |
 | 7 | per-region bookkeeping and other | 0.0869 | 4.8 | 489.5 | 3.5 | 0.0 | - | - | 0.45 |
 
 parametric_daqp, 13378 kinstr per solve:
@@ -114,7 +117,8 @@ mplcp, 9825 kinstr per solve:
 | 5a | failed region builds (Empty, Thin, Singular, Undecided) | 0.0000 | 0.0 | 0.0 | 0.0 | 0.0 | - | - | - |
 | 5b | certificate skips, probes, other | 0.0000 | 0.0 | 0.0 | 0.0 | 0.0 | - | - | - |
 | 6 | successful region builds | 0.8431 | 65.0 | 6575.5 | 66.9 | 51.0 | 16.53 | 128.9 | 0.33 |
-| 8 | construction inside the solve | 0.0528 | 4.1 | 359.0 | 3.7 | 1.0 | 52.80 | 359.0 | 0.38 |
+| 8a | initial region (estimate), incl. start-point search | 0.0427 | 3.3 | 290.5 | 3.0 | 1.0 | 42.71 | 290.5 | 0.38 |
+| 8b | construction proper (dispatch, dedupe, Plcp::new, Seen, queue) | 0.0101 | 0.8 | 68.6 | 0.7 | 1.0 | 10.09 | 68.6 | 0.38 |
 | 7 | per-region bookkeeping and other | 0.0652 | 5.0 | 386.3 | 3.9 | 0.0 | - | - | 0.43 |
 
 parametric_daqp, 8809 kinstr per solve:
@@ -147,7 +151,8 @@ mplcp, 716779 kinstr per solve:
 | 5a | failed region builds (Empty, Thin, Singular, Undecided) | 0.0000 | 0.0 | 0.0 | 0.0 | 0.0 | - | - | - |
 | 5b | certificate skips, probes, other | 0.0000 | 0.0 | 0.0 | 0.0 | 0.0 | - | - | - |
 | 6 | successful region builds | 53.1231 | 65.3 | 491453.5 | 68.6 | 678.0 | 78.35 | 724.9 | 0.27 |
-| 8 | construction inside the solve | 0.1623 | 0.2 | 873.8 | 0.1 | 1.0 | 162.26 | 873.8 | 0.46 |
+| 8a | initial region (estimate), incl. start-point search | 0.0000 | 0.0 | 0.0 | 0.0 | 0.0 | - | - | - |
+| 8b | construction proper (dispatch, dedupe, Plcp::new, Seen, queue) | 0.1623 | 0.2 | 873.8 | 0.1 | 1.0 | 162.26 | 873.8 | 0.46 |
 | 7 | per-region bookkeeping and other | 1.5247 | 1.9 | 5195.9 | 0.7 | 0.0 | - | - | 0.73 |
 
 parametric_daqp, 585701 kinstr per solve:
@@ -180,7 +185,8 @@ mplcp, 48505 kinstr per solve:
 | 5a | failed region builds (Empty, Thin, Singular, Undecided) | 0.0000 | 0.0 | 0.0 | 0.0 | 0.0 | - | - | - |
 | 5b | certificate skips, probes, other | 0.0000 | 0.0 | 0.0 | 0.0 | 0.0 | - | - | - |
 | 6 | successful region builds | 3.9048 | 71.9 | 33790.7 | 69.7 | 35.0 | 111.57 | 965.4 | 0.29 |
-| 8 | construction inside the solve | 0.1842 | 3.4 | 1342.7 | 2.8 | 1.0 | 184.15 | 1342.7 | 0.35 |
+| 8a | initial region (estimate), incl. start-point search | 0.1703 | 3.1 | 1242.0 | 2.6 | 1.0 | 170.33 | 1242.0 | 0.35 |
+| 8b | construction proper (dispatch, dedupe, Plcp::new, Seen, queue) | 0.0138 | 0.3 | 100.8 | 0.2 | 1.0 | 13.82 | 100.8 | 0.35 |
 | 7 | per-region bookkeeping and other | 0.0951 | 1.8 | 384.9 | 0.8 | 0.0 | - | - | 0.63 |
 
 parametric_daqp, 41271 kinstr per solve:
@@ -213,7 +219,8 @@ mplcp, 755 kinstr per solve:
 | 5a | failed region builds (Empty, Thin, Singular, Undecided) | 0.0000 | 0.0 | 0.0 | 0.0 | 0.0 | - | - | - |
 | 5b | certificate skips, probes, other | 0.0000 | 0.0 | 0.0 | 0.0 | 0.0 | - | - | - |
 | 6 | successful region builds | 0.0477 | 59.3 | 493.4 | 65.3 | 3.0 | 15.91 | 164.5 | 0.25 |
-| 8 | construction inside the solve | 0.0217 | 26.9 | 186.7 | 24.7 | 1.0 | 21.69 | 186.7 | 0.30 |
+| 8a | initial region (estimate), incl. start-point search | 0.0199 | 24.7 | 171.3 | 22.7 | 1.0 | 19.89 | 171.3 | 0.30 |
+| 8b | construction proper (dispatch, dedupe, Plcp::new, Seen, queue) | 0.0018 | 2.2 | 15.4 | 2.0 | 1.0 | 1.79 | 15.4 | 0.30 |
 | 7 | per-region bookkeeping and other | 0.0054 | 6.7 | 35.0 | 4.6 | 0.0 | - | - | 0.40 |
 
 parametric_daqp, 648 kinstr per solve:
@@ -246,7 +253,8 @@ mplcp, 494412 kinstr per solve:
 | 5a | failed region builds (Empty, Thin, Singular, Undecided) | 0.0000 | 0.0 | 0.0 | 0.0 | 0.0 | - | - | - |
 | 5b | certificate skips, probes, other | 0.0000 | 0.0 | 0.0 | 0.0 | 0.0 | - | - | - |
 | 6 | successful region builds | 46.5332 | 81.5 | 413599.6 | 83.7 | 1046.0 | 44.49 | 395.4 | 0.28 |
-| 8 | construction inside the solve | 0.2983 | 0.5 | 3005.0 | 0.6 | 1.0 | 298.29 | 3005.0 | 0.25 |
+| 8a | initial region (estimate), incl. start-point search | 0.0000 | 0.0 | 0.0 | 0.0 | 0.0 | - | - | - |
+| 8b | construction proper (dispatch, dedupe, Plcp::new, Seen, queue) | 0.2983 | 0.5 | 3005.0 | 0.6 | 1.0 | 298.29 | 3005.0 | 0.25 |
 | 7 | per-region bookkeeping and other | 1.8938 | 3.3 | 7677.9 | 1.6 | 0.0 | - | - | 0.62 |
 
 parametric_daqp, 633751 kinstr per solve:
@@ -279,34 +287,46 @@ TSC per instr = TSC ticks (2.445 GHz) of the uninstrumented median solve over th
 
 | instance | part | mplcp ms | pd ms | diff ms | mplcp kinstr | pd kinstr | diff kinstr |
 |---|---|---:|---:|---:|---:|---:|---:|
-| pop_014 | successful region builds (6 / p6) | 0.2875 | 0.3010 | -0.0135 | 2301 | 2533 | -232 |
+| pop_014 | region builds, initial region included (6 + 8a / p6) | 0.3117 | 0.3010 | +0.0106 | 2475 | 2533 | -58 |
 | pop_014 | neighbour search and decisions (1 to 5 / p2 to p5) | 0.1108 | 0.0395 | +0.0714 | 888 | 367 | +522 |
-| pop_014 | construction inside the solve (8 / p1) | 0.0301 | 0.0063 | +0.0238 | 216 | 61 | +155 |
+| pop_014 | construction proper (8b / p1) | 0.0059 | 0.0063 | -0.0004 | 42 | 61 | -19 |
 | pop_014 | bookkeeping and other (7 / p7) | 0.0276 | 0.0302 | -0.0026 | 164 | 182 | -18 |
-| pop_009 | successful region builds (6 / p6) | 1.2436 | 1.3429 | -0.0993 | 9726 | 11391 | -1665 |
+| pop_009 | region builds, initial region included (6 + 8a / p6) | 1.2866 | 1.3429 | -0.0563 | 10016 | 11391 | -1376 |
 | pop_009 | neighbour search and decisions (1 to 5 / p2 to p5) | 0.4357 | 0.1375 | +0.2982 | 3445 | 1280 | +2166 |
-| pop_009 | construction inside the solve (8 / p1) | 0.0529 | 0.0101 | +0.0428 | 356 | 85 | +271 |
+| pop_009 | construction proper (8b / p1) | 0.0098 | 0.0101 | -0.0002 | 66 | 85 | -19 |
 | pop_009 | bookkeeping and other (7 / p7) | 0.0869 | 0.1166 | -0.0297 | 490 | 622 | -132 |
-| pop_059 | successful region builds (6 / p6) | 0.8431 | 0.9374 | -0.0943 | 6575 | 7406 | -830 |
+| pop_059 | region builds, initial region included (6 + 8a / p6) | 0.8858 | 0.9374 | -0.0515 | 6866 | 7406 | -540 |
 | pop_059 | neighbour search and decisions (1 to 5 / p2 to p5) | 0.3369 | 0.0994 | +0.2375 | 2504 | 901 | +1603 |
-| pop_059 | construction inside the solve (8 / p1) | 0.0528 | 0.0078 | +0.0450 | 359 | 64 | +295 |
+| pop_059 | construction proper (8b / p1) | 0.0101 | 0.0078 | +0.0023 | 69 | 64 | +4 |
 | pop_059 | bookkeeping and other (7 / p7) | 0.0652 | 0.0755 | -0.0103 | 386 | 439 | -52 |
-| pop_021 | successful region builds (6 / p6) | 53.1231 | 66.3507 | -13.2276 | 491454 | 516927 | -25473 |
+| pop_021 | region builds, initial region included (6 + 8a / p6) | 53.1231 | 66.3507 | -13.2276 | 491454 | 516927 | -25473 |
 | pop_021 | neighbour search and decisions (1 to 5 / p2 to p5) | 26.5504 | 5.5754 | +20.9750 | 219256 | 62474 | +156782 |
-| pop_021 | construction inside the solve (8 / p1) | 0.1623 | 0.0449 | +0.1174 | 874 | 204 | +670 |
+| pop_021 | construction proper (8b / p1) | 0.1623 | 0.0449 | +0.1174 | 874 | 204 | +670 |
 | pop_021 | bookkeeping and other (7 / p7) | 1.5247 | 1.6220 | -0.0973 | 5196 | 6096 | -900 |
-| pop_010 | successful region builds (6 / p6) | 3.9048 | 5.0641 | -1.1592 | 33791 | 39790 | -6000 |
+| pop_010 | region builds, initial region included (6 + 8a / p6) | 4.0752 | 5.0641 | -0.9889 | 35033 | 39790 | -4758 |
 | pop_010 | neighbour search and decisions (1 to 5 / p2 to p5) | 1.2464 | 0.0934 | +1.1530 | 12987 | 753 | +12234 |
-| pop_010 | construction inside the solve (8 / p1) | 0.1842 | 0.0208 | +0.1634 | 1343 | 191 | +1152 |
+| pop_010 | construction proper (8b / p1) | 0.0138 | 0.0208 | -0.0069 | 101 | 191 | -90 |
 | pop_010 | bookkeeping and other (7 / p7) | 0.0951 | 0.1098 | -0.0147 | 385 | 538 | -153 |
-| pop_081 | successful region builds (6 / p6) | 0.0477 | 0.0569 | -0.0092 | 493 | 562 | -69 |
+| pop_081 | region builds, initial region included (6 + 8a / p6) | 0.0676 | 0.0569 | +0.0107 | 665 | 562 | +102 |
 | pop_081 | neighbour search and decisions (1 to 5 / p2 to p5) | 0.0057 | 0.0033 | +0.0023 | 40 | 29 | +11 |
-| pop_081 | construction inside the solve (8 / p1) | 0.0217 | 0.0041 | +0.0176 | 187 | 39 | +148 |
+| pop_081 | construction proper (8b / p1) | 0.0018 | 0.0041 | -0.0023 | 15 | 39 | -23 |
 | pop_081 | bookkeeping and other (7 / p7) | 0.0054 | 0.0026 | +0.0028 | 35 | 18 | +17 |
-| pop_012 | successful region builds (6 / p6) | 46.5332 | 52.2818 | -5.7485 | 413600 | 480143 | -66543 |
+| pop_012 | region builds, initial region included (6 + 8a / p6) | 46.5332 | 52.2818 | -5.7485 | 413600 | 480143 | -66543 |
 | pop_012 | neighbour search and decisions (1 to 5 / p2 to p5) | 8.3621 | 11.8260 | -3.4639 | 70130 | 135217 | -65087 |
-| pop_012 | construction inside the solve (8 / p1) | 0.2983 | 0.0422 | +0.2561 | 3005 | 229 | +2776 |
+| pop_012 | construction proper (8b / p1) | 0.2983 | 0.0422 | +0.2561 | 3005 | 229 | +2776 |
 | pop_012 | bookkeeping and other (7 / p7) | 1.8938 | 4.0060 | -2.1122 | 7678 | 18162 | -10485 |
+
+In the decomposition, mplcp's first region (8a) is counted with its builds, because `parametric_daqp` builds its first region inside p6 (mplcp has one build fewer than regions in class 6). The initial region (8a) is the callgrind inclusive Ir of `initial_region` per solve; its time is an estimate (instructions times class 8's TSC per instruction). The listing cannot separate the start-point search from the build inside `initial_region`. `parametric_daqp` builds its first region inside the loop (p6), so the fair comparison is 8a against p1's initial set plus one average p6 build:
+
+| instance | 8a ms (est.) | 8a kinstr | p1 ms | one average p6 build ms | p1 + build ms | p1 + build kinstr | diff ms | diff kinstr |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| pop_014 | 0.0242 | 174 | 0.0063 | 0.0158 | 0.0221 | 195 | +0.0020 | -21 |
+| pop_009 | 0.0430 | 290 | 0.0101 | 0.0213 | 0.0314 | 266 | +0.0116 | +24 |
+| pop_059 | 0.0427 | 290 | 0.0078 | 0.0180 | 0.0258 | 207 | +0.0169 | +84 |
+| pop_021 | not resolved | not resolved | 0.0449 | - | - | - | - | - |
+| pop_010 | 0.1703 | 1242 | 0.0208 | 0.1407 | 0.1614 | 1296 | +0.0089 | -54 |
+| pop_081 | 0.0199 | 171 | 0.0041 | 0.0142 | 0.0183 | 179 | +0.0016 | -8 |
+| pop_012 | not resolved | not resolved | 0.0422 | - | - | - | - | - |
 
 ## Overhead of the instrumentation
 
@@ -373,18 +393,24 @@ pop_059 by class, presolve off against on (mplcp, per solve):
 
 ## Reading: where the gap to parametric_daqp sits
 
-* **Most of the solve is the region build, for both solvers.** Successful builds take 63% to 72% of mplcp's time on the four losers and pop_010 (59% on pop_081, 82% on the control) and 77% to 96% of parametric_daqp's. mplcp's builds are cheaper in instructions than parametric_daqp's (pop_014 2301 against 2533 kinstr, pop_009 9726 against 11391, pop_059 6575 against 7406) because the law comes from the tableau. So the gap is not in the builds.
+Class 8 is split into 8a (initial region, an estimate) and 8b (construction proper). The full decomposition is the "Gap decomposition" table above, with 8a counted among the region builds because `parametric_daqp` has its first build in p6.
+
+* **Most of the solve is the region build, for both solvers.** Successful builds take 63% to 72% of mplcp's time on the four losers and pop_010 (59% on pop_081, 82% on the control) and 80% to 96% of parametric_daqp's. mplcp's builds are cheaper in instructions than parametric_daqp's (pop_014 2301 against 2533 kinstr, pop_009 9726 against 11391, pop_059 6575 against 7406), because the law comes from the tableau, and they stay cheaper with the initial region counted in (pop_014 2475 kinstr). So the gap is not in the builds, and, since the split, not in the construction either.
 * **The remaining degeneracy cost on these instances is the zero pivot, nothing else.** With the presolve on, class 4 (ties) is empty on pop_014, pop_009, pop_059, pop_010, pop_081 and pop_012 and has 2 facets (0.1%) on pop_021; class 5 (failed builds, certificates) is empty on every instance. Weakly active constraints have no time of their own: the presolve removed 2 of 14 rows on pop_014, 1 of 18 on pop_009, 2 of 16 on pop_059, 1 of 36 on pop_010 and none on pop_021, pop_081 and pop_012.
-* **Zero-pivot facets cost 21% to 32% of a loser's time and instructions** (pop_014 20.6% of time and 21.4% of instructions, pop_009 21.0 and 21.9, pop_059 22.6 and 22.4, pop_021 31.7 and 30.1). Most of it is 3a, the scan with the dependency and the sign set: 120 facets of 4.9 kinstr each on pop_014 (15.7% of its time), 381 on pop_009, 260 on pop_059. Member lookups (3b) are cheap (about 0.1 kinstr per facet). Member tests (3c) are 4.5% on pop_014 and 19% on pop_021 (14% from 1968 facets whose members are all empty). A nondegenerate crossing (class 2) is only 0.3% to 3%: one vanishing row with a nonzero pivot is rare when n_x = 2. The zero-pivot facets per region are 6.3 (pop_014), 6.0 (pop_009), 5.0 (pop_059), 11.6 (pop_021) and 3.5 on the control.
-* **The gap in ms.** On pop_014 mplcp is 0.079 ms slower (0.456 against 0.377): the neighbour search costs +0.071 ms (the zero pivot 3a alone +0.072), the construction inside the solve +0.024 ms (class 8 against p1: 216 against 61 kinstr), the builds -0.014 ms and the bookkeeping -0.003 ms. On pop_009 (+0.21 ms) the search is +0.298, the construction +0.043, the builds -0.099, the bookkeeping -0.030; on pop_059 (+0.18 ms) +0.238, +0.045, -0.094, -0.010. So the zero-pivot search and the fixed construction explain the loss, and mplcp's cheaper builds win back 14% to 33% of it. On pop_021 the search costs +21.0 ms and the builds win back 13.2 ms (net +7.8 ms). parametric_daqp's candidate tests (p2 to p5) cost 0.04 to 0.14 ms in the same place on the three small losers, because it rejects a dependent entering constraint by a count.
-* **Fixed cost matters at the small end.** On pop_081 (4 regions, 0.081 ms) the construction inside the solve is 27% of mplcp's time (0.022 ms against 0.004 ms for p1), the search is 7%, and the construction alone exceeds the whole 0.014 ms gap. pop_010 (36 regions) is the boundary case: the instruction ratio is 1.175 but the time ratio 1.027, because mplcp runs at 0.274 TSC per instruction against 0.313 (more instructions, higher throughput).
+* **Zero-pivot facets cost 21% to 32% of a loser's time and instructions** (pop_014 20.6% of time and 21.4% of instructions, pop_009 21.0 and 21.9, pop_059 22.6 and 22.4, pop_021 31.7 and 30.1). On the three small losers most of it is 3a, the scan with the dependency and the sign set (76%, 70% and 64% of class 3 on pop_014, pop_009 and pop_059; on pop_014 120 facets of 4.9 kinstr each, 15.7% of its time; 381 facets on pop_009, 260 on pop_059). On pop_021 it is not: 3a is 38% of class 3, the member tests (3c) are 15.6 ms against 9.8 ms for 3a, and 3c-empty alone (11.4 ms, 1968 facets whose members are all empty) is twice parametric_daqp's whole p2 to p5 (5.6 ms). Member lookups (3b) are cheap (about 0.1 kinstr per facet). A nondegenerate crossing (class 2) is only 0.3% to 3%: one vanishing row with a nonzero pivot is rare when n_x = 2. The zero-pivot facets per region are 6.3 (pop_014), 6.0 (pop_009), 5.0 (pop_059), 11.6 (pop_021) and 3.5 on the control.
+* **The gap in ms.** On pop_014 mplcp is 0.079 ms slower (0.456 against 0.377): neighbour search and decisions +0.0714 ms (classes 1 to 5 against p2 to p5), region builds with the initial region +0.0106 ms (58 kinstr fewer, at a slower rate), bookkeeping -0.0026 ms, construction proper -0.0004 ms (42 against 61 kinstr). There is no fixed-construction excess on pop_014: before the split class 8 (216 kinstr, +0.024 ms) looked like one, but 174 of those kinstr are the initial region, a region build. Against p1 plus one average p6 build (0.0221 ms, 195 kinstr) the initial region is +0.002 ms (estimate). On pop_009 (+0.212 ms) the search is +0.298, the builds with the initial region -0.056, the bookkeeping -0.030, construction proper 0.000; on pop_059 (+0.178 ms) +0.238, -0.052, -0.010, +0.002. On pop_021 the search costs +21.0 ms and the builds win back 13.2 ms (net +7.8 ms; its 8a is not resolved and sits in construction proper, 0.16 ms). parametric_daqp's candidate tests (p2 to p5) cost 0.04 to 0.14 ms in the same place on the three small losers, because it rejects a dependent entering constraint by a count.
+* **What 3a costs is not a difference.** The scan 3a costs 0.072 ms on pop_014, but that is an absolute cost: parametric_daqp's matching work there is p2 (0.004 ms) plus the push part of p7 (about 0.010 ms), 0.014 ms. 3a is also a residual (facet time minus lookups, tests and emission), so it contains the failed index lookup and adjacent overhead.
+* **Small instances.** On pop_081 (4 regions, 0.0805 ms against 0.067, gap 0.0135 ms) the region builds with the initial region are +0.0107 ms of the gap: the initial region alone is 0.0199 ms (estimate, 24.7% of mplcp's time, 171 kinstr) against 140 kinstr for an average parametric_daqp build, while construction proper is 0.0018 ms (2%) against 0.0041 ms for p1. So the construction does not explain the gap there; the first region does (the earlier reading, that construction explained the whole gap, came from charging the initial region to construction). pop_010 (36 regions) is the boundary case: the instruction ratio is 1.175 but the time ratio 1.027, because mplcp runs at 0.274 TSC per instruction against 0.313 (more instructions, higher throughput).
 * **Instructions against time.** The instruction ratio of mplcp to parametric_daqp is 1.136 (pop_014), 1.048 (pop_009), 1.115 (pop_059), 1.224 (pop_021), 1.175 (pop_010), 1.165 (pop_081) and 0.780 (control); the time ratios are 1.210, 1.132, 1.159, 1.106, 1.027, 1.201 and 0.838. On the three small losers mplcp also runs at slightly more TSC per instruction (0.31 to 0.32 against 0.29 to 0.31), which adds to the time gap; on pop_021 and pop_010 it is the other way. The per-class TSC per instruction is 0.26 to 0.36 for the builds and the scans; the high values (0.5 to 0.7) are in the small classes (hashing, lookups) where the interval overhead shows.
 * **The control.** On pop_012 the zero pivot is 10.7% of mplcp's time, and its whole search and decision part costs 8.4 ms against 11.8 ms for parametric_daqp's tests (p2 to p5), whose DAQP stage alone is 13% of its time. With 3.5 zero-pivot facets per region against 5 to 12 on the losers, the scan is paid less often, and parametric_daqp's per-candidate tests (19723 candidates generated and tested per solve) add up.
-* **What the presolve saves.** On pop_059, switching it off adds 38 tie facets (2.44 Minstr, 18% of the solve), 6 failed builds (0.55 Minstr) and one extra region (53 against 52): mplcp takes 1.795 ms without it and 1.288 ms with it (1.39 times), parametric_daqp 1.305 and 1.113 (1.17 times); the presolve adds 0.039 ms to the construction. On the other instances it saves 0% to 4% of the solve (pop_014 1.04, pop_009 1.03, pop_010 1.015). Net of its construction cost (0.02 to 0.08 ms) it pays on pop_059, pop_009 and pop_010, not on pop_014 (saves 0.018 ms, costs 0.044 ms) and not where it removes nothing. Of the four degeneracy types it removes only the weakly active constraints and the ties and failed builds they cause; the zero pivot stays.
+* **Region counts.** On pop_021 parametric_daqp returns 678 regions and mplcp 679 (all three alternations); Table 5 of the note shows the mplcp count beside the 678 builds of p6.
+* **What the presolve saves.** On pop_059, switching it off adds 38 tie facets (2.44 Minstr, 18% of the instructions of the solve, not of its time), 6 failed builds (0.55 Minstr) and one extra region (53 against 52): mplcp takes 1.795 ms without it and 1.288 ms with it (1.39 times), parametric_daqp 1.305 and 1.113 (1.17 times); the presolve adds 0.039 ms to the construction. On the other instances it saves 0% to 4% of the solve (pop_014 1.04, pop_009 1.03, pop_010 1.015). Net of its construction cost (0.02 to 0.08 ms) it pays on pop_059, pop_009 and pop_010, not on pop_014 (saves 0.018 ms, costs 0.044 ms) and not where it removes nothing. Of the four degeneracy types it removes only the weakly active constraints and the ties and failed builds they cause; the zero pivot stays.
 
 ## Limits
 
 * One node (a004), loaded at 53 to 77 on 128 cores, three alternations per instance; the time columns carry the A/A band (0.988 to 1.011 as medians). The instruction columns do not depend on load. Classes under 0.005 ms are not resolved in time.
-* The instruction counter counts user-mode retired instructions of one thread, including the instrumentation. One interval of one alternation of pop_059 (class 1) had a wrong instruction count (a change of the counter slot is the likely cause, not diagnosed); the median over the alternations outvotes it.
+* The instruction counter counts user-mode retired instructions of one thread, including the instrumentation. One interval of one alternation of pop_059 (class 1) had a wrong instruction count (not diagnosed). The likely cause is the earlier plain `rdpmc` read: it ignored the perf page's lock sequence, offset and `pmc_width`, and `pinned` pins the event to the PMU, not the thread to a CPU (`task.sbatch` has no `taskset`). `src/degprof.rs` now implements the documented mmap read loop, but nothing was rerun, so this limit stands for the stored data; the median over the alternations outvotes the glitch. Stored outputs hold only sums, so a bad repetition cannot be dropped afterwards. For future runs a per-repetition detector would reject a repetition whose instruction delta is implausible against its cycle delta (more than about 10 instructions per TSC tick) or whose total differs from the median repetition by more than a few percent. Class times are sums over repetitions (pop_014.0 has a mean 15% above its median); per-class medians over repetitions would be more robust and need per-repetition data.
 * Class boundaries use the exit code of `adjacent` and the build outcome code, both recorded by the existing solver paths. The cross-check with callgrind (solve total, builds, facet loop, member tests) agrees within 2% on the mplcp side.
 * Not done: callgrind client requests per class (the in-process counter gives the exact per-interval counts instead), a split of the Farkas and two-row certificate work out of builds and member tests, and a profile of the successful build by phase (the callgrind inclusive figures of `build_region` and `clip_flags` are in the raw outputs).
+* The early all-known hook (`early_all_known`, class 3b) was inside a `radius_split` cfg block; it is now behind `degen_profile` alone. It was 0 in all 21 raw files, so the data are unaffected.
+* Class 8a depends on callgrind's inclusive Ir of `initial_region`; it is unresolved for pop_021 and pop_012 (below 1% of the run).
