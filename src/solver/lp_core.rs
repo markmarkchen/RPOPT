@@ -293,6 +293,7 @@ fn refine_ray<'a>(n: usize, idx: &[usize], val: &[f64], is_eq: &dyn Fn(usize) ->
 
 /// The Farkas acceptance on the nonzero multipliers `val` of the rows `idx` (the rows and `b` are those of the LP as solved, that is shifted). A ray that the old
 /// tolerances accept and the rigorous bound refuses is refined once (`refine_ray`) and checked again; the refined ray is accepted only if it passes the full bound.
+#[inline]
 pub(crate) fn farkas_accept<'a>(
     n: usize,
     m: usize,
@@ -309,6 +310,13 @@ pub(crate) fn farkas_accept<'a>(
     if !REFINE_ON.load(Ordering::Relaxed) || !MARGINAL.with(|c| c.get()) {
         return false;
     }
+    farkas_retry(n, m, idx, val, is_eq, row, b, path)
+}
+
+/// The refused ray, refined and tested again (cold: 2% of the rays on masses4_N4, none on pop_021).
+#[cold]
+#[inline(never)]
+fn farkas_retry<'a>(n: usize, m: usize, idx: &[usize], val: &[f64], is_eq: &dyn Fn(usize) -> bool, row: &dyn Fn(usize) -> &'a [f64], b: &dyn Fn(usize) -> f64, path: &'static str) -> bool {
     if let Some(y) = refine_ray(n, idx, val, is_eq, row) {
         MARGINAL.with(|c| c.set(false));
         if farkas_raw(n, m, idx, &y, is_eq, row, b, path, false) {
@@ -321,6 +329,7 @@ pub(crate) fn farkas_accept<'a>(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[inline(always)]
 fn farkas_raw<'a>(
     n: usize,
     m: usize,

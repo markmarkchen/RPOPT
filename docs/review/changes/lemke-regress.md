@@ -1,0 +1,43 @@
+# lemke-regress: the walk's Chebyshev LPs after audit-lp (Farkas ray refinement, band of the Chebyshev LP)
+
+Branch `lemke-regress` (base main 789ce39, main c83ce3d merged). Results: `bench/results/lemke_regress.md`. MAP: section 4 (`FARKAS_REFINE`, `CHEB_MARGIN` rows). Not merged.
+
+## 1. Result
+
+- **Cause.** After e3fac37 the Farkas acceptance of `lp_core` refuses rays that the old tolerances took, and the LP ends `Undecided`. The walk's sub-facet Chebyshev ball (`chebyshev_ball_status`, mplcp.rs near 1079) reads Undecided as "may be a real sub-facet": the parent's centre goes to the probe (`WALK_LP_NONE`), and the Case-2 walk is incomplete, so `expand_candidates` solves `lex_lemke` at a point across the facet. Counters, masses4_N4 / masses5_N3: cycle stops 1,364 / 476, `WALK_LP_NONE` 1,732 / 578 (main), against 0 / 1 and 0 / 0 with `RPOPT_FARKAS=0` (the old acceptance).
+- **Which LPs** (trace, 1 in 16 refusals sampled): Chebyshev LPs of facets (n = parameters, i.e. facet dimension plus the radius column; 8 on masses4, 10 on masses5; 65% to 79% on the revised path, 10% to 15% on the tableau path) and, at 6% to 22%, n = 9 / 11 LPs (not identified further, frames are inlined). Refused: 7,422 and 2,958 rays. Two reasons (dump of 120 rays, margins from the ray):
+  - **residual times assumed box (R = 1e4)**: the simplex ray has a residual of 1e-12 to 1e-10 of `ysum`, and `sum |s_k| R_k` exceeds `-b.y` (ratio of `-b.y` to the bound 3e-4 to 0.9);
+  - **the band** `1e-9 (1 + |b|) ysum` is larger than `-b.y`: the facet is empty by 1e-9 to 1e-5 only.
+- **Was the old verdict right?** Rays still refused after the fix, exact recheck of the rows of the ray's support in rational arithmetic (`bench/lemke_exact.py`, 171 LPs from both problems): 170 infeasible exactly (the whole system too, by a deepest-point LP), 1 border case. So the old Infeasible was right on the data as given; the facets are empty by 1e-9 to 1e-5.
+- **Fix** (two parts, both in `solver/`, `mplcp.rs` untouched):
+  1. `refine_ray` in `farkas_accept`: a refused ray (old tolerances pass, bound fails) is corrected by two minimum-norm steps on `A'y = 0` over its support (SVD, n <= 64) and checked again by the same bound.
+  2. `utils::chebyshev_ball` claims emptiness only up to the band 1e-12 (1 + |b|) instead of 1e-9 (`lp_core::farkas_margin`, `set_cheb_margin`).
+- **Effect** (masses4_N4 / masses5_N3 / masses4_N5 / masses5_N4): cycle stops 1,364 / 476 / 14,480 / 13,258 to 46 / 30 / 728 / 554; `WALK_LP_NONE` 1,732 / 578 to 63 / 38 (N5, N4: 1,334 / 620). Paired time lr/main: 0.890 / 0.879 / 0.645 / 0.614 (A/A 0.996 / 1.001 / 0.996 / 0.996). Details and noise in the results file.
+- **Sets.** mplcp 153 of 157 identical to main, graph 157 of 157, mplp_lex and the 20/30 problems identical, see section 4 for the differences (all regions of radius 1e-8 to 3e-8 without a QP solution at the centre).
+
+## 2. Diff map
+
+| file | change |
+|---|---|
+| `solver/lp_core.rs` | `farkas_accept` = `farkas_raw` (the old body, `count` flag) + `refine_ray`; `FARKAS_REFINED`, `set_farkas_refine`; thread-local band `MARGIN` with guard `farkas_margin`; feature `lemke_trace`: `ltrace` (sites, margins, LP dumps); 3 unit tests, 1 test redirected to `farkas_raw` |
+| `utils.rs` | `chebyshev_ball` sets the band 1e-12 (`set_cheb_margin`) |
+| `solver/lp.rs` | exports |
+| `examples/lemke_regress.rs`, `bench/lemke_exact.py` | counters, trace, exact recheck |
+
+## 3. Soundness
+
+Setting and notation as in audit-lp section 3 (rays `y` on rows `idx`, `s = A'y`, band `m`, box `R`).
+
+**Claim (any y, any m).** If `b.y + sum_k |s_k| R_k + m sum_i |y_i| (1 + |b_i|) + gamma(...) < 0` for the clamped multipliers `y`, no `z` with `|z_k| <= R_k` satisfies `A z <= b + m (1 + |b|)` (equalities within the band). Proof: audit-lp section 3, the constant 1e-9 replaced by `m`. It never uses how `y` was found.
+
+1. **Refinement.** `refine_ray` returns a candidate `y'`. It is clamped (inequality entries below 0 become 0) and goes through `farkas_raw` unchanged: the old tolerance checks (`old_ok`), then the bound with its own `s`, `b.y`, band and rounding term computed from `y'`. A wrong or noisy `y'` can only fail the test. Hence the set of systems the layer calls infeasible is contained in the set that the claim covers, as before. A1 is not reopened: R, the band and the assumed-box case are as in audit-lp (the Lean counterexample `farkas_default_box_gap` is still accepted, as it was). The refinement lowers `s`, so for an assumed box it makes the claim on `R` *weaker in effect* where the true ray has `s = 0`: a ray with `s` at rounding passes with `sum |s_k| R_k` about 1e-12, so a system that is feasible only at `|z| > 1e3 |b.y|/|s|` is accepted as before for exactly the same reason (the hole is the box, not the ray).
+2. **Band 1e-12 of the Chebyshev LP.** Same claim with `m = 1e-12`: the system `A x + |A_i| r <= b + 1e-12 (1 + |b|)`, `r >= 0`, has no point in the box. What it gives up: consistency with the primal exits (tolerance 1e-9): a facet that is empty on the data by less than the old band is `Infeasible` here, and `Undecided` before; the engine could call such a system feasible with a ball of radius up to the band. What the callers do with it: all of them (`chebyshev_ball_status` of the walk, sub-facet balls at mplcp.rs 2313 and 2528, the cold ball of the builder, mplp_lex facets) drop a branch on `Infeasible` and on a ball of radius <= 1e-9 alike, so a facet whose exact emptiness is certified is dropped either way. The row tests (`lp_row_binds`, `lambda_omega_feasible`, feasibility LPs) keep 1e-9: their reason (lp-cert2, rows 14 and 21 of masses5_N3) was consistency with the primal exits and is unchanged. Limit: the rows of a facet are computed from a tableau with noise up to about 1e-9, so "empty on the data" is not "empty in exact terms" for facets thinner than that; those are the regions found only through the probe (section 4).
+3. **Cost.** The refinement runs only on a refusal (2% of the rays on masses4_N4): one SVD of an `n x (n + 1)` matrix. No allocation on the accept path.
+
+## 4. Gate
+
+Details in `bench/results/lemke_regress.md`.
+
+- **mplcp sets, 157 problems against main (qr-stage1 baseline) and the 4 problems with 20 / 30 parameters:** identical on 153 of 157 and on all four 20 / 30. The four: masses3_N6 +1 (22,153 against 22,152), masses3_N7 -1, masses4_N4 -1 (16,342 against 16,343), masses4_N5 +1 -1. Each of these sets is a region of radius 1.1e-8 to 2.7e-8, `qp_active_set_at_center = None` (no QP solution at its Chebyshev centre) and contained in no other region; the lr counts are those of ed5a1e9, before e3fac37 (22,153, 38,352, 16,342). masses4_N4's +1 of e3fac37 is such a region, found only through a probe; it is not QP-confirmed, so no QP-confirmed region is lost. Not kept: keeping it needs the probe on every undecided facet (10.7% of the solve).
+- **Graph sets 157 of 157 identical**, mplp_lex 60 of 60 (the shared `lp_small` and Chebyshev LP), 50 walk-scale variants: see results (the `theta:1e3` variants of masses3_N6, masses4_N3, masses5_N3 differ from main; the QP verdicts are in the results file).
+- Tests (gate profile, one task each): `farkas_tests`, `audit` (the audit trace tests), `lp_status`, `mplcp_certificate`, `mplcp_undecided`, `mplp_lex_enum`.
