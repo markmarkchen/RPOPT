@@ -48,6 +48,9 @@ fn guard_fraction_changes_the_builder_not_the_regions() {
 #[cfg_attr(not(feature = "slow_tests"), ignore = "slow tier: run with --features slow_tests")]
 fn guard_fires_at_0_2_and_not_at_infinity_on_masses4_n3() {
     let p = Arc::new(MpProgram::from_json_file(std::path::Path::new("bench/problems_large/masses4_N3.json")).unwrap());
+    // the chain repairs (`MPLCP_CHAIN_THIN`, default 2) remove most of the fallbacks the guard counts, so on this problem it no longer fires
+    // with them: the guard itself is tested with the old behaviour
+    rpopt::boxlp::set_chain_thin(0);
     set_guard_frac(0.2);
     let fired = sets(&p);
     let (_, _, _, off_fired) = box_chain_stats();

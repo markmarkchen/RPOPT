@@ -16,7 +16,9 @@
 //!   g = sum_i y_i^+ |b_{T_i} - a_{T_i}.x| + sum_i |y_i^-| sum_q |a_{T_i q}| D_q + sum_q |r_q| D_q,
 //! where D_q bounds |x'_q - x_q| over the outer box of the caller (the propagated parameter box, passed in: a valid
 //! bound before any objective of the chain has been optimised, and it contains the polytope the caller screens) and y^- are the negative multipliers (the
-//! simplex stops with y_i >= -1e-10). The optimum is accepted when g <= 1e-6 (1 + |c.x|); the box
+//! simplex stops with y_i >= -1e-10). The optimum is accepted when g <= 1e-6 (1 + |c.x|), or, by default (bit 2 of
+//! `MPLCP_CHAIN_THIN`), with any g, which is then capped by the outer gap (hi_k - x_k for a maximum, x_k - lo_k for a minimum:
+//! min(g, outer gap) is a valid gap because the outer box contains the polytope); the box
 //! returned to the caller is widened by g (lo_k - g, hi_k + g for the objective's side), so the
 //! screening that uses it stays sound however ill-conditioned the basis was, and a large g only costs
 //! screening power. The multipliers y and the product R are carried through the rank-one updates and
@@ -247,7 +249,7 @@ thread_local! {
 
 const CT_UNSET: u32 = u32::MAX;
 static CHAIN_THIN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(CT_UNSET);
-/// Repairs that keep the chain going on thin regions (`bench/results/mplcp_chain_thin.md`), bits of `MPLCP_CHAIN_THIN` (read once; default 0):
+/// Repairs that keep the chain going on thin regions, bits of `MPLCP_CHAIN_THIN` (read once; default 2, `bench/results/mplcp_chain_thin.md`; 0 = the old behaviour):
 /// 1 = `init_state` completes a basis of fewer than n tight rows (engine multipliers first, then smallest slack) and checks the vertex it
 /// defines; 2 = `certify` accepts a gap above its cap, capped by the outer gap; 4 = an engine LP starts at the previous accepted point, and
 /// `init_state` is not tried again after two failures in one call. `set_chain_thin` overrides the environment.
@@ -259,7 +261,7 @@ pub fn chain_thin() -> u32 {
     if v != CT_UNSET {
         return v;
     }
-    let m = std::env::var("MPLCP_CHAIN_THIN").ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0) & 7;
+    let m = std::env::var("MPLCP_CHAIN_THIN").ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(2) & 7;
     CHAIN_THIN.store(m, std::sync::atomic::Ordering::Relaxed);
     m
 }
@@ -535,7 +537,7 @@ fn complete_basis(e: &Mat, f: &[f64], x: &[f64], y: &[f64], sc: &mut Scr) {
             cand.push((1, f[r] - dot(e.row(r), x), r));
         }
     }
-    cand.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal)).then(a.2.cmp(&b.2)));
+    cand.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
     for (_, _, r) in cand {
         if sc.t.len() == n {
             break;
@@ -1064,7 +1066,7 @@ mod engine_bound_tests {
 
             for j in 0..4 {
                 let (k, sg) = (j / 2, if j % 2 == 1 { 1.0 } else { -1.0 });
-                let (x, g) = engine_bound_mode(mode, &e, &f, &c, j, Some((&lo, &hi))).unwrap();
+                let (x, g, _) = engine_bound_mode(mode, &e, &f, &c, j, Some((&lo, &hi))).unwrap();
                 let truth = if sg > 0.0 { 1.0 } else { 0.0 };
                 assert!(g >= 0.0, "mode {mode} objective {j}");
                 assert!(sg * x[k] + g >= sg * truth - 1e-12, "mode {mode} objective {j}: bound {} below the optimum {truth}", sg * x[k] + g);
@@ -1074,5 +1076,102 @@ mod engine_bound_tests {
             }
         }
 
+    }
+}
+
+#[cfg(test)]
+mod chain_thin_tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    /// the switch is global: the tests that set it run one at a time
+    static LOCK: Mutex<()> = Mutex::new(());
+
+    fn square() -> (Mat, Vec<f64>) {
+        // -x <= 0, -y <= 0, x <= 1, y <= 1
+        let rows = [[-1.0, 0.0], [0.0, -1.0], [1.0, 0.0], [0.0, 1.0]];
+        let mut e = Mat::zeros(4, 2);
+        for (i, r) in rows.iter().enumerate() {
+            e.row_mut(i).copy_from_slice(r);
+        }
+        (e, vec![0.0, 0.0, 1.0, 1.0])
+    }
+
+    /// Bit 2: a state whose certified gap is far above the cap (a deliberately bad multiplier). Without the bit `certify` refuses; with it
+    /// the accepted gap is capped by the outer gap and the bound sg x_k + g still holds against the true optimum, for both signs.
+    #[test]
+    fn certify_accepts_gap_above_cap_capped_by_outer() {
+        let _g = LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let old = chain_thin();
+        let (e, f) = square();
+        let (lo, hi) = ([0.0, 0.0], [1.0, 1.0]);
+        // (sg, basis rows, W = A_T^-1, true optimum of sg x_0)
+        for (sg, t, w, truth) in [(1.0, [2usize, 3], [1.0, 0.0, 0.0, 1.0], 1.0), (-1.0, [0, 1], [-1.0, 0.0, 0.0, -1.0], 0.0)] {
+            for bits in [0u32, 2] {
+                set_chain_thin(bits);
+                let mut sc = Scr::default();
+                sc.t = t.to_vec();
+                sc.w = w.to_vec();
+                sc.s = vec![0.0; 4];
+                sc.x = vec![0.0; 2];
+                sc.y = vec![1.0, -1e3]; // the multiplier of the objective is (1, 0); the second entry makes g about 2e3
+                let r = certify(&e, &f, &mut sc, 0, sg, (&lo, &hi));
+                if bits == 0 {
+                    assert!(r.is_none(), "sg {sg}: a gap above the cap must be refused without the bit");
+                } else {
+                    let g = r.expect("accepted with the bit");
+                    assert!(g >= 0.0 && g <= 1.0, "sg {sg}: g = {g} must not exceed the outer gap");
+                    assert!(sg * sc.x[0] + g >= sg * truth - 1e-12, "sg {sg}: bound {} below the optimum {truth}", sg * sc.x[0] + g);
+                }
+            }
+        }
+        set_chain_thin(old);
+    }
+
+    /// Bit 2 keeps the slack check: a vertex that violates a row is still refused.
+    #[test]
+    fn certify_still_refuses_infeasible_vertex() {
+        let _g = LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let old = chain_thin();
+        set_chain_thin(2);
+        let (mut e, _) = square();
+        e.row_mut(0).copy_from_slice(&[1.0, 0.0]); // x <= 0
+        let f = [0.0, 0.0, 1.5, 1.0];
+        let (lo, hi) = ([0.0, 0.0], [2.0, 2.0]);
+        let mut sc = Scr::default();
+        sc.t = vec![2, 3]; // the basis gives (1.5, 1), which violates x <= 0
+        sc.w = vec![1.0, 0.0, 0.0, 1.0];
+        sc.s = vec![0.0; 4];
+        sc.x = vec![0.0; 2];
+        sc.y = vec![1.0, 0.0];
+        assert!(certify(&e, &f, &mut sc, 0, 1.0, (&lo, &hi)).is_none());
+        set_chain_thin(old);
+    }
+
+    /// Bit 1: a start on a face (one tight row of n = 2). Without the bit `init_state` fails; with it the basis is completed by smallest
+    /// slack, the vertex is recomputed from the basis and the state is valid. Positive multipliers are taken before smaller slacks.
+    #[test]
+    fn init_state_completes_basis_of_a_face_start() {
+        let _g = LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let old = chain_thin();
+        let (e, f) = square();
+        let x = [1.0, 0.5];
+        set_chain_thin(0);
+        let mut sc = Scr::default();
+        assert!(!init_state(&e, &f, &x, &[], &mut sc));
+        set_chain_thin(1);
+        let mut sc = Scr::default();
+        assert!(init_state(&e, &f, &x, &[], &mut sc));
+        assert!(sc.valid && sc.t.len() == 2);
+        for j in 0..4 {
+            assert!(f[j] - dot(e.row(j), &sc.x) >= -1e-9, "row {j} violated at {:?}", sc.x);
+        }
+        for &ti in sc.t.iter() {
+            assert!((dot(e.row(ti), &sc.x) - f[ti]).abs() < 1e-9, "basis row {ti} not tight at the vertex");
+        }
+        let mut sc = Scr::default();
+        assert!(init_state(&e, &f, &x, &[0.0, 0.0, 1.0, 2.0], &mut sc));
+        assert!(sc.t.contains(&2) && sc.t.contains(&3), "basis {:?}", sc.t);
+        set_chain_thin(old);
     }
 }

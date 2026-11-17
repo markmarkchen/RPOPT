@@ -1,6 +1,6 @@
 # Chain thin repairs (MPLCP_CHAIN_THIN)
 
-Two repairs that keep mplcp's box chain (`boxlp::box_chain_cut`) going on thin regions, each behind a bit of `MPLCP_CHAIN_THIN` (read once, default 0, so main is unchanged): bit 1 completes the basis in `init_state` (engine multipliers, then smallest slack, vertex recomputed and checked), bit 2 lets `certify` accept a gap above its cap, capped by the outer gap, bit 4 (cheap variant) starts an engine LP at the previous accepted point and stops calling `init_state` after two failures per call. Only mplcp calls `box_chain_cut` (`mplcp_build.rs`), so no other solver's sets are touched. Scripts: `bench/chain_thin/`, raw outputs: `mplcp_chain_thin_raw/`.
+Two repairs that keep mplcp's box chain (`boxlp::box_chain_cut`) going on thin regions, each behind a bit of `MPLCP_CHAIN_THIN` (read once; default 2 after the review, 0 restores main exactly): bit 1 completes the basis in `init_state` (engine multipliers, then smallest slack, vertex recomputed and checked), bit 2 lets `certify` accept a gap above its cap, capped by the outer gap, bit 4 (cheap variant) starts an engine LP at the previous accepted point and stops calling `init_state` after two failures per call. Only mplcp calls `box_chain_cut` (`mplcp_build.rs`), so no other solver's sets are touched. Scripts: `bench/chain_thin/`, raw outputs: `mplcp_chain_thin_raw/`.
 
 ## Why bit 2 is sound
 
@@ -53,7 +53,7 @@ Reading: bit 2 removes the gap exits (43% to 60% of the fallbacks) and cuts engi
 
 ## Gate (settings 2, 3, 7 against the binary of main 3e5d2cd4)
 
-- Region sets (sorted active sets plus rows rounded to 1e-6), 157 gate programs and 50 walk variants: settings 2 and 3 identical in 207 of 207 (region_hash equal too). Setting 7 differs on one walk variant (`masses5_N3.theta_1e3`, not examined: 7 is not recommended).
+- Region sets (sorted active sets plus rows rounded to 1e-6), the 157 gate programs that ran and 50 walk variants: settings 2 and 3 identical in 207 of 207 (region_hash equal too); the 6 high-dimension programs are in the next section. Setting 7 differs on one walk variant (`masses5_N3.theta_1e3`, not examined: 7 is not recommended).
 - `box118_diag` exact LP-per-row audit (AUDIT=1, 23 runs per setting, box cut default and 0): rows flagged out although binding by over 1e-7, and within 1e-9..1e-7: 0 and 0 in every run of settings 2, 3 and 7.
 - No QP check needed (no set difference for 2 and 3).
 
@@ -76,6 +76,34 @@ Setting 3 against main, ratio branch/main per task, median (min..max):
 
 Long problems (masses4_N4, masses5_N3, pop_097): one task per (alternation, pair), 2 solves each, 5 alternations. The others: triples (main, main#2, branch), 7 alternations, reps so that a label takes about 2 s. Region counts identical.
 
+## Setting 2 against setting 3 (second timing array, release)
+
+Tasks: main, main#2, 2 and 3 in each 1-CPU task in shuffled order (masses4_N3 with 1 solve, rand_t8_x5_m20_s1 with 2 solves, 7 alternations); masses5_N3 one task per (alternation, pair) with pairs main/2, main/3, main/main#2 and 2/3, 2 solves each, 5 alternations. Ratio of the second label to the first, median (min..max):
+
+| problem | A/A (main#2/main) | 2/main | 3/main | 3/2 |
+|---|---|---|---|---|
+| masses4_N3 | 0.992 (0.959..1.062, n=7) | 0.896 (0.883..0.954, n=7) | 0.894 (0.867..0.952, n=7) | 0.994 (0.967..1.054, n=7) |
+| masses5_N3 | 0.998 (0.995..1.003, n=5) | 0.926 (0.883..0.929, n=5) | 0.947 (0.943..1.017, n=5) | 1.020 (1.011..1.026, n=5) |
+| rand_t8_x5_m20_s1 | 1.037 (0.946..1.089, n=7) | 1.044 (0.968..1.097, n=7) | 1.018 (0.945..1.062, n=7) | 0.976 (0.917..1.013, n=7) |
+
+Setting 3 does not beat setting 2 on masses: masses4_N3 0.894 against 0.896, masses5_N3 0.947 against 0.926 (direct 3/2 ratio 1.020, 5 of 5 above 1). So the extra work of bit 1 (`complete_basis`, a refactorisation and an O(mn) check, paid also when the completed vertex is rejected) is not repaid, and nothing is gained on masses to set against the rand_t8 cost. **Default: `MPLCP_CHAIN_THIN=2`** (bit 1 stays behind the switch). The rand_t8 task was noisy in this array (A/A median 1.037, range 0.946..1.089, one node), so its 2/main and 3/main ratios (1.044, 1.018) are within the noise; the first array gave 3/main 1.008 with A/A 0.999.
+
+## The 6 high-dimension programs (set identity, main against setting 2)
+
+masses10_N2, masses15_N2, rand_t20_x5_m15_s0, rand_t20_x5_m20_s0, rand_t30_x5_m15_s0 and rand_t30_x5_m20_s0 are missing from the 157 above. They did not time out: the tasks died at once, because the manifest paths (`/home/hsuhsing/rpopt/sf/...`) no longer exist (`tol_env.rs:33` unwrap on a missing file; empty `*.out.tmp` left in every label, main included). Rerun with the problems of `box118/src-new` (1 CPU, `--time=60`, 1900M, one task per problem and binary, 12 tasks; each ran 32 to 43 s, no OOM): sorted sets identical for main and setting 2 on all 6, and `region_hash` equal (regions 405, 411, 2552, 10563, 2464, 9670). With these the gate is 163 programs and 50 walk variants for main and setting 2 (setting 3 not rerun on the 6; the audit ran all 6 for settings 2, 3 and 7 with 0 genuine drops).
+
+## Tests (gate profile, one 1-CPU task per test, `--exact --test-threads=1`)
+
+Built in a private node-local target dir by `bench/chain_thin/tests_build.sbatch` (`build_cached.sh` builds examples only). Lib `boxlp::` tests (4: `engine_bound_tests::engine_bounds_hold` and the three new `chain_thin_tests`), `tests/box_cut.rs` (1), `tests/mplcp_guard_frac.rs` (2), `tests/box_118.rs` (1): 8 tests, 8 pass, 0 fail. Two of them are ignored by default (`box_118::chain_keeps_the_genuine_rows_on_masses15_n2`, 26 s; `guard_fires_at_0_2_and_not_at_infinity_on_masses4_n3`, 3 s) and were run with `--ignored`.
+
+The ignored guard test failed with the repair on: the guard at 0.2 no longer fires on masses4_N3, because the repair removes most of the fallbacks the guard counts. That is the intended effect; the test now sets `MPLCP_CHAIN_THIN` to 0 (`set_chain_thin(0)`) so that it still tests the guard, and passes. The unit tests: bit 2 (a gap above the cap is refused without the bit; accepted with it, capped by the outer gap, the bound holds against the true optimum for both signs; a vertex that violates a row is still refused) and bit 1 (a start on a face fails without the bit, is completed with it to a feasible vertex, positive multipliers go first).
+
+## Review items left open (Fable review, `docs/review/reviews/chain-thin.md`)
+
+- Rebuild before accepting: bit 2 returns before the one-off `rebuild_state` retry, so a gap above the cap is accepted on the first look. Accepting only when `rebuilt` is true would keep more of the old path; priced by counters, not done.
+- Bit 4 and `masses5_N3.theta_1e3`: setting 7 returns one extra set ([7,37,40], 7802 against 7801 regions), from bit 4 (the engine LP started at the last chain point returns another optimal vertex). To be QP-checked before bit 4 is ever proposed; bit 4 stays off.
+- Lean: a short round on the acceptance without the cap at a point that need not be a vertex or optimal, not blocking.
+
 ## Recommendation
 
-Default `MPLCP_CHAIN_THIN=3`: 5% (masses5_N3), 8% (masses4_N4), 10% (masses4_N3) faster, 4% to 8% on the smaller masses problems, neutral within the A/A spread on pop_009, pop_014, pop_097 and +0.8% on rand_t8. Sets identical on all 207 gate runs and zero genuine drops in the audit. Bit 4 should stay off.
+Default `MPLCP_CHAIN_THIN=2`: masses4_N3 0.896, masses5_N3 0.926 of main's time (setting 3 in the first array: masses4_N4 0.916, masses3_N4 0.938, masses4_N2 0.923, masses5_N2 0.959), no change in region sets on 163 gate programs and 50 walk variants, zero genuine drops in the audit. `MPLCP_CHAIN_THIN=0` restores main exactly. Bits 1 and 4 stay behind the switch.
