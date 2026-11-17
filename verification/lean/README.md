@@ -9,15 +9,17 @@ Lean 4 and Mathlib proofs of the mathematics behind two RPOPT solvers:
 
 The proofs are at the model level, in exact real arithmetic. They justify the steps the Rust code
 takes, not its floating point execution. Every result listed as proved has no `sorry`, and
-`Audit.lean` prints the axioms of all 397 main theorems: each uses at most `propext`,
-`Classical.choice` and `Quot.sound` (16 use none, 28 only `propext` and `Quot.sound`, 28 only
+`Audit.lean` prints the axioms of all 464 main theorems: each uses at most `propext`,
+`Classical.choice` and `Quot.sound` (16 use none, 35 only `propext` and `Quot.sound`, 31 only
 `propext`). Modelling assumptions are explicit hypotheses, never axioms.
 
 Rust line numbers refer to main at commit `1e32363`, except in findings 29 to 31 and their rows,
 which use `2b2412f`, in findings 32 to 35 and their rows, which use `05e7aee`, in findings 36 to 38
 and their rows, which use `6a44485`, in findings 39 to 41 and their rows, which use `5ab53dc`, in
 findings 42 to 44 and their rows, which use `d9d8382`, in findings 45 to 47 and their rows, which use
-`13aff10`, and in findings 48 to 51 and their rows, which use `ad2c7248`.
+`13aff10`, in findings 48 to 51 and their rows, which use `ad2c7248`, and in findings 52 to 56 and
+their rows, which use `a8b8a036` (the files cited are unchanged at `0dc28b94`; `mplcp_build.rs` is
+cited at `56bc3c9a`, unchanged since).
 
 ## Build
 
@@ -78,6 +80,7 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | `Optimizations/SearchCut.lean` | search-cut: the epoch memo is exact on the code's call structure; the cached XOR key, bits and z rows are the old ones; the handed pivot measure is `rank1_inner`'s |
 | `Optimizations/LpStall.lean` | lp-stall: a revised run with the stall rule is a prefix of the run without it; the branch's answers are main's or the tableau's; at most three runs |
 | `Optimizations/DepRows.lean` | dep-rows: the implied-row certificate bounds the removed row on the box of the final kept polytope, for any LP output; the composition keeps it; exact certificates keep the feasible set, the optimizers, the tight-set partition and the label rule; the original's bases can refine the reduced output |
+| `Optimizations/Presolve.lean` | presolve phase 1: the two-stage pass removes the rows of the old pass when the polytope has a point, the empty polytope where it does not, why two stages; the label map, `to_labels` and `from_labels`, `relabel_regions` and its array size; the box-chain guard at `frac = +∞` |
 | `MplpLex/Certificate.lean` | LP weak duality and the basis certificate |
 | `MplpLex/Pivot.lean` | ratio tests, rank-1 basis update, dual and primal simplex steps |
 | `MplpLex/LexUnique.lean` | uniqueness of the lexico-optimal basis |
@@ -215,6 +218,14 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | Dep rows | `ExactRemoval.feasible_iff`, `exact_tight_iff`, `exact_never_tight`, `labelRule_tight`, `tight_recover` | **(c)** exact certificates (residual 0, `gap ≤ 0`) keep the feasible set; with `gap = 0` row `k` is tight exactly where its support is, with `gap < 0` never; the label rule maps tight sets to tight sets | proved |
 | Dep rows | `isMinOn_iff`, `partition_eq`, `partition_eq_A`, `mult_shift` | **(d)** same optimizers and the same tight-set partition (for `A`-row tight sets, away from the theta rows of the supports); where a removed row is tight the original problem has a segment of multipliers, so its bases can refine the reduced output | proved |
 | Dep rows | `neg_multiplier_unsound`, `outside_box`, `margin_changes_set`, `bound_tight`, `theta_support_boundary` | without the clamp, outside the box, with a gap inside the margin, with sums rounded below the exact ones, or for `A`-row tight sets on the boundary of `Θ`, the claims fail | **counterexample** (why each hypothesis is needed) |
+| Presolve | `lsys_mono`, `eqSys_of_lsys`, `face_band`, `satB_mono` | `L_k` against a superset of rows is a subset; a witness of `L_k` and a point of `P` give a point of the face `a_k z = b_k` (also within a common band) | proved |
+| Presolve | `seqLoop_known_eq`, `seqLoop_skip_congr`, `strongNew_eq_strongOld`, `two_stage_eq`, `exact_two_stage` | **(1)** skipping the stage-1 rows leaves the sequential loop as it was (alive sets, removed rows, certificates, order), for any `P`; with `P ≠ ∅` the strong stages keep the same rows, so the two-stage pass is the old one | proved (one-sided verdict hypotheses) |
+| Presolve | `empty_old`, `empty_new`, `ex_empty_differs`, `ex_breaks` | **(2)** with `P = ∅` the old pass keeps the equality rows, the two-stage pass also the stage-1 rows; on `x ≤ 0`, `-x ≤ -1` on keeps both rows, off none; the step that breaks is the face lemma | **counterexample** (review F1) |
+| Presolve | `merged_differs` | one sequential pass using `L_k` for both tests keeps row 1 of `x ≤ 1`, `x ≤ 1 + e` where the old pass keeps row 0 | **counterexample** (review B: why two stages) |
+| Labels | `InstallOK.sortedLT`, `InstallOK.lt`, `own_map_ok`, `identity_iff` | **(3)** a map that passes `install_label_map`'s check is strictly increasing below `rows_before`; the presolve's own map passes it; `kept.len() == rows_before` exactly for the identity | proved |
+| Labels | `from_to`, `to_from`, `fromLabels_eq_none`, `toLabels_eq_none`, `toLabels_range`, `fromLabels_range` | `to_labels` and `from_labels` invert each other; `from_labels` refuses exactly the labels not kept, `to_labels` exactly the indices that are not rows; the identity branches agree with the identity map | proved (`binary_search` contract) |
+| Labels | `relabel_active_sortedLT`, `relabel_regular`, `gapsBelow_pos`, `relabel_in_bounds`, `relabel_size_indep`, `relabel_rows_before` | `relabel_regions` reads every set through `kept`, keeps the order, puts each regular row at its position among the inactive labels, stays in bounds, and gives the same output for every array size from `kept.last() + 1` up (review-2 F5) | proved |
+| Guard | `guard_inf_never`, `guard_nan_never`, `chainOn_inf`, `guard_zero_fires_iff`, `guard_neg_fires` | **(4)** at `frac = +∞` (or NaN) the guard test is false in IEEE arithmetic, so the box chain is never switched off; at `0.0` it fires on the first fallback; a negative value fires with none | proved |
 | B1 | `lp_certificate`, `basis_certificate`, `lp_weak_duality` | primal and dual feasibility (with complementarity) imply optimality | proved |
 | B2 | `rank1_inverse`, `rank1_tableau` | `Lex::pivot` keeps `β = A_B⁻¹` and `T = Aβ` | proved |
 | B2 | `dual_pivot` | phase 1: the ratio test keeps the multipliers dual feasible and drives the leaving one to 0 | proved |
@@ -372,6 +383,11 @@ rather than returns.
 | `EnumBasis.dual`, `LexOpt` | mplp_lex.rs `dual_lex_feasible_bases` (787-900), test `lex_sign(&lam_out) <= 0` (869); `enumeration_applies` (774-783) requires H = 0 | (D) is a property of the basis alone |
 | `EnumBasis.ZCond`, `primalLex_iff_of_interior` | mplp_lex.rs `candidate_ok` (907-989): zero test (943-958), ε-row sign over `B ∪ {j}` (965-985) | (Z) on the identically zero slacks |
 | `fullDim_iff`, `enum_interiors_disjoint` | mplp_lex.rs `enumerate_regions` (993-999), dispatch in `solve` (454-455), `use_enumeration` cost model (759-771) | the enumerated regions are the full-dimensional lexicographic regions, without overlaps |
+| `two_stage_eq`, `seqLoop_known_eq`, `strongNew_eq_strongOld` | at `a8b8a036`: program.rs `new_opts_pre` (381-386: `process_constraints_merged` then `run_presolve(Some(&necessary))` with the presolve on, `process_constraints` with it off), `necessary_rows` (206-229: equality rows skipped 216, row `k` overwritten 220-223, verdict 224), `process_constraints_merged` (904-916: `known` 910-911, re-indexing 913), utils.rs `find_redundant_constraints_known` (205-225: skip 214, equality LP 218-221), `implied_rows_cert_known` (963-1108: skip 986, alive rows 989, `eps_k` 994, reversed row 995-997, verdicts 998-1004, removal 1043) | the stage-1 skips change neither the strong stage (when `P ≠ ∅`) nor the sequential loop, so the removed rows and their certificates are the old pass's (finding 52) |
+| `empty_old`, `empty_new`, `ex_empty_differs` | at `a8b8a036`: program.rs docstring 902-903, test `two_stage_tests::empty_polytope_on_keeps_what_off_drops` (2235-2257) | the on/off difference on an empty polytope, and which rows each keeps (finding 53) |
+| `face_band`, `two_stage_eq` (hypotheses) | at `a8b8a036`: lp.rs `lp_feasible` (70-88; false on Undecided), the Infeasible verdicts of finding 39 | where floating point departs (finding 54) |
+| `InstallOK`, `identity_iff`, `from_to`, `to_from`, `fromLabels_eq_none`, `relabelWith`, `relabel_size_indep` | at `a8b8a036`: solution_io.rs `install_label_map` (56-63, check 58), program.rs `remove_implied_core` (1142, 1151), `relabel_regions` (1232-1258: size 1235, marks 1242-1245, count 1246-1252, regular pairs 1253-1256), `label_map` (1261-1266), `to_labels` (1275-1280), `from_labels` (1283-1285), `reduced_index` (1298-1303) | the label map is exact, and the array size of review-2 F5 changes no output (finding 55) |
+| `guard_inf_never`, `chainOn_inf`, `guard_neg_fires` | at `56bc3c9a`: mplcp_build.rs `GUARD_FRAC` (597-601), `ChainGuard::new` (629-631), `chain_on` (633-635), `note` (637-650, test 647) | the default never switches the box chain off; the comment on negative values (finding 56) |
 | `cert_sound`, `clean_cert`, `composePass_spec`, `removal_sound`, `labelRule_tight` | program.rs (at `ad2c7248`) `implied_rows_cert` (764-866): clean-up 813-822, check 823-827 with `certificate_check` (142-146), composition pass 842-864, bound 861; label rule of `bench/dep_rows/compare_sets.py` | the reported bound of each removed row holds against the final kept rows inside the box; the rule maps tight sets (findings 48 to 51) |
 
 ## Modelling assumptions
@@ -427,10 +443,18 @@ All of these appear as explicit hypotheses of the theorems that need them.
 - **The certificate box and exact sums** (findings 48 and 49). The dep-rows bound holds at points with
   `abs(z_i) ≤ R` in every coordinate of `z = (x, θ)`, `R = box_r`, and nothing is claimed outside
   (`outside_box`). Its sums are exact in the model: the computed `resid` and `gap` must not fall below the
-  exact ones (`cert_sound_of_le`), and the code adds no rounding allowance.
+  exact ones (`cert_sound_of_le`). Since the dep-rows follow-up the code adds an allowance `round` for
+  this (`certificate_check`, program.rs 162-199 at `a8b8a036`, in the bound at 1080).
 - **LP oracle.** Where an argument uses an LP answer that no certificate checks (the screen's per-row LP,
   the Chebyshev LPs, the `theta_bbox` LPs, the box chain's engine fallbacks), it assumes the LP engine returns
   a true optimum or a true infeasibility verdict (finding 24).
+- **Presolve verdicts** (findings 52 to 54). The two-stage theorem leaves every LP verdict an arbitrary
+  function of its LP's input and assumes three one-sided properties only: a stage-1 feasible verdict has a
+  point (`hnec`), a feasible equality system gets a feasible verdict (`heq`), a sequential removal is a true
+  infeasibility of `L_k` against the alive rows (`hstep`). The empty-polytope theorems assume the converse of
+  `heq` (a feasible equality verdict has a point). `binary_search` on a strictly increasing slice returns the
+  index of the matching element exactly when there is one (`findIx`), and `regular_set.0` and `.1` have one
+  length.
 
 ## Not covered
 
@@ -2453,6 +2477,138 @@ three sentences of the documentation claim more than holds (51).
       to the reported bound (`margin_changes_set`, `outside_box`), as the "relaxes" sentence above it says. The
       bijection `S' ↦ S' ∪ {k : supp l_k ⊆ S'}` of section 4 needs the theta rows in the tight sets, or points
       where no theta row of a support is tight (`partition_eq_A`, `theta_support_boundary`).
+
+### Round 34: presolve phase 1 and the guard default (lines at a8b8a036)
+
+One merged milestone and one folded-in default, 67 new theorems in `Optimizations/Presolve.lean`; 464
+main theorems in `Audit.lean`, no `sorry`. In exact arithmetic the two-stage pass removes the rows of the
+old pass, with the same certificates in the same order, whenever the (x, θ) polytope has a point, and the
+label map is exact. Finding 52 is the proof of the pass, finding 55 of the label map. Finding 53 is review
+F1 as a theorem, with a wording correction (the old pass keeps the equality rows of an empty polytope).
+Finding 54 lists where floating point departs: an undecided equality LP and LP verdicts on nested systems;
+neither occurred on the gate, and every removal stays sound by finding 48. Finding 56 is the guard default,
+with one wrong comment.
+
+52. **presolve phase 1: the two-stage pass is the old pass when the polytope is not empty (merged at
+    a8b8a036; `Optimizations/Presolve.lean`).**
+    - *The model.* The rows `a_i ⬝ᵥ z ≤ b_i` of `xtheta_polytope` over `z = (x, θ)`, the equality rows `E`
+      as equalities, `Arows` the rows of `A` (`Sys`, `Sat`). `L_k(S)` (`LSys`) is the rows of `S` other than
+      `k` with row `k` reversed and shifted, `a_k z ≥ b_k + eps_k`; `EqSys i` is every row with row `i` as an
+      equality. The code reads three verdicts, each a function of its LP's input (`Verdicts`): `nec` (stage
+      1, `necessary_rows` 224), `eqOK` (the equality LP, utils.rs 219) and `step R S k` (the sequential step
+      on the program reduced to `R`, alive rows `S`: a removal with its direct certificate, or a keep).
+      `strongOld` is `process_constraints` (873-879): a filter over every row, each test against all rows, so
+      the strongly redundant rows leave together. `strongNew` is `process_constraints_merged` (904-916): the
+      stage-1 rows (`known`) stay without an equality LP (910-912). `seqLoop` is the loop at 985-1046 over the
+      rows of `A` in index order (`order`; the reduced program keeps the original order, 882-896), skipping
+      the equality rows and, in the new pass, `necessary[k]` (986), and removing a row from the alive set
+      before the next test (1043). `passOld` and `passNew` compose them in the code's order: the strongly
+      redundant rows first, then the implied rows one by one.
+    - *Hypotheses, one-sided and on the verdicts only.* `hnec`: a stage-1 feasible verdict has a point.
+      `heq`: a feasible equality system gets a feasible verdict. `hstep`: a removal is a true infeasibility
+      of `L_k` against the alive rows. Nothing is assumed of the certificate LP, the clean-up or the
+      composition pass (1047-1106): they read only the loop's output, which is shown equal, so whatever they
+      compute is equal too.
+    - *The two steps.* `lsys_mono`: `L_k` against a superset of rows is a subset, so a stage-1 witness
+      against every row is a witness against the alive rows of any step. `eqSys_of_lsys`: a stage-1 witness
+      `w` and a point `x` of `P` give a point of the face `a_k z = b_k`, on the segment from `x` to `w`
+      (`eps_k ≥ 0`; `Presolve::validate` requires `implied_eps > 0`, presolve.rs 66). So the equality LP of a
+      stage-1 row is feasible. Only this step needs `P ≠ ∅`.
+    - *The theorems.* `seqLoop_known_eq`: if every row of a set `K` has a witness of `L_k` against a row set
+      `T` that contains the alive rows, skipping `K` leaves the loop as it was (alive set, removed rows,
+      certificates, order), with no hypothesis on `P`. `T` is every row in `new_opts_pre`, and the reduced
+      program in `run_presolve(None)` (`with_presolve`) and in the unit test
+      `two_stage_equals_the_sequential_pass`. `strongNew_eq_strongOld`: with `P ≠ ∅` the strong stages keep
+      the same rows. `two_stage_eq` combines both; `exact_two_stage` is the case of exact LPs.
+    - *Labels.* `strongNew = strongOld` gives more than the removed set: the rows of the program before the
+      implied removal, which are the label space, are the same with the presolve on and off, so the outputs
+      of the two modes are numbered alike.
+    - *Why two stages.* `merged_differs` (review B): one sequential pass that uses `L_k` for both tests, on
+      `x ≤ 1` (row 0) and `x ≤ 1 + e` (row 1, `e = eps_rel > 0`), removes row 0 as implied by row 1 and keeps
+      row 1, while the old and the two-stage pass drop row 1 as strongly redundant and keep row 0.
+    - *Checked against the code.* The re-indexing of `necessary` (913) pairs the kept rows of `A` with their
+      original indices in order; the model indexes original rows throughout. `eps_k` is the same expression in
+      both LPs (223 and 994), so the shifted right-hand sides agree bit for bit. Equality rows are skipped by
+      stage 1 (216) and by the loop (986); the rows of `A_t` are never stage-1 rows (215) and keep their
+      equality LP.
+53. **Low, wording: the empty polytope (review F1; program.rs 902-903).**
+    - `empty_old`, `empty_new`: with `P = ∅` and an equality LP whose feasible verdicts have a point, the old
+      pass keeps exactly the equality rows, and the two-stage pass the equality rows and the stage-1 rows
+      (`E ∪ known`); neither loop removes anything (every row it meets is skipped). `ex_empty_differs` is the
+      unit test's program (`x ≤ 0`, `-x ≤ -1`, `-1 ≤ θ ≤ 1`) with exact LPs, for every `eps_rel ≤ 1/2`: on
+      keeps rows 0 and 1 of `A` and drops the rows of `A_t`, off keeps nothing. `ex_breaks`: `L_0` has a
+      witness and its face has no point of `P`, which is where finding 52's face lemma fails.
+    - The docstring says that the sequential pass "drops every row" and that this form "keeps each row whose
+      implied-test LP is feasible and drops the A_t rows". Both forms keep every equality row (utils.rs 214),
+      so with an equality row the presolve off keeps `E`, not nothing. Suggested: "the old pass then keeps only
+      the equality rows; this form keeps them and every row whose implied-test LP is feasible". No removal on
+      a nonempty polytope depends on it.
+54. **Low: where floating point departs from the model (can change a removal, and the numbering between on
+    and off; the gates saw neither).**
+    - (a) *An undecided equality LP* (review 1, item 8). `lp_feasible` is false on Undecided, so
+      `find_redundant_constraints` drops such a row as strongly redundant (utils.rs 219), with the presolve
+      off and in the old pass. A stage-1 row skips that LP and stays. This breaks `heq`. It is a correction
+      (the stage-1 point shows that the row binds), but it changes the strong stage: the presolve-on program
+      has one more row, so every label above it differs by one between on and off, and the loop sees one more
+      alive row, which can only shrink later `L_k` (more removals, each still certified).
+    - (b) *Verdicts on nested systems.* `hnec` and `hstep` are not facts about the LP engine: a feasible
+      verdict is a point within the engine's primal tolerance, and an Infeasible verdict is a Farkas ray
+      accepted on a box about a shift point, for the band `1e-9 (1 + abs(b_i))` (finding 39). The convexity
+      step survives a common band (`face_band`, `satB_mono`), so a band alone breaks nothing. What can differ:
+      the old pass removes a stage-1 row only when its sequential LP, on a subset of the rows where stage 1
+      found a point, returns Infeasible with an accepted ray and the certificate passes. By finding 39 that
+      needs the stage-1 point outside that LP's Farkas box, or violating a row by more than the band. The two
+      LPs are also different inputs on the same rows (stage 1 overwrites row `k` in place, 220-223; the
+      sequential LP appends the reversed row, 995-997), so their arithmetic differs. Then the new pass keeps a
+      row that the old one removes, and later decisions can differ either way through the alive set.
+    - Every removal stays sound: finding 48's check reads only the certificate and holds for any LP output, so
+      a row removed by either pass carries its bound against the final kept rows.
+    - (c) `Removal::undecided` no longer counts a stage-1 row whose sequential LP would have ended Undecided
+      (review 2, F6): a counter only.
+    - The gates (presolve on equal to `fa99d0b3` on the 163 + 50 and on the six other solvers) show that
+      neither (a) nor (b) occurred there.
+55. **The label map is exact (program.rs 1232-1303, solution_io.rs 56-63).**
+    - *The check.* `InstallOK` is `install_label_map`'s test (58): one label per row, no window
+      `w[0] >= w[1]` (`IsChain (<)`), the last label below `rows_before`. It gives a strictly increasing map
+      with every label below `rows_before` (`InstallOK.sortedLT`, `InstallOK.lt`), and the presolve's own map
+      passes it (`own_map_ok`: `(0..m).filter(..)`, 1142, with `rows_before = m`, 1151). `identity_iff`: such
+      a map has `kept.len() == rows_before` exactly when it is `0, ..., rows_before - 1`, so the gate of
+      `label_map` (1262) treats only the identity as no map, and the identity branches agree with the map on
+      rows of the program (`toLabels_range`, `fromLabels_range`).
+    - *Conversions.* `reduced_index` is `binary_search(..).ok()` (1300), modelled by `findIx`: on a strictly
+      increasing slice the match is unique, and Rust documents that `Ok` holds its index. `to_labels` (1277)
+      collects `kept.get(i)` and `from_labels` (1284) collects `reduced_index` (`collectOpt`: the first `None`
+      ends the collection). `from_to`: on a map without repeated labels, `from_labels` turns the output of
+      `to_labels` back into the rows. `to_from`: the converse, with no hypothesis. `fromLabels_eq_none`: a
+      list is refused exactly when it holds a label that is not kept (a removed row); `toLabels_eq_none`:
+      exactly when it holds an index that is not a row (review 2, F2).
+    - *`relabel_regions`.* `relabelWith kept m` is the loop with its arrays sized `m`.
+      `relabel_active_sortedLT`: the active set (and in the same way `lambda_set` and the rows of
+      `regular_set`) becomes the reduced one read through `kept`, holds only kept labels, and stays strictly
+      increasing. `relabel_regular`: every regular pair becomes `(gapsBelow act x, x)` with `x = kept[idx]`;
+      `gapsBelow_pos`: `x` sits at that position of the list `[0, M) \ act` of inactive labels for every
+      `M > x` (`lab_not_mem`: an inactive row has an inactive label). The removed labels count as inactive
+      rows, as in the program before the removal. `relabel_in_bounds`: every mark and every lookup is below
+      `kept.last() + 1`, so nothing panics. `relabel_size_indep`, `relabel_rows_before` (review 2, F5): every
+      size from `kept.last() + 1` up, `rows_before` included, gives the same output, since `before[i]` reads
+      only the marks below `i` (`before_getD`) and every lookup is at a kept label.
+    - *Assumed.* `regular_set.0` and `.1` have one length (the zip at 1253 would leave the tail of the longer
+      one unmapped; the builder makes them alike, mpqp_utils.rs 521), and the reduced indices are rows of the
+      program (`label_map` asserts the map's length, 1264).
+56. **The guard default, and one comment (mplcp_build.rs 597-650, merged at 56bc3c9a).**
+    - `guard_inf_never`: at `frac = +∞` the test at 647, `(f as f64) > frac * (r as f64) * ((2 n) as f64)`
+      evaluated left to right, is false: `+∞ · r = +∞` for `r ≥ 100`, then `+∞ · 2n` is `+∞` (`n > 0`) or
+      NaN (`n = 0`), and no finite `f` is above either. The model is the IEEE product and comparison on values
+      (`ieeeMul`, and `ieeeLt` from `BoxLoops.lean`), NaN included; the conversions of the `u64` counters
+      only need to keep the sign. `guard_nan_never`: a NaN fraction never fires either. `chainOn_inf`: `off`
+      starts false (630) and only this test sets it, so after any sequence of notes `chain_on` (633-635) is
+      `CHAIN`. The default never switches the box chain off.
+    - The comment at 599-600 says that "a negative value (or 0.0) switches the chain off at region 100 as soon
+      as one objective fell back". That holds for 0.0 (`guard_zero_fires_iff`: with `n ≥ 1` the test fires
+      exactly when `f > 0`), but a negative value fires at region 100 with no fallback at all
+      (`guard_neg_fires`: `frac · r · 2n < 0 ≤ f`). Reachable only through `set_guard_frac` (the examples
+      `box_rows_diff` and `build_profile`, `RPOPT_GUARD_FRAC`). Suggested: "a negative value switches the chain
+      off at region 100; 0.0 as soon as one objective fell back".
 
 ## Extending the proofs
 

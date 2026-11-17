@@ -39,6 +39,7 @@ import RpoptProofs.Optimizations.BoxLoops
 import RpoptProofs.Optimizations.SearchCut
 import RpoptProofs.Optimizations.LpStall
 import RpoptProofs.Optimizations.DepRows
+import RpoptProofs.Optimizations.Presolve
 import RpoptProofs.MplpLex.Certificate
 import RpoptProofs.MplpLex.Pivot
 import RpoptProofs.MplpLex.LexUnique
