@@ -2079,6 +2079,33 @@ fn r1cost() -> u32 {
     m
 }
 
+/// Search-cut switches (`MPLCP_SEARCH_CUT` in the environment, a bit mask, default `SC_DEFAULT` = all bits; bench/results/mplcp_search_cut.md). Each bit
+/// removes work of the neighbour search that decides nothing, with the arithmetic of every computed quantity unchanged: bit 0 the row gradient norms of
+/// the region tableau are formed once per region and not once per facet. 0 = the code of d62077a.
+pub const SC_GNORM: u32 = 1;
+pub const SC_DEFAULT: u32 = SC_GNORM;
+static SEARCH_CUT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
+
+pub fn set_search_cut(mask: u32) {
+    SEARCH_CUT.store(mask, std::sync::atomic::Ordering::Relaxed);
+}
+
+#[inline]
+fn search_cut() -> u32 {
+    let v = SEARCH_CUT.load(std::sync::atomic::Ordering::Relaxed);
+    if v != u32::MAX {
+        return v;
+    }
+    let m = std::env::var("MPLCP_SEARCH_CUT").ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(SC_DEFAULT) & 7;
+    SEARCH_CUT.store(m, std::sync::atomic::Ordering::Relaxed);
+    m
+}
+
+thread_local! {
+    /// Counts the regions expanded by this thread (`expand_candidates`); the per-region caches of the search are valid for one value of it (0 = none).
+    static REGION_EPOCH: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
 /// The facet polytope F = region ∩ Θ restricted to the hyperplane, in the coordinates θ = N θ_f - g b.
 fn facet_polytope(nb: &[Vec<f64>], g: &[f64], b: f64, e_all: &Mat, f_all: &[f64], d1: usize) -> (Mat, Vec<f64>) {
     let mut ef = Mat::zeros(0, d1);
@@ -3376,8 +3403,19 @@ struct VanishRow {
 /// max(1, own)), so the vanishing set only shrinks against the earlier absolute floor. A row whose own size is at rounding
 /// level (identically zero) is judged against `row_data_scale`. Rows within `VANISH_GAP_HI` of own are flagged `gap`.
 fn vanish_row(p: &Plcp, tab: &Tab, i: usize, rr: &[f64], g: &[f64], b: f64, gi: f64) -> VanishRow {
+    vanish_row_g(p, tab, i, rr, g, b, gi, row_gnorm(p.nt, rr))
+}
+
+/// The norm of the gradient part of a law row (the row's `gnorm`).
+#[inline]
+fn row_gnorm(nt: usize, rr: &[f64]) -> f64 {
+    (0..nt).map(|k| rr[1 + k] * rr[1 + k]).sum::<f64>().sqrt()
+}
+
+/// `vanish_row` with the gradient norm `gnorm = row_gnorm(nt, rr)` given (it does not depend on the facet, so the search forms it once per region).
+#[allow(clippy::too_many_arguments)]
+fn vanish_row_g(p: &Plcp, tab: &Tab, i: usize, rr: &[f64], g: &[f64], b: f64, gi: f64, gnorm: f64) -> VanishRow {
     let nt = p.nt;
-    let gnorm = (0..nt).map(|k| rr[1 + k] * rr[1 + k]).sum::<f64>().sqrt();
     let own = rr[0].abs().max((b * gi).abs()).max(gnorm);
     let off_dev = (rr[0] - b * gi).abs();
     let sc_old = 1.0f64.max(own);
@@ -3469,6 +3507,9 @@ struct AdjBufs {
     pv: Vec<usize>,
     /// gradient norm of the law of each variable (see `WalkScale`)
     gn: Vec<f64>,
+    /// `row_gnorm` of the law row of every row of the tableau of the region being expanded, valid when `gcache_epoch` is the current `REGION_EPOCH` (`SC_GNORM`)
+    gcache: Vec<f64>,
+    gcache_epoch: u64,
 }
 
 struct AdjHold(Option<AdjBufs>);
@@ -3569,7 +3610,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     let nrm = erow.iter().map(|v| v * v).sum::<f64>().sqrt();
     // the per-call buffers come from a thread-local pool and go back on every exit (the guard's Drop)
     let mut hold = AdjHold(Some(ADJ_BUFS.with(|c| c.borrow_mut().take()).unwrap_or_default()));
-    let AdjBufs { g, gam, zrows, rowsc, pv, gn } = hold.0.as_mut().unwrap();
+    let AdjBufs { g, gam, zrows, rowsc, pv, gn, gcache, gcache_epoch } = hold.0.as_mut().unwrap();
     g.clear();
     g.extend(erow.iter().map(|v| v / nrm));
     let b = -frhs / nrm; // γ'θ + b = 0
@@ -3586,11 +3627,26 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     let mut vanish_gap = false;
     let mut lbuf: Vec<f64> = Vec::new();
     let gfl = p.gfloor_vec();
+    // the gradient norm of a law row depends on the region only: the first facet of a region fills `gcache`, the others read it
+    let epoch = REGION_EPOCH.with(|c| c.get());
+    let gc_use = search_cut() & SC_GNORM != 0 && epoch != 0;
+    let gc_hit = gc_use && *gcache_epoch == epoch && gcache.len() == n;
+    if gc_use && !gc_hit {
+        gcache.clear();
+    }
     for i in 0..n {
         let rr: &[f64] = tab.law_row(i, &mut lbuf);
         let gi: f64 = (0..nt).map(|k| rr[1 + k] * g[k]).sum();
         gam[i] = gi;
-        let vr = vanish_row(p, tab, i, rr, g, b, gi);
+        let vr = if gc_hit {
+            vanish_row_g(p, tab, i, rr, g, b, gi, gcache[i])
+        } else {
+            let gnorm = row_gnorm(nt, rr);
+            if gc_use {
+                gcache.push(gnorm);
+            }
+            vanish_row_g(p, tab, i, rr, g, b, gi, gnorm)
+        };
         // a gradient at the rounding level of its constraint's gradient data is no direction to measure the alpha column against (the dump on
         // masses3_N7: slack rows with gradient 1e-15, gam 1e-15, ratio 1, counted as decreasing)
         // (the gate `gnorm < 1e-6` is an absolute constant: it only skips the floor for ordinary gradients, since a multiplier row's gradient
@@ -3602,6 +3658,9 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         } else if vr.gap {
             vanish_gap = true;
         }
+    }
+    if gc_use {
+        *gcache_epoch = epoch;
     }
     if vanish_gap {
         walk_stat_bump(WALK_VANISH_GAP);
@@ -5920,6 +5979,7 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
     #[cfg(feature = "radius_split")]
     let _ov_setup = std::time::Instant::now();
     let mut cands = vec![];
+    REGION_EPOCH.with(|c| c.set(c.get() + 1));
     // Entry facet skip. A child reached by a Case-1 Toggle pivot (principal pivot of one z row v with
     // its complement) shares with its parent the facet {parent e_k θ = f_k}. In Case 1 the neighbour
     // across the facet is the toggle for every point of the facet (it does not depend on the point),
