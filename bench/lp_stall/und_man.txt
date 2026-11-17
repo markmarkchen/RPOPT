@@ -1,0 +1,4 @@
+main mplcp /home/hsuhsing/rpopt/mplcp-build-speed/base/ppopt_rs/bench/problems_large/masses4_N5.json
+new mplcp /home/hsuhsing/rpopt/mplcp-build-speed/base/ppopt_rs/bench/problems_large/masses4_N5.json
+main graph /home/hsuhsing/rpopt/mplcp-build-speed/base/ppopt_rs/bench/problems_large/masses5_N4.json
+new graph /home/hsuhsing/rpopt/mplcp-build-speed/base/ppopt_rs/bench/problems_large/masses5_N4.json

@@ -12,6 +12,8 @@ use std::cell::{Cell, RefCell};
 
 #[path = "lp_rev.rs"]
 mod rev;
+#[cfg(feature = "stall_probe")]
+pub use rev::probe;
 
 /// (optimal exits of the revised path looked at, refused for a negative multiplier)
 pub fn rev_dual_counts() -> (usize, usize) {
@@ -75,6 +77,25 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Benchmarking switch (`lp::bench::set_tableau_only`): skip the revised path and run the
 /// tableau, the solver before `lp_rev` existed.
+/// Pivots of the dense tableau (feature `stall_probe`).
+#[cfg(feature = "stall_probe")]
+pub static DENSE_PIVOTS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// Gap at which the revised simplex gives up on a plateau (see `lp_rev::Stall`); 0 = rule off.
+pub fn set_stall_k(k: usize) {
+    rev::STALL_K.store(k, Ordering::Relaxed);
+}
+pub fn stall_k() -> usize {
+    rev::STALL_K.load(Ordering::Relaxed)
+}
+/// Revised attempts ended by the stall rule so far (process-wide).
+pub fn rev_stalled() -> usize {
+    rev::REV_STALLED.load(Ordering::Relaxed)
+}
+/// Stalled attempts whose tableau answer was `Undecided` and that were retried without the rule, and how many of those retries finished (process-wide).
+pub fn rev_retried() -> (usize, usize) {
+    (rev::REV_RETRIED.load(Ordering::Relaxed), rev::REV_RETRY_DONE.load(Ordering::Relaxed))
+}
+pub const STALL_K_DEFAULT: usize = rev::STALL_K_DEFAULT;
 pub(crate) static TABLEAU_ONLY: AtomicBool = AtomicBool::new(false);
 
 pub const PIVOT_TOL: f64 = 1e-9;
@@ -605,6 +626,8 @@ impl Tab<'_> {
 
     #[inline]
     fn pivot(&mut self, pr: usize, pc: usize) {
+        #[cfg(feature = "stall_probe")]
+        DENSE_PIVOTS.fetch_add(1, Ordering::Relaxed);
         #[cfg(feature = "lp_census")]
         crate::census::piv_bump();
         let w = self.width;
@@ -943,12 +966,15 @@ fn solve_from_inner(c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize], x0: Opt
             None => rev::Rhs::Plain,
             Some(x0) => rev::Rhs::Shift(x0),
         };
+        let mut stalled = false;
         if !TABLEAU_ONLY.load(Ordering::Relaxed) {
-            if let rev::Rev::Done(out) = rev::solve(&mut s.rev, c, a, b, eq, rhs, want) {
-                return out;
+            match rev::solve(&mut s.rev, c, a, b, eq, rhs, want) {
+                rev::Rev::Done(out) => return out,
+                rev::Rev::Stalled => stalled = true,
+                rev::Rev::Undecided => {}
             }
         }
-        match x0 {
+        let out = match x0 {
             None => solve_in(s, c, a, b, eq, want),
             Some(x0) => {
                 let mut bs = std::mem::take(&mut s.bshift);
@@ -965,7 +991,13 @@ fn solve_from_inner(c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize], x0: Opt
                 s.bshift = bs;
                 out
             }
+        };
+        if stalled && out.is_none() && last_status() == LpStatus::Undecided {
+            if let Some(o2) = retry_without_stall(&mut s.rev, c, a, b, eq, rhs, want) {
+                return o2;
+            }
         }
+        out
     })
 }
 
@@ -978,20 +1010,69 @@ pub(crate) fn solve_shifted(a: &Mat, bs: &[f64], eq: &[usize], x0: &[f64], want:
 fn solve_shifted_inner(a: &Mat, bs: &[f64], eq: &[usize], x0: &[f64], want: Want) -> Option<Core> {
     SCRATCH.with(|cell| {
         let mut guard = cell.borrow_mut();
+        let mut stalled = false;
         if !TABLEAU_ONLY.load(Ordering::Relaxed) {
-            if let rev::Rev::Done(out) = rev::solve(&mut guard.rev, None, a, bs, eq, rev::Rhs::Shifted(x0), want) {
-                return out;
+            match rev::solve(&mut guard.rev, None, a, bs, eq, rev::Rhs::Shifted(x0), want) {
+                rev::Rev::Done(out) => return out,
+                rev::Rev::Stalled => stalled = true,
+                rev::Rev::Undecided => {}
             }
         }
-        solve_in(&mut guard, None, a, bs, eq, want).map(|mut core| {
+        let out = solve_in(&mut guard, None, a, bs, eq, want).map(|mut core| {
             if !core.x.is_empty() {
                 for (v, o) in core.x.iter_mut().zip(x0) {
                     *v += o;
                 }
             }
             core
-        })
+        });
+        // Unreachable today: the shifted path passes `c = None` (the DEGEN loop, where the stall rule is off), so `stalled` is never set here (review 2, finding 2).
+        if stalled && out.is_none() && last_status() == LpStatus::Undecided {
+            if let Some(o2) = retry_without_stall(&mut guard.rev, None, a, bs, eq, rev::Rhs::Shifted(x0), want) {
+                return o2;
+            }
+        }
+        out
     })
+}
+
+/// Test hook (`lp::bench::retry_probe`): `retry_without_stall` on an LP without equality rows. `None`: the retry hit the iteration limit (status restored to
+/// `Undecided`); `Some(answer)`: it finished.
+pub fn retry_probe(c: Option<&[f64]>, a: &Mat, b: &[f64]) -> Option<Option<Vec<f64>>> {
+    SCRATCH.with(|cell| {
+        let mut g = cell.borrow_mut();
+        set_status(LpStatus::Undecided);
+        retry_without_stall(&mut g.rev, c, a, b, &[], rev::Rhs::Plain, Want::Point).map(|o| o.map(|core| core.x))
+    })
+}
+
+/// A revised attempt ended by the stall rule and the tableau ended `Undecided` (a result of `None` with that status): on main the LP would have run to the
+/// iteration limit of the revised path and, if it finished there, returned the revised answer. The revised path is run again cold with the rule off, so
+/// that such an LP ends exactly as on main (the iteration is deterministic): `Some(answer)` when it finishes, `None` when it hits the limit (the tableau's
+/// `Undecided` stands, status restored).
+fn retry_without_stall(rs: &mut rev::RevScratch, c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize], rhs: rev::Rhs, want: Want) -> Option<Option<Core>> {
+    let status = last_status();
+    rev::REV_RETRIED.fetch_add(1, Ordering::Relaxed);
+    // Drop guard: the rule is switched back on even if the rerun panics and the panic is caught upstream (review 2, finding 3).
+    struct NoStall;
+    impl Drop for NoStall {
+        fn drop(&mut self) {
+            rev::set_no_stall(false);
+        }
+    }
+    rev::set_no_stall(true);
+    let _guard = NoStall;
+    let r = rev::solve(rs, c, a, b, eq, rhs, want);
+    match r {
+        rev::Rev::Done(out) => {
+            rev::REV_RETRY_DONE.fetch_add(1, Ordering::Relaxed);
+            Some(out)
+        }
+        _ => {
+            set_status(status);
+            None
+        }
+    }
 }
 
 fn solve_in(s: &mut Scratch, c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize], want: Want) -> Option<Core> {

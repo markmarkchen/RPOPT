@@ -25,7 +25,7 @@
 
 use crate::linalg::{dot, Mat};
 use super::lp_core::{set_status, solve, Want};
-pub use super::lp_core::{last_status, dual_check_mode, set_dual_check, set_dual_check_mode, farkas_mode, set_farkas_mode, rev_dual_counts, set_rev_dual_check, undecided_count, farkas_box, FarkasBox, LpStatus, FARKAS_REFUSED, FARKAS_REFINED, set_farkas_refine, farkas_margin, FarkasMargin, FARKAS_ACCEPTED, FARKAS_ASSUMED, FARKAS_TIGHT};
+pub use super::lp_core::{set_stall_k, stall_k, rev_stalled, rev_retried, STALL_K_DEFAULT, last_status, dual_check_mode, set_dual_check, set_dual_check_mode, farkas_mode, set_farkas_mode, rev_dual_counts, set_rev_dual_check, undecided_count, farkas_box, FarkasBox, LpStatus, FARKAS_REFUSED, FARKAS_REFINED, set_farkas_refine, farkas_margin, FarkasMargin, FARKAS_ACCEPTED, FARKAS_ASSUMED, FARKAS_TIGHT};
 #[cfg(feature = "lemke_trace")]
 pub use super::lp_core::ltrace;
 #[cfg(feature = "box118_diag")]
@@ -267,6 +267,10 @@ pub fn lp_point(c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize]) -> Option<V
 /// Benchmarking hooks (`examples/lp_replay.rs scale`).
 #[doc(hidden)]
 pub mod bench {
+    #[doc(hidden)]
+    pub use super::super::lp_core::retry_probe;
+    #[cfg(feature = "stall_probe")]
+    pub use super::super::lp_core::{probe, DENSE_PIVOTS};
     /// Routes every LP with n > 4 (and n <= 4 with equality rows or an objective) to the dense
     /// tableau, as before the revised path existed.
     pub fn set_tableau_only(on: bool) {
