@@ -76,6 +76,12 @@ impl SeenSet {
         SeenSet { zob, eq_key, entries: vec![FREE; cap], mask: cap - 1, len: 0, arena: Vec::new() }
     }
 
+    /// Number of 64-bit words of a bit set over the constraint indices that can occur in an active set.
+    #[inline]
+    pub(crate) fn words(&self) -> usize {
+        ((self.zob.len() - 1) >> 6) + 1
+    }
+
     #[inline]
     pub(crate) fn z(&self, i: usize) -> u128 {
         self.zob[i]

@@ -1870,6 +1870,20 @@ fn z_toggle(tab: &Tab, n: usize, v: usize) -> Vec<usize> {
 fn toggle_known(p: &Plcp, tab: &Tab, v: usize, sn: &Seen) -> Option<u128> {
     let n = p.n;
     let var = tab.rvar(v);
+    if search_cut() & SC_AKEY != 0 {
+        return A_CACHE.with(|cell| {
+            let mut ac = cell.borrow_mut();
+            ac.ensure(p, tab, sn);
+            let (key, alen, bits) = (ac.key, ac.alen, &ac.bits[..]);
+            if var < n {
+                let t = p.ineq[var];
+                sn.find(key ^ sn.z(t), alen + 1, |s: &[u32]| s.iter().all(|&x| x as usize == t || (bits[(x >> 6) as usize] >> (x & 63)) & 1 == 1)).map(|_| key ^ sn.z(t))
+            } else {
+                let t = p.ineq[var - n];
+                sn.find(key ^ sn.z(t), alen - 1, |s: &[u32]| s.iter().all(|&x| x as usize != t && (bits[(x >> 6) as usize] >> (x & 63)) & 1 == 1)).map(|_| key ^ sn.z(t))
+            }
+        });
+    }
     R1_BUFS.with(|cell| {
         let mut bufs = cell.borrow_mut();
         let bits = &mut bufs.bits;
@@ -1906,6 +1920,30 @@ fn toggle_known(p: &Plcp, tab: &Tab, v: usize, sn: &Seen) -> Option<u128> {
 /// first unknown set, so a facet with something to do costs few lookups.
 fn all_neighbours_known(p: &Plcp, tab: &Tab, var: usize, sn: &Seen) -> u8 {
     let n = p.n;
+    if search_cut() & SC_AKEY != 0 {
+        return A_CACHE.with(|cell| {
+            let mut ac = cell.borrow_mut();
+            ac.ensure(p, tab, sn);
+            let (key, alen, bits_a) = (ac.key, ac.alen, &ac.bits[..]);
+            let ic = p.ineq[var];
+            let kc = key ^ sn.z(ic);
+            for &x in tab.rvars().iter() {
+                if x >= n && x < 2 * n {
+                    let ij = p.ineq[x - n];
+                    let inside = |s: &[u32]| s.iter().all(|&y| y as usize != ij && (y as usize == ic || (bits_a[(y >> 6) as usize] >> (y & 63)) & 1 == 1));
+                    if sn.find(kc ^ sn.z(ij), alen, inside).is_none() {
+                        return 0;
+                    }
+                }
+            }
+            let inside_ac = |s: &[u32]| s.iter().all(|&x| x as usize == ic || (bits_a[(x >> 6) as usize] >> (x & 63)) & 1 == 1);
+            if sn.find(kc, alen + 1, inside_ac).is_none() {
+                1
+            } else {
+                2
+            }
+        });
+    }
     R1_BUFS.with(|cell| {
         let mut bufs = cell.borrow_mut();
         let bits = &mut bufs.bits;
@@ -2081,9 +2119,12 @@ fn r1cost() -> u32 {
 
 /// Search-cut switches (`MPLCP_SEARCH_CUT` in the environment, a bit mask, default `SC_DEFAULT` = all bits; bench/results/mplcp_search_cut.md). Each bit
 /// removes work of the neighbour search that decides nothing, with the arithmetic of every computed quantity unchanged: bit 0 the row gradient norms of
-/// the region tableau are formed once per region and not once per facet. 0 = the code of d62077a.
+/// the region tableau are formed once per region and not once per facet; bit 1 the Seen key, size, bit set and z rows of the region's active set are
+/// formed once per region and not once per facet (and the bit-set width comes from the Seen table, not from a scan of the constraint indices).
+/// 0 = the code of d62077a.
 pub const SC_GNORM: u32 = 1;
-pub const SC_DEFAULT: u32 = SC_GNORM;
+pub const SC_AKEY: u32 = 2;
+pub const SC_DEFAULT: u32 = SC_GNORM | SC_AKEY;
 static SEARCH_CUT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
 
 pub fn set_search_cut(mask: u32) {
@@ -2104,6 +2145,48 @@ fn search_cut() -> u32 {
 thread_local! {
     /// Counts the regions expanded by this thread (`expand_candidates`); the per-region caches of the search are valid for one value of it (0 = none).
     static REGION_EPOCH: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// The active set of the region being expanded, as the Seen table sees it (`SC_AKEY`).
+    static A_CACHE: std::cell::RefCell<ACache> = std::cell::RefCell::new(ACache::default());
+}
+
+/// Key (XOR of the Zobrist words of the equalities and of the z rows), size, bit set and z rows (row indices of the tableau, ascending) of the active set A
+/// of the region being expanded; `epoch` is the `REGION_EPOCH` it was formed for.
+#[derive(Default)]
+struct ACache {
+    epoch: u64,
+    key: u128,
+    alen: usize,
+    bits: Vec<u64>,
+    zrows: Vec<usize>,
+}
+
+impl ACache {
+    /// Forms the cache for the current region unless it is already there.
+    fn ensure(&mut self, p: &Plcp, tab: &Tab, sn: &Seen) {
+        let epoch = REGION_EPOCH.with(|c| c.get());
+        if self.epoch == epoch && epoch != 0 {
+            return;
+        }
+        let n = p.n;
+        self.bits.clear();
+        self.bits.resize(sn.words(), 0);
+        self.zrows.clear();
+        self.key = sn.eq_key();
+        self.alen = p.eq.len();
+        for &e in p.eq.iter() {
+            self.bits[e >> 6] |= 1u64 << (e & 63);
+        }
+        for (i, &x) in tab.rvars().iter().enumerate() {
+            if x >= n && x < 2 * n {
+                let ix = p.ineq[x - n];
+                self.key ^= sn.z(ix);
+                self.bits[ix >> 6] |= 1u64 << (ix & 63);
+                self.alen += 1;
+                self.zrows.push(i);
+            }
+        }
+        self.epoch = epoch;
+    }
 }
 
 /// The facet polytope F = region ∩ Θ restricted to the hyperplane, in the coordinates θ = N θ_f - g b.
@@ -2305,7 +2388,16 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         *zpos = vec![];
     }
     zall.clear();
-    zall.extend((0..n).filter(|&i| tab.rvar(i) >= n && tab.rvar(i) < 2 * n));
+    let a_cut = search_cut() & SC_AKEY != 0 && seen.is_some();
+    if a_cut {
+        A_CACHE.with(|cell| {
+            let mut ac = cell.borrow_mut();
+            ac.ensure(p, tab, seen.unwrap());
+            zall.extend_from_slice(&ac.zrows);
+        });
+    } else {
+        zall.extend((0..n).filter(|&i| tab.rvar(i) >= n && tab.rvar(i) < 2 * n));
+    }
     let zrows_all: &Vec<usize> = zall;
     #[cfg(feature = "lp_census")]
     let mu_max = zrows_all.iter().fold(0.0f64, |m, &i| m.max(tab.entry_settled(i, kk).abs()));
@@ -2514,7 +2606,17 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     let ic = p.ineq[var];
     let mut key0 = 0u128;
     let mut alen = p.eq.len();
-    if let Some(sn) = seen {
+    if let (Some(sn), true) = (seen, a_cut) {
+        // A + {c}: the key and the bits of A (cached for the region) with the word and the bit of c
+        A_CACHE.with(|cell| {
+            let ac = cell.borrow();
+            key0 = ac.key ^ sn.z(ic);
+            alen = ac.alen;
+            bits.clear();
+            bits.extend_from_slice(&ac.bits);
+            bits[ic >> 6] |= 1u64 << (ic & 63);
+        });
+    } else if let Some(sn) = seen {
         key0 = sn.eq_key() ^ sn.z(ic);
         let words = (p.ineq.iter().chain(p.eq.iter()).copied().max().unwrap_or(0) >> 6) + 1;
         bits.clear();
