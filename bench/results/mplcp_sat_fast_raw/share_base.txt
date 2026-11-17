@@ -1,0 +1,12 @@
+pop_059 dep0 total 13.38M scan 289k (2.2%) mult 596k (4.5%) adjacent 4792k (35.8%) scan+mult 6.6% adjacent-members 29.8%
+pop_059 dep1 total 9.77M scan 219k (2.2%) mult 578k (5.9%) adjacent 2163k (22.1%) scan+mult 8.2% adjacent-members 15.1%
+pop_014 dep0 total 3.73M scan 101k (2.7%) mult 246k (6.6%) adjacent 810k (21.7%) scan+mult 9.3% adjacent-members 17.6%
+pop_014 dep1 total 3.54M scan 87k (2.5%) mult 238k (6.7%) adjacent 755k (21.3%) scan+mult 9.2% adjacent-members 17.0%
+pop_009 dep0 total 14.36M scan 402k (2.8%) mult 872k (6.1%) adjacent 3145k (21.9%) scan+mult 8.9% adjacent-members 16.7%
+pop_009 dep1 total 13.96M scan 378k (2.7%) mult 851k (6.1%) adjacent 3016k (21.6%) scan+mult 8.8% adjacent-members 16.4%
+pop_021 dep0 total 717.13M scan 10552k (1.5%) mult 42643k (5.9%) adjacent 213419k (29.8%) scan+mult 7.4% adjacent-members 11.2%
+pop_021 dep1 total 717.19M scan 10552k (1.5%) mult 42643k (5.9%) adjacent 213473k (29.8%) scan+mult 7.4% adjacent-members 11.2%
+pop_010 dep0 total 49.82M scan 2437k (4.9%) mult 2793k (5.6%) adjacent 12842k (25.8%) scan+mult 10.5% adjacent-members 21.6%
+pop_010 dep1 total 49.20M scan 2372k (4.8%) mult 2751k (5.6%) adjacent 12593k (25.6%) scan+mult 10.4% adjacent-members 21.3%
+pop_045 dep0 total 11.73M scan 217k (1.8%) mult 271k (2.3%) adjacent 4532k (38.6%) scan+mult 4.2% adjacent-members 35.0%
+pop_045 dep1 total 7.46M scan 155k (2.1%) mult 273k (3.7%) adjacent 1298k (17.4%) scan+mult 5.7% adjacent-members 11.6%

@@ -1,0 +1,6 @@
+masses10_N2 /home/hsuhsing/rpopt/sf/src/bench/problems_highdim/masses10_N2.json
+masses15_N2 /home/hsuhsing/rpopt/sf/src/bench/problems_highdim/masses15_N2.json
+rand_t20_x5_m15_s0 /home/hsuhsing/rpopt/sf/src/bench/problems_highdim/rand_t20_x5_m15_s0.json
+rand_t20_x5_m20_s0 /home/hsuhsing/rpopt/sf/src/bench/problems_highdim/rand_t20_x5_m20_s0.json
+rand_t30_x5_m15_s0 /home/hsuhsing/rpopt/sf/src/bench/problems_highdim/rand_t30_x5_m15_s0.json
+rand_t30_x5_m20_s0 /home/hsuhsing/rpopt/sf/src/bench/problems_highdim/rand_t30_x5_m20_s0.json

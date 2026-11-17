@@ -1,0 +1,3 @@
+pop_045 slot0 mplcp ms 0.9954 cycles 1514057 instr 3689328 cpi 0.410 run 0.500
+pop_045 slot1 mplcp+sf ms 0.9853 cycles 1502505 instr 3572858 cpi 0.421 run 0.498
+pop_045 slot2 mplcp ms 0.9944 cycles 1506882 instr 3700689 cpi 0.407 run 0.502

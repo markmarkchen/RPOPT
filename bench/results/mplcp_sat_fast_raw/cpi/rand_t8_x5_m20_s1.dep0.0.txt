@@ -1,0 +1,3 @@
+rand_t8_x5_m20_s1 slot0 mplcp ms 1184.6148 cycles 1811175336 instr 5313298850 cpi 0.341 run 0.500
+rand_t8_x5_m20_s1 slot1 mplcp+sf ms 1174.4386 cycles 1795020326 instr 5218338682 cpi 0.344 run 0.500
+rand_t8_x5_m20_s1 slot2 mplcp ms 1184.7736 cycles 1811583690 instr 5310994290 cpi 0.341 run 0.500
