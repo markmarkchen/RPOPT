@@ -1,0 +1,2 @@
+node a001 load0 59.05
+load1 59.13

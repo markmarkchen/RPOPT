@@ -1,0 +1,41 @@
+{
+  "A": [],
+  "C": [],
+  "counts_A_B_C_outsideTheta_qpNone": [
+    [
+      0,
+      1,
+      0,
+      0,
+      3
+    ],
+    [
+      0,
+      3,
+      0,
+      0,
+      1
+    ],
+    [
+      0,
+      3,
+      0,
+      0,
+      1
+    ]
+  ],
+  "deltas": [
+    1e-7,
+    0.00001,
+    0.001
+  ],
+  "facet_radius_median": -7.196368483681426e-10,
+  "no_facet": 0,
+  "no_law": 0,
+  "no_row": 0,
+  "parent_radius_median": 0.002977201277337549,
+  "problem": "pop_017",
+  "regions": 4142,
+  "signed_fallback": 4,
+  "suspects": 4
+}

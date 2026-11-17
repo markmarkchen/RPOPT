@@ -1,0 +1,6 @@
+DEPROWS removed 2 of 14 ms 0.166 undecided 0 uncertified 0 guarded 0 maxbound 8.00e-10 rows [12, 13] boxR 1.000e4
+DUALCERT dual 2 fallback 0
+DEPSUPP 12:10,16,17 13:8,14,16
+DEPGUARD 
+LABELS original
+LOAD ms 2.849 presolve on
