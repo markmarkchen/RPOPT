@@ -175,7 +175,7 @@ impl ZeroRows {
             }
         }
         let mut z = ZeroRows { kept: vec![], units, ends };
-        z.kept = (0..e.rows).filter(|&r| e.row(r).iter().any(|v| v.abs() > 1e-8 * z.unit(r) / ru)).collect();
+        z.kept = (0..e.rows).filter(|&r| !e.row(r).iter().all(|v| v.abs() <= 1e-8 * z.unit(r) / ru)).collect();
         z
     }
 

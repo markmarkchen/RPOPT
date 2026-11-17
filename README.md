@@ -648,6 +648,45 @@ The algorithms visit the same active sets as PPOPT, but answer most of PPOPT's L
 
 </details>
 
+## Tolerances
+
+Five groups of tolerances of the region builders and of mplcp are solve parameters. Each group is a `Tol { abs, rel }`; its principal threshold is
+`T = max(abs, rel x scale)`, and the group's other cutoffs are fixed multiples of `T` (a cutoff `c` in the code is `c x T / abs_default`).
+The default is `abs` = the constant PPOPT-era code used and `rel = 0`: every cutoff is then exactly the old constant and the results are bit-identical to a build without the parameters.
+
+| group | what it judges | unit of `rel` (`scale`) | `abs` default |
+|---|---|---|---|
+| `pre` | preprocessing (#101): a row moves to the parameter side when the norm of `[A_i, -F_i]` (pass 0) or `A_i` (pass 1) is at most `T` | pass 0: `abs(b_i)`; pass 1: `norm([A_i, F_i])` | 1e-6 |
+| `zero` | zero rows of a region's inequalities (entries at most `T`) and the cuts on their rhs (`T`, `100 T`) | per row class (multiplier, inactive-constraint, parameter rows), the median of `max(norm_inf(e_r) theta unit, abs(f_r))` over its nonzero rows | 1e-8 |
+| `margin` | b-scaled margins of mplcp: `outside_centre` (cut `T`), `qp_agrees` and `tight_residual` (`1e-6 (u + abs(v))`, `u = T / 1e-9`) | median nonzero `abs(b_i)` | 1e-9 |
+| `radius` | thin-region cuts: Chebyshev radius at most `T`, facet radii `T / 10`, full-dimension cuts, the offsets of the clip and of the facet-pair bound | longest finite side of the Theta box | 1e-8 |
+| `floor` | the scale of mplcp's ratio-cut tests: `ztol (abs + m)` for `rel = 0`, `ztol max(abs, rel m)` for `rel > 0` | `m = max abs(mu lambda)` of the pair | 1.0 |
+
+Facet-pair's threshold is `FP_FRAC x` the effective `radius` threshold.
+
+```rust
+use rpopt::{MpProgram, MpqpAlgorithm, SolveOptions, Tol, Tolerances, solve_mpqp_with};
+// per solve: zero, margin, radius and floor; pre acts when the program is built
+let tol = Tolerances { zero: Tol::new(0.0, 1e-8), ..Default::default() };
+let sol = solve_mpqp_with(&prog, MpqpAlgorithm::Mplcp, &SolveOptions { tolerances: Some(tol), ..Default::default() });
+let prog = MpProgram::from_json_file_tol(path, true, tol)?;   // pre (and the others) from the start
+```
+
+The tolerances live in the `MpProgram` (`prog.tol`); `SolveOptions::tolerances` replaces `zero`, `margin`, `radius` and `floor` for one solve (`MpProgram::with_tolerances`) and
+reaches the programs that `solve_mpmilp_*`, `solve_mpmiqp_*` build. Entry points without `SolveOptions` (`solve_mpqp`, mpr, approx, DP) read the program's own tolerances.
+Python: `MPQP_Program(..., tolerances={"pre": (abs, rel)})` and `solve_mpqp(prog, alg, tolerances={"zero": (0.0, 1e-8)})`. The examples `region_hash`, `alg_time` and
+`scale_variants` read `RPOPT_TOL="zero.abs=0,zero.rel=1e-8"` (or `relative`); the library reads no environment variable.
+
+**What relative settings do** (task #129, `bench/results/scale_tol.md`). `abs = 0` with `rel` = the default constant (`Tolerances::relative()`) makes the tolerances follow the units of the data.
+Against an absolute rule this is a trade: scale invariance against QP-confirmed thin regions lost at base scale.
+- `zero` alone fixes an objective scaled by 1e-9 (pop_005 loses 16 sets, not 10,289), and at base scale loses QP-confirmed regions (masses4_N5 -43 of which 37 confirmed, masses5_N4 -50/39) and is not invariant to a single row scaled by 1e6.
+- `radius` follows a Theta scaling, but at base scale it cuts genuine thin regions when a Theta side is 1e2 to 1e3 (masses3_N6 -1226 with 1097 genuine).
+- `pre` keeps rows that PPOPT moves to the parameter side and so changes the program on masses4 and masses5; `margin` only adds unconfirmed sets; `floor` changes nothing measured.
+No setting is both base-identical and scale-invariant, so the default stays absolute.
+
+**Not yet exposed** (numerics audit B6): the tableau tolerances (`ZTOL`, `PTOL`, pivot-measure bands), the Lemke tolerances and the lexicographic column units of mplcp, and mplp_lex's own tolerances.
+They are why an objective scaled by 1e-6 and all rows scaled by 1e6 are still not invariant with every exposed group relative.
+
 ## Differences from PPOPT
 
 <details>

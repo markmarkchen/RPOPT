@@ -181,6 +181,21 @@ the order of `z`, retries once in greedy order, then refuses (Lean has a 3-pair 
 | inline `candidate_ok` | `1e-12` relative zero slack; `best < -1e-7 (1+..)` empty | enumeration filters |
 | inline facet ball | radius `<= 1e-9` skipped; foot margin `1e-6 (1+|fi|)` | relative-interior point |
 
+### 3e. Exposed tolerance groups (`tolerances.rs`, tol-params)
+
+`Tolerances { pre, zero, margin, radius, floor }`, each `Tol { abs, rel }`, principal threshold `T = max(abs, rel x scale)`; the other cutoffs of a group are `c x T / abs_default` (1.0 exactly at the defaults).
+Stored in `MpProgram::tol`; `SolveOptions::tolerances` -> `MpProgram::with_tolerances` per solve (keeps `pre`); `pre` is read by `new_opts_tol` / `from_*_tol`.
+
+| Group | Accessor | Read at | Scale of `rel` |
+|:------|:---------|:--------|:---------------|
+| `pre` (1e-6) | `process_program_constraints` | row cutoff of the #101 preprocessing | pass 0 `abs(b_i)`, pass 1 `norm([A_i, F_i])` |
+| `zero` (1e-8) | `ZeroRows`, `class_unit` | `build_region`, `gen_cr_from_kkt`, `gen_cr_from_law_hinted`, `lambda_omega_feasible` (zero rows, rhs cuts 1e-8 / 1e-6) | class median of `max(norm_inf(e) theta unit, abs(f))` |
+| `margin` (1e-9) | `MpProgram::margin_u` | `outside_centre`, `qp_agrees`, `qp_verdict_inner`, `tight_residual` | median nonzero `abs(b_i)` |
+| `radius` (1e-8) | `MpProgram::radius_u`, `tol_theta` | `THIN_RADIUS`, facet radii 1e-9 / 5e-10 (`Plcp::tu`, `two_row_empty`), full-dimension cuts (`mpqp_utils`), clip and `pair_bound` offsets (`mplcp_build`); facet-pair threshold `FP_FRAC x` it | longest finite Theta side |
+| `floor` (1.0) | `Tol::floor_scale`, `Plcp::tfl` | ratio-cut scales `gsc`, `sc`, `scale` (B2) | `m = max abs(mu lambda)` |
+
+Not exposed (B6): `ZTOL`, `PTOL`, `MEASURE_*`, Lemke and lexicographic tolerances (3a, 3d).
+
 ## 4. Switches
 
 All are process-global atomics read with `Relaxed`. The `RPOPT_*` and `MPLCP_*` variables below are read by the

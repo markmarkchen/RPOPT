@@ -456,13 +456,14 @@ pub fn gen_cr_from_active_set_1d(program: &MpProgram, active_set: &[usize], chec
     let (e_all, f_all, n_lambda, inactive) = program.region_rows(active_set, &law);
     let n_inactive = inactive.len();
     let n_omega = program.a_t.rows;
-    let kept_rows = numerically_nonzero_rows(&e_all);
+    let zr = crate::tolerances::ZeroRows::new(&program.tol.zero, &e_all, &f_all, n_lambda, n_inactive, program.tol_theta());
+    let kept_rows = zr.kept.clone();
     let mut pos = vec![usize::MAX; e_all.rows];
     for (p, &r) in kept_rows.iter().enumerate() {
         pos[r] = p;
     }
     for r in 0..e_all.rows {
-        if pos[r] == usize::MAX && f_all[r] < -1e-8 {
+        if pos[r] == usize::MAX && f_all[r] < -1e-8 * zr.unit(r) {
             return None;
         }
     }
@@ -474,7 +475,7 @@ pub fn gen_cr_from_active_set_1d(program: &MpProgram, active_set: &[usize], chec
         f[i] /= nrm;
     }
     let (lo, hi) = get_bounds_1d(&e, &f);
-    if check_full_dim && lo + 1e-8 > hi {
+    if check_full_dim && lo + 1e-8 * program.radius_u() > hi {
         return None;
     }
     let mut kept_lambda = vec![];

@@ -13,7 +13,7 @@ fn pre_program(tol: Tolerances) -> MpProgram {
     let a = Mat::from_rows(&[vec![1.0], vec![-1.0], vec![1e-9]]);
     let f = Mat::from_rows(&[vec![0.0], vec![0.0], vec![1e-9]]);
     let a_t = Mat::from_rows(&[vec![1.0], vec![-1.0]]);
-    MpProgram::new_opts_tol(a, vec![1.0, 1.0, 1.0], vec![0.0], Mat::from_rows(&[vec![1.0]]), Some(Mat::from_rows(&[vec![1.0]])), a_t, vec![1.0, 1.0], f, vec![], true, true, tol)
+    MpProgram::new_opts_tol(a, vec![1.0, 1.0, 1.0], vec![0.0], Mat::from_rows(&[vec![1.0]]), Some(Mat::from_rows(&[vec![1.0]])), a_t, vec![1.0, 1.0], f, vec![], false, true, tol)
 }
 
 /// x* = theta clipped to [-0.5, 0.5], theta in [-0.5 - w, 0.5 + w]: two clipped regions of width w (Chebyshev radius w / 2) and the middle one.
@@ -22,6 +22,10 @@ fn thin_program(w: f64) -> Arc<MpProgram> {
     let f = Mat::from_rows(&[vec![0.0], vec![0.0]]);
     let a_t = Mat::from_rows(&[vec![1.0], vec![-1.0]]);
     Arc::new(MpProgram::new_mpqp(a, vec![0.5, 0.5], vec![0.0], Mat::from_rows(&[vec![-1.0]]), Mat::from_rows(&[vec![1.0]]), a_t, vec![0.5 + w, 0.5 + w], f, vec![]))
+}
+
+fn close(a: f64, b: f64) -> bool {
+    (a - b).abs() <= 1e-9 * b.abs()
 }
 
 fn regions(p: &Arc<MpProgram>, t: Option<Tolerances>) -> usize {
@@ -90,7 +94,7 @@ fn pre_reaches_the_preprocessing() {
     let f = Mat::from_rows(&[vec![0.0], vec![0.0], vec![1.0]]);
     let a_t = Mat::from_rows(&[vec![1.0], vec![-1.0]]);
     let q = Some(Mat::from_rows(&[vec![1.0]]));
-    let r = MpProgram::new_opts_tol(a, vec![1.0, 1.0, 0.5], vec![0.0], Mat::from_rows(&[vec![1.0]]), q, a_t, vec![1.0, 1.0], f, vec![], true, true, relative);
+    let r = MpProgram::new_opts_tol(a, vec![1.0, 1.0, 0.5], vec![0.0], Mat::from_rows(&[vec![1.0]]), q, a_t, vec![1.0, 1.0], f, vec![], false, true, relative);
     assert_eq!(r.num_constraints(), 2);
     assert_eq!(r.a_t.rows, 3);
     // pre is a construction-time group: a per-solve copy keeps it
@@ -110,16 +114,16 @@ fn zero_reaches_the_zero_row_test() {
     // abs 1e-10: the cut and the rhs cuts scale with it (factor 0.01)
     let z = ZeroRows::new(&Tol::new(1e-10, 0.0), &e, &f, 3, 0, 1.0);
     assert_eq!(z.kept, vec![0, 1, 2]);
-    assert_eq!(z.unit(0), 1e-10 / ZERO_ABS);
+    assert!(close(z.unit(0), 1e-10 / ZERO_ABS));
     // abs 1e-6 drops row 1 as well
     assert_eq!(ZeroRows::new(&Tol::new(1e-6, 0.0), &e, &f, 3, 0, 1.0).kept, vec![2]);
     // relative: abs = 0, rel = 1e-8 on the class median max(|e|, |f|) = 1e-7... the cut is 1e-8 x 1e-7 = 1e-15: nothing is zero
     let zr = ZeroRows::new(&Tol::new(0.0, 1e-8), &e, &f, 3, 0, 1.0);
     assert_eq!(zr.kept, vec![0, 1, 2]);
-    assert_eq!(zr.unit(2), 1.0);
+    assert!(close(zr.unit(2), 1e-7), "{}", zr.unit(2)); // class median of max(|e|, |f|) = 1e-7, in units of 1e-8
     // the classes have their own units: rows past n_lambda use the median of their own class
     let zc = ZeroRows::new(&Tol::new(0.0, 1e-8), &Mat::from_rows(&[vec![1e-3], vec![1e3]]), &[0.0, 0.0], 1, 1, 1.0);
-    assert_eq!((zc.unit(0), zc.unit(1)), (1e-3, 1e3));
+    assert!(close(zc.unit(0), 1e-3) && close(zc.unit(1), 1e3), "{} {}", zc.unit(0), zc.unit(1));
 }
 
 /// margin: the b-scaled margins (`MpProgram::margin_u`, read by outside_centre, qp_agrees and tight_residual of mplcp).
@@ -130,14 +134,14 @@ fn margin_reaches_the_b_unit() {
     let a = Mat::from_rows(&[vec![1.0], vec![-1.0]]);
     let f = Mat::from_rows(&[vec![0.0], vec![0.0]]);
     let a_t = Mat::from_rows(&[vec![1.0], vec![-1.0]]);
-    let mk = |tol| MpProgram::new_opts_tol(a.clone(), vec![1e3, 1e3], vec![0.0], Mat::from_rows(&[vec![1.0]]), Some(Mat::from_rows(&[vec![1.0]])), a_t.clone(), vec![1.0, 1.0], f.clone(), vec![], true, true, tol);
+    let mk = |tol| MpProgram::new_opts_tol(a.clone(), vec![1e3, 1e3], vec![0.0], Mat::from_rows(&[vec![1.0]]), Some(Mat::from_rows(&[vec![1.0]])), a_t.clone(), vec![1.0, 1.0], f.clone(), vec![], false, true, tol);
     assert_eq!(p.margin_u(), 1.0);
     let q = mk(Tolerances { margin: Tol::new(0.0, 1e-9), ..Default::default() });
-    assert_eq!(q.margin_u(), 1e3); // 1e-9 x median |b| / 1e-9
+    assert!(close(q.margin_u(), 1e3), "{}", q.margin_u()); // 1e-9 x median |b| / 1e-9
     let q = mk(Tolerances { margin: Tol::new(5e-9, 0.0), ..Default::default() });
-    assert_eq!(q.margin_u(), 5.0);
+    assert!(close(q.margin_u(), 5.0));
     let q = mk(Tolerances { margin: Tol::new(1e-9, 1e-9), ..Default::default() });
-    assert_eq!(q.margin_u(), 1e3);
+    assert!(close(q.margin_u(), 1e3));
 }
 
 /// radius: the thin-region cut of the builders (Chebyshev radius at most `1e-8 x radius_u`). Two regions of width 4e-8 (radius 2e-8) are kept at the default and cut when
