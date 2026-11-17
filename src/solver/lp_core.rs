@@ -12,6 +12,8 @@ use std::cell::{Cell, RefCell};
 
 #[path = "lp_rev.rs"]
 mod rev;
+#[cfg(feature = "stall_probe")]
+pub use rev::probe;
 
 /// (optimal exits of the revised path looked at, refused for a negative multiplier)
 pub fn rev_dual_counts() -> (usize, usize) {
@@ -75,6 +77,21 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Benchmarking switch (`lp::bench::set_tableau_only`): skip the revised path and run the
 /// tableau, the solver before `lp_rev` existed.
+/// Pivots of the dense tableau (feature `stall_probe`).
+#[cfg(feature = "stall_probe")]
+pub static DENSE_PIVOTS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// Gap at which the revised simplex gives up on a plateau (see `lp_rev::Stall`); 0 = rule off.
+pub fn set_stall_k(k: usize) {
+    rev::STALL_K.store(k, Ordering::Relaxed);
+}
+pub fn stall_k() -> usize {
+    rev::STALL_K.load(Ordering::Relaxed)
+}
+/// Revised attempts ended by the stall rule so far (process-wide).
+pub fn rev_stalled() -> usize {
+    rev::REV_STALLED.load(Ordering::Relaxed)
+}
+pub const STALL_K_DEFAULT: usize = rev::STALL_K_DEFAULT;
 pub(crate) static TABLEAU_ONLY: AtomicBool = AtomicBool::new(false);
 
 pub const PIVOT_TOL: f64 = 1e-9;
@@ -605,6 +622,8 @@ impl Tab<'_> {
 
     #[inline]
     fn pivot(&mut self, pr: usize, pc: usize) {
+        #[cfg(feature = "stall_probe")]
+        DENSE_PIVOTS.fetch_add(1, Ordering::Relaxed);
         #[cfg(feature = "lp_census")]
         crate::census::piv_bump();
         let w = self.width;

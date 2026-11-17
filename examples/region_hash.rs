@@ -13,6 +13,10 @@ mod tol_env;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    // RPOPT_LPSTALL=<k>: gap of the revised simplex's stall rule in iterations (default 1000, 0 = rule off; see solver::lp::set_stall_k)
+    if let Some(k) = std::env::var("RPOPT_LPSTALL").ok().and_then(|v| v.parse().ok()) {
+        rpopt::solver::lp::set_stall_k(k);
+    }
     // RPOPT_CLIP_BUDGET=<units>: work budget of mplcp's vertex clip (default 2^18, u64::MAX = none)
     if let Some(b) = std::env::var("RPOPT_CLIP_BUDGET").ok().and_then(|v| v.parse().ok()) {
         rpopt::algorithms::mplcp::set_clip_budget(b);
