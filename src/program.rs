@@ -235,6 +235,8 @@ pub struct Removal {
     pub removed: Vec<ImpliedRow>,
     /// `kept[new_index]` = index before the removal (= label in every reported active set).
     pub kept: Vec<usize>,
+    /// Rows whose sequential implied-test LP ended undecided. A row already decided by the first stage (`necessary_rows` feasible) is not counted, even where its
+    /// sequential LP would have ended undecided.
     pub undecided: usize,
     pub uncertified: usize,
     /// Certified rows that were kept because their bound exceeded the guard.
@@ -897,6 +899,8 @@ impl MpProgram {
     /// against the whole polytope: feasible means the row binds somewhere, so it is neither strongly redundant nor implied); only the other rows go through the
     /// equality LP of `find_redundant_constraints`, the rows of `A_t` and the equality rows as before. The kept rows are those of `process_constraints`, except that
     /// a row whose equality LP ends undecided is kept when its implied-test LP is feasible. Returns `necessary` for the kept rows of `A` (their new indices).
+    /// One difference remains for an empty (x, theta) polytope (no point satisfies all rows): the sequential pass then drops every row, while this form keeps each row
+    /// whose implied-test LP is feasible and drops the `A_t` rows (example `x <= 0, -x <= -1`: kept both here, none with the presolve off).
     fn process_constraints_merged(&mut self, eps_rel: f64) -> Vec<bool> {
         self.clear_label_map();
         self.invalidate();
@@ -964,7 +968,7 @@ impl MpProgram {
         let own;
         let necessary: &[bool] = match known {
             Some(k) => {
-                debug_assert_eq!(k.len(), m);
+                assert_eq!(k.len(), m, "implied_rows_cert_known: `known` must have one entry per row of A");
                 k
             }
             None => {
@@ -1187,7 +1191,8 @@ impl MpProgram {
         self.full.as_deref()
     }
 
-    /// A copy with the implied-row removal undone (the rows before it are restored). The presolve option is switched off in the copy.
+    /// A copy with the implied-row removal undone (the rows before it are restored). The presolve option is switched off in the copy. A program loaded from a saved
+    /// solution has no rows to restore (`full_rows()` is None): the copy keeps its rows and its label map.
     pub fn without_presolve(&self) -> MpProgram {
         let mut p = self.clone();
         if let Some(f) = &self.full {
@@ -1196,21 +1201,26 @@ impl MpProgram {
             p.f = f.f.clone();
             p.equality_indices = f.equality_indices.clone();
             p.invalidate();
+            p.removal = None;
+            p.full = None;
+        } else if !p.has_label_map() {
+            p.removal = None;
         }
-        p.removal = None;
-        p.full = None;
         p.presolve = Presolve { implied_rows: false, ..p.presolve };
         p
     }
 
-    /// A copy built with the presolve options `pre`: undoes the removal if there was one, then runs the steps of `pre`.
+    /// A copy built with the presolve options `pre`: undoes the removal if there was one, then runs the steps of `pre`. On a program loaded from a saved solution with a
+    /// label map the removed rows are gone, so the options are stored but no step runs (the labels stay those of the file).
     pub fn with_presolve(&self, pre: Presolve) -> MpProgram {
         if let Err(e) = pre.validate() {
             panic!("MpProgram::with_presolve: {e}");
         }
         let mut p = self.without_presolve();
         p.presolve = pre;
-        p.run_presolve(None);
+        if !p.has_label_map() {
+            p.run_presolve(None);
+        }
         p
     }
 
@@ -1220,8 +1230,8 @@ impl MpProgram {
     /// appear. A no-op when nothing was removed.
     pub fn relabel_regions(&self, regions: &mut [crate::critical_region::CriticalRegion]) {
         let Some(rem) = self.label_map() else { return };
-        debug_assert_eq!(rem.kept.len(), self.num_constraints(), "relabel_regions: the stored label map does not match the rows of the program (rows changed after the presolve?)");
-        let m = rem.rows_before;
+        // sized by the largest label, not by `rows_before` (a loaded file can state any number)
+        let m = rem.kept.last().map_or(0, |&l| l + 1);
         let mut active = vec![false; m];
         let mut before = vec![0usize; m];
         for r in regions.iter_mut() {
@@ -1248,7 +1258,10 @@ impl MpProgram {
 
     /// The stored removal when it maps labels (fewer rows than before); a loaded solution keeps only this map (`kept`, `rows_before`), not the certificates.
     fn label_map(&self) -> Option<&Removal> {
-        self.removal.as_ref().filter(|r| r.kept.len() != r.rows_before)
+        let r = self.removal.as_ref().filter(|r| r.kept.len() != r.rows_before)?;
+        // release-mode guard (O(1)): a map that does not match the rows (rows changed through the pub fields a, b, f after the presolve) would mislabel silently
+        assert_eq!(r.kept.len(), self.num_constraints(), "the stored label map does not match the rows of the program (rows changed after the presolve?)");
+        Some(r)
     }
 
     /// True when the labels of reported active sets differ from the rows of this program (rows were removed, here or before the program was saved).
@@ -1257,10 +1270,11 @@ impl MpProgram {
     }
 
     /// Labels (rows of the program before the removal, the numbering of every reported active set) of the rows `rows` of this program. Identity when nothing was removed.
-    pub fn to_labels(&self, rows: &[usize]) -> Vec<usize> {
+    /// None when a row index is not a row of this program (with a label map; without one every index is returned as is).
+    pub fn to_labels(&self, rows: &[usize]) -> Option<Vec<usize>> {
         match self.label_map() {
-            Some(r) => rows.iter().map(|&i| r.kept[i]).collect(),
-            None => rows.to_vec(),
+            Some(r) => rows.iter().map(|&i| r.kept.get(i).copied()).collect(),
+            None => Some(rows.to_vec()),
         }
     }
 
@@ -2154,5 +2168,86 @@ mod certificate_tests {
         let pb = vec![2.0, 1.0, 1.0];
         let (resid, gap, round) = certificate_check(&pa, &pb, 0, 1e9, vec![(1usize, 1.0), (2usize, 1.0)].into_iter());
         assert!(resid == 0.0 && gap == 0.0 && round > 0.0 && round < 1e-5, "{} {} {}", resid, gap, round);
+    }
+}
+
+#[cfg(test)]
+mod two_stage_tests {
+    use super::*;
+
+    /// x in R^2, theta in R; box rows with theta-dependent right sides, row 1 = rows 0 and 3 added (implied); `eq` adds the equality row x1 - x2 = 0.
+    fn fixture(eq: bool) -> MpProgram {
+        let mut rows: Vec<([f64; 2], f64, f64)> = vec![([1.0, 0.0], 1.0, 0.5), ([1.0, 1.0], 2.0, 0.75), ([-1.0, 0.0], 1.0, 0.0), ([0.0, 1.0], 1.0, 0.25), ([0.0, -1.0], 1.0, 0.0)];
+        let mut eqi = vec![];
+        if eq {
+            rows.push(([1.0, -1.0], 0.0, 0.0));
+            eqi.push(5);
+        }
+        let a = Mat::from_rows(&rows.iter().map(|r| r.0.to_vec()).collect::<Vec<_>>());
+        let b: Vec<f64> = rows.iter().map(|r| r.1).collect();
+        let f = Mat::from_rows(&rows.iter().map(|r| vec![r.2]).collect::<Vec<_>>());
+        let at = Mat::from_rows(&[vec![1.0], vec![-1.0]]);
+        let h = Mat::from_rows(&[vec![-2.0], vec![-3.0]]);
+        let q = Mat::from_rows(&[vec![1.0, 0.0], vec![0.0, 1.0]]);
+        MpProgram::new_opts_pre(a, b, vec![0.0, 0.0], h, Some(q), at, vec![1.0, 1.0], f, eqi, true, true, Tolerances::default(), Presolve::off())
+    }
+
+    /// The old sequential pass (`known` all false: every inequality row goes through its LP) and the two-stage pass (first stage inside) remove the same rows.
+    #[test]
+    fn two_stage_equals_the_sequential_pass() {
+        for eq in [false, true] {
+            let p = fixture(eq);
+            let m = p.num_constraints();
+            let two = p.implied_rows_cert_known(1e-8, f64::INFINITY, None);
+            let seq = p.implied_rows_cert_known(1e-8, f64::INFINITY, Some(&vec![false; m]));
+            let ks = |r: &ImpliedRows| r.rows.iter().map(|x| x.k).collect::<Vec<_>>();
+            assert_eq!(ks(&two), ks(&seq), "eq={eq}");
+            assert_eq!((two.uncertified, two.undecided), (seq.uncertified, seq.undecided), "eq={eq}");
+            if !eq {
+                assert_eq!(ks(&two), vec![1]);
+            }
+        }
+    }
+
+    /// An equality row is never marked necessary (it is skipped), and the first stage agrees with the sequential LP on every inequality row.
+    #[test]
+    fn necessary_rows_skips_equality_rows() {
+        let p = fixture(true);
+        let m = p.num_constraints();
+        let (pa, pb) = p.xtheta_polytope();
+        let nec = necessary_rows(&pa, &pb, m, &p.equality_indices, 1e-8);
+        assert_eq!(nec.len(), m);
+        for &e in &p.equality_indices {
+            assert!(!nec[e]);
+        }
+        // a necessary row is never removed by the sequential pass
+        let seq = p.implied_rows_cert_known(1e-8, f64::INFINITY, Some(&vec![false; m]));
+        for r in &seq.rows {
+            assert!(!nec[r.k], "row {} is necessary and removed", r.k);
+        }
+    }
+
+    /// An empty (x, theta) polytope (x <= 0 and x >= 1): the presolve on keeps both rows, off drops all (see `process_constraints_merged`).
+    #[test]
+    fn empty_polytope_on_keeps_what_off_drops() {
+        let mk = |pre: Presolve| {
+            MpProgram::new_opts_pre(
+                Mat::from_rows(&[vec![1.0], vec![-1.0]]),
+                vec![0.0, -1.0],
+                vec![0.0],
+                Mat::from_rows(&[vec![0.0]]),
+                Some(Mat::from_rows(&[vec![1.0]])),
+                Mat::from_rows(&[vec![1.0], vec![-1.0]]),
+                vec![1.0, 1.0],
+                Mat::from_rows(&[vec![0.0], vec![0.0]]),
+                vec![],
+                true,
+                true,
+                Tolerances::default(),
+                pre,
+            )
+        };
+        assert_eq!(mk(Presolve::default()).num_constraints(), 2);
+        assert_eq!(mk(Presolve::off()).num_constraints(), 0);
     }
 }

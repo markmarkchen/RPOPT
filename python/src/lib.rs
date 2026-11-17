@@ -281,12 +281,20 @@ impl MplpProgram {
     }
     /// Rows removed by the implied-row presolve, in the numbering reported in `active_set` (the program before the removal). Empty when nothing was removed.
     fn removed_rows(&self) -> Vec<usize> {
-        self.inner.removal().map(|r| r.removed.iter().map(|x| x.k).collect()).unwrap_or_default()
+        match self.inner.removal() {
+            Some(r) if r.removed.is_empty() && self.inner.has_label_map() => {
+                // a program loaded from a saved solution stores the label map only: the removed rows are the labels not kept
+                let kept: std::collections::HashSet<usize> = r.kept.iter().copied().collect();
+                (0..r.rows_before).filter(|l| !kept.contains(l)).collect()
+            }
+            Some(r) => r.removed.iter().map(|x| x.k).collect(),
+            None => vec![],
+        }
     }
     /// `kept_rows()[i]` is the label (row of the program before the removal) of row `i` of the program. The identity when nothing was removed.
     fn kept_rows(&self) -> Vec<usize> {
         let rows: Vec<usize> = (0..self.inner.num_constraints()).collect();
-        self.inner.to_labels(&rows)
+        self.inner.to_labels(&rows).unwrap_or_default()
     }
     /// `(undecided, uncertified, guarded, largest bound)` of the implied-row removal, or None when it did not run.
     fn removal_stats(&self) -> Option<(usize, usize, usize, f64)> {
@@ -358,8 +366,8 @@ impl MplpProgram {
         })
     }
     /// Labels (the numbering of reported active sets) of rows of this program.
-    fn to_labels(&self, rows: Vec<usize>) -> Vec<usize> {
-        self.inner.to_labels(&rows)
+    fn to_labels(&self, rows: Vec<usize>) -> PyResult<Vec<usize>> {
+        self.inner.to_labels(&rows).ok_or_else(|| pyo3::exceptions::PyValueError::new_err("a row index is not a row of this program"))
     }
     /// Rows of this program for labels; None when a label is a removed row.
     fn from_labels(&self, labels: Vec<usize>) -> Option<Vec<usize>> {

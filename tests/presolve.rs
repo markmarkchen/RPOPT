@@ -140,7 +140,7 @@ fn presolve_spec_parses() {
 }
 
 #[test]
-fn removed_row_is_not_a_label_and_the_two_stage_pass_matches_the_sequential_one() {
+fn removed_row_is_not_a_label_and_the_merged_construction_matches_the_sequential_removal() {
     let on = build(Presolve::default());
     // the merged construction (implied-test LP first) removes what the sequential pass removes on the program built without presolve
     let mut off = build(Presolve::off());
@@ -148,13 +148,13 @@ fn removed_row_is_not_a_label_and_the_two_stage_pass_matches_the_sequential_one(
     assert_eq!(seq.kept, on.removal().unwrap().kept);
     assert_eq!(seq.removed.iter().map(|r| r.k).collect::<Vec<_>>(), on.removal().unwrap().removed.iter().map(|r| r.k).collect::<Vec<_>>());
     // label conversion
-    assert_eq!(on.to_labels(&[0, 1, 2, 3]), vec![0, 2, 3, 4]);
+    assert_eq!(on.to_labels(&[0, 1, 2, 3]), Some(vec![0, 2, 3, 4]));
     assert_eq!(on.from_labels(&[0, 2, 4]), Some(vec![0, 1, 3]));
     assert_eq!(on.from_labels(&[1]), None);
     assert_eq!(on.reduced_index(3), Some(2));
     assert_eq!(on.reduced_index(1), None);
     let off2 = build(Presolve::off());
-    assert_eq!(off2.to_labels(&[0, 3]), vec![0, 3]);
+    assert_eq!(off2.to_labels(&[0, 3]), Some(vec![0, 3]));
     assert_eq!(off2.from_labels(&[1]), Some(vec![1]));
 }
 
@@ -185,7 +185,7 @@ fn saved_solutions_keep_the_label_map() {
         let prog = back.continuous.as_ref().unwrap();
         assert_eq!(prog.num_labels(), 5, "{name}");
         assert_eq!(prog.num_constraints(), 4, "{name}");
-        assert_eq!(prog.to_labels(&[0, 1, 2, 3]), vec![0, 2, 3, 4], "{name}");
+        assert_eq!(prog.to_labels(&[0, 1, 2, 3]), Some(vec![0, 2, 3, 4]), "{name}");
         assert_eq!(sorted_sets(&back), sorted_sets(&sol), "{name}");
         assert!(back.verify_solution(), "{name}: verify_solution after load");
         let got = rpopt::lowrank::compress(&back).expect("compress after load");
@@ -198,7 +198,7 @@ fn saved_solutions_keep_the_label_map() {
             }
         }
         if name == "sol.bin" {
-            assert!(sol.bit_identical(&back, false) || sorted_sets(&sol) == sorted_sets(&back));
+            assert!(sol.bit_identical(&back, false));
         }
     }
     // a solution without a removal saves and loads as before (no map)
@@ -208,6 +208,7 @@ fn saved_solutions_keep_the_label_map() {
     assert!(!back.continuous.as_ref().unwrap().has_label_map());
     // the implied row stays in this program and is active together with rows 0 and 3, so its dual is not unique and verify_solution compares duals of a degenerate LP:
     // the loaded solution must agree with the one it was saved from, whatever that is
+    // (both calls are false on this degenerate fixture: a pre-existing dual comparison in verify_solution, not a label issue)
     assert_eq!(back.verify_solution(), s2.verify_solution());
     assert_eq!(sorted_sets(&back), sorted_sets(&s2));
     let _ = std::fs::remove_dir_all(&dir);
@@ -227,4 +228,51 @@ fn a_deserialised_program_does_not_claim_the_presolve() {
     let js = serde_json::to_string(&on).unwrap();
     let back: MpProgram = serde_json::from_str(&js).unwrap();
     assert!(!back.presolve().implied_rows && back.removal().is_none());
+}
+
+#[test]
+fn a_corrupt_label_map_in_a_json_file_is_rejected_on_load() {
+    let on = Arc::new(build(Presolve::default()));
+    let sol = solve_mpqp(&on, MpqpAlgorithm::Mplcp);
+    let dir = std::env::temp_dir().join(format!("rpopt_presolve_json_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let good = dir.join("good.json");
+    sol.save(&good, rpopt::Format::Json).unwrap();
+    let text = std::fs::read_to_string(&good).unwrap();
+    let base: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(base["label_map"], serde_json::json!([[0, 2, 3, 4], 5]), "the saved map");
+    assert!(rpopt::Solution::load(&good).is_ok());
+    let cases = [
+        ("non_increasing", serde_json::json!([[0, 3, 2, 4], 5])),
+        ("wrong_length", serde_json::json!([[0, 2, 3], 5])),
+        ("rows_before_too_small", serde_json::json!([[0, 2, 3, 4], 4])),
+    ];
+    for (name, map) in cases {
+        let mut v = base.clone();
+        v["label_map"] = map;
+        let path = dir.join(format!("{name}.json"));
+        std::fs::write(&path, serde_json::to_string(&v).unwrap()).unwrap();
+        assert!(rpopt::Solution::load(&path).is_err(), "{name}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn to_labels_rejects_an_index_that_is_not_a_row() {
+    let on = build(Presolve::default());
+    assert_eq!(on.to_labels(&[0, 4]), None);
+    assert_eq!(on.to_labels(&[3]), Some(vec![4]));
+}
+
+#[test]
+fn a_loaded_program_keeps_its_label_map_through_without_presolve() {
+    let on = Arc::new(build(Presolve::default()));
+    let sol = solve_mpqp(&on, MpqpAlgorithm::Mplcp);
+    let back = rpopt::Solution::from_bytes(&sol.to_bytes().unwrap()).unwrap();
+    let prog = back.continuous.as_ref().unwrap();
+    assert!(prog.full_rows().is_none() && prog.has_label_map());
+    let w = prog.without_presolve();
+    assert!(w.has_label_map() && w.num_labels() == 5 && w.num_constraints() == 4);
+    let w2 = prog.with_presolve(Presolve::default());
+    assert!(w2.has_label_map() && w2.num_constraints() == 4);
 }
