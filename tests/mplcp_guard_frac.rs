@@ -1,6 +1,6 @@
 //! The fallback guard of the box chain (`mplcp::set_guard_frac`, bench/results/mplcp_masses_build.md): the chain is switched off for the rest of a solve when, after
 //! 100 regions, more than the given fraction of the 2n objectives fell back to the engine. The fraction decides which builder (chain or shared) makes the later regions
-//! and nothing else, so the sorted active sets must not depend on it; the default 0.2 is the value of the switch's absence. One test function, since the switch is process-wide.
+//! and nothing else, so the sorted active sets must not depend on it; the default is infinity (never off; it was 0.2 before bench/results/mplcp_masses_build.md), so the tests set every value they use. One test function, since the switch is process-wide.
 use rpopt::algorithms::mplcp::{box_chain_stats, set_guard_frac};
 use rpopt::algorithms::{solve_mpqp, MpqpAlgorithm};
 use rpopt::program::MpProgram;
@@ -34,10 +34,27 @@ fn guard_fraction_changes_the_builder_not_the_regions() {
         set_guard_frac(f64::INFINITY);
         let never = sets(&p);
         let (_, _, _, off_never) = box_chain_stats();
-        set_guard_frac(0.2);
-        assert!(!off_default && !off_never, "{name}: the default and infinity do not switch the chain off here");
+        set_guard_frac(f64::INFINITY);
+        assert!(!off_default && !off_never, "{name}: 0.2 and infinity do not switch the chain off here");
         assert!(regions0 >= 100 && (fb0 == 0 || off_zero), "{name}: a fraction of 0 switches the chain off as soon as one objective fell back");
         assert_eq!(base, zero, "{name}: sets with fraction 0");
         assert_eq!(base, never, "{name}: sets with fraction infinity");
     }
+}
+
+/// The studied case: masses4_N3 is a problem where the guard at 0.2 fires (about region 1,119) and the sets do not depend on it. Slow tier (about 3 s
+/// per solve in the gate profile on Negishi): `--features slow_tests`.
+#[test]
+#[cfg_attr(not(feature = "slow_tests"), ignore = "slow tier: run with --features slow_tests")]
+fn guard_fires_at_0_2_and_not_at_infinity_on_masses4_n3() {
+    let p = Arc::new(MpProgram::from_json_file(std::path::Path::new("bench/problems_large/masses4_N3.json")).unwrap());
+    set_guard_frac(0.2);
+    let fired = sets(&p);
+    let (_, _, _, off_fired) = box_chain_stats();
+    set_guard_frac(f64::INFINITY);
+    let never = sets(&p);
+    let (_, _, _, off_never) = box_chain_stats();
+    assert!(off_fired, "masses4_N3: the guard at 0.2 switches the chain off");
+    assert!(!off_never, "masses4_N3: the guard at infinity never does");
+    assert_eq!(fired, never, "masses4_N3: sorted active sets");
 }

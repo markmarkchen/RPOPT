@@ -587,27 +587,31 @@ pub(super) fn set_chain(on: bool) {
 }
 
 /// Whether the fallback guard counts a chain that could not be started at a vertex (the engine optimum was not a vertex) as a fallback. Read once at
-/// the start of a solve. On (default): every objective that went to the engine for any reason counts towards the 20%.
+/// the start of a solve. On (default): every objective that went to the engine for any reason counts towards the guard fraction (inactive at the default INFINITY).
 static GUARD_INIT: AtomicBool = AtomicBool::new(true);
 
 pub(super) fn set_guard_count_init(on: bool) {
     GUARD_INIT.store(on, AO::Relaxed);
 }
 
-/// Fraction of the 2n objectives that may fall back to the engine before the guard switches the chain off (default 0.2). Bits of an f64; INFINITY never
-/// switches the chain off (switch `set_guard_frac`, for the masses-build study: `bench/results/mplcp_masses_build.md`).
-static GUARD_FRAC: AtomicU64 = AtomicU64::new(0x3FC999999999999A);
+/// Fraction of the 2n objectives that may fall back to the engine (fallbacks plus failed starts) before the guard switches the chain off. Default
+/// INFINITY: never (masses-build study, `bench/results/mplcp_masses_build.md`; 0.2 was the value before). Bits of an f64, read once at the start of
+/// a solve (`ChainGuard::new`). NaN compares false with everything and so behaves like INFINITY; a negative value (or 0.0) switches the chain off at
+/// region 100 as soon as one objective fell back.
+static GUARD_FRAC: AtomicU64 = AtomicU64::new(0x7FF0000000000000);
 
 pub(super) fn set_guard_frac(x: f64) {
     GUARD_FRAC.store(x.to_bits(), AO::Relaxed);
 }
 
-/// Fallback guard of one solve: after 100 regions, a chain whose objectives fall back to the engine in more than 20% of the cases is
-/// switched off for the rest of that solve (the shared builder takes over). The state belongs to the solve (it is created in
-/// `pivot_solve` and `pivot_solve_par` and passed to the builder), so two solves, on one thread or on several, never steer each other.
+/// Fallback guard of one solve: after 100 regions, a chain whose objectives fall back to the engine in more than `frac` of the cases (default
+/// INFINITY, so never) is switched off for the rest of that solve (the shared builder takes over). The state, including `frac`, belongs to the solve
+/// (it is created in `pivot_solve` and `pivot_solve_par` and passed to the builder), so two solves, on one thread or on several, never steer each
+/// other, also not through a `set_guard_frac` call made while one of them runs.
 pub(super) struct ChainGuard {
     on: bool,
     count_init: bool,
+    frac: f64,
     reg: AtomicU64,
     fb: AtomicU64,
     eng: AtomicU64,
@@ -623,7 +627,7 @@ pub(super) struct ChainGuard {
 
 impl ChainGuard {
     pub(super) fn new() -> ChainGuard {
-        ChainGuard { on: CHAIN.load(AO::Relaxed), count_init: GUARD_INIT.load(AO::Relaxed), reg: AtomicU64::new(0), fb: AtomicU64::new(0), eng: AtomicU64::new(0), init: AtomicU64::new(0), reb: AtomicU64::new(0), off: AtomicBool::new(false), off_at: AtomicU64::new(0), no_outer: AtomicU64::new(0), memo: Default::default() }
+        ChainGuard { on: CHAIN.load(AO::Relaxed), count_init: GUARD_INIT.load(AO::Relaxed), frac: f64::from_bits(GUARD_FRAC.load(AO::Relaxed)), reg: AtomicU64::new(0), fb: AtomicU64::new(0), eng: AtomicU64::new(0), init: AtomicU64::new(0), reb: AtomicU64::new(0), off: AtomicBool::new(false), off_at: AtomicU64::new(0), no_outer: AtomicU64::new(0), memo: Default::default() }
     }
 
     fn chain_on(&self) -> bool {
@@ -640,7 +644,7 @@ impl ChainGuard {
         // an objective that went to the engine because the simplex failed, and a chain that could not be started at a vertex, both count
         let fallbacks = st.fallbacks + if self.count_init { st.init_failures } else { 0 };
         let f = self.fb.fetch_add(fallbacks, AO::Relaxed) + fallbacks;
-        if r >= 100 && (f as f64) > f64::from_bits(GUARD_FRAC.load(AO::Relaxed)) * (r as f64) * (2 * n) as f64 && !self.off.swap(true, AO::Relaxed) {
+        if r >= 100 && (f as f64) > self.frac * (r as f64) * (2 * n) as f64 && !self.off.swap(true, AO::Relaxed) {
             self.off_at.store(r, AO::Relaxed);
         }
     }
@@ -699,7 +703,7 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
     let mut boxflat: Option<Vec<f64>> = None;
     let flags: Vec<bool> = {
         crate::census_purpose!(Redundancy);
-        let reject_by = |a: &[f64], fp: f64, lo: &[f64], hi: &[f64]| -> bool { crate::mpqp_utils::box_max_pub(a, lo, hi) < fp - 1e-7 * (ru + fp.abs()) };
+        let reject_by = |a: &[f64], fp: f64, lo: &[f64], hi: &[f64]| -> bool { crate::mpqp_utils::box_max_pub(a, lo, hi) < fp - 1e-7 * ru * (1.0 + fp.abs()) };
         let mut live_pos = vec![usize::MAX; e.rows];
         let mut live: Vec<usize> = vec![];
         for p in 0..e.rows {
@@ -752,7 +756,7 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             }
             let a = el.row(lp_);
             let fp = fl[lp_];
-            let tol = 1e-9 * (ru + fp.abs());
+            let tol = 1e-9 * ru * (1.0 + fp.abs());
             if let Some((lo, hi, pts)) = &bbox {
                 if reject_by(a, fp, lo, hi) {
                     return false;

@@ -6391,7 +6391,7 @@ pub fn set_guard_count_init(on: bool) {
     build::set_guard_count_init(on);
 }
 
-/// Fallback fraction at which the box chain's guard switches the chain off for the rest of a solve (default 0.2; `f64::INFINITY` never).
+/// Fallback fraction at which the box chain's guard switches the chain off for the rest of a solve (default `f64::INFINITY`: never; 0.2 was the value before). Read once at the start of each solve; NaN behaves like infinity, a negative value or 0.0 switches the chain off at region 100 after the first fallback.
 pub fn set_guard_frac(x: f64) {
     build::set_guard_frac(x);
 }
