@@ -1,0 +1,506 @@
+--------------------------------------------------------------------------------
+Profile data file '/home/hsuhsing/rpopt/degprof/out/cg/pop_021.mplcp.cg' (creator: callgrind-3.22.0)
+--------------------------------------------------------------------------------
+I1 cache: 
+D1 cache: 
+LL cache: 
+Timerange: Basic block 0 - 659076569
+Trigger: Program termination
+Profiled target:  /home/hsuhsing/rpopt/degprof/bin/alg_time mplcp 4 /home/hsuhsing/rpopt/degprof/probs/pop_021.json (PID 3547929, part 1)
+Events recorded:  Ir
+Events shown:     Ir
+Event sort order: Ir
+Thresholds:       99
+Include dirs:     
+User annotated:   
+Auto-annotation:  off
+
+--------------------------------------------------------------------------------
+Ir                     
+--------------------------------------------------------------------------------
+3,616,742,524 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir                    file:function
+--------------------------------------------------------------------------------
+757,350,783 (20.94%)  src/ppopt_rs/src/solver/lp_rev.rs:rpopt::solver::lp_core::rev::iterate [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+418,335,441 (11.57%)  src/ppopt_rs/src/boxlp.rs:rpopt::boxlp::box_chain_cut [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+342,615,362 ( 9.47%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/zip.rs:rpopt::boxlp::box_chain_cut
+ 83,907,370 ( 2.32%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::boxlp::box_chain_cut
+ 76,644,933 ( 2.12%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::solver::lp_core::rev::iterate
+ 76,641,524 ( 2.12%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::algorithms::mplcp::rank1_members_flat
+ 74,016,795 ( 2.05%)  src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::adjacent [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 45,913,462 ( 1.27%)  ???:_int_malloc [/usr/lib64/libc-2.28.so]
+ 45,756,525 ( 1.27%)  src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::rank1_members_flat [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 39,359,350 ( 1.09%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ops/arith.rs:rpopt::boxlp::box_chain_cut
+ 39,143,412 ( 1.08%)  ???:_int_free [/usr/lib64/libc-2.28.so]
+ 37,463,025 ( 1.04%)  src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::rank1_inner [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 37,093,085 ( 1.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter.rs:rpopt::boxlp::box_chain_cut
+ 36,498,081 ( 1.01%)  src/ppopt_rs/src/solver/lp_core.rs:std::thread::local::LocalKey<T>::with
+ 36,332,897 ( 1.00%)  src/ppopt_rs/src/solver/lp_rev.rs:rpopt::solver::lp_core::rev::run [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 36,225,566 ( 1.00%)  ???:__memcpy_avx_unaligned_erms [/usr/lib64/libc-2.28.so]
+ 35,088,455 ( 0.97%)  src/ppopt_rs/src/mpqp_utils.rs:rpopt::mpqp_utils::propagate_box [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 33,306,777 ( 0.92%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::boxlp::box_chain_cut
+ 31,445,855 ( 0.87%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/zip.rs:rpopt::algorithms::mplcp::build::build_region
+ 27,277,080 ( 0.75%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/zip.rs:rpopt::boxlp::fill_r
+ 25,666,805 ( 0.71%)  src/ppopt_rs/src/utils.rs:rpopt::utils::unique_hyperplane_flags [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 23,459,390 ( 0.65%)  src/ppopt_rs/src/linalg.rs:rpopt::boxlp::box_chain_cut
+ 23,351,267 ( 0.65%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:rpopt::boxlp::box_chain_cut
+ 22,649,135 ( 0.63%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/non_null.rs:rpopt::boxlp::box_chain_cut
+ 22,497,141 ( 0.62%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::boxlp::box_chain_cut
+ 22,472,227 ( 0.62%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::algorithms::mplcp::adjacent
+ 22,434,681 ( 0.62%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:rpopt::boxlp::box_chain_cut
+ 21,199,710 ( 0.59%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/zip.rs:rpopt::algorithms::mplcp::null_basis_into
+ 20,539,633 ( 0.57%)  ???:__memset_avx2_unaligned_erms [/usr/lib64/libc-2.28.so]
+ 19,157,545 ( 0.53%)  src/ppopt_rs/src/algorithms/mplcp_build.rs:rpopt::algorithms::mplcp::build::build_region [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 18,994,440 ( 0.53%)  src/ppopt_rs/src/algorithms/pdaqp.rs:rpopt::algorithms::pdaqp::daqp::Daqp::run [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 18,811,890 ( 0.52%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::algorithms::mplcp::adjacent
+ 17,810,939 ( 0.49%)  src/ppopt_rs/src/solver/lp_core.rs:rpopt::solver::lp_core::rev::run
+ 17,351,355 ( 0.48%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::algorithms::mplcp::null_basis_into
+ 16,055,475 ( 0.44%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/traits/accum.rs:rpopt::algorithms::mplcp::rank1_members_flat
+ 15,437,755 ( 0.43%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ops/arith.rs:rpopt::algorithms::mplcp::rank1_members_flat
+ 15,311,301 ( 0.42%)  ???:malloc [/usr/lib64/libc-2.28.so]
+ 15,181,630 ( 0.42%)  src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::null_basis_into [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 15,113,195 ( 0.42%)  src/ppopt_rs/src/linalg.rs:rpopt::linalg::Lu::solve_into [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 15,064,440 ( 0.42%)  src/ppopt_rs/src/boxlp.rs:rpopt::boxlp::fill_r [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 14,960,660 ( 0.41%)  src/ppopt_rs/src/solver/lp_rev.rs:rpopt::solver::lp_core::rev::certificate::{{closure}} [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 14,502,085 ( 0.40%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/take.rs:rpopt::boxlp::box_chain_cut
+ 13,835,945 ( 0.38%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/zip.rs:rpopt::algorithms::mplcp::rank1_members_flat
+ 13,680,045 ( 0.38%)  src/ppopt_rs/src/mpqp_utils.rs:rpopt::algorithms::mplcp::build::build_region
+ 13,385,870 ( 0.37%)  src/ppopt_rs/src/utils.rs:rpopt::utils::remove_duplicate_rows [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 13,353,342 ( 0.37%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::algorithms::mplcp::rank1_members_flat
+ 12,699,576 ( 0.35%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:rpopt::solver::lp_core::rev::run
+ 12,611,530 ( 0.35%)  src/ppopt_rs/src/linalg.rs:rpopt::linalg::Lu::new_with [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 11,881,865 ( 0.33%)  src/ppopt_rs/src/algorithms/pdaqp.rs:rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 11,791,825 ( 0.33%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:rpopt::algorithms::mplcp::adjacent
+ 11,523,300 ( 0.32%)  src/ppopt_rs/src/linalg.rs:rpopt::algorithms::mplcp::build::build_region
+ 11,403,320 ( 0.32%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::utils::unique_hyperplane_flags
+ 11,290,230 ( 0.31%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/internal_macros.rs:rpopt::boxlp::box_chain_cut
+ 10,742,870 ( 0.30%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:rpopt::boxlp::box_chain_cut
+ 10,419,890 ( 0.29%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/zip.rs:rpopt::boxlp::init_state
+ 10,345,770 ( 0.29%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::algorithms::mplcp::rank1_members_flat
+ 10,111,253 ( 0.28%)  src/ppopt_rs/src/solver/lp_rev.rs:rpopt::solver::lp_core::rev::crash_eq [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  9,688,575 ( 0.27%)  src/ppopt_rs/src/algorithms/mplcp.rs:<rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  9,156,920 ( 0.25%)  ???:free [/usr/lib64/libc-2.28.so]
+  9,142,714 ( 0.25%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::boxlp::box_chain_cut
+  8,999,960 ( 0.25%)  src/ppopt_rs/src/linalg.rs:rpopt::utils::unique_hyperplane_flags
+  8,587,110 ( 0.24%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:std::thread::local::LocalKey<T>::with
+  8,244,045 ( 0.23%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::algorithms::mplcp::adjacent
+  8,128,580 ( 0.22%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/zip.rs:rpopt::algorithms::mplcp::Tab::flush
+  8,123,010 ( 0.22%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/zip.rs:rpopt::algorithms::pdaqp::daqp::Daqp::run
+  7,815,670 ( 0.22%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::algorithms::pdaqp::daqp::Daqp::run
+  7,764,719 ( 0.21%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::solver::lp_core::rev::iterate
+  7,629,195 ( 0.21%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::algorithms::mplcp::null_basis_into
+  7,574,510 ( 0.21%)  src/ppopt_rs/src/program.rs:rpopt::program::MpProgram::region_rows [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  7,572,589 ( 0.21%)  ???:realloc [/usr/lib64/libc-2.28.so]
+  7,269,990 ( 0.20%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ops/arith.rs:rpopt::algorithms::mplcp::build::build_region
+  7,134,715 ( 0.20%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/internal_macros.rs:rpopt::algorithms::mplcp::build::build_region
+  7,077,095 ( 0.20%)  src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::Tab::flush [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  7,053,000 ( 0.20%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/traits/accum.rs:rpopt::algorithms::mplcp::adjacent
+  6,959,495 ( 0.19%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::linalg::Lu::solve_into
+  6,749,875 ( 0.19%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::utils::unique_hyperplane_flags
+  6,689,110 ( 0.18%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::algorithms::mplcp::rank1_members_flat
+  6,659,221 ( 0.18%)  ???:malloc_consolidate [/usr/lib64/libc-2.28.so]
+  6,649,722 ( 0.18%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::solver::lp_core::rev::run
+  6,614,768 ( 0.18%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::solver::lp_core::rev::iterate
+  6,479,410 ( 0.18%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::algorithms::pdaqp::daqp::Daqp::run
+  6,143,865 ( 0.17%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ops/arith.rs:rpopt::algorithms::mplcp::null_basis_into
+  5,944,050 ( 0.16%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/traits/iterator.rs:rpopt::algorithms::mplcp::adjacent
+  5,907,610 ( 0.16%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::algorithms::mplcp::rank1_inner
+  5,893,544 ( 0.16%)  ???:calloc [/usr/lib64/libc-2.28.so]
+  5,892,330 ( 0.16%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::boxlp::box_chain_cut
+  5,812,900 ( 0.16%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::linalg::Lu::solve_into
+  5,702,245 ( 0.16%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::algorithms::mplcp::build::build_region
+  5,678,295 ( 0.16%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::algorithms::mplcp::build::build_region
+  5,637,540 ( 0.16%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/zip.rs:rpopt::program::MpProgram::region_rows
+  5,568,124 ( 0.15%)  ???:_int_realloc [/usr/lib64/libc-2.28.so]
+  5,185,055 ( 0.14%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::algorithms::mplcp::adjacent
+  5,070,692 ( 0.14%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:rpopt::algorithms::mplcp::adjacent
+  5,005,266 ( 0.14%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::algorithms::mplcp::adjacent
+  4,914,790 ( 0.14%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:rpopt::utils::unique_hyperplane_flags
+  4,861,193 ( 0.13%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:rpopt::algorithms::mplcp::adjacent
+  4,844,920 ( 0.13%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:rpopt::mpqp_utils::propagate_box
+  4,785,590 ( 0.13%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:rpopt::solver::lp_core::rev::iterate
+  4,770,381 ( 0.13%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:rpopt::algorithms::mplcp::rank1_members_flat
+  4,699,090 ( 0.13%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::algorithms::mplcp::build::build_region
+  4,679,315 ( 0.13%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/zip.rs:rpopt::utils::chebyshev_ball
+  4,666,407 ( 0.13%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::algorithms::mplcp::rank1_members_flat
+  4,635,620 ( 0.13%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add
+  4,625,355 ( 0.13%)  src/ppopt_rs/src/boxlp.rs:rpopt::boxlp::init_state [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  4,603,280 ( 0.13%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::solver::lp_core::rev::certificate::{{closure}}
+  4,575,390 ( 0.13%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::algorithms::mplcp::rank1_inner
+  4,471,650 ( 0.12%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:<rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure
+  4,349,573 ( 0.12%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:rpopt::algorithms::mplcp::rank1_inner
+  4,314,750 ( 0.12%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:<rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure
+  4,253,445 ( 0.12%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/traits/accum.rs:rpopt::algorithms::mplcp::null_basis_into
+  4,248,823 ( 0.12%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::solver::lp_core::rev::run
+  4,212,021 ( 0.12%)  ???:unlink_chunk.isra.2 [/usr/lib64/libc-2.28.so]
+  4,197,060 ( 0.12%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/traits/accum.rs:rpopt::algorithms::mplcp::rank1_inner
+  4,138,025 ( 0.11%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::algorithms::mplcp::build::build_region
+  4,005,890 ( 0.11%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter.rs:rpopt::algorithms::mplcp::null_basis_into
+  3,945,590 ( 0.11%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:rpopt::algorithms::mplcp::rank1_inner
+  3,725,447 ( 0.10%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:rpopt::algorithms::pdaqp::daqp::Daqp::run
+  3,670,185 ( 0.10%)  src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::expand_candidates [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  3,542,582 ( 0.10%)  src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::daqp_certainly_empty [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  3,531,656 ( 0.10%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:rpopt::algorithms::mplcp::rank1_members_flat
+  3,338,880 ( 0.09%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::utils::remove_duplicate_rows
+  3,195,845 ( 0.09%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::algorithms::mplcp::rank1_inner
+  3,125,070 ( 0.09%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::algorithms::pdaqp::daqp::Daqp::run
+  3,058,275 ( 0.08%)  ???:0x0000000000077b50 [/usr/lib64/libm-2.28.so]
+  2,983,345 ( 0.08%)  src/ppopt_rs/src/linalg.rs:rpopt::utils::chebyshev_ball
+  2,948,291 ( 0.08%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add
+  2,905,940 ( 0.08%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/zip.rs:rpopt::boxlp::shared_start
+  2,842,460 ( 0.08%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::linalg::Lu::new_with
+  2,831,295 ( 0.08%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::algorithms::mplcp::rank1_inner
+  2,752,761 ( 0.08%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:std::thread::local::LocalKey<T>::with
+  2,706,785 ( 0.07%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:core::slice::sort::shared::smallsort::small_sort_network
+  2,675,000 ( 0.07%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::utils::chebyshev_ball
+  2,610,720 ( 0.07%)  src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::idx_settled [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  2,602,965 ( 0.07%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add
+  2,558,185 ( 0.07%)  src/ppopt_rs/src/linalg.rs:rpopt::linalg::Mat::select_rows [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  2,500,031 ( 0.07%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::solver::lp_core::rev::iterate
+  2,470,605 ( 0.07%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/take.rs:rpopt::algorithms::mplcp::rank1_inner
+  2,439,065 ( 0.07%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/zip.rs:rpopt::solver::lp_core::rev::run
+  2,385,944 ( 0.07%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:alloc::raw_vec::RawVecInner<A>::finish_grow [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  2,322,810 ( 0.06%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::algorithms::mplcp::rank1_inner
+  2,301,640 ( 0.06%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::solver::lp_core::rev::certificate::{{closure}}
+  2,299,025 ( 0.06%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::program::MpProgram::region_rows
+  2,249,950 ( 0.06%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::utils::unique_hyperplane_flags
+  2,238,205 ( 0.06%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::mpqp_utils::propagate_box
+  2,203,869 ( 0.06%)  src/ppopt_rs/src/solver/lp_core.rs:rpopt::solver::lp_core::solve_from [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  2,203,433 ( 0.06%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:rpopt::algorithms::pdaqp::daqp::Daqp::run
+  2,187,883 ( 0.06%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:rpopt::algorithms::mplcp::rank1_members_flat
+  2,156,070 ( 0.06%)  src/ppopt_rs/src/boxlp.rs:rpopt::boxlp::engine_bound [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  2,127,685 ( 0.06%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::algorithms::mplcp::Tab::flush
+  2,121,574 ( 0.06%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:rpopt::algorithms::mplcp::rank1_inner
+  2,117,637 ( 0.06%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:core::ptr::drop_in_place<rpopt::algorithms::mplcp::R1Bufs>
+  2,070,680 ( 0.06%)  src/ppopt_rs/src/linalg.rs:rpopt::boxlp::init_state
+  2,066,100 ( 0.06%)  src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::Tab::defer_pivot [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  2,045,424 ( 0.06%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::linalg::Lu::new_with
+  2,029,820 ( 0.06%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::algorithms::mplcp::idx_settled
+  2,025,395 ( 0.06%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::algorithms::mplcp::daqp_certainly_empty
+  2,015,376 ( 0.06%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:rpopt::boxlp::box_chain_cut
+  2,007,380 ( 0.06%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:rpopt::algorithms::mplcp::build::build_region
+  1,980,440 ( 0.05%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter.rs:rpopt::algorithms::mplcp::build::build_region
+  1,968,275 ( 0.05%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:rpopt::algorithms::mplcp::rank1_members_flat
+  1,951,995 ( 0.05%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:rpopt::algorithms::mplcp::adjacent
+  1,951,935 ( 0.05%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/non_null.rs:rpopt::algorithms::mplcp::rank1_inner
+  1,933,290 ( 0.05%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter.rs:rpopt::algorithms::mplcp::rank1_inner
+  1,913,530 ( 0.05%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:rpopt::algorithms::pdaqp::daqp::Daqp::run
+  1,884,300 ( 0.05%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::linalg::Mat::select_rows
+  1,832,090 ( 0.05%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ops/arith.rs:rpopt::boxlp::init_state
+  1,814,305 ( 0.05%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/traits/iterator.rs:rpopt::algorithms::mplcp::build::build_region
+  1,797,470 ( 0.05%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:<core::slice::iter::Iter<T> as core::iter::traits::iterator::Iterator>::any [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  1,769,394 ( 0.05%)  src/ppopt_rs/src/boxlp.rs:rpopt::boxlp::fill_w [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  1,765,125 ( 0.05%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:<rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure
+  1,720,575 ( 0.05%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:rpopt::algorithms::mplcp::build::build_region
+  1,710,789 ( 0.05%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/thread/local.rs:std::thread::local::LocalKey<T>::with [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  1,705,060 ( 0.05%)  src/ppopt_rs/src/utils.rs:rpopt::utils::chebyshev_ball [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  1,694,380 ( 0.05%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::algorithms::mplcp::Tab::defer_pivot
+  1,661,965 ( 0.05%)  src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::pivot_solve [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  1,654,640 ( 0.05%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::program::MpProgram::region_rows
+  1,632,570 ( 0.05%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::mpqp_utils::propagate_box
+  1,608,225 ( 0.04%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:<rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure
+  1,581,420 ( 0.04%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/non_null.rs:rpopt::algorithms::mplcp::rank1_members_flat
+  1,561,700 ( 0.04%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::tolerances::ZeroRows::new
+  1,553,930 ( 0.04%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::boxlp::fill_r
+  1,544,870 ( 0.04%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:alloc::raw_vec::RawVec<T,A>::grow_one [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  1,527,940 ( 0.04%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::algorithms::mplcp::build::build_region
+  1,523,790 ( 0.04%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:rpopt::linalg::Mat::select_rows
+  1,517,530 ( 0.04%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/internal_macros.rs:rpopt::boxlp::init_state
+  1,509,100 ( 0.04%)  src/ppopt_rs/src/linalg.rs:rpopt::algorithms::mplcp::rank1_members_flat
+  1,469,275 ( 0.04%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:rpopt::algorithms::mplcp::build::build_region
+  1,449,155 ( 0.04%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/zip.rs:rpopt::utils::unique_hyperplane_flags
+  1,443,060 ( 0.04%)  src/ppopt_rs/src/algorithms/mplcp.rs:<rpopt::algorithms::mplcp::AdjHold as core::ops::drop::Drop>::drop [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  1,429,110 ( 0.04%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:core::slice::sort::shared::smallsort::small_sort_network
+  1,420,055 ( 0.04%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/enumerate.rs:rpopt::solver::lp_core::rev::run
+  1,411,740 ( 0.04%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/mem/mod.rs:<rpopt::algorithms::mplcp::R1Hold as core::ops::drop::Drop>::drop
+  1,411,740 ( 0.04%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/mem/mod.rs:rpopt::algorithms::mplcp::rank1_inner
+  1,407,991 ( 0.04%)  src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::ACache::ensure [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  1,406,880 ( 0.04%)  src/ppopt_rs/src/algorithms/mplcp.rs:<core::slice::iter::Iter<T> as core::iter::traits::iterator::Iterator>::any
+  1,392,570 ( 0.04%)  src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::build_cand [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  1,354,315 ( 0.04%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::algorithms::mplcp::null_basis_into
+  1,318,600 ( 0.04%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::utils::chebyshev_ball
+  1,317,535 ( 0.04%)  src/ppopt_rs/src/algorithms/seen_set.rs:rpopt::algorithms::mplcp::rank1_inner
+  1,298,830 ( 0.04%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:rpopt::program::MpProgram::region_rows
+  1,278,260 ( 0.04%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:rpopt::algorithms::mplcp::rank1_inner
+  1,262,240 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::boxlp::fill_w
+  1,249,855 ( 0.03%)  src/ppopt_rs/src/solver/lp.rs:rpopt::solver::lp::lp_row_binds [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  1,249,125 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/mod.rs:rpopt::algorithms::mplcp::rank1_inner
+  1,222,530 ( 0.03%)  src/ppopt_rs/src/algorithms/seen_set.rs:rpopt::algorithms::mplcp::idx_settled
+  1,200,680 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::program::MpProgram::region_rows
+  1,198,780 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::algorithms::mplcp::daqp_certainly_empty
+  1,165,197 ( 0.03%)  src/ppopt_rs/src/solver/lp_rev.rs:rpopt::solver::lp_core::rev::solve [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  1,134,085 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::algorithms::pdaqp::daqp::Daqp::run
+  1,122,935 ( 0.03%)  src/ppopt_rs/src/tolerances.rs:rpopt::tolerances::ZeroRows::new [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+  1,120,063 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:rpopt::solver::lp_core::rev::run
+  1,115,080 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:rpopt::utils::chebyshev_ball
+  1,114,350 ( 0.03%)  ???:__log10_finite [/usr/lib64/libm-2.28.so]
+  1,112,760 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::mpqp_utils::propagate_box
+  1,112,040 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::algorithms::mplcp::build_cand
+  1,109,330 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:rpopt::algorithms::mplcp::build::build_region
+  1,102,440 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/traits/iterator.rs:rpopt::utils::unique_hyperplane_flags
+  1,097,910 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/traits/accum.rs:rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add
+  1,093,735 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ops/arith.rs:rpopt::algorithms::mplcp::Tab::flush
+  1,085,700 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ops/arith.rs:rpopt::algorithms::pdaqp::daqp::Daqp::run
+  1,081,465 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/internal_macros.rs:rpopt::utils::chebyshev_ball
+  1,081,465 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ops/arith.rs:rpopt::utils::chebyshev_ball
+  1,080,240 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:rpopt::algorithms::mplcp::null_basis_into
+  1,068,000 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/option.rs:rpopt::algorithms::mplcp::expand_candidates
+  1,055,159 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/zip.rs:rpopt::boxlp::engine_bound
+  1,054,575 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/zip.rs:rpopt::program::MpProgram::complete_primal_law
+  1,048,546 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:alloc::raw_vec::RawVecInner<A>::finish_grow
+  1,041,349 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/set_len_on_drop.rs:rpopt::boxlp::box_chain_cut
+  1,028,965 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::boxlp::fill_r
+  1,022,300 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/mod.rs:rpopt::linalg::Lu::new_with
+  1,012,725 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/mod.rs:rpopt::algorithms::mplcp::null_basis_into
+  1,001,010 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::algorithms::mplcp::daqp_certainly_empty
+    996,980 ( 0.03%)  src/ppopt_rs/src/linalg.rs:rpopt::boxlp::shared_start
+    993,510 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:rpopt::linalg::Lu::new_with
+    977,721 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:alloc::raw_vec::RawVecInner<A>::grow_amortized [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    959,420 ( 0.03%)  src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::tableau_for_gram::{{closure}} [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    959,250 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::linalg::Lu::solve_into
+    957,950 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::boxlp::fill_w
+    952,425 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:rpopt::linalg::Lu::new_with
+    952,090 ( 0.03%)  src/ppopt_rs/src/program.rs:rpopt::program::MpProgram::complete_primal_law [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    935,440 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:rpopt::boxlp::fill_w
+    933,170 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::boxlp::fill_r
+    921,900 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter.rs:rpopt::boxlp::fill_r
+    910,415 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/result.rs:alloc::raw_vec::RawVecInner<A>::finish_grow
+    908,240 ( 0.03%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter.rs:rpopt::boxlp::init_state
+    898,145 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::linalg::Mat::select_rows
+    893,185 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:core::slice::sort::unstable::quicksort::quicksort
+    857,505 ( 0.02%)  src/ppopt_rs/src/boxlp.rs:rpopt::boxlp::shared_start [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    846,500 ( 0.02%)  src/ppopt_rs/src/algorithms/mplcp.rs:<alloc::vec::Vec<T> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<T,I>>::from_iter
+    843,525 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:std::thread::local::LocalKey<T>::with
+    841,694 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::linalg::Lu::new_with
+    838,365 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::linalg::Lu::solve_into
+    833,460 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/traits/iterator.rs:rpopt::algorithms::mplcp::rank1_members_flat
+    827,420 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::solver::lp::lp_row_binds
+    822,720 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:rpopt::boxlp::fill_w
+    820,680 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:<core::slice::iter::Iter<T> as core::iter::traits::iterator::Iterator>::any
+    819,285 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::tolerances::ZeroRows::new
+    812,061 ( 0.02%)  ???:__rustc::__rust_alloc [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    810,180 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:rpopt::algorithms::mplcp::null_basis_into
+    807,180 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/traits/iterator.rs:rpopt::solver::lp_core::rev::iterate
+    791,035 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::tolerances::ZeroRows::new
+    789,145 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:rpopt::linalg::Mat::select_rows
+    786,500 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/sort/shared/smallsort.rs:core::slice::sort::shared::smallsort::small_sort_network [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    777,175 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::algorithms::pdaqp::daqp::Daqp::run
+    764,270 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/non_null.rs:rpopt::utils::remove_duplicate_rows
+    761,601 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/thread/local.rs:rpopt::algorithms::mplcp::adjacent
+    760,080 ( 0.02%)  src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::build_checked [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    751,265 ( 0.02%)  src/ppopt_rs/src/linalg.rs:rpopt::program::MpProgram::region_rows
+    734,645 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/non_null.rs:rpopt::linalg::Mat::select_rows
+    721,020 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:rpopt::linalg::Mat::select_rows
+    718,980 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:alloc::raw_vec::RawVecInner<A>::reserve::do_reserve_and_handle [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    694,030 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:core::slice::sort::shared::smallsort::small_sort_network
+    693,910 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/sort/shared/smallsort.rs:core::slice::sort::shared::smallsort::insertion_sort_shift_left [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    691,300 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::boxlp::init_state
+    688,170 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/sort/unstable/quicksort.rs:core::slice::sort::unstable::quicksort::quicksort [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    675,186 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:rpopt::algorithms::mplcp::null_basis_into
+    663,240 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ops/arith.rs:rpopt::program::MpProgram::region_rows
+    658,175 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:rpopt::solver::lp::lp_row_binds
+    656,180 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/internal_macros.rs:rpopt::boxlp::shared_start
+    656,180 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ops/arith.rs:rpopt::boxlp::shared_start
+    654,165 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/alloc.rs:rpopt::algorithms::mplcp::build::build_region
+    645,730 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:core::slice::sort::shared::smallsort::insertion_sort_shift_left
+    644,203 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:rpopt::solver::lp_core::rev::run
+    616,875 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::algorithms::mplcp::Tab::defer_pivot
+    615,390 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::program::MpProgram::complete_primal_law
+    608,130 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/non_null.rs:rpopt::program::MpProgram::region_rows
+    601,575 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mut_ptr.rs:rpopt::algorithms::mplcp::adjacent
+    590,010 ( 0.02%)  /home/hsuhsing/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.154/src/de.rs:serde_json::de::Deserializer<R>::parse_number [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    588,225 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:core::ptr::drop_in_place<core::option::Option<alloc::vec::Vec<alloc::vec::Vec<f64>>>> [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    564,544 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::solver::lp_core::rev::run
+    564,150 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::solver::lp::lp_row_binds
+    556,464 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/non_null.rs:rpopt::algorithms::mplcp::adjacent
+    554,355 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:rpopt::program::MpProgram::region_rows
+    554,191 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/mod.rs:rpopt::boxlp::box_chain_cut
+    553,140 ( 0.02%)  src/ppopt_rs/src/linalg.rs:rpopt::boxlp::fill_r
+    549,010 ( 0.02%)  src/ppopt_rs/src/algorithms/mplcp.rs:<rpopt::algorithms::mplcp::R1Hold as core::ops::drop::Drop>::drop [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    548,330 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:core::ptr::drop_in_place<alloc::vec::Vec<(usize,alloc::vec::Vec<usize>)>> [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    545,892 ( 0.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/alloc/layout.rs:alloc::raw_vec::RawVecInner<A>::finish_grow
+    530,915 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::algorithms::mplcp::tableau_for_gram::{{closure}}
+    517,410 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/const_ptr.rs:rpopt::algorithms::mplcp::rank1_members_flat
+    516,180 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/option.rs:rpopt::algorithms::mplcp::rank1_inner
+    514,665 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::boxlp::shared_start
+    506,905 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/bool.rs:rpopt::algorithms::mplcp::idx_settled
+    498,223 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/sys/alloc/unix.rs:alloc::raw_vec::RawVecInner<A>::finish_grow
+    494,251 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:rpopt::algorithms::mplcp::daqp_certainly_empty
+    493,095 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/traits/iterator.rs:rpopt::utils::remove_duplicate_rows
+    488,415 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::algorithms::mplcp::daqp_certainly_empty
+    484,030 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:rpopt::program::MpProgram::region_rows
+    483,035 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ops/arith.rs:rpopt::utils::unique_hyperplane_flags
+    482,225 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/set_len_on_drop.rs:rpopt::algorithms::mplcp::build::build_region
+    471,500 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:rpopt::tolerances::ZeroRows::new
+    470,250 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/traits/iterator.rs:rpopt::solver::lp_core::rev::crash_eq
+    468,960 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:<core::slice::iter::Iter<T> as core::iter::traits::iterator::Iterator>::any
+    468,285 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::algorithms::mplcp::idx_ctx
+    466,895 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::algorithms::mplcp::expand_candidates
+    464,760 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/non_null.rs:rpopt::algorithms::mplcp::build::build_region
+    464,350 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:rpopt::algorithms::mplcp::idx_settled
+    463,805 ( 0.01%)  src/ppopt_rs/src/algorithms/seen_set.rs:rpopt::algorithms::seen_set::SeenSet::insert [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    459,305 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ops/arith.rs:rpopt::algorithms::mplcp::adjacent
+    448,140 ( 0.01%)  src/ppopt_rs/src/linalg.rs:rpopt::tolerances::ZeroRows::new
+    447,075 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::solver::lp_core::rev::run
+    443,160 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:rpopt::utils::chebyshev_ball
+    436,934 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:rpopt::algorithms::mplcp::daqp_certainly_empty
+    434,560 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:rpopt::tolerances::ZeroRows::new
+    431,200 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::algorithms::mplcp::tableau_for_gram::{{closure}}
+    430,200 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:std::thread::local::LocalKey<T>::with
+    427,860 ( 0.01%)  src/ppopt_rs/src/algorithms/mplcp.rs:std::thread::local::LocalKey<T>::with
+    427,603 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:rpopt::algorithms::mplcp::null_basis_into
+    426,870 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/traits/accum.rs:rpopt::algorithms::mplcp::daqp_certainly_empty
+    421,580 ( 0.01%)  src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::idx_ctx [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    421,272 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mut_ptr.rs:rpopt::algorithms::mplcp::rank1_members_flat
+    420,420 ( 0.01%)  /home/hsuhsing/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.154/src/read.rs:serde_json::de::Deserializer<R>::parse_number
+    417,676 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::solver::lp_core::rev::run
+    417,285 ( 0.01%)  src/ppopt_rs/src/linalg.rs:rpopt::mpqp_utils::propagate_box
+    417,020 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:rpopt::boxlp::engine_bound
+    415,697 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:std::thread::local::LocalKey<T>::with
+    409,081 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::algorithms::mplcp::ACache::ensure
+    408,890 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::boxlp::engine_bound
+    405,460 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::program::MpProgram::complete_primal_law
+    405,090 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/non_null.rs:rpopt::algorithms::mplcp::null_basis_into
+    395,275 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/mod.rs:rpopt::program::MpProgram::region_rows
+    394,920 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/non_null.rs:rpopt::algorithms::mplcp::build_cand
+    393,660 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:core::slice::sort::shared::smallsort::insertion_sort_shift_left
+    393,365 ( 0.01%)  src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::tableau_for [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    388,975 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:rpopt::solver::lp_core::rev::run
+    384,365 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/non_null.rs:rpopt::algorithms::pdaqp::daqp::Daqp::run
+    381,465 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/zip.rs:rpopt::program::MpProgram::new_opts_pre
+    381,082 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/filter.rs:rpopt::solver::lp_core::rev::run
+    375,300 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::algorithms::mplcp::expand_candidates
+    374,230 ( 0.01%)  src/ppopt_rs/src/solver/lp_rev.rs:core::iter::traits::iterator::Iterator::try_fold
+    372,900 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:core::slice::sort::unstable::quicksort::quicksort
+    363,179 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:rpopt::boxlp::init_state
+    360,510 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mut_ptr.rs:rpopt::linalg::Mat::select_rows
+    360,440 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:rpopt::utils::chebyshev_ball
+    354,960 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ops/arith.rs:rpopt::algorithms::mplcp::daqp_certainly_empty
+    353,970 ( 0.01%)  src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::z_rows [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    351,720 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:<core::slice::iter::Iter<T> as core::iter::traits::iterator::Iterator>::any
+    351,720 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:<core::slice::iter::Iter<T> as core::iter::traits::iterator::Iterator>::any
+    351,720 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/non_null.rs:<core::slice::iter::Iter<T> as core::iter::traits::iterator::Iterator>::any
+    343,890 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::linalg::Lu::new_with
+    343,610 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:std::thread::local::LocalKey<T>::with
+    341,925 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/hash/sip.rs:<std::hash::random::DefaultHasher as core::hash::Hasher>::write
+    339,607 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:rpopt::boxlp::init_state
+    339,150 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::algorithms::mplcp::build_checked
+    336,750 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/zip.rs:rpopt::utils::remove_duplicate_rows
+    335,610 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/map.rs:rpopt::algorithms::mplcp::build::build_region
+    333,443 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add
+    329,460 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::algorithms::mplcp::build_checked
+    328,310 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::algorithms::mplcp::build_cand
+    325,998 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/set_len_on_drop.rs:rpopt::algorithms::mplcp::rank1_members_flat
+    323,611 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/set_len_on_drop.rs:rpopt::algorithms::mplcp::adjacent
+    321,755 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:<alloc::vec::Vec<T> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<T,I>>::from_iter
+    321,452 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/set_len_on_drop.rs:rpopt::linalg::Lu::solve_into
+    319,770 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::algorithms::mplcp::build_checked
+    316,315 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/non_null.rs:rpopt::boxlp::engine_bound
+    314,280 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::program::MpProgram::region_rows
+    313,741 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/thread/local.rs:rpopt::algorithms::mplcp::rank1_inner
+    313,220 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:rpopt::algorithms::mplcp::build_cand
+    312,590 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::utils::remove_duplicate_rows
+    311,940 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:rpopt::algorithms::pdaqp::daqp::Daqp::run
+    310,350 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:rpopt::algorithms::mplcp::idx_settled
+    307,260 ( 0.01%)  src/ppopt_rs/src/tolerances.rs:rpopt::algorithms::mplcp::rank1_inner
+    305,508 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cell.rs:std::thread::local::LocalKey<T>::with
+    304,580 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::program::MpProgram::region_rows
+    300,560 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:rpopt::utils::remove_duplicate_rows
+    300,210 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/sys/alloc/unix.rs:rpopt::algorithms::mplcp::build::build_region
+    299,875 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/adapters/zip.rs:rpopt::linalg::Mat::matvec
+    290,375 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::utils::remove_duplicate_rows
+    289,770 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::utils::unique_hyperplane_flags
+    285,581 ( 0.01%)  src/ppopt_rs/src/utils.rs:rpopt::program::MpProgram::new_opts_pre
+    284,912 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/intrinsics/mod.rs:alloc::raw_vec::RawVecInner<A>::finish_grow
+    284,465 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/traits/iterator.rs:rpopt::boxlp::box_chain_cut
+    282,476 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/sys/thread_local/native/lazy.rs:rpopt::solver::lp_core::solve_from
+    282,075 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cell.rs:rpopt::solver::lp::lp_row_binds
+    282,075 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/non_null.rs:rpopt::solver::lp::lp_row_binds
+    281,989 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:rpopt::boxlp::init_state
+    279,455 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::linalg::Lu::solve_into
+    279,455 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:rpopt::linalg::Lu::solve_into
+    278,190 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::mpqp_utils::propagate_box
+    276,811 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/option.rs:rpopt::algorithms::mplcp::adjacent
+    274,505 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cell.rs:rpopt::algorithms::mplcp::rank1_inner
+    270,235 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::algorithms::mplcp::Tab::pivoted
+    269,905 ( 0.01%)  src/ppopt_rs/src/linalg.rs:rpopt::algorithms::mplcp::expand_candidates
+    268,155 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:<alloc::vec::Vec<T> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<T,I>>::from_iter
+    263,270 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:rpopt::solver::lp::lp_row_binds
+    261,840 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mut_ptr.rs:rpopt::algorithms::mplcp::rank1_inner
+    261,415 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::algorithms::mplcp::tableau_for_gram::{{closure}}
+    261,415 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:rpopt::algorithms::mplcp::tableau_for_gram::{{closure}}
+    258,240 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/traits/iterator.rs:rpopt::boxlp::shared_start
+    250,860 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:core::slice::sort::unstable::quicksort::quicksort
+    250,290 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter.rs:rpopt::algorithms::mplcp::rank1_members_flat
+    248,780 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:rpopt::boxlp::init_state
+    248,250 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:rpopt::algorithms::mplcp::expand_candidates
+    247,163 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/thread/local.rs:rpopt::solver::lp_core::solve_from
+    245,625 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::algorithms::mplcp::expand_candidates
+    239,790 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:rpopt::algorithms::mplcp::build_checked
+    238,815 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::program::MpProgram::complete_primal_law
+    238,040 ( 0.01%)  src/ppopt_rs/src/algorithms/pdaqp.rs:rpopt::algorithms::pdaqp::daqp::Daqp::remove_at [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    237,515 ( 0.01%)  src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::r1cost
+    236,670 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::boxlp::fill_w
+    236,640 ( 0.01%)  src/ppopt_rs/src/linalg.rs:rpopt::algorithms::mplcp::daqp_certainly_empty
+    235,750 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/non_null.rs:rpopt::tolerances::ZeroRows::new
+    235,304 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:core::ptr::drop_in_place<rpopt::algorithms::mplcp::R1Bufs> [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    230,900 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::algorithms::mplcp::expand_candidates
+    229,670 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::algorithms::mplcp::entry_skip_row
+    223,440 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::algorithms::mplcp::Tab::pivoted
+    221,280 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:rpopt::algorithms::mplcp::pivot_solve
+    220,796 ( 0.01%)  src/ppopt_rs/src/solver/lp_core.rs:rpopt::solver::lp_core::Tab::iterate [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    220,100 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:rpopt::algorithms::mplcp::build_cand
+    217,110 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::algorithms::seen_set::SeenSet::insert
+    216,395 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:rpopt::solver::lp_core::rev::crash_eq
+    212,615 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::algorithms::seen_set::SeenSet::insert
+    211,420 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:rpopt::algorithms::mplcp::expand_candidates
+    209,985 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:rpopt::linalg::Lu::solve_into
+    208,900 ( 0.01%)  src/ppopt_rs/src/algorithms/mplcp_build.rs:core::slice::sort::shared::smallsort::small_sort_network
+    208,210 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:rpopt::solver::lp::lp_row_binds
+    206,855 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/thread/local.rs:rpopt::solver::lp::lp_row_binds
+    206,855 ( 0.01%)  src/ppopt_rs/src/solver/lp_core.rs:<rpopt::solver::lp_core::FarkasBox as core::ops::drop::Drop>::drop [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    206,055 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/mod.rs:rpopt::algorithms::mplcp::rank1_members_flat
+    205,836 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:alloc::raw_vec::RawVecInner<A>::grow_amortized
+    200,425 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cell.rs:<rpopt::algorithms::mplcp::AdjHold as core::ops::drop::Drop>::drop
+    200,425 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/mem/mod.rs:<rpopt::algorithms::mplcp::AdjHold as core::ops::drop::Drop>::drop
+    198,785 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::algorithms::mplcp::expand_candidates
+    196,077 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/sys/thread_local/native/lazy.rs:rpopt::algorithms::mplcp::rank1_inner
+    194,120 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/sys/alloc/unix.rs:rpopt::utils::chebyshev_ball
+    193,800 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/traits/iterator.rs:rpopt::algorithms::mplcp::build_checked
+    192,945 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:rpopt::algorithms::mplcp::expand_candidates
+    192,635 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::algorithms::mplcp::idx_settled
+    192,315 ( 0.01%)  src/ppopt_rs/src/linalg.rs:rpopt::program::MpProgram::new_opts_pre
+    191,085 ( 0.01%)  /home/hsuhsing/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.154/src/read.rs:<serde_json::de::SeqAccess<R> as serde_core::de::SeqAccess>::next_element_seed::has_next_element
+    190,605 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/traits/iterator.rs:rpopt::program::MpProgram::region_rows
+    188,807 ( 0.01%)  src/ppopt_rs/src/linalg.rs:rpopt::linalg::Mat::matvec [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    188,726 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/mod.rs:rpopt::boxlp::init_state
+    186,285 ( 0.01%)  /home/hsuhsing/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.154/src/de.rs:serde_core::de::impls::<impl serde_core::de::Deserialize for alloc::vec::Vec<T>>::deserialize
+    186,225 ( 0.01%)  /home/hsuhsing/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.154/src/de.rs:<serde_json::de::SeqAccess<R> as serde_core::de::SeqAccess>::next_element_seed::has_next_element [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    182,830 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/sys/alloc/unix.rs:rpopt::algorithms::mplcp::rank1_members_flat
+    182,340 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::algorithms::mplcp::daqp_certainly_empty
+    181,300 ( 0.01%)  src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::Tab::pivoted [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    180,880 ( 0.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/mod.rs:rpopt::algorithms::mplcp::build::build_region
+    180,220 ( 0.00%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::utils::chebyshev_ball
+    180,220 ( 0.00%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::utils::chebyshev_ball
+    178,926 ( 0.00%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/result.rs:alloc::raw_vec::RawVec<T,A>::grow_one
+    176,546 ( 0.00%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cell.rs:rpopt::solver::lp_core::solve_from
+    176,380 ( 0.00%)  src/ppopt_rs/src/linalg.rs:rpopt::utils::remove_duplicate_rows
+    175,950 ( 0.00%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::boxlp::engine_bound
+    172,515 ( 0.00%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::algorithms::mplcp::Tab::flush
+    172,235 ( 0.00%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter/macros.rs:rpopt::algorithms::mplcp::z_rows
+    168,996 ( 0.00%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:rpopt::algorithms::mplcp::ACache::ensure
+    165,270 ( 0.00%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/iter.rs:rpopt::solver::lp_core::rev::run
+    164,300 ( 0.00%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/range.rs:rpopt::algorithms::mplcp::Tab::flush
+    163,261 ( 0.00%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cell.rs:rpopt::algorithms::mplcp::adjacent
+    163,031 ( 0.00%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/iter/traits/accum.rs:rpopt::solver::lp_core::rev::run
+    162,961 ( 0.00%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/mem/mod.rs:rpopt::solver::lp::row_box
+    162,861 ( 0.00%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/mem/mod.rs:rpopt::algorithms::mplcp::adjacent
+    162,840 ( 0.00%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/mem/mod.rs:rpopt::solver::lp_core::rev::run
+    161,693 ( 0.00%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/alloc.rs:alloc::raw_vec::RawVecInner<A>::finish_grow
+    160,950 ( 0.00%)  src/ppopt_rs/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::entry_skip_row [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+    160,340 ( 0.00%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:<rpopt::algorithms::mplcp::AdjHold as core::ops::drop::Drop>::drop
+    159,780 ( 0.00%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/thread/local.rs:rpopt::algorithms::mplcp::ACache::ensure
+    158,810 ( 0.00%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/non_null.rs:rpopt::algorithms::mplcp::ACache::ensure
+
