@@ -55,3 +55,8 @@ behind the env switches `TOL_SCALE` / `TOL_OFF` are now parameters, per group, t
 ## Hand-off
 Code: branch `tol-params` (merged main `c83ce3d`), not merged. Docs: README "Tolerances", MAP 3e. Cluster: `/scratch/negishi/hsuhsing/tolparams/{src,bin,man,out}`
 (`out/compare.txt`, `out/sv`, `out/time`, `out/tests`).
+
+## Review-fix gate (tol-params-fix, Negishi, serial, gate profile, against main 3c36839)
+- Default identity, byte for byte (region_hash facet rows, hash, sets file; walk_scale counters): mplcp 161 of 161 (157 plus the 20/30 set), graph 157 of 157, mplp_lex 57 of 57, walk_scale 50 of 50. `mplp_lex masses8one_N1` died of out-of-memory (1900M, 4:46) on main and on the branch alike, so it is not a regression.
+- API cells: pop_005 objective x 1e-9 with `zero.rel=1e-8` loses 16 sets (default 10,289); masses3_N6 `radius.rel=1e-8` loses 1,227 (1,097 QP-confirmed). graph on masses3_N6 now reacts to `radius.rel` (22,147 regions at the default, 22,145 with it; the hash differs), so the group reaches the shared builder.
+- Tests: scale_tol (9, with `validate_rejects_nan_and_negative`), mplcp_certificate, mplcp_facet_pair, mplcp_rows, weakly_active, duplicate_rows, and the unit test `dedupe_program_keeps_tolerances`: all 17 pass. No timing run (the default path is unchanged apart from the `margin_u` hoist).
