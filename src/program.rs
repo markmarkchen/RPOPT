@@ -113,6 +113,35 @@ fn flat(v: &[Vec<f64>]) -> Vec<f64> {
     v.iter().flat_map(|r| r.iter().cloned()).collect()
 }
 
+/// One row found implied by `MpProgram::implied_rows_cert`: its index `k` in `A`, the certificate `support` (rows of the (x, θ) polytope, `A` rows first and
+/// then `A_t` rows, with their multipliers: `[A_k, -F_k] = sum l_j [A_j, -F_j]`), the verified residual `max_i |...|`, `gap = sum l_j b_j - b_k` and the bound
+/// `n resid 1e4 + max(0, gap)` on how far a point of the box can violate row k.
+#[derive(Clone, Debug)]
+pub struct ImpliedRow {
+    pub k: usize,
+    pub support: Vec<(usize, f64)>,
+    pub resid: f64,
+    pub gap: f64,
+    pub bound: f64,
+}
+
+/// Result of `implied_rows_cert`: the certified rows, the rows whose LP ended undecided (kept) and those whose certificate did not verify (kept).
+#[derive(Clone, Debug, Default)]
+pub struct ImpliedRows {
+    pub rows: Vec<ImpliedRow>,
+    pub undecided: usize,
+    pub uncertified: usize,
+}
+
+/// Result of `MpProgram::remove_implied_rows`: the removed rows with their certificates, `kept[new_index]` = index in the program before the removal.
+#[derive(Clone, Debug)]
+pub struct Removal {
+    pub removed: Vec<ImpliedRow>,
+    pub kept: Vec<usize>,
+    pub undecided: usize,
+    pub uncertified: usize,
+}
+
 impl MpProgram {
     /// Builds and processes an mpQP (PPOPT `MPQP_Program(...)` with `post_process=True`).
     #[allow(clippy::too_many_arguments)]
@@ -696,62 +725,118 @@ impl MpProgram {
         self.b_t = lower.iter().map(|&i| self.b_t[i]).collect();
     }
 
-    /// Rows of `A x <= b + F θ` that the other rows of the (x, θ) polytope imply (task #123): row k is implied when
-    /// `[A_k, -F_k] z >= b_k + eps_k` has no solution with the other rows (the rows already found implied dropped) and `A_t θ <= b_t`
-    /// in force, `eps_k = 1e-8 (1 + |b_k|)` (rows are unit norm after `scale_constraints`). By LP duality that is a certificate
-    /// `[A_k, -F_k] = sum_j l_j [A_j, -F_j]`, `l >= 0`, `sum_j l_j b_j <= b_k + eps_k`: a nonnegative combination of other rows
-    /// (a twin, a sum of two rows, ...). Such a row is tight exactly where the rows of its certificate are tight (or never), so removing
-    /// it leaves the feasible set, the optimal solution and the partition of θ unchanged; only the active-set labels change, a region
-    /// whose set contains the certificate's rows loses the row `k` (see `bench/results/mplcp_dep_rows.md`). Equality rows are never
-    /// removed, rows are tested in order, so of two rows implying each other the later one goes. Returns the removed indices, ascending.
-    pub fn implied_rows(&self) -> Vec<usize> {
-        self.implied_rows_eps(1e-8)
-    }
-
-    /// `implied_rows` with the margin `eps_rel` (relative to `1 + |b_k|`) of the violated copy of the row.
-    pub fn implied_rows_eps(&self, eps_rel: f64) -> Vec<usize> {
+    /// Rows of `A x <= b + F θ` that the other rows of the (x, θ) polytope imply (task #123). Row k is implied when
+    /// `-[A_k, -F_k] z <= -(b_k + eps_k)` has no solution together with the other rows (rows already found implied dropped, `A_t θ <= b_t` in
+    /// force, equality rows as equalities), `eps_k = eps_rel (1 + |b_k|)`; rows have unit norm after `scale_constraints`. By LP duality that is a
+    /// certificate `[A_k, -F_k] = sum_j l_j [A_j, -F_j]` (`l_j >= 0` on inequality rows, free on equality rows) with `sum_j l_j b_j <= b_k + eps_k`:
+    /// a twin, a sum of two rows, any nonnegative combination.
+    ///
+    /// A row is removed only when (1) the feasibility LP ends `LpStatus::Infeasible` (an undecided LP keeps the row and is counted in
+    /// `ImpliedRows::undecided`) and (2) a certificate `l` found by the dual LP verifies in plain arithmetic: `max_i |[A_k, -F_k]_i - sum_j l_j [A_j, -F_j]_i| <= 1e-9`
+    /// and `sum_j l_j b_j - b_k <= eps_k`. A row whose certificate does not verify is kept and counted in `uncertified`.
+    ///
+    /// Exactness. The infeasibility of the LP is certified inside the box of the Farkas test (half-width `max(1e4, 100 offset)` per variable, `lp_core`), so
+    /// "implied" means that no point of that box violates row k by the margin; the verified `l` is a box-free proof up to `bound = n resid 1e4 + max(0, gap)`
+    /// (reported per row). A removed row relaxes the feasible set by at most its margin, and the relaxations can add up (row k accepted through a
+    /// certificate that uses a row j removed later: implied within `eps_k + l_j eps_j`). The effective margin is `eps` plus or minus the Farkas band
+    /// `1e-9 (1 + |b|)` weighted by the ray (at `eps = 1e-9` 2 of 42 injected rows were missed).
+    ///
+    /// Rows are tested in index order and an accepted row is dropped before the next test, so of two rows that imply each other the lower index goes
+    /// and the higher stays. Removing implied rows leaves the feasible set, the optimal value function, the set of θ for each tight set T(θ) and, for
+    /// strictly convex Q, x*(θ) unchanged. It does not leave a solver's output unchanged: where T(θ) is dependent a solver reports bases, and the original
+    /// problem can have several bases for one tight-set region (mplcp then reports pieces, one per basis, which differ only in which multipliers are nonzero).
+    /// For an mpLP or a dual-degenerate QP the value function is unchanged but x* may be another optimal vertex.
+    pub fn implied_rows_cert(&self, eps_rel: f64) -> ImpliedRows {
+        use crate::solver::lp::{last_status, lp_feasible, solve_lp, LpStatus};
         let (pa, pb) = self.xtheta_polytope();
         let m = self.num_constraints();
+        let n = pa.cols;
         let mut alive = vec![true; pa.rows];
-        let mut removed = vec![];
+        let mut out = ImpliedRows::default();
         for k in 0..m {
             if self.equality_indices.contains(&k) {
                 continue;
             }
             let rows: Vec<usize> = (0..pa.rows).filter(|&i| i != k && alive[i]).collect();
-            let eq: Vec<usize> = rows.iter().enumerate().filter(|(_, i)| **i < m && self.equality_indices.contains(i)).map(|(p, _)| p).collect();
+            let is_eq = |i: usize| i < m && self.equality_indices.contains(&i);
+            let eq: Vec<usize> = rows.iter().enumerate().filter(|(_, i)| is_eq(**i)).map(|(p, _)| p).collect();
             let mut a = pa.select_rows(&rows);
             let mut b: Vec<f64> = rows.iter().map(|&i| pb[i]).collect();
+            let eps_k = eps_rel * (1.0 + pb[k].abs());
             let neg: Vec<f64> = pa.row(k).iter().map(|v| -v).collect();
             a.push_row(&neg);
-            b.push(-(pb[k] + eps_rel * (1.0 + pb[k].abs())));
-            if !crate::solver::lp::lp_feasible(&a, &b, &eq) {
-                alive[k] = false;
-                removed.push(k);
+            b.push(-(pb[k] + eps_k));
+            if lp_feasible(&a, &b, &eq) {
+                continue;
             }
+            if last_status() != LpStatus::Infeasible {
+                out.undecided += 1;
+                continue;
+            }
+            // certificate: min sum l_j b_j  s.t.  sum_j l_j [A_j, -F_j] = [A_k, -F_k], l_j >= 0 on inequality rows
+            let ineq: Vec<usize> = (0..rows.len()).filter(|p| !eq.contains(p)).collect();
+            let mut d = Mat::zeros(n + ineq.len(), rows.len());
+            for (c, &i) in rows.iter().enumerate() {
+                for r in 0..n {
+                    d[(r, c)] = pa[(i, r)];
+                }
+            }
+            for (r, &c) in ineq.iter().enumerate() {
+                d[(n + r, c)] = -1.0;
+            }
+            let mut rhs: Vec<f64> = pa.row(k).to_vec();
+            rhs.extend(std::iter::repeat(0.0).take(ineq.len()));
+            let cost: Vec<f64> = rows.iter().map(|&i| pb[i]).collect();
+            let eqd: Vec<usize> = (0..n).collect();
+            let lam = match solve_lp(Some(&cost), &d, &rhs, &eqd) {
+                Some(s) => s.x,
+                None => {
+                    out.uncertified += 1;
+                    continue;
+                }
+            };
+            let resid = (0..n).map(|r| (pa[(k, r)] - rows.iter().enumerate().map(|(c, &i)| lam[c] * pa[(i, r)]).sum::<f64>()).abs()).fold(0.0, f64::max);
+            let gap = rows.iter().enumerate().map(|(c, &i)| lam[c] * pb[i]).sum::<f64>() - pb[k];
+            if !(resid <= 1e-9 && gap <= eps_k) {
+                out.uncertified += 1;
+                continue;
+            }
+            alive[k] = false;
+            let support = rows.iter().enumerate().filter(|(c, _)| lam[*c].abs() > 1e-12).map(|(c, &i)| (i, lam[c])).collect();
+            out.rows.push(ImpliedRow { k, support, resid, gap, bound: resid * 1e4 * n as f64 + gap.max(0.0) });
         }
-        removed
+        out
     }
 
-    /// Removes `implied_rows()` from the program (default off, not part of any constructor); returns the removed indices of the
-    /// program as it was.
-    pub fn remove_implied_rows(&mut self) -> Vec<usize> {
-        self.remove_implied_rows_eps(1e-8)
+    /// The indices of `implied_rows_cert(eps_rel).rows`.
+    pub fn implied_rows_eps(&self, eps_rel: f64) -> Vec<usize> {
+        self.implied_rows_cert(eps_rel).rows.iter().map(|r| r.k).collect()
     }
 
-    /// `remove_implied_rows` with the margin `eps_rel` of `implied_rows_eps`.
-    pub fn remove_implied_rows_eps(&mut self, eps_rel: f64) -> Vec<usize> {
-        let removed = self.implied_rows_eps(eps_rel);
-        if removed.is_empty() {
-            return removed;
-        }
+    /// `implied_rows_eps(1e-8)`.
+    pub fn implied_rows(&self) -> Vec<usize> {
+        self.implied_rows_eps(1e-8)
+    }
+
+    /// Removes `implied_rows_cert(eps_rel)` from the program (default off, not part of any constructor) and returns the certificates, the kept-to-original
+    /// row map and the counts of undecided and uncertified rows. Kept rows keep their order.
+    pub fn remove_implied_rows_eps(&mut self, eps_rel: f64) -> Removal {
+        let found = self.implied_rows_cert(eps_rel);
         let m = self.num_constraints();
-        let keep: Vec<usize> = (0..m).filter(|i| !removed.contains(i)).collect();
-        let new_eq: Vec<usize> = keep.iter().enumerate().filter(|(_, i)| self.equality_indices.contains(i)).map(|(k, _)| k).collect();
-        self.reorder_rows(&keep);
-        self.equality_indices = new_eq;
-        self.invalidate();
-        removed
+        let removed: Vec<usize> = found.rows.iter().map(|r| r.k).collect();
+        let kept: Vec<usize> = (0..m).filter(|i| !removed.contains(i)).collect();
+        if !removed.is_empty() {
+            let new_eq: Vec<usize> = kept.iter().enumerate().filter(|(_, i)| self.equality_indices.contains(i)).map(|(k, _)| k).collect();
+            self.reorder_rows(&kept);
+            self.equality_indices = new_eq;
+            self.invalidate();
+        }
+        Removal { removed: found.rows, kept, undecided: found.undecided, uncertified: found.uncertified }
+    }
+
+    /// `remove_implied_rows_eps(1e-8)`.
+    pub fn remove_implied_rows(&mut self) -> Removal {
+        self.remove_implied_rows_eps(1e-8)
     }
 
     fn compute_warnings(&self) -> Vec<String> {

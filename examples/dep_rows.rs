@@ -13,9 +13,11 @@ fn main() {
         let load = t.elapsed().as_secs_f64() * 1e3;
         let t = Instant::now();
         let eps = std::env::var("RPOPT_DEP_EPS").ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(1e-8);
-        let r = p.implied_rows_eps(eps);
+        let c = p.implied_rows_cert(eps);
+        let r: Vec<usize> = c.rows.iter().map(|x| x.k).collect();
+        let bound = c.rows.iter().map(|x| x.bound).fold(0.0, f64::max);
         let ms = t.elapsed().as_secs_f64() * 1e3;
         let name = std::path::Path::new(&f).file_stem().unwrap().to_string_lossy().to_string();
-        println!("{name} rows {} thetarows {} removed {} ms {ms:.3} load_ms {load:.3} idx {:?}", p.num_constraints(), p.a_t.rows, r.len(), r);
+        println!("{name} rows {} thetarows {} removed {} ms {ms:.3} load_ms {load:.3} undecided {} uncertified {} maxbound {bound:.2e} idx {:?}", p.num_constraints(), p.a_t.rows, r.len(), c.undecided, c.uncertified, r);
     }
 }

@@ -1,0 +1,47 @@
+
+
+
+== loc/pop_028.out
+removed [] undecided 5 uncertified 0
+regions original 82118 reduced 82118
+sampled 602 original regions (stride 136, 2 thin skipped), 10234 points: not found 0, original regions split over several reduced regions 0, x* differs 0, reduced regions holding more than one sampled original region 0
+== loc/pop_045.out
+removed [25, 26, 27, 28, 29] undecided 0 uncertified 0
+regions original 61 reduced 59
+sampled 61 original regions (stride 1, 0 thin skipped), 427 points: not found 0, original regions split over several reduced regions 0, x* differs 0, reduced regions holding more than one sampled original region 1
+== loc/pop_059.out
+removed [14, 15] undecided 0 uncertified 0
+regions original 53 reduced 52
+sampled 53 original regions (stride 1, 0 thin skipped), 477 points: not found 0, original regions split over several reduced regions 0, x* differs 0, reduced regions holding more than one sampled original region 1
+== callgrind pop_059.d0
+16,010,854 (100.0%)  PROGRAM TOTALS
+13,437,313 (83.93%)  src/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::solve_with_dedupe [/home/hsuhsing/rpopt/dd/bin/region_hash_p]
+ 5,171,391 (32.30%)  src/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::expand_candidates [/home/hsuhsing/rpopt/dd/bin/region_hash_p]
+ 1,508,837 ( 9.42%)  src/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::walk_one [/home/hsuhsing/rpopt/dd/bin/region_hash_p]
+      3 ( 0.00%)      solve_with_dedupe(program, seed, method, DEDUPE.load(std::sync::atomic::Ordering::Relaxed))
+13,437,313 (83.93%)  => src/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::solve_with_dedupe (1x)
+== callgrind pop_059.d1
+12,478,341 (100.0%)  PROGRAM TOTALS
+ 9,796,373 (78.51%)  src/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::solve_with_dedupe [/home/hsuhsing/rpopt/dd/bin/region_hash_p]
+ 2,429,868 (19.47%)  src/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::expand_candidates [/home/hsuhsing/rpopt/dd/bin/region_hash_p]
+      3 ( 0.00%)      solve_with_dedupe(program, seed, method, DEDUPE.load(std::sync::atomic::Ordering::Relaxed))
+9,796,373 (78.51%)  => src/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::solve_with_dedupe (1x)
+     10 ( 0.00%)  pub fn solve_with_dedupe(program: &MpProgram, seed: u64, method: Method, dedupe: bool) -> Result<Vec<CriticalRegion>, String> {
+== callgrind pop_045.d0
+14,891,234 (100.0%)  PROGRAM TOTALS
+11,743,847 (78.86%)  src/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::solve_with_dedupe [/home/hsuhsing/rpopt/dd/bin/region_hash_p]
+ 4,899,456 (32.90%)  src/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::expand_candidates [/home/hsuhsing/rpopt/dd/bin/region_hash_p]
+ 2,531,999 (17.00%)  src/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::walk_one [/home/hsuhsing/rpopt/dd/bin/region_hash_p]
+      3 ( 0.00%)      solve_with_dedupe(program, seed, method, DEDUPE.load(std::sync::atomic::Ordering::Relaxed))
+11,743,847 (78.86%)  => src/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::solve_with_dedupe (1x)
+== callgrind pop_045.d1
+11,057,776 (100.0%)  PROGRAM TOTALS
+ 7,339,579 (66.37%)  src/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::solve_with_dedupe [/home/hsuhsing/rpopt/dd/bin/region_hash_p]
+ 1,531,912 (13.85%)  src/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::expand_candidates [/home/hsuhsing/rpopt/dd/bin/region_hash_p]
+     3 ( 0.00%)      solve_with_dedupe(program, seed, method, DEDUPE.load(std::sync::atomic::Ordering::Relaxed))
+7,339,579 (66.37%)  => src/src/algorithms/mplcp.rs:rpopt::algorithms::mplcp::solve_with_dedupe (1x)
+    10 ( 0.00%)  pub fn solve_with_dedupe(program: &MpProgram, seed: u64, method: Method, dedupe: bool) -> Result<Vec<CriticalRegion>, String> {
+lp_census pop_059.d0 regions 53 refusals_by_reason_0_to_9 [0, 38, 0, 0, 0, 0, 0, 0, 0, 0]
+lp_census pop_059.d1 regions 52 refusals_by_reason_0_to_9 [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lp_census pop_045.d0 regions 61 refusals_by_reason_0_to_9 [0, 23, 0, 0, 0, 0, 0, 0, 0, 0]
+lp_census pop_045.d1 regions 59 refusals_by_reason_0_to_9 [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]

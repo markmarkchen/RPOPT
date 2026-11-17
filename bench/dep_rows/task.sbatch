@@ -36,4 +36,21 @@ case $kind in
     [ -s $out/$1.$3.out ] && exit 0
     RPOPT_DEP_EPS=$3 $H/bin/dep_rows_${BSUF:-rel3} $2 > $out/$1.$3.out.tmp 2> $out/$1.$3.err
     mv $out/$1.$3.out.tmp $out/$1.$3.out ;;
+  sweep) python $H/time_task2.py "$@" ;;
+  lpc)
+    out=$H/out/lpc; mkdir -p $out; n=$1.d$3
+    [ -s $out/$n.out ] && exit 0
+    RPOPT_DEP_ROWS=$3 RPOPT_DEP_EPS=1e-8 $H/bin/lp_census_g --pair $2 mplcp > $out/$n.out.tmp 2> $out/$n.err
+    mv $out/$n.out.tmp $out/$n.out ;;
+  cg)
+    out=$H/out/cg; mkdir -p $out; n=$1.d$3
+    [ -s $out/$n.txt ] && exit 0
+    RPOPT_DEP_ROWS=$3 RPOPT_DEP_EPS=1e-8 valgrind --tool=callgrind --callgrind-out-file=$out/$n.cg $H/bin/region_hash_p mplcp $2 > $out/$n.run 2> $out/$n.err
+    callgrind_annotate --inclusive=yes $out/$n.cg > $out/$n.txt.tmp 2>> $out/$n.err
+    mv $out/$n.txt.tmp $out/$n.txt ;;
+  loc)
+    out=$H/out/loc; mkdir -p $out
+    [ -s $out/$1.out ] && exit 0
+    timeout 560 $H/bin/dep_locate_n $2 $3 > $out/$1.out.tmp 2> $out/$1.err
+    mv $out/$1.out.tmp $out/$1.out ;;
 esac

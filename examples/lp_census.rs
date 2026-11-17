@@ -21,10 +21,13 @@ use std::time::{Duration, Instant};
 #[global_allocator]
 static GLOBAL: census::CountingAlloc<mimalloc::MiMalloc> = census::CountingAlloc(mimalloc::MiMalloc);
 
+#[path = "support/tol_env.rs"]
+mod tol_env;
+
 const QP_ALGOS: [&str; 6] = ["geometric", "graph", "graph_exp", "combinatorial_graph", "mplcp", "combinatorial"];
 
 fn child(path: &str, alg: &str) {
-    let prog = Arc::new(MpProgram::from_json_file(std::path::Path::new(path)).unwrap());
+    let prog = Arc::new(tol_env::load(std::path::Path::new(path), rpopt::Tolerances::default()));
     let algo = MpqpAlgorithm::from_name(alg).unwrap_or_else(|| panic!("unknown algorithm {alg}"));
     let opts = SolveOptions::default();
     // MPLCP_TAB_BUDGET=<bytes>: the tableau budget of the serial mplcp search (0 = none); a small value forces the rebuilds

@@ -1,0 +1,1 @@
+{"problem": "pop_035", "alt": 1, "reps": 51, "entries": ["m:0", "m:0#2", "m:1"], "order": ["m:0", "m:0#2", "m:1"], "res": {"m:0": {"ms": 0.954, "regions": 77, "dep": null}, "m:0#2": {"ms": 0.962, "regions": 77, "dep": null}, "m:1": {"ms": 0.909, "regions": 77, "dep": "DEPROWS removed 3 of 16 ms 0.078 rows [13, 14, 15]"}}, "node": "a007", "load0": 72.52, "load1": 72.52}

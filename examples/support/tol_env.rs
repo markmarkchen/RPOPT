@@ -18,7 +18,11 @@ pub fn load(path: &std::path::Path, tol: rpopt::Tolerances) -> rpopt::program::M
         let t = std::time::Instant::now();
         let eps = std::env::var("RPOPT_DEP_EPS").ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(1e-8);
         let r = p.remove_implied_rows_eps(eps);
-        eprintln!("DEPROWS removed {} of {m} ms {:.3} rows {:?}", r.len(), t.elapsed().as_secs_f64() * 1e3, r);
+        let idx: Vec<usize> = r.removed.iter().map(|x| x.k).collect();
+        let worst = r.removed.iter().map(|x| x.bound).fold(0.0, f64::max);
+        eprintln!("DEPROWS removed {} of {m} ms {:.3} undecided {} uncertified {} maxbound {:.2e} rows {:?}", idx.len(), t.elapsed().as_secs_f64() * 1e3, r.undecided, r.uncertified, worst, idx);
+        let supp: Vec<String> = r.removed.iter().map(|x| format!("{}:{}", x.k, x.support.iter().map(|(j, _)| j.to_string()).collect::<Vec<_>>().join(","))).collect();
+        eprintln!("DEPSUPP {}", supp.join(" "));
     }
     p
 }

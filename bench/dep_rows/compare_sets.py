@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# compare_hash.py <hash dir>: per problem, the dep=0 run against the dep=1 run of region_hash.
+# compare_sets.py <hash dir>: per problem, the dep=0 run against the dep=1 run of region_hash.
 #   regions equal, LFREE hash equal (law and facet rows, label free), and the label rule: the sets of the dep=0 run with the removed rows deleted
 #   equal (as a sorted list) the sets of the dep=1 run mapped back to the numbering of the program with all rows (DEPROWS line of the dep=1 err gives the removed rows).
 import glob, os, re, sys
@@ -22,7 +22,13 @@ for n in names:
         print(f"| {n} | | | | | | missing or timeout (d0 {'ok' if o0 and o0[0] else 'no'}, d1 {'ok' if o1 and o1[0] else 'no'}) |")
         continue
     err = open(f"{D}/{n}.d1.err").read()
-    m = re.search(r"DEPROWS removed (\d+) of (\d+) ms ([\d.]+) rows \[([\d, ]*)\]", err)
+    m = re.search(r"DEPROWS removed (\d+) of (\d+) ms ([\d.]+) .*?rows \[([\d, ]*)\]", err)
+    supp = {}
+    ms_ = re.search(r"DEPSUPP ?(.*)", err)
+    if ms_:
+        for tok in ms_.group(1).split():
+            k_, js = tok.split(":")
+            supp[int(k_)] = [int(x) for x in js.split(",") if x]
     removed = [int(x) for x in m.group(4).split(",") if x.strip()] if m else []
     mrows = int(m.group(2)) if m else 0
     kept = [i for i in range(mrows) if i not in removed]
@@ -30,8 +36,25 @@ for n in names:
         return [tuple(int(x) for x in l.strip()[1:-1].split(",") if x.strip()) for l in open(p) if l.strip()]
     s0 = sets(f"{D}/{n}.d0.sets")
     s1 = sets(f"{D}/{n}.d1.sets")
-    s0r = sorted(tuple(x for x in s if x not in removed) for s in s0)
-    s1m = sorted(tuple(kept[x] for x in s) for s in s1)
+    def closure(js):
+        out, todo = set(), list(js)
+        while todo:
+            j = todo.pop()
+            if j in out or j >= mrows:
+                continue
+            out.add(j)
+            todo.extend(supp.get(j, []))
+        return out
+    def lab(s):
+        # label rule: S' = (S minus removed) union supp(lambda_k) for the removed k in S (closed under later removals)
+        base = {x for x in s if x not in removed}
+        for x in s:
+            if x in removed:
+                base |= {y for y in closure(supp.get(x, [])) if y not in removed}
+        return tuple(sorted(base))
+    s0r = sorted(set(lab(s) for s in s0))
+    s0plain = sorted(tuple(x for x in s if x not in removed) for s in s0)
+    s1m = sorted(set(tuple(kept[x] for x in s) for s in s1))
     lab = s0r == s1m
     verb = sorted(s0) == sorted(s1)
     reg = o0[0] == o1[0]
