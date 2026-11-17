@@ -35,6 +35,9 @@ import RpoptProofs.Optimizations.TwoRow
 import RpoptProofs.Optimizations.FacetPair
 import RpoptProofs.Optimizations.ChebBand
 import RpoptProofs.Optimizations.Thresholds
+import RpoptProofs.Optimizations.BoxLoops
+import RpoptProofs.Optimizations.SearchCut
+import RpoptProofs.Optimizations.LpStall
 import RpoptProofs.MplpLex.Certificate
 import RpoptProofs.MplpLex.Pivot
 import RpoptProofs.MplpLex.LexUnique

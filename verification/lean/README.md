@@ -9,14 +9,15 @@ Lean 4 and Mathlib proofs of the mathematics behind two RPOPT solvers:
 
 The proofs are at the model level, in exact real arithmetic. They justify the steps the Rust code
 takes, not its floating point execution. Every result listed as proved has no `sorry`, and
-`Audit.lean` prints the axioms of all 287 main theorems: each uses at most `propext`,
-`Classical.choice` and `Quot.sound` (nine use none, six only `propext` and `Quot.sound`, six only
+`Audit.lean` prints the axioms of all 345 main theorems: each uses at most `propext`,
+`Classical.choice` and `Quot.sound` (16 use none, 28 only `propext` and `Quot.sound`, 28 only
 `propext`). Modelling assumptions are explicit hypotheses, never axioms.
 
 Rust line numbers refer to main at commit `1e32363`, except in findings 29 to 31 and their rows,
 which use `2b2412f`, in findings 32 to 35 and their rows, which use `05e7aee`, in findings 36 to 38
-and their rows, which use `6a44485`, in findings 39 to 41 and their rows, which use `5ab53dc`, and in
-findings 42 to 44 and their rows, which use `d9d8382`.
+and their rows, which use `6a44485`, in findings 39 to 41 and their rows, which use `5ab53dc`, in
+findings 42 to 44 and their rows, which use `d9d8382`, and in findings 45 to 47 and their rows, which use
+`13aff10`.
 
 ## Build
 
@@ -73,6 +74,9 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | `Optimizations/FacetPair.lean` | the facet-pair certificate: the bound, the box from the law, the final `Empty`, and the law retry of a tableau-law call |
 | `Optimizations/ChebBand.lean` | the Chebyshev LP's band `1e-12`: its rows, emptiness at any band `m ≥ 0`, the walk's dropped branches, the builder's final `Empty` |
 | `Optimizations/Thresholds.lean` | tol-params: `T = max(abs, rel × scale)`, the two-row test, the facet pair and the thin rule at any threshold, scaling |
+| `Optimizations/BoxLoops.lean` | box-loops: the branch-free ratio test, R update and leaving-multiplier choice of the box chain equal the branched loops (the last for any transitive comparison, IEEE `<` included) |
+| `Optimizations/SearchCut.lean` | search-cut: the epoch memo is exact on the code's call structure; the cached XOR key, bits and z rows are the old ones; the handed pivot measure is `rank1_inner`'s |
+| `Optimizations/LpStall.lean` | lp-stall: a revised run with the stall rule is a prefix of the run without it; the branch's answers are main's or the tableau's; at most three runs |
 | `MplpLex/Certificate.lean` | LP weak duality and the basis certificate |
 | `MplpLex/Pivot.lean` | ratio tests, rank-1 basis update, dual and primal simplex steps |
 | `MplpLex/LexUnique.lean` | uniqueness of the lexico-optimal basis |
@@ -191,6 +195,20 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | Tolerances | `pair_frac_gt_one` | a fraction above 1 fires on rows with a ball of radius `frac · T > T` | **counterexample** (the fraction bound) |
 | Tolerances | `thin_rule_sound`, `hasBallAbove_anti`, `regions_anti`, `relative_regions_sub` | the thin rule at any `T`; raising `T` only removes regions by the builder's rule, and a relative part never adds one | proved |
 | Tolerances | `hasBallAbove_scale`, `absolute_not_scale_invariant` | scaling the parameters by `s` scales every ball by `s`, so `T ∝ scale` keeps the regions; the absolute `1e-8` does not | proved |
+| Box loops | `compact_spec`, `compact_prefix`, `compact_count_le`, `ratio_test_eq` | pass 1 leaves the passing rows in order in `cand[..nc]`, writing in bounds; the ratio test over them is the old guarded loop, ties and the Bland branch included | proved |
+| Box loops | `old_split`, `r_update_eq`, `r_update_eq_rows` | the slacks first, then the rank-one updates of the rows with `R[j][li] != 0`, end as the old interleaved loop | proved |
+| Box loops | `leaving_eq`, `ieeeLt_trans`, `leaving_eq_ieee`, `bland_split` | the running minimum from `-1e-10` selects the old index (first of equals) for any transitive comparison, so for every IEEE value | proved |
+| Box loops | `leaving_needs_trans` | for a non-transitive comparison the two selections differ | **counterexample** (the one property used) |
+| Search cut | `memo_sound`, `expand_trace`, `memo_expand` | a cache keyed on the epoch returns `f x` at every read when the reads between two bumps share one input; the code's call structure has that property | proved (call structure checked, finding 46) |
+| Search cut | `memo_stale_without_bump` | two inputs in one epoch read a stale value | **counterexample** (why the call structure is needed) |
+| Search cut | `xor_enum_eq`, `key0_cached_eq`, `member_key_cached_eq`, `bits_cached_eq`, `words_eq`, `push_filter`, `colw_map` | an XOR fold over a finite set is order free; the cached key, bits, width, z rows and columns are the old ones | proved |
+| Search cut | `pm_cell_sound`, `pm_handed`, `pm_reuse` | the measure `adjacent` hands over is that of `rank1_inner`'s `(c, kk)`, and every `pmeas_of` returns it | proved |
+| LP stall | `runWith_prefix`, `rev_prefix`, `rev_done_eq`, `rev_off_ne_stalled` | **(a)** a revised run with the rule ends `Stalled` or as main's run; with the rule off it is main's run and never `Stalled` | proved |
+| LP stall | `optimal_exit_kept`, `early_check_diverts`, `stall_since`, `stall_fires_at_k` | an optimal exit at the stall iteration is kept (a check before it would divert the LP); the rule fires first at the `K`-th iteration without a drop | proved |
+| LP stall | `unbounded_exit_diverted` | an infeasibility ray found at the stall iteration is diverted to the tableau | **counterexample** (finding 47, low) |
+| LP stall | `branch_undec_eq`, `branch_undec_main_undec` | **(b)** an Undecided branch answer is main's answer | proved |
+| LP stall | `branch_main_or_tab`, `branch_ne_main_iff`, `branch_sound`, `branch_infeasible_sound`, `plateau_marginal_case` | **(c)** every branch answer is main's or the tableau's, and differs from main's only when the rule fired, the tableau decided and main's revised run finished with another answer; a branch Infeasible passes `farkas_retry_exact` | proved (the box an assumption, as in finding 39) |
+| LP stall | `branch_runs_le_three`, `retry_not_stalled` | **(d)** at most three runs per LP, and the retry cannot stall | proved |
 | B1 | `lp_certificate`, `basis_certificate`, `lp_weak_duality` | primal and dual feasibility (with complementarity) imply optimality | proved |
 | B2 | `rank1_inverse`, `rank1_tableau` | `Lex::pivot` keeps `β = A_B⁻¹` and `T = Aβ` | proved |
 | B2 | `dual_pivot` | phase 1: the ratio test keeps the multipliers dual feasible and drives the leaving one to 0 | proved |
@@ -294,6 +312,12 @@ rather than returns.
 | `cheb_infeasible_not_region`, `cheb_infeasible_refused_step`, `retry_final_sound` | at `d9d8382`: mplcp_build.rs cold LP (370-427: `Infeasible` 392-407, `Empty` under the active-set law 405, `flat_or_infeasible` (class 3) under a tableau law 403; radius cuts 410-426) | the final `Empty` refuses a non-region by the builder's rule; the tableau-law case is retried (finding 43) |
 | `tolThreshold`, `tolThreshold_default`, `tolThreshold_ge_abs` | at `d9d8382`: tolerances.rs `Tol::threshold` (38-44), `Tol::unit` (48-50), `validate` (133-142); program.rs `radius_u` (358-364), `theta_unit` (341-346); `solve_mpqp_with` validates `SolveOptions::tolerances` (algorithms/mod.rs 121-125) | the threshold `T` of a group, `abs` exactly at `rel = 0` (finding 44) |
 | `two_row_no_ball_code`, `pair_fired_not_region_tol`, `pair_bound_padded`, `thin_rule_sound`, `relative_regions_sub` | at `d9d8382`: mplcp.rs `two_row_empty` (2843-2865, `r_cut = 5e-10 · tu` 2845; called at 2778), LP rules `1e-9 · p.tu` (1368, 2600, 2809), `tu` (235); mplcp_build.rs `thin = THIN_RADIUS · ru` (221-222), `pair_bound` pad `1e-9 (ru + abs(v))` (160), fire at `thin · FP_FRAC` (338, `FP_FRAC` 0.85 at 122), cold cuts (410-426) | the certificates and the thin rule at any threshold; the fraction must stay at most 1 (finding 44) |
+| `compact_prefix`, `ratio_test_eq`, `r_update_eq`, `leaving_eq` | at `13aff10`: boxlp.rs `optimise` (597-740): leaving multiplier (622-640; Bland loop 624-629, running minimum 633-639), ratio test (657-682; `rows` 662, `cand` resized 663, pass 1 665-668, pass 2 669-682), R update (697-713; pass 1 700-705, pass 2 706-713) | the three branch-free passes compute what the branched loops computed, NaN and ties included (finding 45) |
+| `memo_sound`, `expand_trace`, `memo_expand` | at `13aff10`: mplcp.rs `REGION_EPOCH` (2153), bump in `expand_candidates` (6144), `ACache::ensure` (2173-2190) and `fill` (2192-2219), `gcache` in `adjacent` (3785-3803); `adjacent` called only at 6243, `all_neighbours_known` at 3879, `toggle_known` at 4018, `rank1_case2` at 4071 and 4095, `rank1_inner` at 2265 and 2268 | the per-region caches return the old values on the code's call structure (finding 46) |
+| `key0_cached_eq`, `bits_cached_eq`, `words_eq`, `push_filter`, `colw_map` | at `13aff10`: `rank1_inner` key and bits (2654-2683, member key 2692), z rows and columns (2433-2448, 2507-2512); seen_set.rs `new` (71-76), `words` (81-83); `new_seen` (mplcp.rs 4990-4993) | the cached forms equal the old ones (finding 46) |
+| `pm_handed`, `pm_reuse` | at `13aff10`: `adjacent` `pm_full` (3896-3927), handed at 4071 and 4095; `rank1_inner` gate (2308-2316), `pmeas_of` (2318-2329), uses at 2367, 2372, 2391, 2414 | the handed measure is the one the old code formed at each use (finding 46) |
+| `rev_prefix`, `optimal_exit_kept`, `stall_fires_at_k`, `rev_off_ne_stalled` | at `13aff10`: lp_rev.rs `Stall` (396-417), `iterate` (442-597; rule off for `DEGEN` or `NO_STALL` 447-448, verdict 463, optimal exits 457-458 and 496-497, stall exit 499-504, unbounded 538 and 573, pivot 591), `run` (781-928; `Done(None)` 830-832 and 847-850), `NO_STALL` (226-233) | the rule only diverts a run, never changes a finished one (finding 47) |
+| `branch_undec_eq`, `branch_main_or_tab`, `branch_ne_main_iff`, `branch_runs_le_three` | at `13aff10`: lp_core.rs `solve_from_inner` (961-1003; retry condition 995-999), `retry_without_stall` (1053-1076; `NO_STALL` guard 1057-1064, status restored 1072); `solve_shifted_inner` (1010-1036, retry unreachable, 1029) | an answer changes only toward a decided tableau answer, never to Undecided (finding 47) |
 | `box_gap_certified`, `box_lp_optimal`, `box_lp_gap` | boxlp.rs `box_chain_in` (436-489): primal simplex from the previous optimum (`optimise`, 288-409), an optimum accepted when the slacks at the vertex are at least `-1e-8 (1 + abs b)` and the certified gap `g` (`certify`, 240-283) is at most `1e-6 (1 + abs bound)`, after one rebuild on a failure (`rebuild_state`, 211-236); the returned box widened by `g` (484-485); a fallback objective goes to the engine, uncertified (474); called by mplcp_build.rs `lp_path` (283, 321) at 6 or more parameters with the propagated outer box | the widened box contains the region for any multipliers, residual and conditioning, given a valid outer box (finding 19) |
 | `Case1.shared_point`, `facet_eq` | boxlp.rs `shared_start` (414-429): a parent box point on the entry hyperplane that satisfies every child row; `init_state` (162-207) needs `n` independent tight rows; only for a Case-1 child (`entry`, mplcp_build.rs 314-317) | on the shared facet the parent's points are the child's, with the same tight rows; the code checks it anyway |
 | (exact screen, no theorem) | mplcp_build.rs `lp_path` screen (301-353): reject by a box (301), keep when tight at a box point or the projected centre (342-350), else the LP (352) | in exact arithmetic the kept rows are those that touch the polytope, for any valid outer box; grazing rows at degenerate vertices are a tolerance decision (finding 19) |
@@ -386,6 +410,13 @@ All of these appear as explicit hypotheses of the theorems that need them.
   defaults, `max(abs, rel × scale)` of the radius group since tol-params; the `R` of
   `certified_not_region`), and the search's adjacency is read at its piece threshold `T / 10`
   (`1e-9` at the defaults).
+- **Call structure of the search caches** (finding 46). Between two bumps of `REGION_EPOCH` every cache
+  read on a thread sees the same input (`OneInput`): checked at the call sites, and for the parallel path
+  it needs no rayon work-stealing beneath `expand_candidates`.
+- **Deterministic LP runs** (finding 47). A revised run and a tableau run are functions of the LP (and of
+  process-wide switches that do not change during a call): checked for `run` (scratch cleared or
+  rewritten, `MARGINAL` cleared before each certificate, the Farkas box and band read from the caller's
+  guards).
 - **LP oracle.** Where an argument uses an LP answer that no certificate checks (the screen's per-row LP,
   the Chebyshev LPs, the `theta_bbox` LPs, the box chain's engine fallbacks), it assumes the LP engine returns
   a true optimum or a true infeasibility verdict (finding 24).
@@ -2080,6 +2111,189 @@ All of these appear as explicit hypotheses of the theorems that need them.
 
 The measurements in findings 3 to 5 come from an uncommitted debug build run on the laptop (runs of 4
 to 30 s). They are diagnostics, not timings.
+
+### Round 32: box-loops, search-cut, lp-stall (lines at 13aff10)
+
+Three merged milestones, 58 new theorems in `Optimizations/BoxLoops.lean` (16),
+`Optimizations/SearchCut.lean` (21) and `Optimizations/LpStall.lean` (21); 345 main theorems in
+`Audit.lean`, no `sorry`. No defect was found that changes a result. Finding 47 records one low
+departure from the change note's wording (the stall verdict diverts an infeasibility exit), and
+finding 46 one latent condition (no rayon work-stealing beneath `expand_candidates`).
+
+45. **box-loops: the branch-free passes of the box chain are exact (merged at 6014bd1;
+    `Optimizations/BoxLoops.lean`).**
+    - *The change.* In `optimise` (boxlp.rs 597-740): the leaving multiplier (622-640; the Bland loop
+      624-629 kept, a running minimum from `ymin = -1e-10` with selects, 633-639), the ratio test
+      (657-682; `rows` 662, `cand` resized to at least `rows` 663, pass 1 665-668 writes `cand[nc] = j`
+      and advances `nc` by the test, pass 2 669-682 runs the old body over `cand[..nc]`) and the R update
+      (697-713; pass 1 700-705 updates every slack and compacts the rows with `R[j][li] != 0`, pass 2
+      706-713 applies the rank-one update to those rows).
+    - *Proved.*
+      - `compact_spec`, `compact_prefix`: pass 1 leaves `cand[..nc]` equal to the indices that pass the
+        test, in row order, whatever `cand` held before (the stale content and the unconditional write
+        do not matter). `compact_count_le`: after `t` rows the count is at most `t`, so the write of row
+        `j` goes to `nc ≤ j < rows ≤ cand.len()` (the reviewer's bounds argument).
+      - `foldl_filter`, `ratio_test_eq`: the old ratio test is a fold whose body is guarded by
+        `R[j][li] < -1e-11`; the new one folds the same body over `cand[..nc]`. The body (the strict test
+        against `bt - tol`, the Bland tie `tt <= bt + tol && j < best`) is the same function of
+        `(bt, best, tol)`, and it reads `R` and `s`, which neither pass writes. So the same row wins,
+        ties included, for every input. The statement is generic in the test and the body.
+      - `pass1_split`, `old_split`, `r_update_eq`, `r_update_eq_rows`: the old loop interleaves
+        `s_j += bt R[j][li]` with the update of row `j`; the new one does every slack first. They end
+        with the same slacks and rows because a row's update reads only that row, `alpha` (a copy of row
+        `best` taken before the loop, 695) and `ali`, and the slack of row `j` reads `R[j][li]` before row
+        `j` changes in both versions (the rows `0..rows` are distinct). The statement is generic in the
+        slack update, the row update and the zero test, so it holds bit for bit: every value is computed
+        by the same operations on the same operands. Only the interleaving of independent values
+        changes, which is what the change note's "same order" has to mean.
+      - `leaving_eq`, `bland_split`: the running minimum with the strict `yi < ymin` returns the index of
+        the old two-part test `y[i] < -1e-10 && (li == MAX || y[i] < y[li])`, first of equals included,
+        for every comparison that is transitive. That is the one step that needs a property: an entry
+        below the current minimum is below the threshold. `ieeeLt_trans`, `leaving_eq_ieee`: IEEE `<`
+        (false when either side is a NaN, `-0 = +0`, the infinities ordered) is transitive, so the
+        equality holds for all float inputs. `leaving_needs_trans`: for a non-transitive comparison
+        (`1 < 0`, `2 < 1` only) the two selections differ (index 1 against 0), so transitivity cannot be
+        dropped. `bland_split`: with the flag `bland` the old combined condition is the kept Bland loop,
+        without it the two-part test.
+    - *Where the code departs.* Nowhere in what is modelled. The comparison, the tie rule and the zero
+      test are the same in both versions at every site (`<` against `-1e-10`, `<` against `-1e-11` and
+      the unchanged body, `!= 0.0`), as the review found by reading. Assumed: fewer than `2^32` rows
+      (`j as u32`). The branch-free form (selects instead of branches) is code generation and plays no
+      part.
+46. **search-cut: the per-region caches are exact on the code's call structure (merged at 14837de;
+    `Optimizations/SearchCut.lean`).**
+    - *(a) The memo.* `memoStep` is `ACache::ensure` (mplcp.rs 2173-2190) and the `gcache` test in
+      `adjacent` (3785-3803): a read hits when the cache's epoch is the thread's `REGION_EPOCH` (2153),
+      the epoch is not 0, and for `gcache` also `len() == n` (an extra test `chk`, which only turns hits
+      into misses); otherwise it fills from its input. The input is everything `fill` and the norm loop
+      read: `p`, `tab`, the Seen table's Zobrist words, `eq_key` and width, and the switch mask (2198).
+      - The call-structure assumption, `OneInput`: between two bumps every read has the same input.
+        `memo_sound`: under it every read returns `f x`, the value the old code computed, from any state
+        whose cache is not for the current nonzero epoch. `expand_trace`, `memo_expand`: a thread whose
+        reads all come from `expand_candidates` (a bump at 6144, then reads with that region's input)
+        satisfies it from the thread start (epoch 0, `ACache::default()`, `AdjBufs::default()`).
+        `memo_stale_without_bump`: two inputs in one epoch read a stale value, so the assumption is
+        needed.
+      - Checked against the code. `adjacent` is called only from `expand_candidates` (6243), with that
+        call's `tab`, `plcp` and `seen`; `all_neighbours_known` (3879), `toggle_known` (4018) and
+        `rank1_case2` (4071, 4095) only from `adjacent`, with its `p`, `tab` and `seen`; `rank1_inner` only
+        from `rank1_case2` (2265, 2268). The functions are private, so tests and examples cannot call
+        them. `tab` is `&Tab`, and `Tab` (284-296) has no interior mutability. Of `seen` the caches read
+        only the Zobrist words, `eq_key` and the width, fixed at `Seen::new`; `find` stays live. The epoch
+        only grows (`u64`), so a cache of an earlier region or solve never hits. The second cache read in
+        `rank1_inner` (2659-2666, `borrow()` without `ensure`) follows the `ensure` at 2439 of the same
+        call under the same `a_cut`, with no cache event between, so it reads the value just ensured
+        (the debug check at 2178-2186 does not cover it, and does not need to).
+      - The parallel path. `REGION_EPOCH` and both caches are per thread, so `OneInput` is per thread,
+        and it needs that no rayon work-stealing happens beneath `expand_candidates`: a stolen expansion
+        on the same thread would bump the epoch and fill the cache with another region, and the first
+        region's later reads would hit it (the trace of `memo_stale_without_bump`). At 13aff10 rayon
+        appears in mplcp.rs only in the driver (7364-7447), and not in `solver/`, boxlp.rs, utils.rs,
+        mpqp_utils.rs or mplcp_build.rs, so the condition holds. It is latent: the debug checks (2178-2186,
+        3796-3802) would catch a violation, a release build would not.
+      - The mask. `fill` reads `search_cut()` (2198), so a mask changed in the middle of an epoch breaks
+        `OneInput` (the doc comment of `set_search_cut` says so and names the effect: an out-of-range index
+        into the empty column list, a panic rather than a wrong value). The cleanup merged after this round (main 04e3be4) removed the
+        switch, and the memo there has the same structure (`ensure` 2075-2092, `gcache` 3661-3663, bump
+        6020 at 04e3be4), so the theorems apply to it as they stand.
+    - *(b) The key and the bits.* `foldl_perm`, `xor_foldl_perm`, `xor_enum_eq`: an XOR fold (`u128` is
+      `BitVec 128`; any width) over two duplicate-free enumerations of one finite set gives one key.
+      `key0_cached_eq`, `member_key_cached_eq`: in `rank1_inner` the old key `(eq_key ^ z(ic)) ^ z(rows)`
+      (2668-2679) equals the cached `key(A) ^ z(ic)` (2661), so every member key `key0 ^ z(ij)` (2692) is
+      the old one. In `toggle_known` and `all_neighbours_known` the cached key is built in the old order
+      (`eq_key`, then the z rows in row order, `fill` 2199-2208), so there it is the same expression.
+      `bits_cached_eq`: the bits of `A + {c}` likewise (the bit of `c` set before or after the z rows,
+      2669-2681 against 2665). `words_eq`: `Seen::new(max, ..)` allocates `max + 1` words (seen_set.rs 73)
+      and `new_seen` (mplcp.rs 4990-4993) takes `max` over the same `ineq ∪ eq`, so `words()` (seen_set.rs
+      81-83) is the old `(max >> 6) + 1`. `push_filter`: the cached z rows are the old
+      `(0..n).filter(..)` (2447) in row order (`row_var` has `n` entries, 778, 5204).
+      `fillRows_spec`, `colw_map`: the columns are pushed with the rows (2210, 2214), so `ccols[ai]` (2512)
+      is `col_of(rvar(i) - n)` for the `i = zall[ai]` of the loop (2507).
+    - *(c) The pivot measure.* `pm_cell_sound`: `pmeas_of` (2318-2329) returns the measure on every call
+      when its cell starts empty or at the measure. `pm_handed`, `pm_reuse`: `adjacent` sets `pm_full`
+      (3925) only inside `pv.len() == 1` with `single` (so `zrows.len() == 1`), to
+      `pivot_measure(p, tab, v, col_of(comp(rvar v)))` with `v = pv[0]`, and `pv`, `zrows` and `tab` are
+      not changed before the calls at 4071 and 4095. Past `rank1_inner`'s gate (2308-2316),
+      `c = zrows[0] = pv[0]` and `kk = col_of(comp(rvar c))`, so the handed value is the measure the old
+      code formed at each of its four uses (2367, 2372, 2391, 2414). Since `pv` is a filter of `zrows`
+      (3869-3870), the gate's `pv[0] == zrows[0]` holds whenever `pm_full` is set. `pivot_measure`
+      (625-638) reads only `row_var`, `t`, `nc` and `p.m` of its arguments.
+    - *Where the code departs.* Nothing at 13aff10. Latent: the rayon condition of (a).
+47. **lp-stall: the rule only diverts LPs to the tableau, and the retry restores main's answer whenever
+    the tableau gives up (merged at 13aff10; `Optimizations/LpStall.lean`).**
+    - *The model.* One phase of `iterate` (lp_rev.rs 442-597) is a deterministic iteration on a state:
+      the optimal exits (`pre`: the phase-1 test 457-458 and no entering column 496-497), then the ratio
+      test (`post`: unbounded at 538 and 573, else the pivot at 591). The rule is a bookkeeping updated
+      from the state (463: `Stall::step` on `objective`, which only reads), with its verdict acted on at
+      499-504. `revRun` is `run` (781-928): phase 1, the dual-infeasible `Done(None)` (830-832),
+      phase 2, each phase with a fresh `Stall::new()` and its own `max_iter`, or the zero-objective loop
+      with the rule off (447). `fin` is the post-processing of the exits (839-927), which never returns
+      `Stalled`. `branchLP` is `solve_from_inner` (lp_core.rs 961-1003) with `retry_without_stall`
+      (1053-1076); `mainLP` is the same function before lp-stall.
+    - *(a) Prefix.* `runWith_prefix`, `rev_prefix`, `rev_done_eq`: a run with the rule ends `Stalled` or
+      exactly as the run without it, so a finished run (optimal, a verified infeasibility, or a
+      `Done(None)` refusal) is main's. This holds wherever the verdict is acted on, as long as the rule
+      only reads the state; the task's remark that it needs the check after the optimal exit is too
+      strong. The placement decides which LPs stall: `optimal_exit_kept` (an optimal exit at the stall
+      iteration is kept) and `early_check_diverts` (a check before it would divert such an LP).
+      `stall_since`, `stall_fires_at_k`: after an improvement the rule fires first at the `K`-th
+      consecutive iteration without one (`since >= k` after the increment, 413-414), the review fix "K,
+      not K + 1"; an objective that never improves (a NaN) counts as no improvement.
+      `runWith_off`, `rev_off_ne_stalled`: with `NO_STALL` or `k = 0` (`stall_on` false, 447-448) the run
+      is main's and never `Stalled`.
+    - *(b) Undecided only where main is.* `branch_undec_eq`, `branch_undec_main_undec`: an Undecided
+      branch answer is main's answer. After `Done` or `Undecided` the branch is main by (a). After
+      `Stalled` the branch is Undecided only if the tableau is; it then returns the retry's answer when
+      the retry finishes (main's `Done` answer), or the tableau's Undecided, which is main's answer when
+      main's revised run did not finish (main then ran the same tableau).
+    - *(c) Main's answer or a tableau answer.* `branch_main_or_tab`: every branch answer is one of the
+      two. `branch_ne_main_iff`: they differ exactly when the rule fired, the tableau decided, and main's
+      revised run finished (`Done`) with another answer. There are two kinds:
+      - a decided main answer that the tableau replaces by another decided one (the rare finishing LP of
+        the change note);
+      - main's `Done(None)` with status Undecided (the marginal ray, 847-850, or the dual-infeasible exit,
+        830-832), which main returns without running the tableau. This is the second review's case:
+        `plateau_marginal_case` shows it as the `tab` alternative of (c), and (b) does not apply to it,
+        since the branch answer is decided. The 9 fewer undecided LPs on graph masses5_N4 are of this
+        kind.
+
+      In the model every difference from main, the 6 facet-row-only differences of the gate included,
+      comes from one of these two kinds.
+
+      `branch_sound`: if main's decided answers and the tableau's decided answers pass a check, so do the
+      branch's. `branch_infeasible_sound` reuses `farkas_retry_exact` (finding 42, on finding 39's box
+      assumption): the revised path (`certificate`, 754, called at 844) and the tableau
+      (`certificate_holds`, lp_core.rs 1199) end Infeasible only on a ray that `farkas_accept` accepts,
+      so a branch Infeasible excludes every point of the box that solves the exact system. For a point
+      answer the check is the tableau's primal check, which the LP oracle of findings 40, 43 and 44
+      already covers: a tableau point is what main returns on every LP whose revised run gives up, so
+      lp-stall adds no assumption.
+    - *(d) Bounded work.* `branch_runs_le_three`: the revised run, the tableau, and at most one retry.
+      The retry calls `rev::solve` directly (1065), not `solve_from_inner`, and with `NO_STALL` it cannot
+      end `Stalled` (`retry_not_stalled`); its result is used or dropped (1066-1074), so there is no
+      recursion. On a retried LP the branch runs the stalled prefix, the tableau and main's whole revised
+      run, so it costs more than main there, by at most the prefix and the tableau.
+    - *Determinism, checked.* (a) and (b) need the retry's run to be main's run of the same LP. `run`
+      clears `flags` (785-786), rewrites the shifted right-hand side (793-797) and `inv` (801-804), and
+      starts from a fresh `St` (806-810); `crash` is used only without an objective, where the rule is
+      off; both certificate sites clear `MARGINAL` before reading it (843, lp_core.rs 1198); the Farkas
+      box and band are guards held by the caller (`farkas_box` 186, `farkas_margin` 169), read and not
+      consumed; the retry passes the same `rhs` and `want` (996). Every `Done(None)` sets its status (831,
+      845, 849), so the status after a finished retry is main's; an unfinished retry restores the
+      tableau's (1072).
+    - *Where the code departs.*
+      - Low: the verdict is acted on after the optimal exits but before the ratio test, so an LP whose
+        run finds its unbounded ray at the stall iteration (a verified infeasibility, or in phase 1 the
+        exit to the dual-infeasible test) ends `Stalled` where main finishes (`unbounded_exit_diverted`).
+        The answer is then the tableau's, or main's through the retry, inside (b) and (c); it only adds
+        to the LPs that can differ from main. The change note's "an LP that is optimal at the iteration
+        where the gap reaches K keeps its answer" is exact; the same is not true of the infeasible exit.
+        Testing `stalled` after the two unbounded exits, just before the pivot at 591, would keep every
+        exit of the stall iteration.
+      - The shifted path (lp_core.rs 1010-1036) passes no objective, so it cannot stall, as the comment at
+        1029 says; `rev_off_ne_stalled` covers it.
+      - Not modelled: the floating-point objective (the rule's verdict is any function of the state) and
+        the tableau (any deterministic answer).
 
 ## Extending the proofs
 
