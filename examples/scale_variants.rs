@@ -31,6 +31,9 @@ fn parse_set(s: &str) -> Vec<usize> {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     rpopt::algorithms::mplcp::layer1_env_init();
+    if std::env::var("RPOPT_A2").map_or(false, |v| v == "1") {
+        rpopt::algorithms::mplcp::set_prov_a2(true);
+    }
     let p = MpProgram::from_json_file(std::path::Path::new(&args[1])).unwrap();
     let variant = args[2].as_str();
     let parts: Vec<&str> = variant.split(':').collect();

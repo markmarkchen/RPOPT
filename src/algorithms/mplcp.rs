@@ -3392,6 +3392,15 @@ enum Prov {
     Var(usize),
 }
 
+/// A2 of the numerics audit (provenance facets sent to the known-toggle check or the Across probe). **Off by default**: on 157 problems it
+/// loses one genuine region (masses5_N4 [3, 8, 42, 58]), gains none, and costs a median 1.49x serial time (up to 7x), see
+/// `docs/review/changes/num-scale.md`. `set_prov_a2(true)` or `RPOPT_A2=1` in `scale_variants` turns it on.
+static PROV_A2: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_prov_a2(on: bool) {
+    PROV_A2.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 thread_local! {
     /// how the last `adjacent` call used its provenance: 0 not at all, 2 sent to the Across probe, 3 skipped (toggle known)
     static PROV_PATH: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
@@ -3458,7 +3467,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     // (The row is not made to vanish inside the Case-1/Case-2 decisions: tried first, 4 of 157 problems lost genuine regions, the rounding
     // that made the test miss also corrupts those decisions.) A row of Theta has no neighbour.
     if zrows.is_empty() {
-        if let Prov::Var(var) = prov {
+        if let (true, Prov::Var(var)) = (PROV_A2.load(std::sync::atomic::Ordering::Relaxed), prov) {
             let toggle = (0..n).find(|&i| tab.row_var[i] == var).map(|i| z_toggle(tab, n, i));
             if toggle.as_ref().map_or(false, |z| seen.map_or(false, |sn| sn.contains_key(&p.active_set(z.iter().copied())))) {
                 walk_stat_bump(WALK_PROV_KNOWN);
