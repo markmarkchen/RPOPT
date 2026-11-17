@@ -17,6 +17,7 @@ WITH_TESTS=${2:-}
 T=/tmp/$USER-tpf-$SLURM_JOB_ID
 trap 'rm -rf "$T"' EXIT
 export CARGO_TARGET_DIR=$T
+export CC=gcc CXX=g++  # the batch environment can carry CC=mpicc, which the nodes lack
 export CARGO_BUILD_JOBS=$SLURM_CPUS_PER_TASK
 mkdir -p $W/bin/$TAG/gate $W/bin/$TAG/release $W/bin/$TAG/tests
 cd $W/src/$TAG
