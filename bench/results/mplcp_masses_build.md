@@ -6,12 +6,12 @@ Diagnosis plus one exact switch, default off. Serial, 1 CPU per task, Negishi (A
 
 1. **"Other construction" is the shared region builder, and it exists because of the box-chain fallback guard.** In `mplcp` the census columns "bounding-box LPs" and "per-row redundancy tests" are timed only inside the chained builder (`lp_path`). After the guard (`ChainGuard::note`: after 100 regions, more than 20% of the 2n box objectives falling back to the engine) switches the chain off, every later region goes through `mpqp_utils::gen_cr_from_prepared`, whose box LPs (`engine_bound`, 2n per region) and row LPs (`lp_row_binds`) are not in those two columns, so they fall into "other". Uninstrumented callgrind: `gen_cr_from_prepared` is **52.7%** of `mplcp`'s instructions on masses5_N3 (3,600 of the 5,272 built regions, 68%; the guard fires at region 1,672) and **48.2%** on masses4_N3 (1,834 of 2,953 regions, 62%); on masses5_N2 the guard never fires and the call count is 0. The census figure (59%, 54%) is that plus facet bookkeeping and census inflation. The note in `mplcp_losers_profile.md` was right; the cause was not re-verified until now.
 2. **The comparison with `combinatorial` in goal status 5 was not like for like.** Combinatorial's box and per-row columns hold its whole redundancy step; `mplcp`'s hold only the chain's part. Adding `mplcp`'s shared-builder part, its redundancy step (box + per-row + shared) costs 4,886 ms on masses5_N3 against combinatorial's 4,851 ms (release timers, one solve each), 1,048 against 1,181 ms on masses4_N3, 8,881 against 8,609 ms on masses4_N4. Once the guard has fired, `mplcp` runs the same builder as `combinatorial` (7.76 M instructions per region in `lp_flags` of the shared builder against 7.61 M in combinatorial's `lp_flags`, masses5_N3), so the chain's saving is gone for two thirds of the regions.
-3. **The decision is the guard, and it decides nothing about which regions exist.** The shared builder runs only after the Chebyshev step has accepted the region and always returns it, so it refuses nothing: 0 of its calls turn a region into a refusal. With the guard never firing the solve builds the same 5,273 / 2,954 / 16,342 regions. The guard is a cost rule, and its cost model is wrong here: a chain objective that falls back costs one engine LP, the shared builder runs all 2n objectives on the engine, so the chain stays cheaper until nearly every objective falls back. On masses5_N3 the chain costs 6.45 M instructions per region (box chain 2.90 M, row LPs 3.55 M) against 7.99 M for the shared builder, with 43% of its objectives answered by the engine.
-4. **Exact switch found: `mplcp::set_guard_frac(f)`, default 0.2 (unchanged), `f64::INFINITY` never switches the chain off** (`RPOPT_GUARD_FRAC=inf` in the examples). Never switching off:
+3. **The decision is the guard, and on the 163 + 50 gate it does not change which regions exist (an empirical result, not a structural one: tie rows are facet rows the search reads).** The shared builder runs only after the Chebyshev step has accepted the region and always returns it, so it refuses nothing: 0 of its calls turn a region into a refusal. With the guard never firing the solve builds the same 5,273 / 2,954 / 16,342 regions. The guard is a cost rule, and its cost model is wrong here: a chain objective that falls back costs one engine LP, the shared builder runs all 2n objectives on the engine, so the chain stays cheaper until nearly every objective falls back. On masses5_N3 the chain costs 6.45 M instructions per region (box chain 2.90 M, row LPs 3.55 M) against 7.99 M for the shared builder, with 43% of its objectives answered by the engine.
+4. **Exact switch found: `mplcp::set_guard_frac(f)`, default 0.2 on this branch, INFINITY since guard-default (section 8), which never switches the chain off** (`RPOPT_GUARD_FRAC=inf` in the examples). Never switching off:
    * wall time (paired, A/A 0.999 to 1.004): masses4_N3 **0.925**, masses5_N3 **0.946**, masses4_N4 **0.916**; the controls pop_021 1.005 and rand_t8_x5_m20_s1 0.998 do not reach the guard and run the same code;
    * instructions (callgrind): masses4_N3 -3.9%, masses5_N3 -3.0% (the chain has the better IPC: wall time falls more than instructions);
    * region sets identical on 163 of 163 problems and 50 of 50 walk variants; `region_hash` identical on 159 of 163. The 4 that differ are masses4_N4, masses4_N5, masses5_N3, masses5_N4: 8 to 245 more facet rows of 0.38 M to 1.53 M (0.002% to 0.016%). A row-by-row comparison of the chain against the shared builder with an exact LP referee finds **0** rows in either direction that cut the other builder's region by more than 1e-9 (the extras are tie rows, section 4).
-5. The bar (at least 5% of the solve on masses5_N3 and masses4_N3) is met by time (5.4% and 7.5%), not by instructions (3.0% and 3.9%). The switch stays off by default; the decision to change the default (the guard value, or removing the guard) is the coordinator's. Estimated standing against `combinatorial` if it were on, from the goal-status-5 ratios times the paired ratios (different runs, an estimate): masses5_N3 1.083 x 0.946 = 1.02, masses4_N3 1.047 x 0.925 = 0.97.
+5. The bar (at least 5% of the solve on masses5_N3 and masses4_N3) is met by time (5.4% and 7.5%), not by instructions (3.0% and 3.9%). The default was changed to INFINITY on branch `guard-default` (section 8). The estimates from the goal-status-5 ratios times the paired ratios (masses5_N3 1.083 x 0.946 = 1.02, masses4_N3 1.047 x 0.925 = 0.97, different runs) are replaced by the paired measurement of section 8 (1.002 and 0.994).
 
 ## 1. Method
 
@@ -107,6 +107,38 @@ Caveats. Node load was 54 to 120 on the shared nodes; the A/A ranges (0.949 to 1
 * No problem where the chain with the guard off is slower than the shared builder was found: the guard fires on 5 of 163 problems, all masses, and on every one the chain is cheaper per region. A problem with 90% or more fallbacks would favour the shared builder; none is in the 163 or in the large set measured here. The guard is therefore a rule for a case that has not occurred; a cost-based rule (compare the measured chain cost per region with the shared cost) was not built.
 * The `combinatorial` standing was not re-timed with the switch on. The estimate in the Answer multiplies ratios from different runs.
 * The census itself was not changed: its "box" and "per-row" columns still cover the chain only for `mplcp`. Read "other construction" on masses as the shared builder.
+
+## 8. Default INFINITY (branch `guard-default`, Fable review `docs/review/reviews/masses-build.md`)
+
+Changes: `ChainGuard::frac` read once per solve (F5); the chain's two tolerance expressions in `lp_path` take the shared builder's shape `tol * ru * (1 + abs(fp))` (F2); `GUARD_FRAC` defaults to INFINITY; NaN behaves like infinity, a negative value or 0.0 switches off at region 100 after the first fallback. Binary: gate-profile `region_hash` of the committed tree (Negishi, build job 46088568, gate array 46089010, one serial solve per task; scripts in `bench/guard_default/`). The guard fires at 0.2 on five problems of the 163: masses4_N3, masses5_N3, masses4_N4, masses4_N5, masses5_N4.
+
+| check | result |
+|---|---|
+| 0.2 on the new code against the old default (masses-build `def`) | `region_hash` bit-identical on all five (the tolerance shape is equal at ru = 1) |
+| new default against the old `inf` runs | `region_hash` bit-identical on all five |
+| sorted sets, new default against 0.2 | identical on all five |
+| F2: `RPOPT_TOL=radius.abs=1e-6` (radius_u = 100), new default against 0.2 | identical on all five (1,945 / 3,049 / 10,405 / 42,279 / 23,613 regions) |
+| F8: `mplcp_parallel` at one thread (single-threaded task), new default, against serial 0.2 | identical on all five |
+| F8: `RPOPT_DEP_ROWS=1`, new default against 0.2 | identical on all five |
+| F7: slow-tier test on masses4_N3 | passes: the guard at 0.2 switches off, at infinity it does not, sorted sets equal |
+| full test suite (228 tests, gate profile, one task per test) | 220 passed, 0 failed, 8 ignored (the slow tier); the known-slow test finished with the others |
+
+The F2 check shows that sets agree at a non-default radius; it does not show that the unaligned shapes would have disagreed (they were not run against each other). The parallel check used one thread per task (the cluster rule), so it covers the code path of `pivot_solve_par` and its guard, not a race between threads; the per-solve `frac` removes the one shared read.
+
+Stored hashes: `region_hash` changes on four problems (masses5_N3 `d54a96e3099ae86e` to `7ec398e72bd57aae`, masses4_N4 `a93ef7559dc8a1dc` to `71d02f72202bf93c`, masses4_N5 `b7a59b5c6be9d3f5` to `fd22642752ba3982`, masses5_N4 `ebfd57f50bd99294` to `fceac1cff4bc46cc`; masses4_N3 stays `eebab856adaaabc7`). No test, manifest or archive file in the tree contains these hashes (searched `tests/`, `bench/*/*.txt`, `bench/archive`); `bench/masses_build/gate_base.txt` lists problems only and is unchanged.
+
+Solve times of the gate runs (gate profile, shared nodes, one solve each, not a timing), new default / 0.2: 1.391 / 1.490 s (masses4_N3), 5.999 / 6.388 (masses5_N3), 12.453 / 13.643 (masses4_N4), 79.7 / 83.6 (masses4_N5), 87.0 / 91.4 (masses5_N4).
+
+Paired re-time against `combinatorial` (release `region_hash`, 1 CPU, 5 alternations per problem; per task one solve each of mplcp (new default) and combinatorial in shuffled order; A/A is mplcp against a second run of mplcp; ratio of `solve_s`, mplcp over the other):
+
+| problem | alternations | median | A/A median (range) |
+|---|---|---|---|
+| masses5_N3 | 1.006, 0.996, 1.056, 0.999, 1.002 | **1.002** | 0.997 (0.961 to 1.004) |
+| masses4_N3 | 0.997, 0.994, 0.977, 0.980, 1.004 | **0.994** | 1.002 (0.994 to 1.009) |
+
+These replace the estimates 1.02 and 0.97: mplcp is level with `combinatorial` on both (goal status 5 had 1.083 and 1.047, from other runs and builds). Five alternations resolve about 3%.
+
+Earlier opposite sign (F3): `bench/results/mplcp_box_chain_certify.md` lines 98 to 102 measured a later-firing guard worse than an earlier-firing one on masses5_N3 (1.019 of main against 0.993). That was before the box-loops and perf-box changes lowered the chain's cost per region, so the sign can reverse (the cost of the chain decides it; inferred, not re-measured). Infinity removes the only protection for a problem where nearly every objective falls back (each objective then pays up to the pivot cap plus `init_state`, then the engine; bounded, and no such problem is in the gate).
 
 ## 7. Files
 
