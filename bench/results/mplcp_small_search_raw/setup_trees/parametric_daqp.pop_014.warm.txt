@@ -1,0 +1,25 @@
+## timed_solve incl 3,337,570  callees sum 3,337,556  self 14
+     3,314,106 rpopt::algorithms::solve_mpqp_with
+        23,450 core::ptr::drop_in_place<rpopt::solution::Solution>
+## rpopt::algorithms::solve_mpqp_with incl 3,314,106  callees sum 3,311,288  self 2,818
+     3,293,255 rpopt::algorithms::pdaqp::pdaqp
+         6,056 hashbrown::map::HashMap<K,V,S,A>::insert
+         4,106 __rustc::__rust_alloc
+         2,966 rpopt::linalg::min_eigenvalue_sym
+         2,178 free
+         2,154 hashbrown::raw::RawTable<T,A>::reserve_rehash
+           343 __rustc::__rust_alloc_zeroed
+           230 __memcpy_avx_unaligned_erms
+## rpopt::algorithms::pdaqp::pdaqp incl 3,293,255  callees sum 3,053,384  self 239,871
+     2,586,977 rpopt::mpqp_utils::gen_cr_from_kkt
+       150,135 rpopt::algorithms::pdaqp::daqp::Daqp::resume
+        78,287 rpopt::algorithms::pdaqp::daqp::Daqp::solve
+        69,543 rpopt::program::MpProgram::region_rows
+        67,322 hashbrown::map::HashMap<K,V,S,A>::insert (1,424x)
+        27,323 rpopt::program::MpProgram::feasible_theta_point
+        16,680 calloc
+        14,188 <core::iter::adapters::flatten::FlatMap<I,U,F> as core::iter::traits::iterator::Iterator>::next
+         9,833 __memset_avx2_unaligned_erms
+         8,511 alloc::raw_vec::RawVecInner<A>::reserve::do_reserve_and_handle
+         6,232 alloc::raw_vec::RawVec<T,A>::grow_one
+         4,868 alloc::collections::vec_deque::VecDeque<T,A>::grow

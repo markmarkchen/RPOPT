@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 #[unsafe(no_mangle)]
 #[inline(never)]
-pub extern "C" fn timed_solve(p: &Arc<MpProgram>, alg: MpqpAlgorithm, opts: &SolveOptions) -> usize {
+pub fn timed_solve(p: &Arc<MpProgram>, alg: MpqpAlgorithm, opts: &SolveOptions) -> usize {
     solve_mpqp_with(p, alg, opts).critical_regions.len()
 }
 

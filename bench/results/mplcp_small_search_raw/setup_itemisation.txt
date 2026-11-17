@@ -1,0 +1,23 @@
+MPLCP warm: total | fixed items | per-region items
+pop_014: total 3,730,710  build_cand 2,412,960  expand 889,524 | fixed: initial_region 179,992  Plcp::new 12,388  pre(solve_mpqp_with outside) 20,421  dedupe+unreduce+drops 29,226  drop(Solution) 37,871 | per-region: TabSrc::resolve 62,690 idx_ctx 10,626 loop_other 74,998
+   initial_region callees: [('gen_cr_from_active_set', 122366), ('gen_optimal_active_set', 41588), ('chebyshev_ball', 9664), ('free', 1251), ('malloc', 624), ('__memcpy_avx_unaligned_erms', 160)]
+pop_081: total 748,465  build_cand 493,803  expand 34,300 | fixed: initial_region 170,825  Plcp::new 3,600  pre(solve_mpqp_with outside) 4,432  dedupe+unreduce+drops 6,682  drop(Solution) 5,000 | per-region: TabSrc::resolve 9,106 idx_ctx 1,280 loop_other 19,423
+   initial_region callees: [('gen_cr_from_active_set', 128069), ('gen_optimal_active_set', 29674), ('chebyshev_ball', 11439), ('free', 352), ('__memcpy_avx_unaligned_erms', 160), ('malloc', 144)]
+pop_059: total 13,383,430  build_cand 7,422,787  expand 5,075,611 | fixed: initial_region 301,482  Plcp::new 62,678  pre(solve_mpqp_with outside) 47,556  dedupe+unreduce+drops 30,586  drop(Solution) 71,822 | per-region: TabSrc::resolve 112,228 idx_ctx 25,153 loop_other 233,513
+   initial_region callees: [('gen_cr_from_active_set', 242118), ('gen_optimal_active_set', 37369), ('chebyshev_ball', 14693), ('free', 1427), ('malloc', 720), ('__memcpy_avx_unaligned_erms', 160)]
+di_doc_N3: total 730,693  build_cand 315,371  expand 84,919 | fixed: initial_region 156,077  Plcp::new 44,890  pre(solve_mpqp_with outside) 19,655  dedupe+unreduce+drops 30,185  drop(Solution) 9,520 | per-region: TabSrc::resolve 38,818 idx_ctx 2,899 loop_other 28,345
+   initial_region callees: [('gen_optimal_active_set', 78433), ('gen_cr_from_active_set', 63081), ('chebyshev_ball', 6309), ('free', 1251), ('malloc', 624), ('__memcpy_avx_unaligned_erms', 160)]
+dinv_N8: total 1,429,054  build_cand 673,020  expand 223,644 | fixed: initial_region 225,799  Plcp::new 40,729  pre(solve_mpqp_with outside) 35,438  dedupe+unreduce+drops 52,490  drop(Solution) 22,192 | per-region: TabSrc::resolve 112,630 idx_ctx 4,031 loop_other 39,067
+   initial_region callees: [('gen_cr_from_active_set', 102658), ('gen_optimal_active_set', 100413), ('chebyshev_ball', 5844), ('free', 2661), ('malloc', 1392), ('__memcpy_avx_unaligned_erms', 160)]
+di_N30: total 6,168,483  build_cand 1,706,183  expand 693,977 | fixed: initial_region 1,747,591  Plcp::new 455,358  pre(solve_mpqp_with outside) 473,385  dedupe+unreduce+drops 315,945  drop(Solution) 16,951 | per-region: TabSrc::resolve 712,434 idx_ctx 5,287 loop_other 41,358
+   initial_region callees: [('gen_optimal_active_set', 1427067), ('gen_cr_from_active_set', 162631), ('free', 10824), ('malloc', 5904), ('chebyshev_ball', 3846), ('__memcpy_avx_unaligned_erms', 160)]
+WINNERS
+parametric_daqp pop_014 total 3,337,570 solve_mpqp_with 3,314,106 drop(Solution) 23,450 [('pdaqp', 3293255), ('insert', 6056), ('__rust_alloc', 4106), ('min_eigenvalue_sym', 2966), ('free', 2178)]
+parametric_daqp pop_081 total 646,963 solve_mpqp_with 642,305 drop(Solution) 4,644 [('pdaqp', 637520), ('min_eigenvalue_sym', 1626), ('insert', 1143), ('__rust_alloc_zeroed', 620), ('free', 440)]
+parametric_daqp pop_059 total 10,452,285 solve_mpqp_with 10,351,660 drop(Solution) 100,611 [('pdaqp', 10302484), ('insert', 16954), ('__rust_alloc', 12771), ('free', 5876), ('min_eigenvalue_sym', 2966)]
+parametric_daqp di_doc_N3 total 1,654,809 solve_mpqp_with 1,645,869 drop(Solution) 8,926 [('pdaqp', 1626452), ('min_eigenvalue_sym', 11845), ('insert', 2991), ('__rust_alloc', 1086), ('free', 811)]
+parametric_daqp dinv_N8 total 4,138,961 solve_mpqp_with 4,125,025 drop(Solution) 13,922 [('pdaqp', 4089738), ('min_eigenvalue_sym', 26393), ('insert', 3594), ('__rust_alloc_zeroed', 1467), ('free', 1077)]
+parametric_daqp di_N30 total 15,911,681 solve_mpqp_with 15,897,887 drop(Solution) 13,780 [('pdaqp', 15423772), ('min_eigenvalue_sym', 464916), ('insert', 3654), ('__rust_alloc_zeroed', 1628), ('free', 1077)]
+geometric di_doc_N3 total 1,107,298 solve_mpqp_with 1,098,140 drop(Solution) 9,144 [('geometric', 1079251), ('min_eigenvalue_sym', 12000), ('insert', 2991), ('free', 813), ('__rust_alloc', 399)]
+geometric dinv_N8 total 2,210,560 solve_mpqp_with 2,196,680 drop(Solution) 13,866 [('geometric', 2162271), ('min_eigenvalue_sym', 26518), ('insert', 3594), ('free', 1203), ('__rust_alloc', 566)]
+geometric di_N30 total 25,950,766 solve_mpqp_with 25,936,726 drop(Solution) 14,026 [('geometric', 25459607), ('min_eigenvalue_sym', 469197), ('insert', 3625), ('free', 1203), ('__rust_alloc', 566)]

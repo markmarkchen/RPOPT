@@ -1,22 +1,23 @@
-import glob,re,statistics as st
-rows={}
-for f in glob.glob('/tmp/sscpi/*.txt'):
+"""Per-task ratios of the ss_cpi runs. usage: python3 sscpi.py <dir with <problem>.<alt>.txt>
+The ratio of a problem is the median over its tasks of (mean of the two mplcp slots) / competitor; A/A is slot 0 / slot 2 per task."""
+import glob, re, sys, statistics as st, collections
+d = sys.argv[1]
+tasks = collections.defaultdict(dict)
+for f in glob.glob(d + '/*.txt'):
+    p = f.split('/')[-1].split('.')[0]
+    alt = f.split('/')[-1].split('.')[1]
     for l in open(f):
-        m=re.match(r'(\S+) slot(\d) (\S+) ms (\S+) cycles (\S+) instr (\S+) cpi (\S+)',l)
+        m = re.match(r'(\S+) slot(\d) (\S+) ms (\S+) cycles (\S+) instr (\S+) cpi (\S+)', l)
         if m:
-            p,s,a,ms,cy,ins,cpi=m.groups()
-            rows.setdefault((p,int(s),a),[]).append((float(ms),float(cy),float(ins)))
-def med(p,s,a,i): return st.median(x[i] for x in rows[(p,s,a)])
-for p in ['pop_059','pop_014','pop_009','pop_021']:
-    m0=(p,0,'mplcp'); m2=(p,2,'mplcp')
-    print(p)
-    for s,a in [(0,'mplcp'),(2,'mplcp'),(1,'parametric_daqp'),(3,'combinatorial_graph')]:
-        print('  ',a,s,'ms %.4f cycles %.0f instr %.0f cpi %.3f'%(med(p,s,a,0),med(p,s,a,1),med(p,s,a,2),med(p,s,a,1)/med(p,s,a,2)))
-    mp=(med(p,0,'mplcp',0)+med(p,2,'mplcp',0))/2
-    for a,s in [('parametric_daqp',1),('combinatorial_graph',3)]:
-        # per-task ratio median
-        rs=[]
-        for k in range(5):
-            pass
-        print('   ratio mplcp/%s time %.3f cycles %.3f instr %.3f'%(a,mp/med(p,s,a,0),(med(p,0,'mplcp',1)+med(p,2,'mplcp',1))/2/med(p,s,a,1),(med(p,0,'mplcp',2)+med(p,2,'mplcp',2))/2/med(p,s,a,2)))
-    print('   A/A time %.3f'%(med(p,0,'mplcp',0)/med(p,2,'mplcp',0)))
+            tasks[(p, alt)][int(m.group(2))] = (float(m.group(4)), float(m.group(5)), float(m.group(6)))
+for p in ['pop_059', 'pop_014', 'pop_009', 'pop_021']:
+    for name, s in [('parametric_daqp', 1), ('combinatorial_graph', 3)]:
+        r = [[], [], []]
+        aa = []
+        for (q, alt), t in tasks.items():
+            if q != p:
+                continue
+            for i in range(3):
+                r[i].append((t[0][i] + t[2][i]) / 2 / t[s][i])
+            aa.append(t[0][0] / t[2][0])
+        print(p, 'mplcp/' + name, 'time %.3f (tasks %s) cycles %.3f instr %.3f' % (st.median(r[0]), ' '.join('%.3f' % x for x in sorted(r[0])), st.median(r[1]), st.median(r[2])), 'A/A median %.3f range %.3f-%.3f' % (st.median(aa), min(aa), max(aa)))
