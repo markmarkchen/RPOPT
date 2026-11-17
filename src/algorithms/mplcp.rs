@@ -523,13 +523,21 @@ impl Basis for Tab {
     fn row_of(&self, var: usize) -> Option<usize> {
         self.row_var.iter().position(|&v| v == var)
     }
-    #[inline]
+    #[inline(always)]
     fn entry(&self, i: usize, k: usize) -> f64 {
-        self.tv(i, k)
+        if self.pend.is_none() {
+            self.t[i * self.nc + k]
+        } else {
+            self.tv(i, k)
+        }
     }
-    #[inline]
+    #[inline(always)]
     fn law_entry(&self, i: usize, k: usize) -> f64 {
-        self.rv(i, k)
+        if self.pend.is_none() {
+            self.rho[i * self.w + k]
+        } else {
+            self.rv(i, k)
+        }
     }
     #[inline]
     fn row_into(&self, i: usize, out: &mut [f64]) {
@@ -547,12 +555,12 @@ impl Basis for Tab {
             *o = self.tv(i, k);
         }
     }
-    #[inline]
+    #[inline(always)]
     fn law_row(&self, i: usize) -> std::borrow::Cow<'_, [f64]> {
         if self.pend.is_none() {
             std::borrow::Cow::Borrowed(&self.rho[i * self.w..(i + 1) * self.w])
         } else {
-            std::borrow::Cow::Owned((0..self.w).map(|k| self.rv(i, k)).collect())
+            std::borrow::Cow::Owned(self.law_row_pending(i))
         }
     }
     #[inline]
@@ -4739,6 +4747,13 @@ fn z_of(plcp: &Plcp, cr: &CriticalRegion) -> Vec<usize> {
 }
 
 impl Tab {
+    /// Row i of rho with the pending pivot applied (the walk's own calls only).
+    #[cold]
+    #[inline(never)]
+    fn law_row_pending(&self, i: usize) -> Vec<f64> {
+        (0..self.w).map(|k| self.rv(i, k)).collect()
+    }
+
     /// A tableau of the given shape with zero values (the buffers of the walk's work tableau).
     fn with_shape(n: usize, nc: usize, w: usize) -> Tab {
         Tab { n, nc, w, t: vec![0.0; n * nc], rho: vec![0.0; n * w], row_var: vec![0; n], col_var: vec![0; nc], pend: None }
