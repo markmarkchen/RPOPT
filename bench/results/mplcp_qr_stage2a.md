@@ -1,6 +1,6 @@
 # mplcp redesign, stage 2 step 1: pivot decisions from a QR factorization of the active rows
 
-Branch `qr-stage2a` on main `c83ce3d`, final code commit `93dc1b9` (switch `mplcp::set_qr_decisions`, `MPLCP_QR=1` in the examples, default off). Design and diff map:
+Branch `qr-stage2a`, gated on main `c83ce3d` with code commit `93dc1b9`; rebased afterwards onto main `d9d8382` (code commit `c7361d8`; the only conflicts were the three `Plcp` literals that gained `tu` and `tfl`, `cargo check` passes for all feature sets, the gate was not rerun) (switch `mplcp::set_qr_decisions`, `MPLCP_QR=1` in the examples, default off). Design and diff map:
 `docs/review/changes/qr-stage2a.md`. Plan: `~/.claude/plans/pure-greeting-heron.md`, stage 2. Everything ran on Negishi (gate-profile and fat-LTO release builds in node-local `/tmp`, 1-CPU array tasks);
 scripts and manifests are in `bench/qr_stage2a/`, remote work directory `/scratch/negishi/hsuhsing/qr-stage2a/`.
 

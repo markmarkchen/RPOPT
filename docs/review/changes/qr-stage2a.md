@@ -1,6 +1,6 @@
 # qr-stage2a: mplcp pivot decisions from a QR factorization of the active rows (switch, default off)
 
-Branch `qr-stage2a` on main `c83ce3d`, final code commit `93dc1b9`. Results: `bench/results/mplcp_qr_stage2a.md`. MAP rows touched: the `Basis` paragraph (new QR paragraph) and the switch table.
+Branch `qr-stage2a`, gated on main `c83ce3d` with code commit `93dc1b9`; rebased afterwards onto main `d9d8382` (code commit `c7361d8`; conflicts only in the three `Plcp` literals that gained `tu` and `tfl`; `cargo check` passes for all feature sets; the gate was not rerun). Results: `bench/results/mplcp_qr_stage2a.md`. MAP rows touched: the `Basis` paragraph (new QR paragraph) and the switch table.
 Plan: `~/.claude/plans/pure-greeting-heron.md`, stage 2, step 1. Spike: `bench/results/mplcp_qr_stage0.md`; stage 1: `docs/review/changes/qr-stage1.md`.
 
 ## 1. Purpose
