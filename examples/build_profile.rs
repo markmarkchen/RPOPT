@@ -18,6 +18,10 @@ fn arr(v: &[u64]) -> String {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    // RPOPT_GUARD_FRAC=<x>: fallback fraction at which the box chain's guard switches it off (default 0.2; inf never): bench/results/mplcp_masses_build.md
+    if let Some(x) = std::env::var("RPOPT_GUARD_FRAC").ok().and_then(|v| v.parse::<f64>().ok()) {
+        rpopt::algorithms::mplcp::set_guard_frac(x);
+    }
     // RPOPT_BOXCUT=<mode>: box cut of the mplcp LP-path builder (default 0 = off; see boxlp::set_box_cut)
     if let Some(m) = std::env::var("RPOPT_BOXCUT").ok().and_then(|v| v.parse().ok()) {
         rpopt::boxlp::set_box_cut(m);

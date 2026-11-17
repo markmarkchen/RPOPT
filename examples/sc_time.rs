@@ -13,6 +13,10 @@ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
+    // RPOPT_GUARD_FRAC=<x>: fallback fraction at which the box chain's guard switches it off (default 0.2; inf never): bench/results/mplcp_masses_build.md
+    if let Some(x) = std::env::var("RPOPT_GUARD_FRAC").ok().and_then(|v| v.parse::<f64>().ok()) {
+        rpopt::algorithms::mplcp::set_guard_frac(x);
+    }
     let p = Arc::new(MpProgram::from_json_file(std::path::Path::new(&a[1])).unwrap());
     let reps: usize = a[2].parse().unwrap();
     let n = solve_mpqp(&p, MpqpAlgorithm::Mplcp).critical_regions.len();

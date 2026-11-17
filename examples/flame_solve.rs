@@ -6,6 +6,10 @@ use std::sync::Arc;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    // RPOPT_GUARD_FRAC=<x>: fallback fraction at which the box chain's guard switches it off (default 0.2; inf never): bench/results/mplcp_masses_build.md
+    if let Some(x) = std::env::var("RPOPT_GUARD_FRAC").ok().and_then(|v| v.parse::<f64>().ok()) {
+        rpopt::algorithms::mplcp::set_guard_frac(x);
+    }
     let alg = MpqpAlgorithm::from_name(&args[1]).expect("algorithm");
     let p = Arc::new(MpProgram::from_json_file(std::path::Path::new(&args[2])).unwrap());
     let n = solve_mpqp(&p, alg).critical_regions.len();

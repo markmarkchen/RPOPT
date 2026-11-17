@@ -594,6 +594,14 @@ pub(super) fn set_guard_count_init(on: bool) {
     GUARD_INIT.store(on, AO::Relaxed);
 }
 
+/// Fraction of the 2n objectives that may fall back to the engine before the guard switches the chain off (default 0.2). Bits of an f64; INFINITY never
+/// switches the chain off (switch `set_guard_frac`, for the masses-build study: `bench/results/mplcp_masses_build.md`).
+static GUARD_FRAC: AtomicU64 = AtomicU64::new(0x3FC999999999999A);
+
+pub(super) fn set_guard_frac(x: f64) {
+    GUARD_FRAC.store(x.to_bits(), AO::Relaxed);
+}
+
 /// Fallback guard of one solve: after 100 regions, a chain whose objectives fall back to the engine in more than 20% of the cases is
 /// switched off for the rest of that solve (the shared builder takes over). The state belongs to the solve (it is created in
 /// `pivot_solve` and `pivot_solve_par` and passed to the builder), so two solves, on one thread or on several, never steer each other.
@@ -632,7 +640,7 @@ impl ChainGuard {
         // an objective that went to the engine because the simplex failed, and a chain that could not be started at a vertex, both count
         let fallbacks = st.fallbacks + if self.count_init { st.init_failures } else { 0 };
         let f = self.fb.fetch_add(fallbacks, AO::Relaxed) + fallbacks;
-        if r >= 100 && (f as f64) > 0.2 * (r as f64) * (2 * n) as f64 && !self.off.swap(true, AO::Relaxed) {
+        if r >= 100 && (f as f64) > f64::from_bits(GUARD_FRAC.load(AO::Relaxed)) * (r as f64) * (2 * n) as f64 && !self.off.swap(true, AO::Relaxed) {
             self.off_at.store(r, AO::Relaxed);
         }
     }

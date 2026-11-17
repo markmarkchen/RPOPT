@@ -28,6 +28,10 @@ fn scaled(m: &Mat, k: f64) -> Mat {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    // RPOPT_GUARD_FRAC=<x>: fallback fraction at which the box chain's guard switches it off (default 0.2; inf never): bench/results/mplcp_masses_build.md
+    if let Some(x) = std::env::var("RPOPT_GUARD_FRAC").ok().and_then(|v| v.parse::<f64>().ok()) {
+        rpopt::algorithms::mplcp::set_guard_frac(x);
+    }
     // RPOPT_LPSTALL=<k>: gap of the revised simplex's stall rule (default 1000, 0 = off)
     if let Some(k) = std::env::var("RPOPT_LPSTALL").ok().and_then(|v| v.parse().ok()) {
         rpopt::solver::lp::set_stall_k(k);
