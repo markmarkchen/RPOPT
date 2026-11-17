@@ -2120,11 +2120,13 @@ fn r1cost() -> u32 {
 /// Search-cut switches (`MPLCP_SEARCH_CUT` in the environment, a bit mask, default `SC_DEFAULT` = all bits; bench/results/mplcp_search_cut.md). Each bit
 /// removes work of the neighbour search that decides nothing, with the arithmetic of every computed quantity unchanged: bit 0 the row gradient norms of
 /// the region tableau are formed once per region and not once per facet; bit 1 the Seen key, size, bit set and z rows of the region's active set are
-/// formed once per region and not once per facet (and the bit-set width comes from the Seen table, not from a scan of the constraint indices).
-/// 0 = the code of d62077a.
+/// formed once per region and not once per facet (and the bit-set width comes from the Seen table, not from a scan of the constraint indices);
+/// bit 2 the pivot measure of the facet's single vanishing row is formed once per facet (`adjacent` hands the value it formed to `rank1_inner`, and
+/// `rank1_inner` keeps the one it formed for its later uses). 0 = the code of d62077a.
 pub const SC_GNORM: u32 = 1;
 pub const SC_AKEY: u32 = 2;
-pub const SC_DEFAULT: u32 = SC_GNORM | SC_AKEY;
+pub const SC_PMEAS: u32 = 4;
+pub const SC_DEFAULT: u32 = SC_GNORM | SC_AKEY | SC_PMEAS;
 static SEARCH_CUT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
 
 pub fn set_search_cut(mask: u32) {
@@ -2228,14 +2230,14 @@ fn facet_polytope(nb: &[Vec<f64>], g: &[f64], b: f64, e_all: &Mat, f_all: &[f64]
 /// layer floor (a structural zero whose tableau pivot is noise above main's band), reason 5 (the tableau facet law is not symmetric; the KKT law is used).
 /// Reasons 6 and 9 are not retried: the layer would meet the same band.
 #[allow(clippy::too_many_arguments)]
-fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usize], pv: &[usize], e_all: &Mat, f_all: &[f64], seen: Option<&Seen>, region_centre: Option<&[f64]>, refine: bool) -> Option<Vec<Nbr>> {
+fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usize], pv: &[usize], e_all: &Mat, f_all: &[f64], seen: Option<&Seen>, region_centre: Option<&[f64]>, refine: bool, pmeas: Option<f64>) -> Option<Vec<Nbr>> {
     let can_layer = decide::layer1() && decide::part(1) && refine && p.arows.rows > 0 && PIVDD_ON.load(std::sync::atomic::Ordering::Relaxed);
     // a region with a QR factorization of its active rows (stage 2) decides inside the first pass (see `rank1_inner`), so the layer's retry would repeat it
     let qr_first = can_layer && tab.qr.is_some();
-    match rank1_inner(p, tab, g, b, gam, zrows, pv, e_all, f_all, seen, region_centre, refine, false) {
+    match rank1_inner(p, tab, g, b, gam, zrows, pv, e_all, f_all, seen, region_centre, refine, false, pmeas) {
         Ok(v) => Some(v),
         Err(r) if can_layer && !qr_first && (r == 3 || r == 5) => {
-            let res = rank1_inner(p, tab, g, b, gam, zrows, pv, e_all, f_all, seen, region_centre, refine, true);
+            let res = rank1_inner(p, tab, g, b, gam, zrows, pv, e_all, f_all, seen, region_centre, refine, true, pmeas);
             decide::note_fallback(r as usize, res.is_ok());
             if let Err(r2) = &res {
                 r1_refused(*r2);
@@ -2266,7 +2268,7 @@ pub fn r1_refusals() -> [usize; 12] {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usize], pv: &[usize], e_all: &Mat, f_all: &[f64], seen: Option<&Seen>, region_centre: Option<&[f64]>, refine: bool, layer: bool) -> Result<Vec<Nbr>, u8> {
+fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usize], pv: &[usize], e_all: &Mat, f_all: &[f64], seen: Option<&Seen>, region_centre: Option<&[f64]>, refine: bool, layer: bool, pmeas: Option<f64>) -> Result<Vec<Nbr>, u8> {
     let (n, nt) = (p.n, p.nt);
     let d1 = nt - 1;
     crate::census_t0!(cm);
@@ -2284,6 +2286,19 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         { crate::census_reason!(2); return Err(2); }
     }
     let kk = tab.col_of(comp(var, n));
+    // the pivot measure of (c, kk): formed at most once per call (and not at all when `adjacent` handed it over), with `SC_PMEAS`
+    let pm_cell = std::cell::Cell::new(if search_cut() & SC_PMEAS != 0 { pmeas } else { None });
+    let pmeas_of = || -> f64 {
+        if search_cut() & SC_PMEAS == 0 {
+            return pivot_measure(p, tab, c, kk);
+        }
+        if let Some(v) = pm_cell.get() {
+            return v;
+        }
+        let v = pivot_measure(p, tab, c, kk);
+        pm_cell.set(Some(v));
+        v
+    };
     // zero pivot and zero slack columns, in the scale-free measure (see `pivot_measure`)
     // a pivot decided zero by the dependency residual: the tableau of that call carries rounding of up to 1e-6 in its multipliers (pop_005: a tableau
     // multiplier of 1.1e-6 whose recomputed value is 1e-22), so every multiplier is taken from the original data
@@ -2321,12 +2336,12 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
                 { crate::census_reason!(3); return Err(3); }
             }
         }
-    } else if pivot_part(p, tab, c, kk) > MEASURE_ZERO || pivot_measure(p, tab, c, kk) > MEASURE_ZERO {
+    } else if pivot_part(p, tab, c, kk) > MEASURE_ZERO || pmeas_of() > MEASURE_ZERO {
         // a measure in the undecided band (the tableau pivot, a difference of Gram entries, only resolves 1e-9) is decided by the dependency
         // residual of the original rows (`refined_dependency`): zero when rho is at most RHO_ZERO
         // The band's upper edge is MEASURE_NONZERO, but the tableau of a structural zero carries pivot and column noise above it as well (masses4_N5: 723
         // facets with measure 1e-6 to 1e-4 and rho <= 1e-19, tableau pivot negative, all sent to the walk, 13 s): up to MEASURE_RHO_MAX the rows are asked too.
-        let gap = pivot_measure(p, tab, c, kk) <= if RHO_WIDE.load(std::sync::atomic::Ordering::Relaxed) { MEASURE_RHO_MAX } else { MEASURE_NONZERO } && p.arows.rows > 0;
+        let gap = pmeas_of() <= if RHO_WIDE.load(std::sync::atomic::Ordering::Relaxed) { MEASURE_RHO_MAX } else { MEASURE_NONZERO } && p.arows.rows > 0;
         let mut zero = false;
         if gap {
             let zj: Vec<usize> = (0..n).filter(|&i| tab.rvar(i) >= n && tab.rvar(i) < 2 * n).map(|i| tab.rvar(i) - n).collect();
@@ -2345,7 +2360,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         }
         if !(zero && refine && PIVDD_ON.load(std::sync::atomic::Ordering::Relaxed)) {
             // retried from the rows by the layer only when main did not consult them and the measure is below the layer floor
-            let retry = if !gap && decide::layer1() && pivot_measure(p, tab, c, kk) <= decide::nonzero_floor() { 3 } else { 0 };
+            let retry = if !gap && decide::layer1() && pmeas_of() <= decide::nonzero_floor() { 3 } else { 0 };
             { crate::census_reason!(3); return Err(retry); }
         }
         forced = true;
@@ -2368,7 +2383,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
                 crate::census::bump_slot(crate::census::PG_BASE + 80, 1);
             }
             let ze = tab.entry_settled(c, col).abs();
-            if ze > 1e-8 && ze > if *zrelax.get_or_insert_with(|| pivot_part(p, tab, c, kk) > MEASURE_ZERO || pivot_measure(p, tab, c, kk) > MEASURE_ZERO) && ZCOL_RELAX.load(std::sync::atomic::Ordering::Relaxed) { 1e-5 } else { 1e-8 } {
+            if ze > 1e-8 && ze > if *zrelax.get_or_insert_with(|| pivot_part(p, tab, c, kk) > MEASURE_ZERO || pmeas_of() > MEASURE_ZERO) && ZCOL_RELAX.load(std::sync::atomic::Ordering::Relaxed) { 1e-5 } else { 1e-8 } {
                 #[cfg(feature = "lp_census")]
                 if forced {
                     crate::census::bump_slot(crate::census::PG_BASE + 88, 1);
@@ -3838,6 +3853,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
             }
         }
     }
+    // the pivot measure of the single leaving row, when this call formed it (`SC_PMEAS`: `rank1_inner` then does not form it again)
+    let mut pm_full: Option<f64> = None;
     if pv.len() == 1 {
         let v = pv[0];
         let var = tab.rvar(v);
@@ -3865,7 +3882,9 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
             if decided && !cfg!(feature = "lp_census") {
                 pp
             } else {
-                pivot_measure(p, tab, v, kk)
+                let full = pivot_measure(p, tab, v, kk);
+                pm_full = Some(full);
+                full
             }
         };
         if single && l1_dep.is_none() && m > MEASURE_ZERO && m <= MEASURE_NONZERO {
@@ -4010,7 +4029,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         crate::census::reason_set(0);
         #[cfg(feature = "radius_split")]
         let _rs_r1 = std::time::Instant::now();
-        let _rs_r1_res = rank1_case2(p, tab, g.as_slice(), b, &gam, &zrows, &pv, e_all, f_all, seen, region_centre, refine && !audit);
+        let _rs_r1_res = rank1_case2(p, tab, g.as_slice(), b, &gam, &zrows, &pv, e_all, f_all, seen, region_centre, refine && !audit, pm_full);
         #[cfg(feature = "radius_split")]
         radius_split::add_walk(if _rs_r1_res.is_some() { 0 } else { 1 }, _rs_r1.elapsed().as_nanos() as u64);
         if let Some(nbrs) = _rs_r1_res {
@@ -4034,7 +4053,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         if audit {
             let reason = crate::census::reason_take();
             if reason == 6 || reason == 3 {
-                audit_alt = Some(rank1_case2(p, tab, g.as_slice(), b, &gam, &zrows, &pv, e_all, f_all, seen, region_centre, true));
+                audit_alt = Some(rank1_case2(p, tab, g.as_slice(), b, &gam, &zrows, &pv, e_all, f_all, seen, region_centre, true, pm_full));
                 if audit_alt.as_ref().map_or(false, |x| x.is_none()) && std::env::var("AUDIT_DBG").is_ok() {
                     eprintln!("audit alt none reason {}", crate::census::reason_take());
                 }
