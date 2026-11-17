@@ -1213,12 +1213,13 @@ mod farkas_tests {
     // refined ray has residual at the rounding of the sums and is accepted by the same bound.
     #[test]
     fn refinement_rescues_a_noisy_ray() {
-        let rows = [[1.0], [-1.0]];
+        // two columns, no single-nonzero row: the box is the assumed 1e4
+        let rows = [[1.0, 1.0], [-1.0, -1.0]];
         let b = [0.0, -1e-6];
         let y = [1.0, 1.0 - 1e-9];
         let _ = take_marginal();
-        assert!(!farkas_raw(1, 2, &[0, 1], &y, &|_| false, &|i| &rows[i][..], &|i| b[i], "test", false));
-        assert!(farkas_accept(1, 2, &[0, 1], &y, &|_| false, &|i| &rows[i][..], &|i| b[i], "test"));
+        assert!(!farkas_raw(2, 2, &[0, 1], &y, &|_| false, &|i| &rows[i][..], &|i| b[i], "test", false));
+        assert!(farkas_accept(2, 2, &[0, 1], &y, &|_| false, &|i| &rows[i][..], &|i| b[i], "test"));
         assert!(!take_marginal());
     }
 
