@@ -1,0 +1,2 @@
+node a008 load 92.40
+daqp	overhead_ns 30	records 1024	mismatches 0	first mean 6066 p10 2295 p50 3647 p90 7625 p99 12694 max 482981	rep mean 5793 p10 2234 p50 3486 p90 7213 p99 11291 max 476569	median rows 54 cols 9	cycles/call 11289.4	instructions/call 43378.5	branches/call 8020.5	branch_misses/call 72.8	l1d_read_misses/call 2101.5	max_multiplex_scale inf

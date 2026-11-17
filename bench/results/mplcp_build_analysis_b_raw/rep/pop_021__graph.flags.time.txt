@@ -1,0 +1,2 @@
+node a008 load 91.56
+flags	overhead_ns 30	records 679	mismatches 0	first mean 77903 p10 65013 p50 75883 p90 92795 p99 110678 max 243700	rep mean 55333 p10 45095 p50 53701 p90 67497 p99 80162 max 100550	median rows 33 cols 7	cycles/call 162187.6	instructions/call 556080.8	branches/call 94462.5	branch_misses/call 3740.4	l1d_read_misses/call 24847.8	max_multiplex_scale inf

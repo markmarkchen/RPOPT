@@ -1,0 +1,2 @@
+node a008 load 91.56
+cheb_cold	overhead_ns 30	records 2	mismatches 0	first mean 93616 p10 23354 p50 163879 p90 163879 p99 163879 max 163879	rep mean 9157 p10 7905 p50 10409 p90 10409 p99 10409 max 10409	median rows 46 cols 10	cycles/call 45117.5	instructions/call 0.0	branches/call 0.0	branch_misses/call 0.0	l1d_read_misses/call 0.0	max_multiplex_scale inf

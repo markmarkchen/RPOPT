@@ -1,0 +1,2 @@
+node a008 load 91.56
+lp_dense	overhead_ns 30	records 10000	mismatches 0	first mean 147033 p10 32902 p50 44705 p90 64321 p99 2563414 max 5234780	rep mean 133473 p10 24336 p50 33493 p90 48662 p99 2503801 max 4961445	median rows 84 cols 8	cycles/call 394779.5	instructions/call 1354838.8	branches/call 194220.5	branch_misses/call 2696.6	l1d_read_misses/call 5053.2	max_multiplex_scale inf

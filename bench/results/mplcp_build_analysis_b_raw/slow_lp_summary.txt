@@ -1,0 +1,41 @@
+## masses4_N3
+ mplcp build LP pivot histogram: {'<=100': 3970, '101-500': 276, '>5000': 58}
+  slow LP (>=1ms) ('warm', 'built', 'ok'): n=21 time 0.037s (2.0% of solve)
+  slow LP (>=1ms) ('cold', 'thin', 'ok'): n=11 time 0.020s (1.1% of solve)
+  slow LP (>=1ms) ('warm', 'built', 'undecided'): n=6 time 0.017s (0.9% of solve)
+  slow LP (>=1ms) ('cold', 'empty', 'ok'): n=8 time 0.014s (0.8% of solve)
+  slow LP (>=1ms) ('warm', 'empty', 'ok'): n=4 time 0.007s (0.4% of solve)
+  slow LP (>=1ms) ('warm', 'thin', 'ok'): n=4 time 0.007s (0.4% of solve)
+  slow LP (>=1ms) ('cold', 'built', 'ok'): n=2 time 0.004s (0.2% of solve)
+  slow LP (>=1ms) ('warm', 'empty', 'undecided'): n=1 time 0.003s (0.2% of solve)
+  slow LP (>=1ms) ('warm', 'thin', 'undecided'): n=1 time 0.003s (0.2% of solve)
+ winner slow LPs: {('warm', 'ok'): (50, 0.087), ('warm', 'undecided'): (8, 0.024), ('cold', 'ok'): (2, 0.004), ('cold', 'undecided'): (1, 0.002)}
+## masses4_N4
+ mplcp build LP pivot histogram: {'<=100': 23475, '101-500': 4064, '>5000': 683, '501-2000': 15, '2001-5000': 3}
+  slow LP (>=1ms) ('warm', 'built', 'ok'): n=290 time 0.708s (4.3% of solve)
+  slow LP (>=1ms) ('cold', 'thin', 'ok'): n=97 time 0.241s (1.5% of solve)
+  slow LP (>=1ms) ('cold', 'empty', 'ok'): n=82 time 0.202s (1.2% of solve)
+  slow LP (>=1ms) ('cold', 'undecided', 'undecided'): n=46 time 0.149s (0.9% of solve)
+  slow LP (>=1ms) ('warm', 'empty', 'ok'): n=60 time 0.148s (0.9% of solve)
+  slow LP (>=1ms) ('warm', 'thin', 'ok'): n=48 time 0.118s (0.7% of solve)
+  slow LP (>=1ms) ('warm', 'built', 'undecided'): n=18 time 0.069s (0.4% of solve)
+  slow LP (>=1ms) ('warm', 'empty', 'undecided'): n=15 time 0.048s (0.3% of solve)
+  slow LP (>=1ms) ('warm', 'undecided', 'undecided'): n=14 time 0.039s (0.2% of solve)
+  slow LP (>=1ms) ('warm', 'thin', 'undecided'): n=7 time 0.023s (0.1% of solve)
+  slow LP (>=1ms) ('cold', 'built', 'ok'): n=6 time 0.015s (0.1% of solve)
+  slow LP (>=1ms) ('warm', 'undecided', 'ok'): n=1 time 0.003s (0.0% of solve)
+ winner slow LPs: {('warm', 'ok'): (569, 1.412), ('warm', 'undecided'): (138, 0.508), ('cold', 'ok'): (35, 0.09), ('cold', 'undecided'): (51, 0.207)}
+## masses5_N3
+ mplcp build LP pivot histogram: {'<=100': 5905, '101-500': 2222, '>5000': 209, '501-2000': 8, '2001-5000': 2}
+  slow LP (>=1ms) ('warm', 'built', 'ok'): n=111 time 0.321s (4.5% of solve)
+  slow LP (>=1ms) ('cold', 'thin', 'ok'): n=28 time 0.081s (1.1% of solve)
+  slow LP (>=1ms) ('cold', 'empty', 'ok'): n=20 time 0.061s (0.9% of solve)
+  slow LP (>=1ms) ('warm', 'thin', 'ok'): n=15 time 0.043s (0.6% of solve)
+  slow LP (>=1ms) ('cold', 'undecided', 'undecided'): n=13 time 0.041s (0.6% of solve)
+  slow LP (>=1ms) ('warm', 'empty', 'ok'): n=10 time 0.034s (0.5% of solve)
+  slow LP (>=1ms) ('warm', 'thin', 'undecided'): n=7 time 0.033s (0.5% of solve)
+  slow LP (>=1ms) ('warm', 'built', 'undecided'): n=4 time 0.016s (0.2% of solve)
+  slow LP (>=1ms) ('warm', 'undecided', 'ok'): n=2 time 0.007s (0.1% of solve)
+  slow LP (>=1ms) ('warm', 'empty', 'undecided'): n=1 time 0.005s (0.1% of solve)
+  slow LP (>=1ms) ('cold', 'built', 'ok'): n=1 time 0.003s (0.0% of solve)
+ winner slow LPs: {('warm', 'ok'): (197, 0.584), ('warm', 'undecided'): (67, 0.254), ('cold', 'ok'): (12, 0.037), ('cold', 'undecided'): (11, 0.052)}

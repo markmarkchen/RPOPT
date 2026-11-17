@@ -1,0 +1,14 @@
+node a019 load 21.01
+==2657080== Callgrind, a call-graph generating cache profiler
+==2657080== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==2657080== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==2657080== Command: /scratch/negishi/hsuhsing/buildan_b/bin/kernel_replay /scratch/negishi/hsuhsing/buildan_b/dump/masses4_N4__mplcp.cheb_cold.kd --limit 300 --cg
+==2657080== 
+==2657080== For interactive control, run 'callgrind_control -h'.
+clock overhead median 972 ns (subtracted)
+cheb_cold	records 300	mismatches 0
+==2657080== 
+==2657080== Events    : Ir
+==2657080== Collected : 47713186
+==2657080== 
+==2657080== I   refs:      47,713,186

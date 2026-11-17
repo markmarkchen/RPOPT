@@ -1,0 +1,100 @@
+
+masses4_N3__mplcp: solve 1.83 s
+| kernel | calls | mean us (first call) | total s | share of solve |
+|--|--:|--:|--:|--:|
+| lp_rev | 115335 | 8.9 | 1.02 | 55.8% |
+| lp_dense | 1112 | 159.2 | 0.18 | 9.7% |
+| cheb_cold | 7683 | 16.1 | 0.12 | 6.8% |
+| cheb_warm | 3626 | 48.7 | 0.18 | 9.7% |
+| flags | 1835 | 360.5 | 0.66 | 36.1% |
+| box | 1119 | 157.1 | 0.18 | 9.6% |
+| daqp | 512 | 5.2 | 0.00 | 0.1% |
+
+masses4_N3__comb: solve 2.13 s
+| kernel | calls | mean us (first call) | total s | share of solve |
+|--|--:|--:|--:|--:|
+| lp_rev | 140582 | 10.2 | 1.44 | 67.6% |
+| lp_dense | 1363 | 127.2 | 0.17 | 8.1% |
+| cheb_cold | 23 | 290.3 | 0.01 | 0.3% |
+| cheb_warm | 3652 | 53.2 | 0.19 | 9.1% |
+| flags | 2891 | 382.7 | 1.11 | 51.9% |
+
+masses4_N4__mplcp: solve 16.38 s
+| kernel | calls | mean us (first call) | total s | share of solve |
+|--|--:|--:|--:|--:|
+| lp_rev | 909187 | 10.3 | 9.38 | 57.3% |
+| lp_dense | 12676 | 209.9 | 2.66 | 16.2% |
+| cheb_cold | 45529 | 27.5 | 1.25 | 7.6% |
+| cheb_warm | 22287 | 82.9 | 1.85 | 11.3% |
+| flags | 16050 | 532.4 | 8.54 | 52.2% |
+| box | 309 | 228.9 | 0.07 | 0.4% |
+| daqp | 37291 | 4.5 | 0.17 | 1.0% |
+
+masses4_N4__comb: solve 15.9 s
+| kernel | calls | mean us (first call) | total s | share of solve |
+|--|--:|--:|--:|--:|
+| lp_rev | 1124524 | 9.1 | 10.26 | 64.5% |
+| lp_dense | 22936 | 147.0 | 3.37 | 21.2% |
+| cheb_cold | 396 | 805.6 | 0.32 | 2.0% |
+| cheb_warm | 22389 | 118.4 | 2.65 | 16.7% |
+| flags | 16078 | 548.6 | 8.82 | 55.5% |
+
+masses5_N3__mplcp: solve 7.13 s
+| kernel | calls | mean us (first call) | total s | share of solve |
+|--|--:|--:|--:|--:|
+| lp_rev | 267831 | 17.0 | 4.55 | 63.8% |
+| lp_dense | 7665 | 151.2 | 1.16 | 16.2% |
+| cheb_cold | 16125 | 35.1 | 0.57 | 7.9% |
+| cheb_warm | 6807 | 109.6 | 0.75 | 10.5% |
+| flags | 3601 | 863.4 | 3.11 | 43.6% |
+| box | 1672 | 305.9 | 0.51 | 7.2% |
+| daqp | 1024 | 6.1 | 0.01 | 0.1% |
+
+masses5_N3__comb: solve 6.62 s
+| kernel | calls | mean us (first call) | total s | share of solve |
+|--|--:|--:|--:|--:|
+| lp_rev | 284723 | 15.2 | 4.34 | 65.6% |
+| lp_dense | 8253 | 182.5 | 1.51 | 22.8% |
+| cheb_cold | 95 | 1047.7 | 0.10 | 1.5% |
+| cheb_warm | 7388 | 164.1 | 1.21 | 18.3% |
+| flags | 5077 | 849.8 | 4.31 | 65.2% |
+
+pop_021__mplcp: solve 0.17 s
+| kernel | calls | mean us (first call) | total s | share of solve |
+|--|--:|--:|--:|--:|
+| lp_rev | 6967 | 3.8 | 0.03 | 15.6% |
+| lp_dense | 2 | 69.0 | 0.00 | 0.1% |
+| cheb_cold | 1686 | 5.2 | 0.01 | 5.2% |
+| cheb_warm | 679 | 6.7 | 0.00 | 2.7% |
+| flags | 1 | 184.3 | 0.00 | 0.1% |
+| box | 678 | 46.3 | 0.03 | 18.5% |
+| daqp | 512 | 4.8 | 0.00 | 1.4% |
+
+pop_021__graph: solve 0.16 s
+| kernel | calls | mean us (first call) | total s | share of solve |
+|--|--:|--:|--:|--:|
+| lp_rev | 16266 | 3.6 | 0.06 | 36.6% |
+| lp_dense | 2 | 60.5 | 0.00 | 0.1% |
+| cheb_cold | 2 | 93.6 | 0.00 | 0.1% |
+| cheb_warm | 679 | 6.5 | 0.00 | 2.8% |
+| flags | 679 | 77.9 | 0.05 | 33.1% |
+
+rand_t10__mplcp: solve 4.24 s
+| kernel | calls | mean us (first call) | total s | share of solve |
+|--|--:|--:|--:|--:|
+| lp_rev | 172139 | 6.5 | 1.13 | 26.5% |
+| lp_dense | 136 | 36.4 | 0.00 | 0.1% |
+| cheb_cold | 26393 | 9.3 | 0.25 | 5.8% |
+| cheb_warm | 14860 | 11.6 | 0.17 | 4.1% |
+| flags | 1 | 218.5 | 0.00 | 0.0% |
+| box | 14848 | 80.5 | 1.20 | 28.2% |
+| daqp | 20427 | 9.2 | 0.19 | 4.5% |
+
+rand_t10__graph: solve 3.75 s
+| kernel | calls | mean us (first call) | total s | share of solve |
+|--|--:|--:|--:|--:|
+| lp_rev | 412416 | 7.9 | 3.25 | 86.6% |
+| lp_dense | 175 | 34.8 | 0.01 | 0.2% |
+| cheb_cold | 2 | 7225.4 | 0.01 | 0.4% |
+| cheb_warm | 14880 | 12.5 | 0.19 | 5.0% |
+| flags | 14875 | 181.7 | 2.70 | 72.1% |

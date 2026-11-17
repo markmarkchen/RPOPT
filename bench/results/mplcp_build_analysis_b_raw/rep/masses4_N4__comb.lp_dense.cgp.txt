@@ -1,0 +1,14 @@
+node a026 load 114.23
+==846382== Callgrind, a call-graph generating cache profiler
+==846382== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==846382== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==846382== Command: /scratch/negishi/hsuhsing/buildan_b/bin/kernel_replay /scratch/negishi/hsuhsing/buildan_b/dump/masses4_N4__comb.lp_dense.kd --limit 300 --parse-only
+==846382== 
+==846382== For interactive control, run 'callgrind_control -h'.
+clock overhead median 1052 ns (subtracted)
+lp_dense	records 300	mismatches 0
+==846382== 
+==846382== Events    : Ir
+==846382== Collected : 8327018
+==846382== 
+==846382== I   refs:      8,327,018
