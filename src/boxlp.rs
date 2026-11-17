@@ -221,6 +221,8 @@ struct Scr {
     s: Vec<f64>,
     y: Vec<f64>,
     alpha: Vec<f64>,
+    /// row indices of the rows kept by a branch-free filter pass (ratio test, R update)
+    cand: Vec<u32>,
     x: Vec<f64>,
     valid: bool,
     s_stale: bool,
@@ -656,19 +658,26 @@ fn optimise(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64, outer: (&[f64],
         let mut best = usize::MAX;
         let mut bt = f64::INFINITY;
         let mut tol = 1e-12 * (1.0 + bt.min(1e300));
-        for (j, (rj, &sj)) in sc.r.chunks_exact(n).zip(sc.s.iter()).enumerate() {
-            let rjl = rj[li];
-            if rjl < -1e-11 {
-                let tt = sj.max(0.0) / -rjl;
-                if tt < bt - tol {
-                    bt = tt;
-                    best = j;
-                    tol = 1e-12 * (1.0 + bt.min(1e300));
-                } else if bland && best != usize::MAX && tt <= bt + tol && j < best {
-                    best = j;
-                    bt = bt.min(tt);
-                    tol = 1e-12 * (1.0 + bt.min(1e300));
-                }
+        // pass 1 (no data-dependent branch): the rows with a blocking entry, in row order; pass 2: the same tests as before, on those rows
+        let rows = sc.s.len().min(sc.r.len() / n);
+        sc.cand.resize(rows.max(sc.cand.len()), 0);
+        let mut nc = 0usize;
+        for (j, rj) in sc.r.chunks_exact(n).take(rows).enumerate() {
+            sc.cand[nc] = j as u32;
+            nc += (rj[li] < -1e-11) as usize;
+        }
+        for &jj in &sc.cand[..nc] {
+            let j = jj as usize;
+            let rjl = sc.r[j * n + li];
+            let tt = sc.s[j].max(0.0) / -rjl;
+            if tt < bt - tol {
+                bt = tt;
+                best = j;
+                tol = 1e-12 * (1.0 + bt.min(1e300));
+            } else if bland && best != usize::MAX && tt <= bt + tol && j < best {
+                best = j;
+                bt = bt.min(tt);
+                tol = 1e-12 * (1.0 + bt.min(1e300));
             }
         }
         if best == usize::MAX {
