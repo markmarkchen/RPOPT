@@ -147,6 +147,22 @@ pub struct ImpliedRow {
     pub bound: f64,
 }
 
+/// Cut A switch (default on): certificate multipliers from the duals of the bounded n-variable LP instead of the dense certificate LP.
+static DUAL_CERT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+static DUAL_PATH: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static DUAL_FALLBACK: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Switches the dual-based certificate of the implied-row test off (the dense certificate LP then runs for every row, as on main); default on.
+pub fn set_dual_cert(on: bool) {
+    DUAL_CERT.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// (certificates taken from the duals, certificates that fell back to the dense LP), process-wide. The fallback count includes the rows where the dense LP
+/// also fails or its certificate fails the check (those end uncertified). Tests assert on the per-call `ImpliedRows::dual` and `fallback` instead.
+pub fn dual_cert_counts() -> (usize, usize) {
+    (DUAL_PATH.load(std::sync::atomic::Ordering::Relaxed), DUAL_FALLBACK.load(std::sync::atomic::Ordering::Relaxed))
+}
+
 /// Result of `implied_rows_cert`: the certified rows, the rows whose LP ended undecided (kept) and those whose certificate did not verify (kept).
 #[derive(Clone, Debug, Default)]
 pub struct ImpliedRows {
@@ -157,6 +173,10 @@ pub struct ImpliedRows {
     pub guarded: Vec<ImpliedRow>,
     /// Half-width R of the Farkas box that the bounds refer to: `max(1e4, 100 offset)`.
     pub box_r: f64,
+    /// Certificates of this call taken from the duals of the bounded LP (cut A).
+    pub dual: usize,
+    /// Rows of this call whose dual certificate was unavailable or failed the check, so the dense certificate LP ran (it may also fail: the row is then uncertified).
+    pub fallback: usize,
 }
 
 /// `max_i |a_k,i - sum_j l_j a_j,i|`, `sum_j l_j b_j - b_k` and the rounding allowance for a certificate `(j, l_j)` against the rows of the (x, theta) polytope.
@@ -899,8 +919,9 @@ impl MpProgram {
     /// against the whole polytope: feasible means the row binds somewhere, so it is neither strongly redundant nor implied); only the other rows go through the
     /// equality LP of `find_redundant_constraints`, the rows of `A_t` and the equality rows as before. The kept rows are those of `process_constraints`, except that
     /// a row whose equality LP ends undecided is kept when its implied-test LP is feasible. Returns `necessary` for the kept rows of `A` (their new indices).
-    /// One difference remains for an empty (x, theta) polytope (no point satisfies all rows): the sequential pass then drops every row, while this form keeps each row
-    /// whose implied-test LP is feasible and drops the `A_t` rows (example `x <= 0, -x <= -1`: kept both here, none with the presolve off).
+    /// One difference remains for an empty (x, theta) polytope (no point satisfies all rows): the sequential pass then drops every row except the equality rows (it
+    /// keeps those, `utils.rs`), while this form keeps each row whose implied-test LP is feasible and drops the `A_t` rows (example `x <= 0, -x <= -1`, no equality
+    /// row: kept both here, none with the presolve off).
     fn process_constraints_merged(&mut self, eps_rel: f64) -> Vec<bool> {
         self.clear_label_map();
         self.invalidate();
@@ -961,6 +982,12 @@ impl MpProgram {
     /// their LP. With `None` the first stage runs here. A row whose implied-test LP against the whole system is feasible is also feasible against the rows that
     /// are still alive in the sequential pass (a subset), so the skipped rows are exactly the rows the sequential LP would keep.
     fn implied_rows_cert_known(&self, eps_rel: f64, guard: f64, known: Option<&[bool]>) -> ImpliedRows {
+        self.implied_rows_cert_with(eps_rel, guard, known, DUAL_CERT.load(std::sync::atomic::Ordering::Relaxed))
+    }
+
+    /// `implied_rows_cert_known` with the certificate source given per call (`dual` false: the dense certificate LP for every row, as on main), so that tests
+    /// can compare the two without the process-wide switch.
+    fn implied_rows_cert_with(&self, eps_rel: f64, guard: f64, known: Option<&[bool]>, dual: bool) -> ImpliedRows {
         use crate::solver::lp::{last_status, lp_feasible, solve_lp, LpStatus};
         let (pa, pb) = self.xtheta_polytope();
         let m = self.num_constraints();
@@ -1002,44 +1029,82 @@ impl MpProgram {
                 out.undecided += 1;
                 continue;
             }
-            // certificate: min sum l_j b_j  s.t.  sum_j l_j [A_j, -F_j] = [A_k, -F_k], l_j >= 0 on inequality rows
-            let ineq: Vec<usize> = (0..rows.len()).filter(|p| !eq.contains(p)).collect();
-            let mut d = Mat::zeros(n + ineq.len(), rows.len());
-            for (c, &i) in rows.iter().enumerate() {
-                for r in 0..n {
-                    d[(r, c)] = pa[(i, r)];
-                }
-            }
-            for (r, &c) in ineq.iter().enumerate() {
-                d[(n + r, c)] = -1.0;
-            }
-            let mut rhs: Vec<f64> = pa.row(k).to_vec();
-            rhs.extend(std::iter::repeat(0.0).take(ineq.len()));
-            let cost: Vec<f64> = rows.iter().map(|&i| pb[i]).collect();
-            let eqd: Vec<usize> = (0..n).collect();
-            let lam = match solve_lp(Some(&cost), &d, &rhs, &eqd) {
-                Some(s) => s.x,
-                None => {
-                    out.uncertified += 1;
-                    continue;
+            // sign clean-up (review 2, R1): the certificate is checked, not trusted, so l_j >= 0 on inequality rows is enforced here
+            let clean = |lam: &mut Vec<f64>| {
+                for (c, l) in lam.iter_mut().enumerate() {
+                    if !eq.contains(&c) && *l < 0.0 {
+                        *l = 0.0;
+                    }
+                    if l.abs() < 1e-12 {
+                        *l = 0.0;
+                    }
                 }
             };
-            // sign clean-up (review 2, R1): the certificate is checked, not trusted, so l_j >= 0 on inequality rows is enforced here
-            let mut lam = lam;
-            for (c, l) in lam.iter_mut().enumerate() {
-                if !eq.contains(&c) && *l < 0.0 {
-                    *l = 0.0;
-                }
-                if l.abs() < 1e-12 {
-                    *l = 0.0;
-                }
-            }
-            let (resid, gap, _) = certificate_check(&pa, &pb, k, 0.0, rows.iter().enumerate().map(|(c, &i)| (i, lam[c])));
             // NaN fails both comparisons: a non-finite resid or gap keeps the row (finding 50)
-            if !(resid.is_finite() && gap.is_finite() && resid <= 1e-9 && gap <= eps_k) {
-                out.uncertified += 1;
-                continue;
+            let check = |lam: &[f64]| {
+                let (resid, gap, _) = certificate_check(&pa, &pb, k, 0.0, rows.iter().enumerate().map(|(c, &i)| (i, lam[c])));
+                (resid.is_finite() && gap.is_finite() && resid <= 1e-9 && gap <= eps_k).then_some((resid, gap))
+            };
+            // cut A (presolve-cut): the multipliers are the duals of max a_k z over the alive rows, an n-variable LP (the revised simplex of `lp_rev` for n <= 16, the dense tableau above); the dense
+            // certificate LP below is the fallback when they are unavailable or fail the check
+            let mut accepted: Option<(Vec<f64>, f64, f64)> = None;
+            if dual {
+                // `a` still ends with the reversed row k: drop it for the bounded LP
+                a.pop_row();
+                b.pop();
+                let negk = neg;
+                if let Some(s) = solve_lp(Some(&negk), &a, &b, &eq) {
+                    let mut lam = s.dual;
+                    if lam.len() == rows.len() {
+                        clean(&mut lam);
+                        if let Some((resid, gap)) = check(&lam) {
+                            accepted = Some((lam, resid, gap));
+                        }
+                    }
+                }
+                if accepted.is_some() {
+                    out.dual += 1;
+                    DUAL_PATH.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                } else {
+                    out.fallback += 1;
+                    DUAL_FALLBACK.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
             }
+            let (lam, resid, gap) = match accepted {
+                Some(t) => t,
+                None => {
+                    // certificate: min sum l_j b_j  s.t.  sum_j l_j [A_j, -F_j] = [A_k, -F_k], l_j >= 0 on inequality rows
+                    let ineq: Vec<usize> = (0..rows.len()).filter(|p| !eq.contains(p)).collect();
+                    let mut d = Mat::zeros(n + ineq.len(), rows.len());
+                    for (c, &i) in rows.iter().enumerate() {
+                        for r in 0..n {
+                            d[(r, c)] = pa[(i, r)];
+                        }
+                    }
+                    for (r, &c) in ineq.iter().enumerate() {
+                        d[(n + r, c)] = -1.0;
+                    }
+                    let mut rhs: Vec<f64> = pa.row(k).to_vec();
+                    rhs.extend(std::iter::repeat(0.0).take(ineq.len()));
+                    let cost: Vec<f64> = rows.iter().map(|&i| pb[i]).collect();
+                    let eqd: Vec<usize> = (0..n).collect();
+                    let mut lam = match solve_lp(Some(&cost), &d, &rhs, &eqd) {
+                        Some(s) => s.x,
+                        None => {
+                            out.uncertified += 1;
+                            continue;
+                        }
+                    };
+                    clean(&mut lam);
+                    match check(&lam) {
+                        Some((resid, gap)) => (lam, resid, gap),
+                        None => {
+                            out.uncertified += 1;
+                            continue;
+                        }
+                    }
+                }
+            };
             alive[k] = false;
             let support: Vec<(usize, f64)> = rows.iter().enumerate().filter(|(c, _)| lam[*c] != 0.0).map(|(c, &i)| (i, lam[c])).collect();
             out.rows.push(ImpliedRow { k, direct: support.clone(), support, resid, gap, bound: 0.0 });
@@ -2204,6 +2269,12 @@ mod two_stage_tests {
             let ks = |r: &ImpliedRows| r.rows.iter().map(|x| x.k).collect::<Vec<_>>();
             assert_eq!(ks(&two), ks(&seq), "eq={eq}");
             assert_eq!((two.uncertified, two.undecided), (seq.uncertified, seq.undecided), "eq={eq}");
+            // cut A: every certificate comes from the duals (no fallback), and the dense certificate LP removes the same rows
+            assert_eq!((two.fallback, seq.fallback), (0, 0), "eq={eq}");
+            assert_eq!(two.dual, two.rows.len() + two.guarded.len() + two.uncertified, "eq={eq}");
+            let dense = p.implied_rows_cert_with(1e-8, f64::INFINITY, None, false);
+            assert_eq!((dense.dual, dense.fallback), (0, 0), "eq={eq}");
+            assert_eq!(ks(&dense), ks(&two), "eq={eq}");
             if !eq {
                 assert_eq!(ks(&two), vec![1]);
             } else {
@@ -2232,7 +2303,7 @@ mod two_stage_tests {
         }
     }
 
-    /// An empty (x, theta) polytope (x <= 0 and x >= 1): the presolve on keeps both rows, off drops all (see `process_constraints_merged`).
+    /// An empty (x, theta) polytope (x <= 0 and x >= 1): the presolve on keeps both rows, off drops all (no equality row here; with one, off keeps it; see `process_constraints_merged`).
     #[test]
     fn empty_polytope_on_keeps_what_off_drops() {
         let mk = |pre: Presolve| {

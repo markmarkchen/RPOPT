@@ -196,6 +196,14 @@ impl Mat {
         out
     }
 
+    /// Removes the last row (the inverse of `push_row`); no-op on a matrix without rows.
+    pub fn pop_row(&mut self) {
+        if self.rows > 0 {
+            self.rows -= 1;
+            self.data.truncate(self.rows * self.cols);
+        }
+    }
+
     pub fn push_row(&mut self, r: &[f64]) {
         if self.rows == 0 && self.cols == 0 {
             self.cols = r.len();

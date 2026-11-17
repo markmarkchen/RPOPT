@@ -1,0 +1,32 @@
+## construction cost, ms added to building the program (60 programs with removals, 97 without)
+| set | median | mean | max |
+|---|---|---|---|
+| with removals, main (own process) | 0.226 | 0.419 | 3.867 |
+| with removals, main certificate (same process as dual) | 0.248 | 0.432 | 3.784 |
+| with removals, dual certificate | 0.105 | 0.248 | 3.159 |
+| without removals, main | 0.032 | 0.077 | 0.560 |
+| without removals, dual | 0.028 | 0.079 | 0.813 |
+median of dual / dense added ms per program: 0.531; worst (di_N30) dual 3.159 ms
+
+## end-to-end mplcp solve time, C/B per problem (median over alternations), 80 problems
+| set | problems | median C/B | A/A median (B#2/B) | min..max C/B |
+|---|---|---|---|---|
+| with removals | 60 | 0.997 | 1.000 | 0.891..1.071 |
+| with removals, solve < 1 ms | 33 | 1.000 | 1.000 | 0.891..1.071 |
+| without removals | 20 | 0.999 | 1.000 | 0.984..1.017 |
+
+end-to-end (solve + presolve construction, C over B, median per problem, then over problems):
+  with removals: median 0.963, min 0.292, max 2.619 (60 problems)
+  with removals, solve < 1 ms: median 0.862, min 0.292, max 2.619 (33 problems)
+
+worst sub-millisecond problems with removals (main solve ms, C/B, A/A, presolve_ms B / C):
+  pop_100: 0.014 ms, C/B 1.071, A/A 1.0, presolve_ms 0.024 / 0.019 (5 alts)
+  pop_071: 0.034 ms, C/B 1.029, A/A 1.026, presolve_ms 0.033 / 0.008 (5 alts)
+  pop_026: 0.077 ms, C/B 1.026, A/A 1.0, presolve_ms 0.605 / 0.251 (5 alts)
+  di_N12: 0.200 ms, C/B 1.020, A/A 1.005, presolve_ms 0.441 / 0.293 (5 alts)
+  di_N6: 0.125 ms, C/B 1.016, A/A 1.0, presolve_ms 0.108 / 0.063 (5 alts)
+  pop_029: 0.312 ms, C/B 1.013, A/A 1.0, presolve_ms 0.136 / 0.117 (5 alts)
+  di_N10: 0.173 ms, C/B 1.012, A/A 1.006, presolve_ms 0.310 / 0.194 (5 alts)
+  di_N15: 0.243 ms, C/B 1.008, A/A 1.004, presolve_ms 0.616 / 0.473 (5 alts)
+presolve_ms (in-binary, with against without presolve) median over the 60 programs with removals: B 0.230, C 0.112
+tasks 402 nodes 27 median load0 67.37
