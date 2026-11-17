@@ -519,14 +519,14 @@ pub(crate) fn dependency(p: &Plcp, tab: &Tab, c: usize, kk: usize) -> Dep {
     }
 }
 
-/// The decision on row c from the QR factorization of the active rows (stage 2, step 1). Same classes and thresholds as the data route
-/// (`RHO_ZERO`, `RHO_NONZERO` on rho = |r_c|^2 / |b_c|^2, the multipliers mu = R^-1 Q' b_c judged as `dependency_rows` judges the recomputed ones), but
-/// rho is formed from the projection residual, so a structural zero reads about eps^2 at every conditioning.
+/// The Case-1 decision on row c from the QR factorization of the active rows (stage 2, step 1): the class only. Same classes and thresholds as the data
+/// route (`RHO_ZERO`, `RHO_NONZERO` on rho = |r_c|^2 / |b_c|^2), but rho is formed from the projection residual, so a structural zero reads about eps^2 at
+/// every conditioning. The rank-1 gate forms rho and the multipliers itself (`QrState::dependency_rows` in `rank1_inner`).
 /// - a pivot part above the floor that clears the health probe of its row is nonzero without the factors (the cheap proof, as without the QR);
 /// - otherwise rho decides, and the full pivot measure (an O(n) column read) is not formed: it is a function of the same residual
 ///   (every slack entry of the column is b_i . r_c, at most |r_c| |b_i|), so rho at the factor's accuracy decides what it could add.
 /// `None` when the QR state and the tableau disagree (the caller then asks the rows).
-fn dependency_qr(p: &Plcp, tab: &Tab, q: &super::qr::QrState, c: usize, kk: usize, pp: f64, floor: f64) -> Option<Dep> {
+fn dependency_qr(p: &Plcp, tab: &Tab, q: &super::qr::QrState, c: usize, _kk: usize, pp: f64, floor: f64) -> Option<Dep> {
     let n = p.n;
     let var = tab.rvar(c);
     if var >= n {
@@ -536,12 +536,10 @@ fn dependency_qr(p: &Plcp, tab: &Tab, q: &super::qr::QrState, c: usize, kk: usiz
         let probe = probe_error(p, tab, c);
         if clears(pp, probe) {
             QRC[3].fetch_add(1, Relaxed);
-            note(Kind::PivotZero, Path::Tableau, 0);
             return Some(Dep { class: PivotClass::Nonzero, path: Path::Tableau, rho: None, rows: vec![], mult: vec![], measure: pp, err: probe, qr: false });
         }
     }
-    let t0 = Instant::now();
-    let (rho, mu) = q.rho_mu(var, super::RHO_ZERO);
+    let rho = q.rho(var);
     let class = if !rho.is_finite() {
         PivotClass::Undecided
     } else if rho <= super::RHO_ZERO {
@@ -551,47 +549,10 @@ fn dependency_qr(p: &Plcp, tab: &Tab, q: &super::qr::QrState, c: usize, kk: usiz
     } else {
         PivotClass::Undecided
     };
+    QRC[match class { PivotClass::Zero => 0, PivotClass::Nonzero => 1, _ => 2 }].fetch_add(1, Relaxed);
     let path = if class == PivotClass::Undecided { Path::Undecided } else { Path::Data };
-    if class != PivotClass::Zero {
-        QRC[if class == PivotClass::Nonzero { 1 } else { 2 }].fetch_add(1, Relaxed);
-        let ns = t0.elapsed().as_nanos() as u64;
-        QRC[6].fetch_add(ns, Relaxed);
-        note(Kind::PivotZero, path, ns);
-        return Some(Dep { class, path, rho: Some(rho), rows: vec![], mult: vec![], measure: if usable(pp) { pp } else { 0.0 }, err: f64::NAN, qr: true });
-    }
-    let rows: Vec<usize> = (0..n).filter(|&i| tab.rvar(i) >= n && tab.rvar(i) < 2 * n).collect();
-    if rows.len() != q.basis.k() || mu.len() != rows.len() {
-        QRC[5].fetch_add(1, Relaxed);
-        return None;
-    }
-    let mcc = p.m[var * n + var].max(1e-300);
-    let mut mult = Vec::with_capacity(rows.len());
-    for &i in &rows {
-        let j = tab.rvar(i) - n;
-        let Some(a) = q.basis.active.iter().position(|&x| x == j) else {
-            QRC[5].fetch_add(1, Relaxed);
-            return None;
-        };
-        let x = mu[a];
-        let nu = x.abs() / (mcc / p.m[j * n + j].max(1e-300)).sqrt();
-        let sign = if nu <= REFINED_ZERO {
-            Sign::Zero
-        } else if x > 0.0 {
-            Sign::Pos
-        } else {
-            Sign::Neg
-        };
-        mult.push(Mult { sign, mu: x, nu, band: nu > REFINED_ZERO && nu < MU_NONZERO });
-    }
-    // the measure of a structural zero decides the 1e-5 / 1e-8 bound of the z-column check of the rank-1 gate (`zrelax`): the full measure, as before
-    let (m, _) = measure_argmax(p, tab, c, kk);
-    let m = if usable(m) { m } else { 0.0 };
-    QRC[0].fetch_add(1, Relaxed);
-    let ns = t0.elapsed().as_nanos() as u64;
-    QRC[6].fetch_add(ns, Relaxed);
-    note(Kind::PivotZero, Path::Data, ns);
-    note(Kind::MultSign, Path::Data, 0);
-    Some(Dep { class, path, rho: Some(rho), rows, mult, measure: m, err: f64::NAN, qr: true })
+    // the multipliers of a structural zero are formed by the rank-1 gate itself (`rank1_inner`), which needs them in its own row order; Case 1 reads the class only
+    Some(Dep { class, path, rho: Some(rho), rows: vec![], mult: vec![], measure: if usable(pp) { pp } else { 0.0 }, err: f64::NAN, qr: true })
 }
 
 /// Steps 1 to 3 of the cheap decision: `Ok(Dep)` when the tableau proves the pivot nonzero, `Err((measure, err))` when the rows must decide
@@ -828,7 +789,7 @@ pub fn report() -> String {
     let fb = fallback_counts();
     let _ = writeln!(o, "L1 fallback reason3 tried {} decided {} reason5 tried {} decided {}", fb[0], fb[1], fb[2], fb[3]);
     let qc = qr_counts();
-    let _ = writeln!(o, "L1 qr decisions zero {} nonzero {} undecided {} cheap_tableau_nonzero {} data_fallback {} state_mismatch {} qr_ns {}", qc[0], qc[1], qc[2], qc[3], qc[4], qc[5], qc[6]);
+    let _ = writeln!(o, "L1 qr decisions zero {} nonzero {} undecided {} cheap_tableau_nonzero {} data_fallback {} state_mismatch {}", qc[0], qc[1], qc[2], qc[3], qc[4], qc[5]);
     let rc = super::r1_refusals();
     let _ = writeln!(o, "L1 rank1_refused_by_code (0 none, 1 shape, 2 slack, 3 pivot, 4 zcol, 5 symmetry or law, 6 band, 7 tie, 8 const tie, 9 empty P-, 10 lp) {:?}", rc);
     #[cfg(feature = "radius_split")]

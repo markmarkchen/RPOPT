@@ -2190,8 +2190,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         // stage 2: the structural zero and the multipliers come from the QR factors of the active rows (rho = |r_c|^2 / |b_c|^2, mu = R^-1 Q' b_c; the thresholds
         // of the data route), for every call, in place of the tableau's measure and of the data-route solve of its band. The call is then a forced one: the
         // tableau's multipliers and its symmetry test (reason 5) are not used, as for a pivot the rows decided; the laws stay the tableau's.
-        let zj: Vec<usize> = (0..n).filter(|&i| tab.rvar(i) >= n && tab.rvar(i) < 2 * n).map(|i| tab.rvar(i) - n).collect();
-        let (rho, mu) = q.dependency(var, &zj, RHO_ZERO);
+        let (rho, mu) = q.dependency_rows(var, tab.rvars(), n, RHO_ZERO);
         decide::qr_note(rho, mu.is_some());
         match mu {
             Some(mu) => {

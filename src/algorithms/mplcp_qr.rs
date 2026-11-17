@@ -16,7 +16,19 @@
 
 use super::*;
 use crate::linalg::Cholesky;
+use std::cell::RefCell;
 use std::sync::Arc;
+
+/// Per-thread scratch of the decision calls (the residual and the projection coefficients), so that a decision allocates nothing but the multipliers it returns.
+/// It lives outside the factors: a `QrState` stays plain data, `Send + Sync`.
+struct Scratch {
+    r: Vec<f64>,
+    h: Vec<f64>,
+}
+
+thread_local! {
+    static SCRATCH: RefCell<Scratch> = const { RefCell::new(Scratch { r: Vec::new(), h: Vec::new() }) };
+}
 
 /// Relative size of the residual of a new row below which it counts as dependent on the active rows (LICQ lost).
 const DEP_TOL: f64 = 1e-12;
@@ -221,6 +233,39 @@ impl QrBasis {
         (r, h)
     }
 
+    /// `residual` into caller buffers (`r` the residual, `h` = Q' b_c); returns rho_c = |r_c|^2 / |b_c|^2. Same arithmetic as `project`.
+    pub fn residual_into(&self, bc: &[f64], r: &mut Vec<f64>, h: &mut Vec<f64>) -> f64 {
+        let k = self.k();
+        r.clear();
+        r.extend_from_slice(bc);
+        h.clear();
+        h.resize(k, 0.0);
+        for _ in 0..2 {
+            for j in 0..k {
+                let qj = self.qcol(j);
+                let d: f64 = qj.iter().zip(r.iter()).map(|(a, c)| a * c).sum();
+                h[j] += d;
+                for (rr, qq) in r.iter_mut().zip(qj) {
+                    *rr -= d * qq;
+                }
+            }
+        }
+        let n2: f64 = bc.iter().map(|v| v * v).sum();
+        r.iter().map(|v| v * v).sum::<f64>() / n2.max(1e-300)
+    }
+
+    /// R^-1 h in place (back substitution).
+    pub fn solve_r_in_place(&self, x: &mut [f64]) {
+        let k = self.k();
+        for a in (0..k).rev() {
+            let mut s = x[a];
+            for c in a + 1..k {
+                s -= self.r[a * k + c] * x[c];
+            }
+            x[a] = s / self.r[a * k + a];
+        }
+    }
+
     /// The pivot residual of row c: (r_c, rho_c = |r_c|^2 / |b_c|^2, Q' b_c).
     pub fn residual(&self, bc: &[f64]) -> (Vec<f64>, f64, Vec<f64>) {
         let (r, h) = self.project(bc);
@@ -423,22 +468,38 @@ impl QrState {
         (rho, mu)
     }
 
-    /// rho of row `c` and, when `rho <= zero_below`, the multipliers of its dependency in the order of `zj` (pLCP indices of the z-basic rows; every one must be
-    /// active in the basis). `None` for the multipliers when the pivot is not zero, or when `zj` is not the basis's active set.
-    pub(super) fn dependency(&self, c: usize, zj: &[usize], zero_below: f64) -> (f64, Option<Vec<f64>>) {
-        let (_, rho, h) = self.basis.residual(self.data.brow(c));
-        if !(rho <= zero_below) || zj.len() != self.basis.k() {
-            return (rho, None);
-        }
-        let mu = self.basis.mu(&h);
-        let mut out = Vec::with_capacity(zj.len());
-        for &j in zj {
-            match self.basis.active.iter().position(|&x| x == j) {
-                Some(a) => out.push(mu[a]),
-                None => return (rho, None),
+    /// rho of row `c` (no allocation).
+    pub(super) fn rho(&self, c: usize) -> f64 {
+        SCRATCH.with(|s| {
+            let s = &mut *s.borrow_mut();
+            self.basis.residual_into(self.data.brow(c), &mut s.r, &mut s.h)
+        })
+    }
+
+    /// rho of row `c` and, when `rho <= zero_below`, the multipliers of its dependency in the order of the tableau's z rows: `rvars` are the basic variables by
+    /// row (a multiplier z_j is n + j). `None` for the multipliers when the pivot is not zero, or when the z rows are not the basis's active set.
+    pub(super) fn dependency_rows(&self, c: usize, rvars: &[usize], n: usize, zero_below: f64) -> (f64, Option<Vec<f64>>) {
+        SCRATCH.with(|s| {
+            let s = &mut *s.borrow_mut();
+            let rho = self.basis.residual_into(self.data.brow(c), &mut s.r, &mut s.h);
+            if !(rho <= zero_below) {
+                return (rho, None);
             }
-        }
-        (rho, Some(out))
+            self.basis.solve_r_in_place(&mut s.h);
+            let mut out = Vec::with_capacity(self.basis.k());
+            for &v in rvars {
+                if v >= n && v < 2 * n {
+                    match self.basis.active.iter().position(|&x| x == v - n) {
+                        Some(a) => out.push(s.h[a]),
+                        None => return (rho, None),
+                    }
+                }
+            }
+            if out.len() != self.basis.k() {
+                return (rho, None);
+            }
+            (rho, Some(out))
+        })
     }
 
     /// Bytes of the factors.
