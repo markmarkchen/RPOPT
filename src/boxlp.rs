@@ -221,6 +221,8 @@ struct Scr {
     s: Vec<f64>,
     y: Vec<f64>,
     alpha: Vec<f64>,
+    /// row indices of the rows kept by a branch-free filter pass (ratio test, R update)
+    cand: Vec<u32>,
     x: Vec<f64>,
     valid: bool,
     s_stale: bool,
@@ -619,9 +621,21 @@ fn optimise(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64, outer: (&[f64],
     for _ in 0..(20 * (n + m) + 100) {
         let bland = degenerate > 8;
         let mut li = usize::MAX;
-        for i in 0..n {
-            if sc.y[i] < -1e-10 && (li == usize::MAX || (bland && sc.t[i] < sc.t[li]) || (!bland && sc.y[i] < sc.y[li])) {
-                li = i;
+        if bland {
+            for i in 0..n {
+                if sc.y[i] < -1e-10 && (li == usize::MAX || sc.t[i] < sc.t[li]) {
+                    li = i;
+                }
+            }
+        } else {
+            // most negative multiplier below -1e-10, the first of equals: a running minimum started at the threshold selects exactly the
+            // entries the two-part test selected, and the updates are selects instead of data-dependent branches
+            let mut ymin = -1e-10;
+            for i in 0..n {
+                let yi = sc.y[i];
+                let c = yi < ymin;
+                ymin = if c { yi } else { ymin };
+                li = if c { i } else { li };
             }
         }
         if li == usize::MAX {
@@ -644,19 +658,26 @@ fn optimise(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64, outer: (&[f64],
         let mut best = usize::MAX;
         let mut bt = f64::INFINITY;
         let mut tol = 1e-12 * (1.0 + bt.min(1e300));
-        for (j, (rj, &sj)) in sc.r.chunks_exact(n).zip(sc.s.iter()).enumerate() {
-            let rjl = rj[li];
-            if rjl < -1e-11 {
-                let tt = sj.max(0.0) / -rjl;
-                if tt < bt - tol {
-                    bt = tt;
-                    best = j;
-                    tol = 1e-12 * (1.0 + bt.min(1e300));
-                } else if bland && best != usize::MAX && tt <= bt + tol && j < best {
-                    best = j;
-                    bt = bt.min(tt);
-                    tol = 1e-12 * (1.0 + bt.min(1e300));
-                }
+        // pass 1 (no data-dependent branch): the rows with a blocking entry, in row order; pass 2: the same tests as before, on those rows
+        let rows = sc.s.len().min(sc.r.len() / n);
+        sc.cand.resize(rows.max(sc.cand.len()), 0);
+        let mut nc = 0usize;
+        for (j, rj) in sc.r.chunks_exact(n).take(rows).enumerate() {
+            sc.cand[nc] = j as u32;
+            nc += (rj[li] < -1e-11) as usize;
+        }
+        for &jj in &sc.cand[..nc] {
+            let j = jj as usize;
+            let rjl = sc.r[j * n + li];
+            let tt = sc.s[j].max(0.0) / -rjl;
+            if tt < bt - tol {
+                bt = tt;
+                best = j;
+                tol = 1e-12 * (1.0 + bt.min(1e300));
+            } else if bland && best != usize::MAX && tt <= bt + tol && j < best {
+                best = j;
+                bt = bt.min(tt);
+                tol = 1e-12 * (1.0 + bt.min(1e300));
             }
         }
         if best == usize::MAX {
@@ -674,16 +695,21 @@ fn optimise(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64, outer: (&[f64],
         sc.alpha.copy_from_slice(&sc.r[best * n..(best + 1) * n]);
         let alpha = &sc.alpha[..n];
         // slacks and R
-        for (rj, sj) in sc.r.chunks_exact_mut(n).zip(sc.s.iter_mut()) {
+        // pass 1: slacks, and the rows whose entry in column li is not zero (branch-free); pass 2: the rank-one update of those rows
+        let mut nz = 0usize;
+        for (j, (rj, sj)) in sc.r.chunks_exact(n).zip(sc.s.iter_mut()).enumerate() {
             let rjl = rj[li];
             *sj += bt * rjl;
-            if rjl != 0.0 {
-                let c = rjl / ali;
-                for (x, a) in rj.iter_mut().zip(alpha) {
-                    *x -= c * a;
-                }
-                rj[li] = c;
+            sc.cand[nz] = j as u32;
+            nz += (rjl != 0.0) as usize;
+        }
+        for &jj in &sc.cand[..nz] {
+            let rj = &mut sc.r[jj as usize * n..(jj as usize + 1) * n];
+            let c = rj[li] / ali;
+            for (x, a) in rj.iter_mut().zip(alpha) {
+                *x -= c * a;
             }
+            rj[li] = c;
         }
         sc.s[best] = 0.0;
         // W and y

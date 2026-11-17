@@ -1,0 +1,15 @@
+Ir    267,302 Bc   154,812 Bcm   15,908 D1mr       0 | if aq == 0.0 {
+Ir    190,708 Bc   190,708 Bcm   27,478 D1mr       0 | for q in 0..n {
+Ir    190,659 Bc   190,659 Bcm   27,239 D1mr       0 | for i in 0..n {
+Ir    153,517 Bc   153,517 Bcm   24,337 D1mr       0 | for i in 0..n {
+Ir  1,031,630 Bc   264,592 Bcm   82,861 D1mr       0 | if sc.y[i] < -1e-10 && (li == usize::MAX || (bland && sc.t[i] < sc.t[li]) || (!bland && sc.y[i] < sc.y[li])) {
+Ir  2,235,052 Bc   625,228 Bcm  242,802 D1mr       0 | if rjl < -1e-11 {
+Ir    723,610 Bc   232,998 Bcm   43,161 D1mr       0 | if tt < bt - tol {
+Ir  1,767,450 Bc         0 Bcm        0 D1mr       0 | *sj += bt * rjl;
+Ir  2,126,386 Bc   695,540 Bcm  126,103 D1mr       0 | if rjl != 0.0 {
+Ir  1,448,280 Bc         0 Bcm        0 D1mr       0 | let c = rjl / ali;
+Ir  7,241,400 Bc         0 Bcm        0 D1mr       0 | *x -= c * a;
+Ir    270,585 Bc   144,312 Bcm   18,034 D1mr       0 | for wq in sc.w.chunks_exact_mut(n) {
+Ir    414,934 Bc   144,349 Bcm   18,295 D1mr       0 | if wl != 0.0 {
+Ir  1,622,955 Bc         0 Bcm        0 D1mr       0 | *x -= c * a;
+Ir  3,972,814 Bc     3,892 Bcm        0 D1mr       9 | <counts for unidentified lines in ppopt_rs/src/boxlp.rs>
