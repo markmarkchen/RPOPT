@@ -84,4 +84,6 @@ Findings and what was done on branch `search-cut-fix`:
 | 7 | eager `col_of` in `ensure` | comment |
 | 8 | MAP line numbers of rows 4a, 4b, 4d | corrected |
 
+Gate of the fixes (Negishi, serial, 1 CPU, `--exclude=a420`, `bench/search_cut/scf_build.sh`): the mplcp test binaries, `mplcp_search_cut` included, and lib `algorithms::mplcp` (19 passed, 1 ignored), built with debug assertions on (gate profile with `-C debug-assertions=on`), pass 7 of 7 with the new cache asserts live; `region_hash` (gate profile) on 20 problems (`bench/search_cut/sets_scf.txt`): hash line (without solve time and memory) and `.sets` identical to the 9535ca8 outputs on 20 of 20. No timing.
+
 Follow-up (recommended by the review, not done here): delete the old paths and the switch before QR step 2b resumes, re-measure instructions, replace the mask-0 test with a stored reference.
