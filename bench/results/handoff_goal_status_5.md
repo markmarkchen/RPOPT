@@ -1,0 +1,8 @@
+# Hand-off: goal status 5 (branch `goal-status-5`, off main 13aff10; not merged)
+
+Result: `mplcp_goal_status_5.md` (tables, chart `mplcp_goal_status_5_profile.svg`, data `mplcp_goal_status_5_profile.csv`). Measurement only, no solver change.
+
+Outcome: of the 46 problems above 0.90 in goal status 4, 38 are at or below 1 against the best complete-partition solver in paired timing (goal status 4: 22); 8 stay above 1.0 (pop_059 1.38, pop_081 1.19 (0.01 ms rounding), pop_014 1.18, pop_009 1.13, pop_021 1.10, masses5_N3 1.08, masses4_N3 1.05, pop_010 1.04). Combined with the 65 untouched goal-status-4 ratios: 103 of 111 at or below 1 against complete partitions (87 before), 97 against any solver (83 before). Caveat: `mplcp` is only 0.96 of its goal-status-4 time, the competitors are 1.09 slower than their stored times, so most of the gain is cross-run measurement.
+Gap by phase: neighbour search on the small POP problems (33% to 51% of `mplcp`'s time against 2% to 13% for the others' candidate tests); "other construction" (54% to 59%) on masses4_N3 and masses5_N3. Next levers: the facet-has-nothing-across proof before the rank-1 member loop (`handoff_search_cut.md`), and the construction part on the masses family.
+Cluster: `~/rpopt/gs5` (manifests, `time_out`, `profile`, logs; sources deleted), binaries in `~/rpopt/bincache/src-863daed57c36-lock-049f3bfd-ex-2ef493be/{release/alg_time,gate/lp_census}`.
+Not done: large problems, 20 and 30 parameter problems, the 65 problems below 0.90 (kept from goal status 4), and three profile pairs (`geometric` on pop_002 and masses5_N3, `combinatorial` on pop_002) that exceed the 10 minute rule.
