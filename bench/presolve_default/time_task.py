@@ -14,7 +14,7 @@ outf = f"{H}/{OUTD}/{prob}.{alt}.{ents.replace(':', '-')}.json"
 if os.path.exists(outf):
     print("skip")
     sys.exit(0)
-BIN = f"{H}/bin/alg_time_" + os.environ.get("BSUF", "f")
+BIN = f"{H}/bin/alg_time_" + os.environ.get("BSUF", "pd")
 TO = 270
 
 

@@ -6,7 +6,7 @@ import sys
 b = 'bench/'
 s = open(b + 'dep_rows/time_task2.py').read()
 s = s.replace('H = os.path.expanduser("~/rpopt/dd")', 'H = os.path.expanduser("~/rpopt/pd")')
-s = s.replace('"alg_time_" + os.environ.get("BSUF", "f")', '"alg_time_" + os.environ.get("BSUF", "pd")')
+s = s.replace('os.environ.get("BSUF", "f")', 'os.environ.get("BSUF", "pd")')
 s = s.replace('return {"ms": float(out[3]), "regions": int(out[2]), "dep": dr[0][:60] if dr else None}',
               'return {"ms": float(out[3]), "regions": int(out[2]), "load_ms": float(out[5]), "presolve_ms": float(out[7]), "dep": dr[0][:60] if dr else None}')
 s = s.replace('os.environ.get("OUT2", "out2")', 'os.environ.get("OUT2", "out_time")')
