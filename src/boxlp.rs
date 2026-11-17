@@ -619,9 +619,21 @@ fn optimise(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64, outer: (&[f64],
     for _ in 0..(20 * (n + m) + 100) {
         let bland = degenerate > 8;
         let mut li = usize::MAX;
-        for i in 0..n {
-            if sc.y[i] < -1e-10 && (li == usize::MAX || (bland && sc.t[i] < sc.t[li]) || (!bland && sc.y[i] < sc.y[li])) {
-                li = i;
+        if bland {
+            for i in 0..n {
+                if sc.y[i] < -1e-10 && (li == usize::MAX || sc.t[i] < sc.t[li]) {
+                    li = i;
+                }
+            }
+        } else {
+            // most negative multiplier below -1e-10, the first of equals: a running minimum started at the threshold selects exactly the
+            // entries the two-part test selected, and the updates are selects instead of data-dependent branches
+            let mut ymin = -1e-10;
+            for i in 0..n {
+                let yi = sc.y[i];
+                let c = yi < ymin;
+                ymin = if c { yi } else { ymin };
+                li = if c { i } else { li };
             }
         }
         if li == usize::MAX {
