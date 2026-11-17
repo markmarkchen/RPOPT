@@ -367,6 +367,8 @@ pub fn solve_mpqp_approx_with(program: &Arc<MpProgram>, opts: &ApproxOptions) ->
         });
     }
     stats.regions = regions.len();
+    let mut regions = regions;
+    program.relabel_regions(&mut regions);
     let mut sol = Solution::new(program.clone(), regions);
     sol.is_overlapping = false;
     (sol, stats)

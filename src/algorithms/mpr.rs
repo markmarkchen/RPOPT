@@ -391,6 +391,8 @@ pub fn solve_mpr_with(program: &Arc<MpProgram>, epsilon: f64, beta: f64, seed: u
         }
     }
     stats.outer_rows = outer.rhs.len();
+    let mut regions = regions;
+    program.relabel_regions(&mut regions);
     sol.critical_regions = regions;
     (sol, stats)
 }

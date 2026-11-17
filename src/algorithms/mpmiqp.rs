@@ -135,7 +135,7 @@ impl MpmiProgram {
             c_c += 0.5 * dot(fixed, &q_d.matvec(fixed));
             q_c
         });
-        let mut sub = MpProgram::new(a_c, b, c, h_c, q, p.a_t.clone(), p.b_t.clone(), f, new_eq, true);
+        let mut sub = MpProgram::new_opts_pre(a_c, b, c, h_c, q, p.a_t.clone(), p.b_t.clone(), f, new_eq, true, true, crate::tolerances::Tolerances::default(), crate::presolve::Presolve::off());
         sub.copy_tolerances_from(p);
         sub.c_c = c_c;
         sub.c_t = c_t;

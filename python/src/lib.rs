@@ -13,7 +13,7 @@ use rayon::prelude::*;
 use rpopt::linalg::Mat;
 use rpopt::point_location as pl;
 use rpopt::point_location::PointLocator;
-use rpopt::{MpProgram, MpqpAlgorithm, SolveOptions, Tolerances};
+use rpopt::{MpProgram, MpqpAlgorithm, Presolve, SolveOptions, Tolerances};
 use std::sync::Arc;
 
 // ---------------------------------------------------------------------------------------------
@@ -144,6 +144,22 @@ fn tolerances_of(t: Option<std::collections::HashMap<String, Vec<f64>>>, allow_p
     Ok(out)
 }
 
+/// `{"implied_rows": True, "implied_eps": 1e-8, "bound_guard": 1e-8}` over the defaults (`Presolve`): bool values are accepted as numbers.
+fn presolve_of(t: Option<std::collections::HashMap<String, f64>>) -> PyResult<Option<Presolve>> {
+    let Some(t) = t else { return Ok(None) };
+    let mut out = Presolve::default();
+    for (k, v) in t {
+        match k.as_str() {
+            "implied_rows" => out.implied_rows = v != 0.0,
+            "implied_eps" => out.implied_eps = v,
+            "bound_guard" => out.bound_guard = v,
+            o => return Err(PyValueError::new_err(format!("unknown presolve entry {o:?} (implied_rows, implied_eps, bound_guard)"))),
+        }
+    }
+    out.validate().map_err(PyValueError::new_err)?;
+    Ok(Some(out))
+}
+
 fn warn(py: Python<'_>, msg: &str) {
     if let Ok(w) = py.import("warnings") {
         let _ = w.call_method1("warn", (msg, py.get_type::<pyo3::exceptions::PyUserWarning>()));
@@ -153,7 +169,7 @@ fn warn(py: Python<'_>, msg: &str) {
 #[pymethods]
 impl MplpProgram {
     #[new]
-    #[pyo3(signature = (A, b, c, H, A_t, b_t, F, equality_indices=None, tolerances=None))]
+    #[pyo3(signature = (A, b, c, H, A_t, b_t, F, equality_indices=None, tolerances=None, presolve=None))]
     #[allow(non_snake_case, clippy::too_many_arguments)]
     fn new(
         py: Python<'_>,
@@ -166,13 +182,15 @@ impl MplpProgram {
         F: M<'_>,
         equality_indices: Option<Vec<usize>>,
         tolerances: Option<std::collections::HashMap<String, Vec<f64>>>,
+        presolve: Option<std::collections::HashMap<String, f64>>,
     ) -> PyResult<Self> {
         let (a, h, a_t, f) = (mat_from(&A), mat_from(&H), mat_from(&A_t), mat_from(&F));
         let (b, c, b_t) = (vec_from(&b), vec_from(&c), vec_from(&b_t));
         check_shapes(&a, &b, &c, &h, None, &a_t, &b_t, &f)?;
         let eq = equality_indices.unwrap_or_default();
         let tol = tolerances_of(tolerances, true)?;
-        let p = py.detach(|| MpProgram::new_opts_tol(a, b, c, h, None, a_t, b_t, f, eq, true, true, tol));
+        let pre = presolve_of(presolve)?.unwrap_or_default();
+        let p = py.detach(|| MpProgram::new_opts_pre(a, b, c, h, None, a_t, b_t, f, eq, true, true, tol, pre));
         for w in &p.warnings {
             warn(py, w);
         }
@@ -209,7 +227,7 @@ fn check_shapes(a: &Mat, b: &[f64], c: &[f64], h: &Mat, q: Option<&Mat>, a_t: &M
 #[pymethods]
 impl MpqpProgram {
     #[new]
-    #[pyo3(signature = (A, b, c, H, Q, A_t, b_t, F, equality_indices=None, tolerances=None))]
+    #[pyo3(signature = (A, b, c, H, Q, A_t, b_t, F, equality_indices=None, tolerances=None, presolve=None))]
     #[allow(non_snake_case, clippy::too_many_arguments)]
     fn new(
         py: Python<'_>,
@@ -223,13 +241,15 @@ impl MpqpProgram {
         F: M<'_>,
         equality_indices: Option<Vec<usize>>,
         tolerances: Option<std::collections::HashMap<String, Vec<f64>>>,
+        presolve: Option<std::collections::HashMap<String, f64>>,
     ) -> PyResult<(Self, MplpProgram)> {
         let (a, h, q, a_t, f) = (mat_from(&A), mat_from(&H), mat_from(&Q), mat_from(&A_t), mat_from(&F));
         let (b, c, b_t) = (vec_from(&b), vec_from(&c), vec_from(&b_t));
         check_shapes(&a, &b, &c, &h, Some(&q), &a_t, &b_t, &f)?;
         let eq = equality_indices.unwrap_or_default();
         let tol = tolerances_of(tolerances, true)?;
-        let p = py.detach(|| MpProgram::new_opts_tol(a, b, c, h, Some(q), a_t, b_t, f, eq, true, true, tol));
+        let pre = presolve_of(presolve)?.unwrap_or_default();
+        let p = py.detach(|| MpProgram::new_opts_pre(a, b, c, h, Some(q), a_t, b_t, f, eq, true, true, tol, pre));
         for w in &p.warnings {
             warn(py, w);
         }
@@ -247,6 +267,21 @@ impl MplpProgram {
     }
     fn num_constraints(&self) -> usize {
         self.inner.num_constraints()
+    }
+    /// Rows removed by the implied-row presolve, in the numbering reported in `active_set` (the program before the removal). Empty when nothing was removed.
+    fn removed_rows(&self) -> Vec<usize> {
+        self.inner.removal().map(|r| r.removed.iter().map(|x| x.k).collect()).unwrap_or_default()
+    }
+    /// `kept_rows()[i]` is the label (row of the program before the removal) of row `i` of the program. The identity when nothing was removed.
+    fn kept_rows(&self) -> Vec<usize> {
+        match self.inner.removal() {
+            Some(r) if !r.removed.is_empty() => r.kept.clone(),
+            _ => (0..self.inner.num_constraints()).collect(),
+        }
+    }
+    /// `(undecided, uncertified, guarded, largest bound)` of the implied-row removal, or None when it did not run.
+    fn removal_stats(&self) -> Option<(usize, usize, usize, f64)> {
+        self.inner.removal().map(|r| (r.undecided, r.uncertified, r.guarded.len(), r.largest_bound()))
     }
     fn num_inequality_constraints(&self) -> usize {
         self.inner.num_inequality_constraints()
@@ -619,13 +654,21 @@ fn algorithm_names() -> Vec<&'static str> {
 }
 
 #[pyfunction]
-#[pyo3(signature = (program, algorithm, seed=0, graph_samples=100, tolerances=None))]
-fn solve(py: Python<'_>, program: &Bound<'_, PyAny>, algorithm: &str, seed: u64, graph_samples: usize, tolerances: Option<std::collections::HashMap<String, Vec<f64>>>) -> PyResult<Solution> {
+#[pyo3(signature = (program, algorithm, seed=0, graph_samples=100, tolerances=None, presolve=None))]
+fn solve(
+    py: Python<'_>,
+    program: &Bound<'_, PyAny>,
+    algorithm: &str,
+    seed: u64,
+    graph_samples: usize,
+    tolerances: Option<std::collections::HashMap<String, Vec<f64>>>,
+    presolve: Option<std::collections::HashMap<String, f64>>,
+) -> PyResult<Solution> {
     let p = program_of(program)?;
     let alg = MpqpAlgorithm::from_name(algorithm).ok_or_else(|| {
         PyValueError::new_err(format!("unknown algorithm {algorithm:?}; available: {:?}", algorithm_names()))
     })?;
-    let opts = SolveOptions { seed, graph_samples, tolerances: tolerances.map(|t| tolerances_of(Some(t), false)).transpose()? };
+    let opts = SolveOptions { seed, graph_samples, tolerances: tolerances.map(|t| tolerances_of(Some(t), false)).transpose()?, presolve: presolve_of(presolve)? };
     let sol = py
         .detach(|| std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| rpopt::solve_mpqp_with(&p, alg, &opts))))
         .map_err(|_| PyRuntimeError::new_err("the Rust solver panicked (algorithm not applicable to this program?)"))?;

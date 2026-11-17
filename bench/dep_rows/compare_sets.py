@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# compare_sets.py <hash dir>: per problem, the dep=0 run against the dep=1 run of region_hash.
+# compare_sets.py <hash dir>: per problem, the dep=0 run against the dep=1 run of region_hash (dep=1 is the presolve default; err has LABELS original and the sets are already in the numbering of the program with all rows).
 #   regions equal, LFREE hash equal (law and facet rows, label free), and the label rule: the sets of the dep=0 run with the removed rows deleted
 #   equal (as a sorted list of distinct sets, both sides deduplicated with set()) the sets of the dep=1 run mapped back to the numbering of the program with all rows (DEPROWS line of the dep=1 err gives the removed rows; DEPSUPP gives the composed supports).
 #   The rule is an empirical check: (S minus removed) union supp is tight but need not be the basis the reduced run reports when the support has more rows than the basis.
@@ -54,7 +54,9 @@ for n in names:
                 base |= {y for y in closure(supp.get(x, [])) if y not in removed}
         return tuple(sorted(base))
     s0r = sorted(set(label(s) for s in s0))
-    s1m = sorted(set(tuple(kept[x] for x in s) for s in s1))
+    # since the presolve default (branch presolve-default) solvers report the numbering of the program before the removal ("LABELS original" in the err): no mapping
+    orig_labels = "LABELS original" in err
+    s1m = sorted(set((tuple(s) if orig_labels else tuple(kept[x] for x in s)) for s in s1))
     labok = s0r == s1m
     verb = sorted(s0) == sorted(s1)
     reg = o0[0] == o1[0]

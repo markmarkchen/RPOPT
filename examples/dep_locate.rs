@@ -3,9 +3,11 @@
 //! Reports: points not found in any reduced region, original regions whose points fall in more than one reduced region, points whose x* differs
 //! (1e-6 relative) between the two laws, and how many original regions share a reduced region.
 //!
-//!   dep_locate <problem.json> <max regions sampled> [stride offset]
+//!   dep_locate <problem.json> <max regions sampled> [algorithm, default mplcp]
+//! The original solve is the program built with `Presolve::off()`, the reduced one the default (presolve on); both report labels of the program before the removal.
 use rpopt::algorithms::{solve_mpqp, MpqpAlgorithm};
 use rpopt::program::MpProgram;
+use rpopt::{Presolve, Tolerances};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -13,13 +15,13 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let path = std::path::Path::new(&args[1]);
     let maxn: usize = args[2].parse().unwrap();
-    let orig = Arc::new(MpProgram::from_json_file(path).unwrap());
-    let mut rp = MpProgram::from_json_file(path).unwrap();
-    let rem = rp.remove_implied_rows_eps(1e-8);
-    let red = Arc::new(rp);
-    println!("removed {:?} undecided {} uncertified {}", rem.removed.iter().map(|r| r.k).collect::<Vec<_>>(), rem.undecided, rem.uncertified);
-    let so = solve_mpqp(&orig, MpqpAlgorithm::Mplcp);
-    let sr = solve_mpqp(&red, MpqpAlgorithm::Mplcp);
+    let alg = args.get(3).map_or(MpqpAlgorithm::Mplcp, |a| MpqpAlgorithm::from_name(a).unwrap_or_else(|| panic!("unknown algorithm {a}")));
+    let orig = Arc::new(MpProgram::from_json_file_pre(path, true, Tolerances::default(), Presolve::off()).unwrap());
+    let red = Arc::new(MpProgram::from_json_file(path).unwrap());
+    let rem = red.removal().expect("presolve on");
+    println!("algorithm {} removed {:?} undecided {} uncertified {} guarded {}", alg.name(), rem.removed.iter().map(|r| r.k).collect::<Vec<_>>(), rem.undecided, rem.uncertified, rem.guarded.len());
+    let so = solve_mpqp(&orig, alg);
+    let sr = solve_mpqp(&red, alg);
     println!("regions original {} reduced {}", so.critical_regions.len(), sr.critical_regions.len());
     let n = so.critical_regions.len();
     let stride = (n / maxn).max(1);

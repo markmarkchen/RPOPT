@@ -153,7 +153,9 @@ impl Solution {
                 return false;
             }
             let lam = r.lagrange_multipliers(&theta);
-            let duals: Vec<f64> = r.active_set.iter().map(|&i| sol.dual[i]).collect();
+            // labels are in the numbering of the program before the implied-row removal; sol.dual is indexed by the program's own rows
+            let Some(idx) = r.active_set.iter().map(|&i| prog.reduced_index(i)).collect::<Option<Vec<usize>>>() else { return false };
+            let duals: Vec<f64> = idx.iter().map(|&i| sol.dual[i]).collect();
             if !allclose(&duals, &lam, 1e-5, 1e-6) {
                 return false;
             }

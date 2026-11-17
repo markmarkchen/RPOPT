@@ -8,21 +8,50 @@ pub fn from_env() -> rpopt::Tolerances {
     }
 }
 
-/// Loads a problem file; `RPOPT_DEP_ROWS=1` removes the rows implied by other rows (task #123, `MpProgram::remove_implied_rows`) and prints their count
-/// and the time of the removal to stderr (`DEPROWS removed <n> of <m> ms <t> rows [...]`).
+/// The presolve options of the benchmark examples: the library default (implied rows removed), with `RPOPT_DEP_ROWS=0` turning the removal off (`1` or unset: on),
+/// `RPOPT_DEP_EPS` the test margin (default 1e-8) and `RPOPT_DEP_GUARD` the bound guard (default 1e-8, `inf` off).
+#[allow(dead_code)]
+pub fn presolve_from_env() -> rpopt::Presolve {
+    let mut p = rpopt::Presolve::default();
+    if std::env::var("RPOPT_DEP_ROWS").map_or(false, |v| v == "0") {
+        p.implied_rows = false;
+    }
+    if let Some(e) = std::env::var("RPOPT_DEP_EPS").ok().and_then(|v| v.parse::<f64>().ok()) {
+        p.implied_eps = e;
+    }
+    if let Some(g) = std::env::var("RPOPT_DEP_GUARD").ok().and_then(|v| v.parse::<f64>().ok()) {
+        p.bound_guard = g;
+    }
+    p
+}
+
+/// Loads a problem file with the presolve of `presolve_from_env` and prints the removal to stderr (`DEPROWS removed <n> of <m> ms <t> ...`, `DEPSUPP ...`,
+/// `LABELS original`: solvers report the numbering of the program before the removal). `ms` is the time of the removal alone; `LOAD ms <t>` is the whole load.
 #[allow(dead_code)]
 pub fn load(path: &std::path::Path, tol: rpopt::Tolerances) -> rpopt::program::MpProgram {
-    let mut p = rpopt::program::MpProgram::from_json_file_tol(path, true, tol).unwrap();
-    if std::env::var("RPOPT_DEP_ROWS").map_or(false, |v| v == "1") {
-        let m = p.num_constraints();
-        let t = std::time::Instant::now();
-        let eps = std::env::var("RPOPT_DEP_EPS").ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(1e-8);
-        let r = p.remove_implied_rows_eps(eps);
+    let t0 = std::time::Instant::now();
+    let p = rpopt::program::MpProgram::from_json_file_pre(path, true, tol, presolve_from_env()).unwrap();
+    let load_ms = t0.elapsed().as_secs_f64() * 1e3;
+    if let Some(r) = p.removal() {
         let idx: Vec<usize> = r.removed.iter().map(|x| x.k).collect();
-        let worst = r.removed.iter().map(|x| x.bound).fold(0.0, f64::max);
-        eprintln!("DEPROWS removed {} of {m} ms {:.3} undecided {} uncertified {} maxbound {:.2e} rows {:?} boxR {:.3e}", idx.len(), t.elapsed().as_secs_f64() * 1e3, r.undecided, r.uncertified, worst, idx, r.box_r);
+        eprintln!(
+            "DEPROWS removed {} of {} ms {:.3} undecided {} uncertified {} guarded {} maxbound {:.2e} rows {:?} boxR {:.3e}",
+            idx.len(),
+            r.rows_before,
+            r.seconds * 1e3,
+            r.undecided,
+            r.uncertified,
+            r.guarded.len(),
+            r.largest_bound(),
+            idx,
+            r.box_r
+        );
         let supp: Vec<String> = r.removed.iter().map(|x| format!("{}:{}", x.k, x.support.iter().map(|(j, _)| j.to_string()).collect::<Vec<_>>().join(","))).collect();
         eprintln!("DEPSUPP {}", supp.join(" "));
+        let gu: Vec<String> = r.guarded.iter().map(|x| format!("{}:{:.2e}", x.k, x.bound)).collect();
+        eprintln!("DEPGUARD {}", gu.join(" "));
+        eprintln!("LABELS original");
     }
+    eprintln!("LOAD ms {:.3} presolve {}", load_ms, if p.presolve().implied_rows { "on" } else { "off" });
     p
 }

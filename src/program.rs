@@ -10,11 +10,12 @@
 
 use crate::linalg::{dot, is_full_rank_rows, min_eigenvalue_sym, pinv, Cholesky, Lu, Mat};
 use crate::solver::{Solver, SolverOutput};
+use crate::presolve::Presolve;
 use crate::tolerances::Tolerances;
 use crate::utils::*;
 use rand::Rng;
 use serde::{Deserialize, Serialize};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 /// Precomputed Schur-complement data for fast KKT solves of strictly convex mpQPs.
 #[derive(Clone, Debug)]
@@ -87,6 +88,24 @@ pub struct MpProgram {
     /// tolerance groups (`tolerances.rs`); the default is today's constants
     #[serde(skip)]
     tol: Tolerances,
+    /// presolve options this program was built with (`presolve.rs`)
+    #[serde(skip)]
+    presolve: Presolve,
+    /// what the implied-row removal did (None when it did not run); `removal.kept` maps a row of this program to its label in the program before the removal
+    #[serde(skip)]
+    removal: Option<Removal>,
+    /// the rows `A | b | F` and the equality indices before the removal (only when rows were removed), for `without_presolve` and the labels
+    #[serde(skip)]
+    full: Option<Arc<FullRows>>,
+}
+
+/// The constraint rows of a program before the implied-row removal.
+#[derive(Clone, Debug)]
+pub struct FullRows {
+    pub a: Mat,
+    pub b: Vec<f64>,
+    pub f: Mat,
+    pub equality_indices: Vec<usize>,
 }
 
 /// Raw problem data in PPOPT's JSON layout (also what `bench/mpc_problems.py` writes).
@@ -134,6 +153,8 @@ pub struct ImpliedRows {
     pub rows: Vec<ImpliedRow>,
     pub undecided: usize,
     pub uncertified: usize,
+    /// Certified rows kept by the bound guard (`bound > guard (1 + |b_k|)`), with their composed certificates and bounds.
+    pub guarded: Vec<ImpliedRow>,
     /// Half-width R of the Farkas box that the bounds refer to: `max(1e4, 100 offset)`.
     pub box_r: f64,
 }
@@ -181,11 +202,26 @@ fn certificate_check(pa: &Mat, pb: &[f64], k: usize, r_box: f64, cert: impl Iter
 /// Result of `MpProgram::remove_implied_rows`: the removed rows with their certificates, `kept[new_index]` = index in the program before the removal.
 #[derive(Clone, Debug)]
 pub struct Removal {
+    /// The removed rows; `k` is the row's index in the program before the removal (the labels solvers report), `bound` the composed bound of its certificate.
     pub removed: Vec<ImpliedRow>,
+    /// `kept[new_index]` = index before the removal (= label in every reported active set).
     pub kept: Vec<usize>,
     pub undecided: usize,
     pub uncertified: usize,
+    /// Certified rows that were kept because their bound exceeded the guard.
+    pub guarded: Vec<ImpliedRow>,
     pub box_r: f64,
+    /// Rows of the program before the removal.
+    pub rows_before: usize,
+    /// Wall time of the removal, seconds.
+    pub seconds: f64,
+}
+
+impl Removal {
+    /// Largest `bound` over the removed rows (0 when none).
+    pub fn largest_bound(&self) -> f64 {
+        self.removed.iter().map(|r| r.bound).fold(0.0, f64::max)
+    }
 }
 
 impl MpProgram {
@@ -253,8 +289,32 @@ impl MpProgram {
         merge_duplicates: bool,
         tol: Tolerances,
     ) -> Self {
+        Self::new_opts_pre(a, b, c, h, q, a_t, b_t, f, equality_indices, post_process, merge_duplicates, tol, Presolve::default())
+    }
+
+    /// `new_opts_tol` with the presolve options `pre` (default `Presolve::default()`: implied rows removed). The presolve runs only when `post_process` is true,
+    /// after `base_processing` and `process_constraints`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new_opts_pre(
+        a: Mat,
+        b: Vec<f64>,
+        c: Vec<f64>,
+        h: Mat,
+        q: Option<Mat>,
+        a_t: Mat,
+        b_t: Vec<f64>,
+        f: Mat,
+        equality_indices: Vec<usize>,
+        post_process: bool,
+        merge_duplicates: bool,
+        tol: Tolerances,
+        pre: Presolve,
+    ) -> Self {
         if let Err(e) = tol.validate() {
             panic!("MpProgram tolerances: {e}");
+        }
+        if let Err(e) = pre.validate() {
+            panic!("MpProgram presolve: {e}");
         }
         let nt = f.cols;
         let mut p = MpProgram {
@@ -279,11 +339,15 @@ impl MpProgram {
             tol_theta: OnceLock::new(),
             tol_b: OnceLock::new(),
             tol,
+            presolve: pre,
+            removal: None,
+            full: None,
         };
         p.base_processing(merge_duplicates);
         p.warnings = p.compute_warnings();
         if post_process {
             p.process_constraints();
+            p.run_presolve();
         }
         p
     }
@@ -314,6 +378,9 @@ impl MpProgram {
             tol_theta: OnceLock::new(),
             tol_b: OnceLock::new(),
             tol: Tolerances::default(),
+            presolve: Presolve::off(),
+            removal: None,
+            full: None,
         }
     }
 
@@ -329,6 +396,11 @@ impl MpProgram {
 
     /// `from_problem_data_opts` with the tolerance groups of `tol` (see `new_opts_tol`).
     pub fn from_problem_data_tol(d: &ProblemData, merge_duplicates: bool, tol: Tolerances) -> Self {
+        Self::from_problem_data_pre(d, merge_duplicates, tol, Presolve::default())
+    }
+
+    /// `from_problem_data_tol` with the presolve options `pre`.
+    pub fn from_problem_data_pre(d: &ProblemData, merge_duplicates: bool, tol: Tolerances, pre: Presolve) -> Self {
         let a = Mat::from_rows(&d.a);
         let nx = a.cols;
         let f = Mat::from_rows(&d.f);
@@ -336,7 +408,7 @@ impl MpProgram {
         let h = if d.h.is_empty() { Mat::zeros(nx, nt) } else { Mat::from_rows(&d.h) };
         let a_t = Mat::from_rows(&d.a_t);
         let q = d.q.as_ref().map(|q| Mat::from_rows(q));
-        MpProgram::new_opts_tol(a, flat(&d.b), flat(&d.c), h, q, a_t, flat(&d.b_t), f, d.equality_indices.clone(), true, merge_duplicates, tol)
+        MpProgram::new_opts_pre(a, flat(&d.b), flat(&d.c), h, q, a_t, flat(&d.b_t), f, d.equality_indices.clone(), true, merge_duplicates, tol, pre)
     }
 
     pub fn from_json_file(path: &std::path::Path) -> std::io::Result<Self> {
@@ -350,10 +422,16 @@ impl MpProgram {
 
     /// `from_json_file_opts` with the tolerance groups of `tol` (see `new_opts_tol`).
     pub fn from_json_file_tol(path: &std::path::Path, merge_duplicates: bool, tol: Tolerances) -> std::io::Result<Self> {
+        Self::from_json_file_pre(path, merge_duplicates, tol, Presolve::default())
+    }
+
+    /// `from_json_file_tol` with the presolve options `pre`.
+    pub fn from_json_file_pre(path: &std::path::Path, merge_duplicates: bool, tol: Tolerances, pre: Presolve) -> std::io::Result<Self> {
+        pre.validate().map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, format!("MpProgram presolve: {e}")))?;
         let txt = std::fs::read_to_string(path)?;
         let d: ProblemData = serde_json::from_str(&txt).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
         tol.validate().map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, format!("MpProgram tolerances: {e}")))?;
-        Ok(Self::from_problem_data_tol(&d, merge_duplicates, tol))
+        Ok(Self::from_problem_data_pre(&d, merge_duplicates, tol, pre))
     }
 
     pub fn is_qp(&self) -> bool {
@@ -796,6 +874,13 @@ impl MpProgram {
     /// problem can have several bases for one tight-set region (mplcp then reports pieces, one per basis, which differ only in which multipliers are nonzero).
     /// For an mpLP or a dual-degenerate QP the value function is unchanged but x* may be another optimal vertex.
     pub fn implied_rows_cert(&self, eps_rel: f64) -> ImpliedRows {
+        self.implied_rows_cert_guarded(eps_rel, f64::INFINITY)
+    }
+
+    /// `implied_rows_cert` with the bound guard: a certified row whose composed `bound` exceeds `guard (1 + |b_k|)` is kept and listed in `ImpliedRows::guarded`
+    /// (its removal could cut the feasible set by more than the margin the test accepts, inside the Farkas box). The guard is applied in the composition pass
+    /// (descending k), so a row certified through a guarded one is composed against it as a kept row and gets its own bound.
+    pub fn implied_rows_cert_guarded(&self, eps_rel: f64, guard: f64) -> ImpliedRows {
         use crate::solver::lp::{last_status, lp_feasible, solve_lp, LpStatus};
         let (pa, pb) = self.xtheta_polytope();
         let m = self.num_constraints();
@@ -876,6 +961,7 @@ impl MpProgram {
         out.box_r = 1e4f64.max(100.0 * offset);
         let mut composed: std::collections::HashMap<usize, Vec<(usize, f64)>> = std::collections::HashMap::new();
         let mut drop_rows: Vec<usize> = vec![];
+        let mut guard_rows: Vec<usize> = vec![];
         for idx in (0..out.rows.len()).rev() {
             let mut acc: std::collections::BTreeMap<usize, f64> = std::collections::BTreeMap::new();
             for &(j, l) in &out.rows[idx].direct {
@@ -901,16 +987,28 @@ impl MpProgram {
             // the composed certificate is gated like the direct one: finite values, resid <= 1e-9 and gap <= eps_k (review 3, F3)
             let eps_k = eps_rel * (1.0 + pb[k].abs());
             if row.bound.is_finite() && resid.is_finite() && gap.is_finite() && resid <= 1e-9 && gap <= eps_k {
-                composed.insert(k, sup);
+                if row.bound > guard * (1.0 + pb[k].abs()) {
+                    guard_rows.push(idx);
+                } else {
+                    composed.insert(k, sup);
+                }
             } else {
                 // finding 50 (reachable only by overflow or a composed value that fails the gate): a non-finite resid, gap or bound is uncertified; the row stays (rows below it in the loop then treat k as a kept row)
                 drop_rows.push(idx);
             }
         }
-        for &idx in &drop_rows {
-            out.rows.remove(idx);
-            out.uncertified += 1;
+        // both lists are in descending idx order, merged so that removing from the back keeps the indices valid
+        let mut all: Vec<(usize, bool)> = drop_rows.iter().map(|&i| (i, false)).chain(guard_rows.iter().map(|&i| (i, true))).collect();
+        all.sort_unstable_by(|x, y| y.0.cmp(&x.0));
+        for (idx, guarded) in all {
+            let row = out.rows.remove(idx);
+            if guarded {
+                out.guarded.push(row);
+            } else {
+                out.uncertified += 1;
+            }
         }
+        out.guarded.reverse();
         out
     }
 
@@ -924,10 +1022,17 @@ impl MpProgram {
         self.implied_rows_eps(1e-8)
     }
 
-    /// Removes `implied_rows_cert(eps_rel)` from the program (default off, not part of any constructor) and returns the certificates, the kept-to-original
+    /// Removes `implied_rows_cert(eps_rel)` from the program (what the constructors do through `Presolve`; call this one on a program built with `Presolve::off()`: it
+    /// does not record the `Removal` on the program, so `removal()` and the label mapping of the solvers stay off) and returns the certificates, the kept-to-original
     /// row map and the counts of undecided and uncertified rows. Kept rows keep their order.
     pub fn remove_implied_rows_eps(&mut self, eps_rel: f64) -> Removal {
-        let found = self.implied_rows_cert(eps_rel);
+        self.remove_implied_rows_guarded(eps_rel, f64::INFINITY)
+    }
+
+    /// `remove_implied_rows_eps` with the bound guard of `implied_rows_cert_guarded`.
+    pub fn remove_implied_rows_guarded(&mut self, eps_rel: f64, guard: f64) -> Removal {
+        let t0 = std::time::Instant::now();
+        let found = self.implied_rows_cert_guarded(eps_rel, guard);
         let m = self.num_constraints();
         let removed: Vec<usize> = found.rows.iter().map(|r| r.k).collect();
         let kept: Vec<usize> = (0..m).filter(|i| !removed.contains(i)).collect();
@@ -937,12 +1042,115 @@ impl MpProgram {
             self.equality_indices = new_eq;
             self.invalidate();
         }
-        Removal { removed: found.rows, kept, undecided: found.undecided, uncertified: found.uncertified, box_r: found.box_r }
+        Removal { removed: found.rows, kept, undecided: found.undecided, uncertified: found.uncertified, guarded: found.guarded, box_r: found.box_r, rows_before: m, seconds: t0.elapsed().as_secs_f64() }
     }
 
     /// `remove_implied_rows_eps(1e-8)`.
     pub fn remove_implied_rows(&mut self) -> Removal {
         self.remove_implied_rows_eps(1e-8)
+    }
+
+    /// The presolve steps of `self.presolve`, in order (today one: the implied rows). Stores the `Removal` (also when it removed nothing, so `removal()` reports
+    /// the undecided and uncertified counts and the guard).
+    fn run_presolve(&mut self) {
+        if self.presolve.implied_rows && self.num_inequality_constraints() > 0 {
+            let full = FullRows { a: self.a.clone(), b: self.b.clone(), f: self.f.clone(), equality_indices: self.equality_indices.clone() };
+            let r = self.remove_implied_rows_guarded(self.presolve.implied_eps, self.presolve.bound_guard);
+            if !r.removed.is_empty() {
+                self.full = Some(Arc::new(full));
+            }
+            self.removal = Some(r);
+        }
+    }
+
+    /// The presolve options this program was built with.
+    pub fn presolve(&self) -> &Presolve {
+        &self.presolve
+    }
+
+    /// What the implied-row removal did: removed rows with their certificates, `kept` (row of this program to label), undecided, uncertified, guarded, box R and time.
+    /// None when the removal did not run (`Presolve::implied_rows` false, `post_process` false, from_raw_parts or no inequality row).
+    pub fn removal(&self) -> Option<&Removal> {
+        self.removal.as_ref()
+    }
+
+    /// Number of rows of `A` before the implied-row removal: labels in reported active sets are below this (= `num_constraints()` when nothing was removed).
+    pub fn num_labels(&self) -> usize {
+        match &self.removal {
+            Some(r) if !r.removed.is_empty() => r.rows_before,
+            _ => self.num_constraints(),
+        }
+    }
+
+    /// Rows `A | b | F` before the removal (None when nothing was removed): the rows the labels of reported active sets refer to.
+    pub fn full_rows(&self) -> Option<&FullRows> {
+        self.full.as_deref()
+    }
+
+    /// A copy with the implied-row removal undone (the rows before it are restored). The presolve option is switched off in the copy.
+    pub fn without_presolve(&self) -> MpProgram {
+        let mut p = self.clone();
+        if let Some(f) = &self.full {
+            p.a = f.a.clone();
+            p.b = f.b.clone();
+            p.f = f.f.clone();
+            p.equality_indices = f.equality_indices.clone();
+            p.invalidate();
+        }
+        p.removal = None;
+        p.full = None;
+        p.presolve = Presolve { implied_rows: false, ..p.presolve };
+        p
+    }
+
+    /// A copy built with the presolve options `pre`: undoes the removal if there was one, then runs the steps of `pre`.
+    pub fn with_presolve(&self, pre: Presolve) -> MpProgram {
+        if let Err(e) = pre.validate() {
+            panic!("MpProgram::with_presolve: {e}");
+        }
+        let mut p = self.without_presolve();
+        p.presolve = pre;
+        p.run_presolve();
+        p
+    }
+
+    /// Rewrites the row labels of regions solved on this (reduced) program into the numbering of the program before the removal, the numbering every solver reports
+    /// (as twin merging in `mplcp::solve_with_dedupe` does): `active_set`, `lambda_set` and `regular_set.1` map through `removal().kept`, `regular_set.0` is
+    /// recomputed for the full list of inactive rows; `c`, `d` keep one row per active constraint, `omega_set` (rows of `A_t`) is unchanged. Removed rows never
+    /// appear. A no-op when nothing was removed.
+    pub fn relabel_regions(&self, regions: &mut [crate::critical_region::CriticalRegion]) {
+        let Some(rem) = self.removal.as_ref().filter(|r| !r.removed.is_empty()) else { return };
+        let m = rem.rows_before;
+        let mut active = vec![false; m];
+        let mut before = vec![0usize; m];
+        for r in regions.iter_mut() {
+            for v in r.active_set.iter_mut().chain(r.lambda_set.iter_mut()) {
+                *v = rem.kept[*v];
+            }
+            active.iter_mut().for_each(|a| *a = false);
+            for &i in &r.active_set {
+                active[i] = true;
+            }
+            let mut c = 0;
+            for i in 0..m {
+                before[i] = c;
+                if !active[i] {
+                    c += 1;
+                }
+            }
+            for (pos, idx) in r.regular_set.0.iter_mut().zip(r.regular_set.1.iter_mut()) {
+                *idx = rem.kept[*idx];
+                *pos = before[*idx];
+            }
+        }
+    }
+
+    /// The reduced-program index of label `label` (None for a removed row).
+    pub fn reduced_index(&self, label: usize) -> Option<usize> {
+        match &self.removal {
+            Some(r) if !r.removed.is_empty() => r.kept.iter().position(|&k| k == label),
+            _ => Some(label),
+        }
     }
 
     fn compute_warnings(&self) -> Vec<String> {

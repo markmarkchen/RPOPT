@@ -103,11 +103,14 @@ pub struct SolveOptions {
     /// tolerance groups for this solve (`zero`, `margin`, `radius`, `floor`; see `tolerances.rs`). `None` keeps the program's own (the defaults unless it was built with
     /// `MpProgram::new_opts_tol`). The `pre` group acts when the program is built and is not read here.
     pub tolerances: Option<crate::tolerances::Tolerances>,
+    /// presolve options for this solve. `None` keeps the program's own (the default `Presolve` unless it was built otherwise). When they differ from the program's, the
+    /// solve runs on a copy rebuilt with them (`MpProgram::with_presolve`); reported labels are in the numbering of the program before the removal either way.
+    pub presolve: Option<crate::presolve::Presolve>,
 }
 
 impl Default for SolveOptions {
     fn default() -> Self {
-        SolveOptions { seed: 0, graph_samples: 100, tolerances: None }
+        SolveOptions { seed: 0, graph_samples: 100, tolerances: None, presolve: None }
     }
 }
 
@@ -124,6 +127,19 @@ pub fn solve_mpqp_with(program: &Arc<MpProgram>, algorithm: MpqpAlgorithm, opts:
         }
     }
     // per-solve tolerances: a copy of the program that carries them (no copy when they equal the program's, so the defaults take the old path unchanged)
+    if let Some(p) = &opts.presolve {
+        if let Err(e) = p.validate() {
+            panic!("SolveOptions::presolve: {e}");
+        }
+    }
+    let pre_program;
+    let program = match opts.presolve {
+        Some(p) if p != *program.presolve() => {
+            pre_program = Arc::new(program.with_presolve(p));
+            &pre_program
+        }
+        _ => program,
+    };
     let tol_program;
     let program = match opts.tolerances {
         Some(t) if crate::tolerances::Tolerances { pre: program.tolerances().pre, ..t } != *program.tolerances() => {
@@ -159,7 +175,8 @@ pub fn solve_mpqp_with(program: &Arc<MpProgram>, algorithm: MpqpAlgorithm, opts:
         }
         ParametricDaqp => pdaqp::pdaqp(program),
     };
-    let regions = if program.is_qp() { drop_weakly_active_duplicates(regions) } else { regions };
+    let mut regions = if program.is_qp() { drop_weakly_active_duplicates(regions) } else { regions };
+    program.relabel_regions(&mut regions);
     let mut sol = Solution::new(program.clone(), regions);
     // PPOPT flags every solution as overlapping (its isinstance check also matches MPQP). We only
     // flag the cases where overlap is actually possible: mpLPs (degeneracy) and non-convex mpQPs.

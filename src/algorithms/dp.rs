@@ -204,6 +204,8 @@ pub fn solve_mpc_dp(mpc: &MpcProblem, program: &Arc<MpProgram>, opts: &DpOptions
         }
     }
     stats.seconds_regions = t1.elapsed().as_secs_f64();
+    let mut regions = regions;
+    program.relabel_regions(&mut regions);
     DpResult { solution: Solution::new(program.clone(), regions), stats }
 }
 

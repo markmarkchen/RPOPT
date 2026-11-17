@@ -42,13 +42,16 @@ _RUST_NAME = {
 }
 
 
-def solve_mpqp(problem, algorithm=mpqp_algorithm.combinatorial, seed=0, graph_samples=100, tolerances=None):
+def solve_mpqp(problem, algorithm=mpqp_algorithm.combinatorial, seed=0, graph_samples=100, tolerances=None, presolve=None):
     """Solve an MPLP_Program / MPQP_Program explicitly.
 
     :param algorithm: an ``mpqp_algorithm`` member or its name as a string (``"geometric"``).
     :param seed: seed of the random initialisation of graph / geometric / combinatorial_graph.
     :param tolerances: optional dict ``{group: (abs, rel)}`` over the defaults, groups ``zero``, ``margin``, ``radius``, ``floor``
         (the ``pre`` group acts when the program is built: pass ``tolerances=`` to ``MPLP_Program`` / ``MPQP_Program``).
+    :param presolve: optional dict over the defaults ``{"implied_rows": True, "implied_eps": 1e-8, "bound_guard": 1e-8}``. The program is built with the same
+        option (``presolve=`` of ``MPLP_Program`` / ``MPQP_Program``, default: implied rows removed); a different value here re-solves on a copy built with it.
+        Active sets are always in the numbering of the program before the removal (``program.removed_rows()`` lists the rows that never appear).
     :return: a Solution. The GIL is released while solving.
     """
     name = algorithm.name if isinstance(algorithm, mpqp_algorithm) else str(algorithm)
@@ -56,4 +59,4 @@ def solve_mpqp(problem, algorithm=mpqp_algorithm.combinatorial, seed=0, graph_sa
         if name in mpqp_algorithm.__members__:
             raise NotImplementedError(f"RPOPT does not implement mpqp_algorithm.{name}")
         raise ValueError(f"unknown algorithm {name!r}; available: {sorted(_RUST_NAME)}")
-    return _rpopt.solve(problem, _RUST_NAME[name], seed, graph_samples, tolerances)
+    return _rpopt.solve(problem, _RUST_NAME[name], seed, graph_samples, tolerances, presolve)
