@@ -1205,7 +1205,42 @@ mod farkas_tests {
         let rows = [[1.0], [-1.0]];
         let b = [0.0, -0.05];
         let _bx = farkas_box(vec![10.0]);
-        assert!(!farkas_accept(1, 2, &[0, 1], &[1.0, 0.9], &|_| false, &|i| &rows[i][..], &|i| b[i], "test"));
+        // the bound itself (no refinement): the ray as given is refused
+        assert!(!farkas_raw(1, 2, &[0, 1], &[1.0, 0.9], &|_| false, &|i| &rows[i][..], &|i| b[i], "test", false));
+    }
+
+    // lemke-regress. y = (1, 1 - 1e-9) leaves the residual 1e-9: with the assumed box 1e4 the bound is -1e-6 + 1e-5 > 0 and the ray is refused as given; the
+    // refined ray has residual at the rounding of the sums and is accepted by the same bound.
+    #[test]
+    fn refinement_rescues_a_noisy_ray() {
+        let rows = [[1.0], [-1.0]];
+        let b = [0.0, -1e-6];
+        let y = [1.0, 1.0 - 1e-9];
+        let _ = take_marginal();
+        assert!(!farkas_raw(1, 2, &[0, 1], &y, &|_| false, &|i| &rows[i][..], &|i| b[i], "test", false));
+        assert!(farkas_accept(1, 2, &[0, 1], &y, &|_| false, &|i| &rows[i][..], &|i| b[i], "test"));
+        assert!(!take_marginal());
+    }
+
+    // the refined ray goes through the same bound: a feasible system (x >= 1e-6 and x <= 1e-6 + 1e-3) is never refuted, whatever the ray
+    #[test]
+    fn refinement_never_refutes_a_feasible_system() {
+        let rows = [[1.0], [-1.0]];
+        let b = [1e-6 + 1e-3, -1e-6];
+        for y in [[1.0, 1.0], [1.0, 1.0 - 1e-9], [0.3, 0.7], [1e-3, 1e-3]] {
+            assert!(!farkas_accept(1, 2, &[0, 1], &y, &|_| false, &|i| &rows[i][..], &|i| b[i], "test"));
+        }
+    }
+
+    // lemke-regress. Infeasible by 5e-10: inside the default band (refused), outside the band of a Chebyshev LP (1e-12).
+    #[test]
+    fn chebyshev_band_accepts_a_thin_empty_system() {
+        let rows = [[1.0], [-1.0]];
+        let b = [0.0, -5e-10];
+        let run = || farkas_accept(1, 2, &[0, 1], &[1.0, 1.0], &|_| false, &|i| &rows[i][..], &|i| b[i], "test");
+        assert!(!run());
+        let _g = farkas_margin(1e-12);
+        assert!(run());
     }
 
     // audit-lp A1. The audit's feasible system with a row of norm 1e8. The old acceptance took the ray y = (0, 1, 1): residual (0.05, 0) is inside
