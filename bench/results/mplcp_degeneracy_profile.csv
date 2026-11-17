@@ -1,0 +1,162 @@
+instance,solver,class_id,class,ms,pct_time,instructions,pct_instr,count,instr_per_item,tsc_per_instr
+pop_014,mplcp,1,"index-first, entry skip, pop check",0.00402,0.88,23512,0.66,56.00,420,0.450
+pop_014,mplcp,2a,"nondegenerate, toggle known: scan, lookup",0.00000,0.00,0,0.00,0.00,0,nan
+pop_014,mplcp,2b,"nondegenerate, toggle new: scan, emit, pivot",0.01217,2.67,94296,2.64,10.00,9430,0.340
+pop_014,mplcp,2c,"boundary of Theta: scan, no vanishing row",0.00058,0.13,6794,0.19,3.00,2265,0.224
+pop_014,mplcp,3a,"zero pivot: scan, dependency mu, sign set",0.07172,15.73,586776,16.44,120.00,4890,0.322
+pop_014,mplcp,3b,"zero pivot: member lookups (known)",0.00184,0.40,10347,0.29,120.00,86,0.467
+pop_014,mplcp,3c-found,"zero pivot: member tests, region found",0.01645,3.61,127145,3.56,8.00,15893,0.341
+pop_014,mplcp,3c-empty,"zero pivot: member tests, all empty",0.00407,0.89,39381,1.10,7.00,5626,0.272
+pop_014,mplcp,4,"ties: walk (pivot_facet)",0.00000,0.00,0,0.00,0.00,0,nan
+pop_014,mplcp,5a,"failed region builds (Empty, Thin, Singular, Undecided)",0.00000,0.00,0,0.00,0.00,0,nan
+pop_014,mplcp,5b,"certificate skips, probes, other",0.00000,0.00,0,0.00,0.00,0,nan
+pop_014,mplcp,6,"successful region builds",0.28747,63.04,2301182,64.47,18.00,127843,0.329
+pop_014,mplcp,8a,"initial region (estimate), incl. start-point search",0.02418,5.30,174176,4.88,1.00,174176,0.366
+pop_014,mplcp,8b,"construction proper (dispatch, dedupe, Plcp::new, Seen, queue)",0.00587,1.29,42306,1.19,1.00,42306,0.366
+pop_014,mplcp,7,"per-region bookkeeping and other",0.02763,6.06,163502,4.58,0.00,0,0.445
+pop_014,parametric_daqp,p1,"construction (Ldp, initial set)",0.00630,1.67,61351,1.95,1.00,61351,0.271
+pop_014,parametric_daqp,p2,"count, LICQ and Gram tests",0.00439,1.16,20816,0.66,176.00,118,0.558
+pop_014,parametric_daqp,p3,"multiplier law and box test",0.00713,1.89,69385,2.21,61.00,1137,0.272
+pop_014,parametric_daqp,p4,"DAQP feasibility (two stages)",0.02794,7.41,276460,8.80,35.00,7899,0.267
+pop_014,parametric_daqp,p5,"LP verification after DAQP breakdown",0.00000,0.00,0,0.00,0.00,0,nan
+pop_014,parametric_daqp,p6,"region build",0.30101,79.84,2533283,80.60,19.00,133331,0.314
+pop_014,parametric_daqp,p7,"candidate generation, hashing, bookkeeping",0.03023,8.02,181701,5.78,176.00,1032,0.440
+pop_014,both,construction_outside_solve,"program constructor incl. presolve (shared, not in the solve)",0.40700,,,,,,
+pop_009,mplcp,1,"index-first, entry skip, pop check",0.01829,1.01,99632,0.71,214.00,466,0.464
+pop_009,mplcp,2a,"nondegenerate, toggle known: scan, lookup",0.00000,0.00,0,0.00,0.00,0,nan
+pop_009,mplcp,2b,"nondegenerate, toggle new: scan, emit, pivot",0.03481,1.91,262280,1.87,27.00,9714,0.336
+pop_009,mplcp,2c,"boundary of Theta: scan, no vanishing row",0.00069,0.04,8807,0.06,3.00,2936,0.198
+pop_009,mplcp,3a,"zero pivot: scan, dependency mu, sign set",0.26774,14.72,2244998,16.02,381.00,5892,0.302
+pop_009,mplcp,3b,"zero pivot: member lookups (known)",0.00907,0.50,43404,0.31,381.00,114,0.528
+pop_009,mplcp,3c-found,"zero pivot: member tests, region found",0.09102,5.00,668506,4.77,35.00,19100,0.344
+pop_009,mplcp,3c-empty,"zero pivot: member tests, all empty",0.01406,0.77,117836,0.84,10.00,11784,0.302
+pop_009,mplcp,4,"ties: walk (pivot_facet)",0.00000,0.00,0,0.00,0.00,0,nan
+pop_009,mplcp,5a,"failed region builds (Empty, Thin, Singular, Undecided)",0.00000,0.00,0,0.00,0.00,0,nan
+pop_009,mplcp,5b,"certificate skips, probes, other",0.00000,0.00,0,0.00,0.00,0,nan
+pop_009,mplcp,6,"successful region builds",1.24355,68.36,9725909,69.39,62.00,156870,0.323
+pop_009,mplcp,8a,"initial region (estimate), incl. start-point search",0.04300,2.36,289924,2.07,1.00,289924,0.375
+pop_009,mplcp,8b,"construction proper (dispatch, dedupe, Plcp::new, Seen, queue)",0.00985,0.54,66408,0.47,1.00,66408,0.375
+pop_009,mplcp,7,"per-region bookkeeping and other",0.08691,4.78,489532,3.49,0.00,0,0.449
+pop_009,parametric_daqp,p1,"construction (Ldp, initial set)",0.01006,0.63,85169,0.64,1.00,85169,0.304
+pop_009,parametric_daqp,p2,"count, LICQ and Gram tests",0.01376,0.86,47371,0.35,602.00,79,0.747
+pop_009,parametric_daqp,p3,"multiplier law and box test",0.01489,0.93,134034,1.00,103.00,1301,0.286
+pop_009,parametric_daqp,p4,"DAQP feasibility (two stages)",0.10886,6.77,1098394,8.21,103.00,10664,0.255
+pop_009,parametric_daqp,p5,"LP verification after DAQP breakdown",0.00000,0.00,0,0.00,0.00,0,nan
+pop_009,parametric_daqp,p6,"region build",1.34287,83.56,11391362,85.15,63.00,180815,0.303
+pop_009,parametric_daqp,p7,"candidate generation, hashing, bookkeeping",0.11656,7.25,621917,4.65,602.00,1033,0.482
+pop_009,both,construction_outside_solve,"program constructor incl. presolve (shared, not in the solve)",0.52300,,,,,,
+pop_059,mplcp,1,"index-first, entry skip, pop check",0.01495,1.15,85824,0.87,153.00,561,0.448
+pop_059,mplcp,2a,"nondegenerate, toggle known: scan, lookup",0.00000,0.00,0,0.00,0.00,0,nan
+pop_059,mplcp,2b,"nondegenerate, toggle new: scan, emit, pivot",0.02822,2.17,214428,2.18,22.00,9747,0.338
+pop_059,mplcp,2c,"boundary of Theta: scan, no vanishing row",0.00043,0.03,5079,0.05,2.00,2540,0.217
+pop_059,mplcp,3a,"zero pivot: scan, dependency mu, sign set",0.18642,14.36,1424680,14.50,260.00,5480,0.336
+pop_059,mplcp,3b,"zero pivot: member lookups (known)",0.00619,0.48,32385,0.33,260.00,125,0.491
+pop_059,mplcp,3c-found,"zero pivot: member tests, region found",0.08536,6.58,612275,6.23,28.00,21867,0.358
+pop_059,mplcp,3c-empty,"zero pivot: member tests, all empty",0.01533,1.18,129617,1.32,14.00,9258,0.304
+pop_059,mplcp,4,"ties: walk (pivot_facet)",0.00000,0.00,0,0.00,0.00,0,nan
+pop_059,mplcp,5a,"failed region builds (Empty, Thin, Singular, Undecided)",0.00000,0.00,0,0.00,0.00,0,nan
+pop_059,mplcp,5b,"certificate skips, probes, other",0.00000,0.00,0,0.00,0.00,0,nan
+pop_059,mplcp,6,"successful region builds",0.84313,64.96,6575484,66.93,51.00,128931,0.329
+pop_059,mplcp,8a,"initial region (estimate), incl. start-point search",0.04271,3.29,290458,2.96,1.00,290458,0.378
+pop_059,mplcp,8b,"construction proper (dispatch, dedupe, Plcp::new, Seen, queue)",0.01009,0.78,68590,0.70,1.00,68590,0.378
+pop_059,mplcp,7,"per-region bookkeeping and other",0.06517,5.02,386329,3.93,0.00,0,0.433
+pop_059,parametric_daqp,p1,"construction (Ldp, initial set)",0.00776,0.69,64260,0.73,1.00,64260,0.309
+pop_059,parametric_daqp,p2,"count, LICQ and Gram tests",0.00886,0.79,39083,0.44,391.00,100,0.580
+pop_059,parametric_daqp,p3,"multiplier law and box test",0.01459,1.30,133046,1.51,103.00,1292,0.281
+pop_059,parametric_daqp,p4,"DAQP feasibility (two stages)",0.07596,6.78,728693,8.27,82.00,8887,0.267
+pop_059,parametric_daqp,p5,"LP verification after DAQP breakdown",0.00000,0.00,0,0.00,0.00,0,nan
+pop_059,parametric_daqp,p6,"region build",0.93738,83.69,7405688,84.07,52.00,142417,0.324
+pop_059,parametric_daqp,p7,"candidate generation, hashing, bookkeeping",0.07545,6.74,438530,4.98,391.00,1122,0.441
+pop_059,both,construction_outside_solve,"program constructor incl. presolve (shared, not in the solve)",0.61900,,,,,,
+pop_021,mplcp,1,"index-first, entry skip, pop check",0.40889,0.50,1510868,0.21,4261.00,355,0.671
+pop_021,mplcp,2a,"nondegenerate, toggle known: scan, lookup",0.00415,0.01,24943,0.00,4.00,6236,0.413
+pop_021,mplcp,2b,"nondegenerate, toggle new: scan, emit, pivot",0.28193,0.35,1686834,0.24,142.00,11879,0.414
+pop_021,mplcp,2c,"boundary of Theta: scan, no vanishing row",0.01005,0.01,110861,0.02,26.00,4264,0.225
+pop_021,mplcp,3a,"zero pivot: scan, dependency mu, sign set",9.77271,12.01,79540580,11.10,7843.00,10142,0.305
+pop_021,mplcp,3b,"zero pivot: member lookups (known)",0.44285,0.54,1977098,0.28,7843.00,252,0.555
+pop_021,mplcp,3c-found,"zero pivot: member tests, region found",4.17413,5.13,34494262,4.81,511.00,67503,0.300
+pop_021,mplcp,3c-empty,"zero pivot: member tests, all empty",11.37921,13.99,99463924,13.88,1968.00,50541,0.284
+pop_021,mplcp,4,"ties: walk (pivot_facet)",0.07649,0.09,446748,0.06,2.00,223374,0.424
+pop_021,mplcp,5a,"failed region builds (Empty, Thin, Singular, Undecided)",0.00000,0.00,0,0.00,0.00,0,nan
+pop_021,mplcp,5b,"certificate skips, probes, other",0.00000,0.00,0,0.00,0.00,0,nan
+pop_021,mplcp,6,"successful region builds",53.12308,65.29,491453550,68.56,678.00,724858,0.268
+pop_021,mplcp,8a,"initial region (estimate), incl. start-point search",0.00000,0.00,0,0.00,0.00,0,nan
+pop_021,mplcp,8b,"construction proper (dispatch, dedupe, Plcp::new, Seen, queue)",0.16226,0.20,873783,0.12,1.00,873783,0.460
+pop_021,mplcp,7,"per-region bookkeeping and other",1.52475,1.87,5195922,0.72,0.00,0,0.727
+pop_021,parametric_daqp,p1,"construction (Ldp, initial set)",0.04490,0.06,204097,0.03,1.00,204097,0.542
+pop_021,parametric_daqp,p2,"count, LICQ and Gram tests",0.14483,0.20,685040,0.12,4926.00,139,0.521
+pop_021,parametric_daqp,p3,"multiplier law and box test",0.37218,0.51,3556370,0.61,1347.00,2640,0.258
+pop_021,parametric_daqp,p4,"DAQP feasibility (two stages)",4.99526,6.79,57786306,9.87,1291.00,44761,0.213
+pop_021,parametric_daqp,p5,"LP verification after DAQP breakdown",0.06317,0.09,445914,0.08,12.00,37160,0.349
+pop_021,parametric_daqp,p6,"region build",66.35066,90.16,516926871,88.26,678.00,762429,0.316
+pop_021,parametric_daqp,p7,"candidate generation, hashing, bookkeeping",1.62200,2.20,6095945,1.04,4926.00,1238,0.655
+pop_021,both,construction_outside_solve,"program constructor incl. presolve (shared, not in the solve)",0.78200,,,,,,
+pop_010,mplcp,1,"index-first, entry skip, pop check",0.01151,0.21,58198,0.12,331.00,176,0.503
+pop_010,mplcp,2a,"nondegenerate, toggle known: scan, lookup",0.00000,0.00,0,0.00,0.00,0,nan
+pop_010,mplcp,2b,"nondegenerate, toggle new: scan, emit, pivot",0.01715,0.32,133430,0.28,6.00,22238,0.327
+pop_010,mplcp,2c,"boundary of Theta: scan, no vanishing row",0.00425,0.08,55320,0.11,8.00,6915,0.195
+pop_010,mplcp,3a,"zero pivot: scan, dependency mu, sign set",0.98038,18.05,10567538,21.79,992.00,10653,0.236
+pop_010,mplcp,3b,"zero pivot: member lookups (known)",0.01831,0.34,91107,0.19,992.00,92,0.512
+pop_010,mplcp,3c-found,"zero pivot: member tests, region found",0.21481,3.96,2081485,4.29,29.00,71775,0.263
+pop_010,mplcp,3c-empty,"zero pivot: member tests, all empty",0.00000,0.00,0,0.00,0.00,0,nan
+pop_010,mplcp,4,"ties: walk (pivot_facet)",0.00000,0.00,0,0.00,0.00,0,nan
+pop_010,mplcp,5a,"failed region builds (Empty, Thin, Singular, Undecided)",0.00000,0.00,0,0.00,0.00,0,nan
+pop_010,mplcp,5b,"certificate skips, probes, other",0.00000,0.00,0,0.00,0.00,0,nan
+pop_010,mplcp,6,"successful region builds",3.90484,71.91,33790667,69.66,35.00,965448,0.294
+pop_010,mplcp,8a,"initial region (estimate), incl. start-point search",0.17033,3.14,1241973,2.56,1.00,1241973,0.349
+pop_010,mplcp,8b,"construction proper (dispatch, dedupe, Plcp::new, Seen, queue)",0.01382,0.25,100760,0.21,1.00,100760,0.349
+pop_010,mplcp,7,"per-region bookkeeping and other",0.09510,1.75,384884,0.79,0.00,0,0.629
+pop_010,parametric_daqp,p1,"construction (Ldp, initial set)",0.02076,0.39,190685,0.46,1.00,190685,0.276
+pop_010,parametric_daqp,p2,"count, LICQ and Gram tests",0.01237,0.23,26867,0.07,631.00,43,1.166
+pop_010,parametric_daqp,p3,"multiplier law and box test",0.00823,0.16,46464,0.11,36.00,1291,0.449
+pop_010,parametric_daqp,p4,"DAQP feasibility (two stages)",0.07280,1.38,679276,1.65,36.00,18869,0.271
+pop_010,parametric_daqp,p5,"LP verification after DAQP breakdown",0.00000,0.00,0,0.00,0.00,0,nan
+pop_010,parametric_daqp,p6,"region build",5.06408,95.77,39790205,96.41,36.00,1105283,0.322
+pop_010,parametric_daqp,p7,"candidate generation, hashing, bookkeeping",0.10976,2.08,537752,1.30,631.00,852,0.517
+pop_010,both,construction_outside_solve,"program constructor incl. presolve (shared, not in the solve)",0.72100,,,,,,
+pop_081,mplcp,1,"index-first, entry skip, pop check",0.00108,1.34,5608,0.74,37.00,152,0.498
+pop_081,mplcp,2a,"nondegenerate, toggle known: scan, lookup",0.00000,0.00,0,0.00,0.00,0,nan
+pop_081,mplcp,2b,"nondegenerate, toggle new: scan, emit, pivot",0.00230,2.85,15726,2.08,3.00,5242,0.377
+pop_081,mplcp,2c,"boundary of Theta: scan, no vanishing row",0.00102,1.27,12113,1.60,12.00,1009,0.218
+pop_081,mplcp,3a,"zero pivot: scan, dependency mu, sign set",0.00120,1.50,6267,0.83,2.00,3134,0.496
+pop_081,mplcp,3b,"zero pivot: member lookups (known)",0.00005,0.06,259,0.03,2.00,129,0.521
+pop_081,mplcp,3c-found,"zero pivot: member tests, region found",0.00000,0.00,0,0.00,0.00,0,nan
+pop_081,mplcp,3c-empty,"zero pivot: member tests, all empty",0.00000,0.00,0,0.00,0.00,0,nan
+pop_081,mplcp,4,"ties: walk (pivot_facet)",0.00000,0.00,0,0.00,0.00,0,nan
+pop_081,mplcp,5a,"failed region builds (Empty, Thin, Singular, Undecided)",0.00000,0.00,0,0.00,0.00,0,nan
+pop_081,mplcp,5b,"certificate skips, probes, other",0.00000,0.00,0,0.00,0.00,0,nan
+pop_081,mplcp,6,"successful region builds",0.04773,59.29,493361,65.34,3.00,164454,0.250
+pop_081,mplcp,8a,"initial region (estimate), incl. start-point search",0.01989,24.71,171292,22.69,1.00,171292,0.300
+pop_081,mplcp,8b,"construction proper (dispatch, dedupe, Plcp::new, Seen, queue)",0.00179,2.23,15437,2.04,1.00,15437,0.300
+pop_081,mplcp,7,"per-region bookkeeping and other",0.00542,6.74,35008,4.64,0.00,0,0.400
+pop_081,parametric_daqp,p1,"construction (Ldp, initial set)",0.00410,6.12,38805,5.99,1.00,38805,0.271
+pop_081,parametric_daqp,p2,"count, LICQ and Gram tests",0.00024,0.35,1100,0.17,7.00,157,0.548
+pop_081,parametric_daqp,p3,"multiplier law and box test",0.00065,0.97,5304,0.82,4.00,1326,0.315
+pop_081,parametric_daqp,p4,"DAQP feasibility (two stages)",0.00245,3.66,22973,3.54,4.00,5743,0.274
+pop_081,parametric_daqp,p5,"LP verification after DAQP breakdown",0.00000,0.00,0,0.00,0.00,0,nan
+pop_081,parametric_daqp,p6,"region build",0.05693,84.96,562310,86.73,4.00,140578,0.259
+pop_081,parametric_daqp,p7,"candidate generation, hashing, bookkeeping",0.00263,3.92,17858,2.75,7.00,2551,0.377
+pop_081,both,construction_outside_solve,"program constructor incl. presolve (shared, not in the solve)",0.42100,,,,,,
+pop_012,mplcp,1,"index-first, entry skip, pop check",0.48776,0.85,2554213,0.52,6997.00,365,0.479
+pop_012,mplcp,2a,"nondegenerate, toggle known: scan, lookup",0.00769,0.01,59202,0.01,9.00,6578,0.326
+pop_012,mplcp,2b,"nondegenerate, toggle new: scan, emit, pivot",1.73736,3.04,15244237,3.08,1038.00,14686,0.286
+pop_012,mplcp,2c,"boundary of Theta: scan, no vanishing row",0.00224,0.00,31637,0.01,7.00,4520,0.177
+pop_012,mplcp,3a,"zero pivot: scan, dependency mu, sign set",4.14850,7.27,34900904,7.06,3656.00,9546,0.298
+pop_012,mplcp,3b,"zero pivot: member lookups (known)",0.20027,0.35,810778,0.16,3656.00,222,0.619
+pop_012,mplcp,3c-found,"zero pivot: member tests, region found",0.03632,0.06,230167,0.05,8.00,28771,0.396
+pop_012,mplcp,3c-empty,"zero pivot: member tests, all empty",1.74200,3.05,16298759,3.30,709.00,22988,0.268
+pop_012,mplcp,4,"ties: walk (pivot_facet)",0.00000,0.00,0,0.00,0.00,0,nan
+pop_012,mplcp,5a,"failed region builds (Empty, Thin, Singular, Undecided)",0.00000,0.00,0,0.00,0.00,0,nan
+pop_012,mplcp,5b,"certificate skips, probes, other",0.00000,0.00,0,0.00,0.00,0,nan
+pop_012,mplcp,6,"successful region builds",46.53324,81.51,413599620,83.65,1046.00,395411,0.282
+pop_012,mplcp,8a,"initial region (estimate), incl. start-point search",0.00000,0.00,0,0.00,0.00,0,nan
+pop_012,mplcp,8b,"construction proper (dispatch, dedupe, Plcp::new, Seen, queue)",0.29829,0.52,3004996,0.61,1.00,3004996,0.249
+pop_012,mplcp,7,"per-region bookkeeping and other",1.89383,3.32,7677925,1.55,0.00,0,0.618
+pop_012,parametric_daqp,p1,"construction (Ldp, initial set)",0.04219,0.06,228763,0.04,1.00,228763,0.473
+pop_012,parametric_daqp,p2,"count, LICQ and Gram tests",0.84974,1.25,6087200,0.96,19723.00,309,0.358
+pop_012,parametric_daqp,p3,"multiplier law and box test",1.93497,2.84,22022775,3.47,7554.00,2915,0.225
+pop_012,parametric_daqp,p4,"DAQP feasibility (two stages)",9.04134,13.27,107107359,16.90,6893.00,15539,0.217
+pop_012,parametric_daqp,p5,"LP verification after DAQP breakdown",0.00000,0.00,0,0.00,0.00,0,nan
+pop_012,parametric_daqp,p6,"region build",52.28177,76.71,480142749,75.76,1047.00,458589,0.279
+pop_012,parametric_daqp,p7,"candidate generation, hashing, bookkeeping",4.00600,5.88,18162444,2.87,19723.00,921,0.566
+pop_012,both,construction_outside_solve,"program constructor incl. presolve (shared, not in the solve)",0.72500,,,,,,

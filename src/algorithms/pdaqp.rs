@@ -520,6 +520,8 @@ fn test_set(ldp: &Ldp, key: u128, a: &[usize], w: &mut Work) -> Test {
     let nc = nt + 1;
     let neq = ldp.neq;
     let m = ldp.m;
+    #[cfg(feature = "degen_profile")]
+    let mut _d_g = crate::degprof::PhaseGuard::new(crate::degprof::P_LICQ);
     #[cfg(feature = "lp_census")]
     let t_ldl = std::time::Instant::now();
     if k > ldp.nx || a.iter().any(|&i| ldp.parallel[i] & key != 0) || !ldl_gram(ldp, a, w) {
@@ -527,6 +529,8 @@ fn test_set(ldp: &Ldp, key: u128, a: &[usize], w: &mut Work) -> Test {
     }
     #[cfg(feature = "lp_census")]
     crate::census::bump(crate::census::Counter::PdLdlNanos, t_ldl.elapsed().as_nanos() as u64);
+    #[cfg(feature = "degen_profile")]
+    _d_g.to(crate::degprof::P_LAW);
     // [Λ | λ0] = -G_AA^{-1} [D_A | d0_A]
     w.x.clear();
     w.x.resize(k * nc, 0.0);
@@ -602,6 +606,8 @@ fn test_set(ldp: &Ldp, key: u128, a: &[usize], w: &mut Work) -> Test {
         w.cols[t * n + nl..t * n + n1].copy_from_slice(&ldp.th_cols[t * nth..(t + 1) * nth]);
     }
     w.rhs[nl..n1].copy_from_slice(&ldp.th_rhs);
+    #[cfg(feature = "degen_profile")]
+    _d_g.to(crate::degprof::P_DAQP1);
     // stage 1: λ and θ rows only
     let rows1 = Rows { cols: &w.cols, stride: n, b: &w.rhs, n: n1, dim: nt };
     #[cfg(feature = "lp_census")]
@@ -613,6 +619,8 @@ fn test_set(ldp: &Ldp, key: u128, a: &[usize], w: &mut Work) -> Test {
     if st1 == Status::Infeasible {
         return Test::Empty;
     }
+    #[cfg(feature = "degen_profile")]
+    _d_g.to(crate::degprof::P_PREP);
     // stage 2: μ_j = d_j + G_jA λ_A for all j (rows of A are made trivial), normalized
     {
         let (cols, rhs) = (&mut w.cols, &mut w.rhs);
@@ -671,6 +679,8 @@ fn test_set(ldp: &Ldp, key: u128, a: &[usize], w: &mut Work) -> Test {
             rhs[n1 + i] = 0.0;
         }
     }
+    #[cfg(feature = "degen_profile")]
+    _d_g.to(crate::degprof::P_DAQP2);
     let rows = Rows { cols: &w.cols, stride: n, b: &w.rhs, n, dim: nt };
     #[cfg(feature = "lp_census")]
     let t_d2 = std::time::Instant::now();
@@ -683,6 +693,8 @@ fn test_set(ldp: &Ldp, key: u128, a: &[usize], w: &mut Work) -> Test {
         Status::Infeasible => Test::Empty,
         Status::Unknown => {
             // numerical breakdown of DAQP: decide with the general LP
+            #[cfg(feature = "degen_profile")]
+            _d_g.to(crate::degprof::P_LP);
             let mut e = Mat::zeros(n, nt);
             for i in 0..n {
                 for t in 0..nt {
@@ -723,6 +735,8 @@ fn initial_set(program: &MpProgram, ldp: &Ldp) -> Option<Vec<usize>> {
 
 /// Row numbering: the sets of the returned regions are rows of `program` as it stands (after the implied-row removal), not the labels the dispatcher `solve_mpqp_with` reports; map them with `MpProgram::to_labels`.
 pub fn pdaqp(program: &MpProgram) -> Vec<CriticalRegion> {
+    #[cfg(feature = "degen_profile")]
+    crate::degprof::mark(1);
     let opts = super::SolveOptions::default();
     let m = program.num_constraints();
     if !program.is_qp() || m > 128 {
@@ -753,7 +767,11 @@ pub fn pdaqp(program: &MpProgram) -> Vec<CriticalRegion> {
             crate::census_bump!(PdGenKnown, 1);
         }
     };
+    #[cfg(feature = "degen_profile")]
+    crate::degprof::mark(2);
     while let Some(k) = queue.pop_front() {
+        #[cfg(feature = "degen_profile")]
+        let _d_p0 = crate::degprof::tick();
         a.clear();
         let mut r = k;
         while r != 0 {
@@ -762,6 +780,8 @@ pub fn pdaqp(program: &MpProgram) -> Vec<CriticalRegion> {
         }
         #[cfg(feature = "lp_census")]
         let t_test = std::time::Instant::now();
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::slot(crate::degprof::P_POP, _d_p0);
         let outcome = test_set(&ldp, k, &a, &mut work);
         #[cfg(feature = "lp_census")]
         crate::census::bump(crate::census::Counter::PdTestNanos, t_test.elapsed().as_nanos() as u64);
@@ -769,14 +789,22 @@ pub fn pdaqp(program: &MpProgram) -> Vec<CriticalRegion> {
         let (sup, sub) = match outcome {
             Test::Licq => {
                 crate::census_bump!(PdLicq, 1);
+                #[cfg(feature = "degen_profile")]
+                crate::degprof::pd_result(0);
                 (false, true)
             }
             Test::Empty => {
                 crate::census_bump!(PdEmpty, 1);
+                #[cfg(feature = "degen_profile")]
+                crate::degprof::pd_result(1);
                 (false, false)
             }
             Test::Region => {
                 crate::census_bump!(PdRegion, 1);
+                #[cfg(feature = "degen_profile")]
+                crate::degprof::pd_result(2);
+                #[cfg(feature = "degen_profile")]
+                let _d_b = crate::degprof::tick();
                 #[cfg(feature = "lp_census")]
                 let t_build = std::time::Instant::now();
                 let nc = ldp.nt + 1;
@@ -799,9 +827,13 @@ pub fn pdaqp(program: &MpProgram) -> Vec<CriticalRegion> {
                 }
                 #[cfg(feature = "lp_census")]
                 crate::census::bump(crate::census::Counter::PdBuildNanos, t_build.elapsed().as_nanos() as u64);
+                #[cfg(feature = "degen_profile")]
+                crate::degprof::slot(crate::degprof::P_BUILD, _d_b);
                 (true, true)
             }
         };
+        #[cfg(feature = "degen_profile")]
+        let _d_s = crate::degprof::tick();
         if sub {
             let mut r = k & !eq_mask;
             while r != 0 {
@@ -818,6 +850,10 @@ pub fn pdaqp(program: &MpProgram) -> Vec<CriticalRegion> {
                 r &= r - 1;
             }
         }
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::slot(crate::degprof::P_PUSH, _d_s);
     }
+    #[cfg(feature = "degen_profile")]
+    crate::degprof::mark(3);
     regions
 }

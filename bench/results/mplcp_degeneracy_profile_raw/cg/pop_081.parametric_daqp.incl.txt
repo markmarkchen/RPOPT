@@ -1,0 +1,116 @@
+--------------------------------------------------------------------------------
+Profile data file '/home/hsuhsing/rpopt/degprof/out/cg/pop_081.parametric_daqp.cg' (creator: callgrind-3.22.0)
+--------------------------------------------------------------------------------
+I1 cache: 
+D1 cache: 
+LL cache: 
+Timerange: Basic block 0 - 1896949
+Trigger: Program termination
+Profiled target:  /home/hsuhsing/rpopt/degprof/bin/alg_time parametric_daqp 4 /home/hsuhsing/rpopt/degprof/probs/pop_081.json (PID 3547921, part 1)
+Events recorded:  Ir
+Events shown:     Ir
+Event sort order: Ir
+Thresholds:       99
+Include dirs:     
+User annotated:   
+Auto-annotation:  off
+
+--------------------------------------------------------------------------------
+Ir                  
+--------------------------------------------------------------------------------
+10,369,319 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir                   file:function
+--------------------------------------------------------------------------------
+19,863,312 (191.6%)  ???:(below main) [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+10,369,319 (100.0%)  ???:0x000000000001ef10 [/usr/lib64/ld-2.28.so]
+ 9,927,622 (95.74%)  ???:main [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 9,927,612 (95.74%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/rt.rs:std::rt::lang_start_internal [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 9,746,098 (93.99%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ops/function.rs:std::rt::lang_start_internal
+ 9,746,097 (93.99%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/rt.rs:std::rt::lang_start::{{closure}} [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 9,746,091 (93.99%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/sys/backtrace.rs:std::sys::backtrace::__rust_begin_short_backtrace [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 9,746,088 (93.99%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ops/function.rs:std::sys::backtrace::__rust_begin_short_backtrace
+ 9,746,087 (93.99%)  /home/hsuhsing/rpopt/degprof/src/ppopt_rs/examples/alg_time.rs:alg_time::main
+ 6,382,652 (61.55%)  src/ppopt_rs/examples/support/tol_env.rs:alg_time::main
+ 6,342,857 (61.17%)  /home/hsuhsing/rpopt/degprof/src/ppopt_rs/src/program.rs:rpopt::program::MpProgram::from_json_file_pre
+ 5,896,793 (56.87%)  src/ppopt_rs/examples/support/tol_env.rs:alg_time::tol_env::presolve_added_ms::{{closure}} [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 4,773,741 (46.04%)  /home/hsuhsing/rpopt/degprof/src/ppopt_rs/src/solver/lp_rev.rs:rpopt::solver::lp_core::rev::solve
+ 4,773,741 (46.04%)  src/ppopt_rs/src/solver/lp_rev.rs:rpopt::solver::lp_core::rev::solve [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 4,745,493 (45.76%)  src/ppopt_rs/src/solver/lp_rev.rs:rpopt::solver::lp_core::rev::run [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 4,564,414 (44.02%)  src/ppopt_rs/src/program.rs:rpopt::program::MpProgram::from_json_file_pre [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 4,310,360 (41.57%)  src/ppopt_rs/src/program.rs:rpopt::program::MpProgram::new_opts_pre [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 3,315,475 (31.97%)  src/ppopt_rs/examples/alg_time.rs:alg_time::main [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 3,314,627 (31.97%)  /home/hsuhsing/rpopt/degprof/src/ppopt_rs/src/algorithms/mod.rs:rpopt::algorithms::solve_mpqp_with
+ 3,298,484 (31.81%)  src/ppopt_rs/src/algorithms/mod.rs:rpopt::algorithms::solve_mpqp_with [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 3,288,171 (31.71%)  /home/hsuhsing/rpopt/degprof/src/ppopt_rs/src/algorithms/pdaqp.rs:rpopt::algorithms::pdaqp::pdaqp
+ 3,239,679 (31.24%)  src/ppopt_rs/src/solver/lp_core.rs:rpopt::solver::lp_core::solve_from [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 3,001,028 (28.94%)  src/ppopt_rs/src/algorithms/pdaqp.rs:rpopt::algorithms::pdaqp::pdaqp [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 2,982,055 (28.76%)  /home/hsuhsing/rpopt/degprof/src/ppopt_rs/src/solver/lp.rs:rpopt::solver::lp::lp_feasible
+ 2,962,184 (28.57%)  src/ppopt_rs/src/solver/lp_core.rs:rpopt::solver::lp::lp_feasible
+ 2,753,928 (26.56%)  /home/hsuhsing/rpopt/degprof/src/ppopt_rs/src/mpqp_utils.rs:rpopt::mpqp_utils::gen_cr_from_kkt
+ 2,424,813 (23.38%)  src/ppopt_rs/src/solver/lp_rev.rs:rpopt::solver::lp_core::rev::iterate [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 2,300,474 (22.19%)  src/ppopt_rs/src/mpqp_utils.rs:rpopt::mpqp_utils::gen_cr_from_kkt [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 1,918,757 (18.50%)  src/ppopt_rs/src/mpqp_utils.rs:rpopt::mpqp_utils::lp_flags [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 1,703,255 (16.43%)  /home/hsuhsing/rpopt/degprof/src/ppopt_rs/src/boxlp.rs:rpopt::boxlp::engine_bound
+ 1,653,537 (15.95%)  /home/hsuhsing/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde_core-1.0.229/src/de/impls.rs:serde_core::de::impls::<impl serde_core::de::Deserialize for alloc::vec::Vec<T>>::deserialize [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+ 1,639,212 (15.81%)  /home/hsuhsing/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde_core-1.0.229/src/de/mod.rs:rpopt::program::MpProgram::from_json_file_pre
+ 1,608,501 (15.51%)  /home/hsuhsing/rpopt/degprof/src/ppopt_rs/src/solver/lp_core.rs:rpopt::solver::lp_core::solve_from
+ 1,353,791 (13.06%)  src/ppopt_rs/src/solver/lp.rs:rpopt::boxlp::engine_bound
+ 1,060,457 (10.23%)  /home/hsuhsing/rpopt/degprof/src/ppopt_rs/src/utils.rs:rpopt::utils::find_redundant_constraints_known
+ 1,054,268 (10.17%)  src/ppopt_rs/src/utils.rs:rpopt::program::MpProgram::new_opts_pre
+   980,967 ( 9.46%)  src/ppopt_rs/src/utils.rs:rpopt::utils::find_redundant_constraints_known [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+   970,388 ( 9.36%)  src/ppopt_rs/src/program.rs:rpopt::program::necessary_rows [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+   949,446 ( 9.16%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:alloc::raw_vec::RawVecInner<A>::finish_grow [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+   889,842 ( 8.58%)  src/ppopt_rs/src/solver/lp_core.rs:rpopt::solver::lp_core::rev::run
+   836,250 ( 8.06%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:alloc::raw_vec::RawVec<T,A>::grow_one [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+   831,690 ( 8.02%)  /home/hsuhsing/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.154/src/de.rs:serde_core::de::impls::<impl serde_core::de::Deserialize for alloc::vec::Vec<T>>::deserialize
+   760,901 ( 7.34%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/sys/alloc/unix.rs:alloc::raw_vec::RawVecInner<A>::finish_grow
+   719,509 ( 6.94%)  ???:_int_malloc [/usr/lib64/libc-2.28.so]
+   704,547 ( 6.79%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:serde_core::de::impls::<impl serde_core::de::Deserialize for alloc::vec::Vec<T>>::deserialize
+   594,088 ( 5.73%)  ???:malloc [/usr/lib64/libc-2.28.so]
+   525,763 ( 5.07%)  ???:free [/usr/lib64/libc-2.28.so]
+   489,869 ( 4.72%)  src/ppopt_rs/src/program.rs:rpopt::program::MpProgram::feasible_space_chebychev_ball [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+   485,981 ( 4.69%)  ???:_int_free [/usr/lib64/libc-2.28.so]
+   476,010 ( 4.59%)  /home/hsuhsing/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.154/src/de.rs:serde_json::de::Deserializer<R>::parse_integer [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+   471,438 ( 4.55%)  ???:realloc [/usr/lib64/libc-2.28.so]
+   435,746 ( 4.20%)  /usr/src/debug/glibc-2.28-251.el8_10.40.x86_64/elf/rtld.c:_dl_start [/usr/lib64/ld-2.28.so]
+   434,660 ( 4.19%)  /usr/src/debug/glibc-2.28-251.el8_10.40.x86_64/elf/../elf/dl-sysdep.c:_dl_sysdep_start [/usr/lib64/ld-2.28.so]
+   418,891 ( 4.04%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/thread/local.rs:std::thread::local::LocalKey<T>::with [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+   415,952 ( 4.01%)  /home/hsuhsing/rpopt/degprof/src/ppopt_rs/src/utils.rs:rpopt::utils::chebyshev_ball
+   396,882 ( 3.83%)  /usr/src/debug/glibc-2.28-251.el8_10.40.x86_64/elf/rtld.c:dl_main [/usr/lib64/ld-2.28.so]
+   374,880 ( 3.62%)  /home/hsuhsing/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.154/src/de.rs:serde_json::de::Deserializer<R>::parse_number [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+   367,705 ( 3.55%)  ???:_int_realloc [/usr/lib64/libc-2.28.so]
+   336,021 ( 3.24%)  /usr/src/debug/glibc-2.28-251.el8_10.40.x86_64/elf/dl-reloc.c:_dl_relocate_object [/usr/lib64/ld-2.28.so]
+   304,786 ( 2.94%)  ???:calloc [/usr/lib64/libc-2.28.so]
+   295,640 ( 2.85%)  /usr/src/debug/glibc-2.28-251.el8_10.40.x86_64/elf/../sysdeps/x86_64/dl-machine.h:_dl_relocate_object
+   288,773 ( 2.78%)  src/ppopt_rs/src/solver/lp_core.rs:std::thread::local::LocalKey<T>::with
+   282,526 ( 2.72%)  src/ppopt_rs/src/solver/lp_core.rs:rpopt::utils::chebyshev_ball
+   268,931 ( 2.59%)  src/ppopt_rs/src/solver/lp_rev.rs:rpopt::solver::lp_core::rev::crash_eq [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+   236,760 ( 2.28%)  /home/hsuhsing/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.154/src/de.rs:<serde_json::de::SeqAccess<R> as serde_core::de::SeqAccess>::next_element_seed::has_next_element [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+   226,339 ( 2.18%)  /usr/src/debug/glibc-2.28-251.el8_10.40.x86_64/elf/dl-lookup.c:_dl_lookup_symbol_x [/usr/lib64/ld-2.28.so]
+   209,351 ( 2.02%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/uint_macros.rs:rpopt::solver::lp_core::rev::iterate
+   208,169 ( 2.01%)  src/ppopt_rs/src/program.rs:rpopt::program::MpProgram::xtheta_polytope [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+   201,383 ( 1.94%)  src/ppopt_rs/src/solver/lp.rs:rpopt::mpqp_utils::gen_cr_from_kkt
+   180,191 ( 1.74%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/sys/pal/unix/stack_overflow.rs:std::rt::lang_start_internal
+   179,165 ( 1.73%)  ???:pthread_getattr_np [/usr/lib64/libpthread-2.28.so]
+   169,099 ( 1.63%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:rpopt::solver::lp_core::rev::run
+   155,575 ( 1.50%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/mod.rs:core::ptr::drop_in_place<rpopt::program::ProblemData> [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+   152,090 ( 1.47%)  /usr/src/debug/glibc-2.28-251.el8_10.40.x86_64/elf/dl-lookup.c:do_lookup_x [/usr/lib64/ld-2.28.so]
+   146,875 ( 1.42%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/sys/alloc/unix.rs:core::ptr::drop_in_place<rpopt::program::ProblemData>
+   145,784 ( 1.41%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/sys/alloc/unix.rs:rpopt::boxlp::engine_bound
+   139,490 ( 1.35%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/sys/sync/once/futex.rs:std::sys::sync::once::futex::Once::call [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+   139,109 ( 1.34%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/sync/atomic.rs:std::sync::once_lock::OnceLock<T>::initialize [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+   138,967 ( 1.34%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/sync/once.rs:std::sync::once_lock::OnceLock<T>::initialize
+   137,900 ( 1.33%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/sync/once.rs:std::sync::once::Once::call_once_force::{{closure}} [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+   136,124 ( 1.31%)  src/ppopt_rs/src/program.rs:std::sync::once::Once::call_once_force::{{closure}}
+   132,303 ( 1.28%)  /home/hsuhsing/rpopt/degprof/src/ppopt_rs/src/utils.rs:rpopt::utils::remove_duplicate_rows
+   131,130 ( 1.26%)  ???:__memcpy_avx_unaligned_erms [/usr/lib64/libc-2.28.so]
+   116,623 ( 1.12%)  /home/hsuhsing/rpopt/degprof/src/ppopt_rs/src/program.rs:rpopt::program::MpProgram::feasible_theta_point
+   115,513 ( 1.11%)  src/ppopt_rs/src/program.rs:rpopt::program::MpProgram::feasible_theta_point [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+   113,689 ( 1.10%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:alloc::raw_vec::RawVecInner<A>::reserve::do_reserve_and_handle [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+   112,632 ( 1.09%)  ???:__rustc::__rust_alloc [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+   108,028 ( 1.04%)  ???:malloc_consolidate [/usr/lib64/libc-2.28.so]
+   105,150 ( 1.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:alloc::raw_vec::RawVecInner<A>::grow_amortized [/home/hsuhsing/rpopt/degprof/bin/alg_time]
+   100,380 ( 0.97%)  /home/hsuhsing/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.154/src/read.rs:serde_json::de::Deserializer<R>::parse_number
+

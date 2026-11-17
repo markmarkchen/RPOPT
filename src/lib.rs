@@ -17,6 +17,8 @@
 pub mod algorithms;
 #[cfg(feature = "radius_split")]
 pub mod bprof;
+#[cfg(feature = "degen_profile")]
+pub mod degprof;
 #[cfg(feature = "radius_split")]
 pub mod boxdiag;
 pub mod census;

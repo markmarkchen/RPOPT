@@ -2537,6 +2537,8 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         crate::census_bump!(R1Handled, 1);
         #[cfg(feature = "radius_split")]
         crate::bprof::set_exit(4);
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::set_exit(4);
         return Ok(vec![]);
     }
     // the members A + {c} - {j}, minus the known ones. A member's Seen key is built in a pooled buffer from the
@@ -2558,6 +2560,8 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             bits[ic >> 6] |= 1u64 << (ic & 63);
         });
     }
+    #[cfg(feature = "degen_profile")]
+    let _d_l0 = crate::degprof::tick();
     let mut zc: Option<Vec<usize>> = None;
     let mut members: Vec<(usize, Vec<usize>)> = vec![];
     for (a, &ia) in pm.iter().enumerate() {
@@ -2587,6 +2591,8 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         members.push((a, z));
     }
     crate::census_skip!(cm);
+    #[cfg(feature = "degen_profile")]
+    crate::degprof::add_look(crate::degprof::since(_d_l0));
     let w = 1 + d1;
     // two ratios identical on F: the lexicographic tie-break decides, the walk handles it. The lambda_i on the
     // facet, in facet coordinates, are (rr0 - b gam_i, N' rr); the test needs a pair of members at least
@@ -2624,6 +2630,8 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     if members.is_empty() {
         #[cfg(feature = "radius_split")]
         crate::bprof::set_exit(5);
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::set_exit(5);
         return Ok(vec![]);
     }
     if r1c & R1C_MEMBERS != 0 {
@@ -2639,7 +2647,11 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             crate::bprof::qrcost_add(_qrp, 7, 1);
             _qrt = std::time::Instant::now();
         }
+        #[cfg(feature = "degen_profile")]
+        let _d_x0 = crate::degprof::tick();
         let _res = rank1_members_flat(p, tab, g, b, e_all, f_all, pm, mu, lam, nbf, e2, f2, pc, pf, ps, &members, region_centre, var, r1c & R1C_CHEAP != 0);
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::add_test(crate::degprof::since(_d_x0));
         #[cfg(feature = "radius_split")]
         crate::bprof::qrcost_add(_qrp, 3, _qrt.elapsed().as_nanos() as u64);
         return _res;
@@ -2799,6 +2811,8 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     }
     #[cfg(feature = "radius_split")]
     crate::bprof::set_exit(if out.is_empty() { 6 } else { 7 });
+    #[cfg(feature = "degen_profile")]
+    crate::degprof::set_exit(if out.is_empty() { 6 } else { 7 });
     #[cfg(feature = "lp_census")]
     if let Ok(w) = std::env::var("RPOPT_WANT") {
         let want: Vec<usize> = w.split(',').filter_map(|t| t.trim().parse().ok()).collect();
@@ -3009,6 +3023,8 @@ fn rank1_members_flat(p: &Plcp, tab: &Tab, g: &[f64], b: f64, e_all: &Mat, f_all
     }
     #[cfg(feature = "radius_split")]
     crate::bprof::set_exit(if out.is_empty() { 6 } else { 7 });
+    #[cfg(feature = "degen_profile")]
+    crate::degprof::set_exit(if out.is_empty() { 6 } else { 7 });
     Ok(out)
 }
 
@@ -3700,6 +3716,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     IDX_PATH.with(|c| c.set(0));
     #[cfg(feature = "radius_split")]
     crate::bprof::set_exit(0);
+    #[cfg(feature = "degen_profile")]
+    crate::degprof::set_exit(0);
     // no row passes the vanishing test, yet the facet is a row of the region's own system (a lambda row or an inactive-constraint row, by the
     // builder's record, as `idx_settled`): the builder's law and the tableau differ by rounding (6e-9 to 1e-7), so the test missed the facet's
     // own row. Its Case-1 toggle A xor {i} is looked up: known means nothing across to find; unknown (or the row is not in the tableau)
@@ -3732,6 +3750,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         IDX_PATH.with(|c| c.set(1));
         #[cfg(feature = "radius_split")]
         crate::bprof::set_exit(1);
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::set_exit(1);
         crate::census_bump!(AdjNone, 1);
         crate::census_bump!(AdjNoneNanos, _cen_t.elapsed().as_nanos());
         #[cfg(feature = "mplcp_trace")]
@@ -3762,6 +3782,11 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
                     {
                         crate::bprof::r1add(14, 1);
                         crate::bprof::set_exit(5);
+                    }
+                    #[cfg(feature = "degen_profile")]
+                    {
+                        crate::degprof::set_early();
+                        crate::degprof::set_exit(5);
                     }
                     return (vec![], None);
                 }
@@ -3895,6 +3920,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
                         IDX_PATH.with(|c| c.set(2));
                         #[cfg(feature = "radius_split")]
                         crate::bprof::set_exit(2);
+                        #[cfg(feature = "degen_profile")]
+                        crate::degprof::set_exit(2);
                         IDX_TOGGLE_KEY.with(|c| c.set(k));
                         return (vec![], None);
                     }
@@ -3921,6 +3948,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     if certified.is_some() && !audit {
         #[cfg(feature = "radius_split")]
         crate::bprof::set_exit(3);
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::set_exit(3);
         crate::census_bump!(AdjCertSkip, 1);
         crate::census_bump!(AdjCertSkipNanos, _cen_t.elapsed().as_nanos());
         #[cfg(feature = "mplcp_trace")]
@@ -3961,6 +3990,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         crate::census_bump!(R1Fallback, 1);
         #[cfg(feature = "radius_split")]
         crate::bprof::set_exit(8);
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::set_exit(8);
         #[cfg(feature = "lp_census")]
         crate::census::bump_slot(crate::census::PG_BASE + 48 + (crate::census::reason_peek() as usize).min(15), 1);
         // audit: a call refused for a gap-band multiplier is also answered by the refined enumeration, and compared with the walk below
@@ -4423,6 +4454,8 @@ pub fn solve_with_dedupe(program: &MpProgram, seed: u64, method: Method, dedupe:
             if program.q.is_none() {
                 return Err("mplcp: mpLP not supported by the pivoting method (use mplcp_enum)".into());
             }
+            #[cfg(feature = "degen_profile")]
+            crate::degprof::mark(1);
             if dedupe {
                 if let Some((reduced, kept)) = dedupe_program(program) {
                     if let Some(plcp) = Plcp::new(&reduced) {
@@ -6015,6 +6048,8 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
     #[cfg(feature = "radius_split")]
     let _ov_setup = std::time::Instant::now();
     let mut cands = vec![];
+    #[cfg(feature = "degen_profile")]
+    let _d_setup = crate::degprof::tick();
     // every function that reads `A_CACHE` or `gcache` (adjacent, toggle_known, all_neighbours_known, rank1_case2) must stay under this bump:
     // call them only from here, with this region's tableau
     REGION_EPOCH.with(|c| c.set(c.get() + 1));
@@ -6041,10 +6076,16 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
     crate::bprof::ovadd(1, _ov_setup.elapsed().as_nanos() as u64);
     #[cfg(feature = "radius_split")]
     let _ov_loop = std::time::Instant::now();
+    #[cfg(feature = "degen_profile")]
+    crate::degprof::slot(crate::degprof::S_EXPSETUP, _d_setup);
     for k in 0..cur.e.rows {
+        #[cfg(feature = "degen_profile")]
+        let _d_t0 = crate::degprof::tick();
         #[cfg(feature = "mplcp_trace")]
         let hits = trace::facet_hits(cur, k);
         if skip == Some(k) {
+            #[cfg(feature = "degen_profile")]
+            crate::degprof::fsimple(crate::degprof::F_ENTRY, _d_t0);
             #[cfg(feature = "radius_split")]
             crate::bprof::xadd(crate::bprof::X_ENTRY_SKIP, 1);
             #[cfg(feature = "lp_census")]
@@ -6064,6 +6105,8 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
             crate::bprof::ovadd(5, _ov_idx.elapsed().as_nanos() as u64);
             if let Some(r) = _ir {
                 if idx_mode == 1 {
+                    #[cfg(feature = "degen_profile")]
+                    crate::degprof::fsimple(crate::degprof::F_IDX, _d_t0);
                     #[cfg(feature = "radius_split")]
                     crate::bprof::xadd(crate::bprof::X_IDX_SKIP, 1);
                     INDEX_STATS[0].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -6116,6 +6159,8 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
         } else {
             Prov::Theta
         };
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::scratch_clear();
         let (nbrs, certified) = adjacent(plcp, tab, cur.e.row(k), cur.f[k], &cur.e, &cur.f, ws, if cert.is_some() { Some(&cfun as &dyn Fn() -> Option<usize>) } else { None }, cert.map_or(false, |c| c.audit), seen, center.map(|c| c.as_slice()), prov);
         let prov_path = PROV_PATH.with(|c| c.get());
         #[cfg(feature = "radius_split")]
@@ -6197,6 +6242,8 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
             crate::bprof::xadd(crate::bprof::X_CANDS, nbrs.len() as u64);
         }
         if nbrs.is_empty() {
+            #[cfg(feature = "degen_profile")]
+            crate::degprof::fcommit(crate::degprof::classify(false), _d_t0, None);
             #[cfg(feature = "mplcp_trace")]
             for &(ti, j) in &hits {
                 let what = format!("searched, path '{trace_path}', certified {certified:?}, no candidate");
@@ -6218,6 +6265,8 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
                 }
             }
         }
+        #[cfg(feature = "degen_profile")]
+        let _d_e0 = crate::degprof::tick();
         let hint = mk_hint();
         #[cfg(feature = "mplcp_trace")]
         let first_new = cands.len();
@@ -6332,6 +6381,8 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
                 }
             }
         }
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::fcommit(crate::degprof::classify(true), _d_t0, Some(_d_e0));
     }
     #[cfg(feature = "lp_census")]
     crate::census::batch(&cens);
@@ -6706,6 +6757,8 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
                 CLASS_RETRIES[retry_class].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 #[cfg(feature = "mplcp_trace")]
                 trace::note("RETRY with the law formed from the active set");
+                #[cfg(feature = "degen_profile")]
+                let _d_rt = crate::degprof::tick();
                 let t_retry = std::time::Instant::now();
                 let second = build_checked(program, c, None, want_verts, parent_box, guard);
                 let cold_und = build::take_cold_undecided();
@@ -6743,6 +6796,8 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
                     rho_act = Some(r);
                 }
                 LAW_RETRY_NS.fetch_add(t_retry.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
+                #[cfg(feature = "degen_profile")]
+                crate::degprof::slot(crate::degprof::S_RETRY, _d_rt);
                 CLASS_NS[retry_class].fetch_add(t_retry.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
                 if second.is_ok() {
                     rescued = true;
@@ -6777,6 +6832,15 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
             };
             trace::count_sides(rho_tab, act);
         }
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::set_build_code(match &built {
+            Ok(_) if rescued => 1,
+            Ok(_) => 0,
+            Err(build::Refusal::Empty) => 2,
+            Err(build::Refusal::Singular) => 3,
+            Err(build::Refusal::Thin) => 4,
+            Err(build::Refusal::Undecided) => 5,
+        });
         #[cfg(feature = "radius_split")]
         radius_split::set_last(
             match &built {
@@ -6982,6 +7046,8 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
     let mut queue_bytes = item_bytes(queue.front().unwrap());
     // bytes of the tableaux that queued items own (a Case-2 child arrives with its own), counted against the same budget
     let mut ready_bytes = 0usize;
+    #[cfg(feature = "degen_profile")]
+    crate::degprof::mark(2);
     loop {
         let Some(it) = queue.pop_front() else { break };
         queue_bytes -= item_bytes(&it);
@@ -6997,7 +7063,11 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
             let mode = INDEX_FIRST.load(std::sync::atomic::Ordering::Relaxed);
             #[cfg(feature = "radius_split")]
             let _ov_pop = std::time::Instant::now();
+            #[cfg(feature = "degen_profile")]
+            let _d_pop = crate::degprof::tick();
             let _settled = mode != 0 && idx_region_settled(plcp, cur, entry.as_ref(), &seen);
+            #[cfg(feature = "degen_profile")]
+            crate::degprof::slot(crate::degprof::S_POP, _d_pop);
             #[cfg(feature = "radius_split")]
             crate::bprof::ovadd(0, _ov_pop.elapsed().as_nanos() as u64);
             if _settled {
@@ -7014,7 +7084,11 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
         }
         #[cfg(feature = "radius_split")]
         let _rs_tab = std::time::Instant::now();
+        #[cfg(feature = "degen_profile")]
+        let (_d_lazy, _d_r0) = (matches!(tab, TabSrc::Lazy(..)), crate::degprof::tick());
         let _rs_res = crate::census_timed!(MplcpTabNanos, tab.resolve(plcp, cur, &live_parents));
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::slot(if _d_lazy { crate::degprof::S_RES_LAZY } else { crate::degprof::S_RES_OTHER }, _d_r0);
         #[cfg(feature = "radius_split")]
         radius_split::add_tab(_rs_tab.elapsed().as_nanos() as u64);
         let (tab, cands) = match _rs_res {
@@ -7068,7 +7142,11 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
         for c in cands {
             #[cfg(feature = "radius_split")]
             let _ov_cl = std::time::Instant::now();
+            #[cfg(feature = "degen_profile")]
+            let _d_c = crate::degprof::tick();
             let fresh = seen_claim(&mut seen, &mut undecided, &c.aset);
+            #[cfg(feature = "degen_profile")]
+            crate::degprof::slot(crate::degprof::S_CLAIM, _d_c);
             #[cfg(feature = "radius_split")]
             crate::bprof::ovadd(3, _ov_cl.elapsed().as_nanos() as u64);
             #[cfg(feature = "radius_split")]
@@ -7095,6 +7173,8 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
             let was_undecided = undecided.contains_key(&c.aset);
             #[cfg(feature = "radius_split")]
             let mut _rs_over = 0u8;
+            #[cfg(feature = "degen_profile")]
+            let (_d_b0, mut _d_over) = (crate::degprof::tick(), 0u8);
             let t_bc = std::time::Instant::now();
             let mut built = crate::census_timed!(MplcpBuildNanos, build_cand(program, plcp, &tab, &c, cert_active(cmode, plcp.nt), parent_box.as_deref(), &guard));
             if watch_hit(&c.aset) {
@@ -7117,6 +7197,10 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
                 {
                     _rs_over = 7;
                 }
+                #[cfg(feature = "degen_profile")]
+                {
+                    _d_over = 7;
+                }
             }
             // a region built on a later arrival of a set that was undecided before is as suspect as a retried one: the same margin test (counted separately)
             if was_undecided {
@@ -7127,6 +7211,10 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
                         {
                             _rs_over = 8;
                         }
+                        #[cfg(feature = "degen_profile")]
+                        {
+                            _d_over = 8;
+                        }
                     }
                 }
             }
@@ -7136,6 +7224,11 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
             radius_split::add_build(was_undecided, built.is_ok(), _rs_over, t_bc.elapsed().as_nanos() as u64);
             #[cfg(feature = "radius_split")]
             crate::bprof::commit(if built.is_ok() && _rs_over == 0 { 0 } else { 1 }, t_bc.elapsed().as_nanos() as u64);
+            #[cfg(feature = "degen_profile")]
+            {
+                let code = crate::degprof::take_build_code(built.is_ok());
+                crate::degprof::build_commit(if _d_over != 0 { _d_over } else { code } as usize, _d_b0);
+            }
             undecided_done(&mut seen, &mut undecided, &guard.memo, &c.aset, built.is_ok(), matches!(built, Err(true)));
             #[cfg(feature = "mplcp_trace")]
             if let Some(why) = &trace_why {
@@ -7165,6 +7258,8 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
         // each pivot is done when its region is popped, and the last one popped takes over this tableau
         #[cfg(feature = "radius_split")]
         let _ov_enq = std::time::Instant::now();
+        #[cfg(feature = "degen_profile")]
+        let _d_enq = crate::degprof::tick();
         let tbytes = tab_len_bytes(&tab);
         TAB_BYTES.store(tbytes, std::sync::atomic::Ordering::Relaxed);
         // beyond the budget for live parent tableaux the children are queued without one and rebuild it when popped
@@ -7217,7 +7312,11 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
         }
         #[cfg(feature = "radius_split")]
         crate::bprof::ovadd(4, _ov_enq.elapsed().as_nanos() as u64);
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::slot(crate::degprof::S_ENQ, _d_enq);
     }
+    #[cfg(feature = "degen_profile")]
+    crate::degprof::mark(3);
     #[cfg(feature = "lp_census")]
     crate::census_diag::lap(crate::census_diag::s::PF_LOOP_NS, _tloop);
     UNDECIDED_LEFT.store(undecided.len(), std::sync::atomic::Ordering::Relaxed);
