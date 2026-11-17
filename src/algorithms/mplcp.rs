@@ -3488,7 +3488,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     // that made the test miss also corrupts those decisions.) A row of Theta has no neighbour.
     if zrows.is_empty() {
         if let (true, Prov::Var(var)) = (PROV_A2.load(std::sync::atomic::Ordering::Relaxed) != 0, prov) {
-            let toggle = (0..n).find(|&i| tab.row_var[i] == var).map(|i| z_toggle(tab, n, i));
+            let toggle = tab.row_of(var).map(|i| z_toggle(tab, n, i));
             if toggle.as_ref().map_or(false, |z| seen.map_or(false, |sn| sn.contains_key(&p.active_set(z.iter().copied())))) {
                 walk_stat_bump(WALK_PROV_KNOWN);
                 PROV_PATH.with(|c| c.set(3));
