@@ -53,12 +53,12 @@ pop_014,mplcp,area,,"region build: box chain",13508,0.38
 pop_014,mplcp,area,,"region build: redundancy, Chebyshev, law",1678172,46.93
 pop_014,mplcp,area,,"LP engine (revised simplex)",265659,7.43
 pop_014,mplcp,area,,"DAQP",12262,0.34
-pop_014,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",689885,19.29
+pop_014,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",802430,22.44
 pop_014,mplcp,area,,"linear algebra kernels",30166,0.84
 pop_014,mplcp,area,,"hashing and Seen",45922,1.28
 pop_014,mplcp,area,,"allocation (malloc, free, Vec growth)",537911,15.04
 pop_014,mplcp,area,,"memory copy and set",93819,2.62
-pop_014,mplcp,area,,"setup, queue and bookkeeping",201601,5.64
+pop_014,mplcp,area,,"setup, queue and bookkeeping",89056,2.49
 pop_014,mplcp,area,,"other",6919,0.19
 pop_014,mplcp,total,,"all",3575823,100
 pop_014,parametric_daqp,self,1,"rpopt::mpqp_utils::clip_flags",1357476,43.53
@@ -177,12 +177,12 @@ pop_009,mplcp,area,,"region build: box chain",30977,0.22
 pop_009,mplcp,area,,"region build: redundancy, Chebyshev, law",6945635,49.57
 pop_009,mplcp,area,,"LP engine (revised simplex)",1168457,8.34
 pop_009,mplcp,area,,"DAQP",113168,0.81
-pop_009,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",2637340,18.82
+pop_009,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",3043875,21.72
 pop_009,mplcp,area,,"linear algebra kernels",93770,0.67
 pop_009,mplcp,area,,"hashing and Seen",171951,1.23
 pop_009,mplcp,area,,"allocation (malloc, free, Vec growth)",1735488,12.39
 pop_009,mplcp,area,,"memory copy and set",362350,2.59
-pop_009,mplcp,area,,"setup, queue and bookkeeping",732456,5.23
+pop_009,mplcp,area,,"setup, queue and bookkeeping",325921,2.33
 pop_009,mplcp,area,,"other",21094,0.15
 pop_009,mplcp,total,,"all",14012687,100
 pop_009,parametric_daqp,self,1,"rpopt::mpqp_utils::clip_flags",6178595,46.50
@@ -301,12 +301,12 @@ pop_059,mplcp,area,,"region build: box chain",20843,0.21
 pop_059,mplcp,area,,"region build: redundancy, Chebyshev, law",4664070,47.61
 pop_059,mplcp,area,,"LP engine (revised simplex)",758884,7.75
 pop_059,mplcp,area,,"DAQP",126431,1.29
-pop_059,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",1834283,18.72
+pop_059,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",2156666,22.01
 pop_059,mplcp,area,,"linear algebra kernels",67012,0.68
 pop_059,mplcp,area,,"hashing and Seen",125108,1.28
 pop_059,mplcp,area,,"allocation (malloc, free, Vec growth)",1416184,14.46
 pop_059,mplcp,area,,"memory copy and set",242473,2.48
-pop_059,mplcp,area,,"setup, queue and bookkeeping",523931,5.35
+pop_059,mplcp,area,,"setup, queue and bookkeeping",201548,2.06
 pop_059,mplcp,area,,"other",17552,0.18
 pop_059,mplcp,total,,"all",9796772,100
 pop_059,parametric_daqp,self,1,"rpopt::mpqp_utils::clip_flags",4015980,45.87
@@ -487,12 +487,12 @@ pop_021,mplcp,area,,"region build: box chain",252542477,35.21
 pop_021,mplcp,area,,"region build: redundancy, Chebyshev, law",50384387,7.03
 pop_021,mplcp,area,,"LP engine (revised simplex)",204185126,28.47
 pop_021,mplcp,area,,"DAQP",16299224,2.27
-pop_021,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",124332969,17.34
+pop_021,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",132850526,18.52
 pop_021,mplcp,area,,"linear algebra kernels",12670635,1.77
 pop_021,mplcp,area,,"hashing and Seen",487993,0.07
 pop_021,mplcp,area,,"allocation (malloc, free, Vec growth)",29565616,4.12
 pop_021,mplcp,area,,"memory copy and set",11107270,1.55
-pop_021,mplcp,area,,"setup, queue and bookkeeping",14388095,2.01
+pop_021,mplcp,area,,"setup, queue and bookkeeping",5870538,0.82
 pop_021,mplcp,area,,"other",1231101,0.17
 pop_021,mplcp,total,,"all",717194893,100
 pop_021,parametric_daqp,self,1,"rpopt::solver::lp_core::rev::iterate",383419467,65.41
@@ -673,12 +673,12 @@ pop_010,mplcp,area,,"region build: box chain",12780704,25.75
 pop_010,mplcp,area,,"region build: redundancy, Chebyshev, law",4562512,9.19
 pop_010,mplcp,area,,"LP engine (revised simplex)",15913252,32.06
 pop_010,mplcp,area,,"DAQP",249288,0.50
-pop_010,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",10972016,22.11
+pop_010,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",11594904,23.36
 pop_010,mplcp,area,,"linear algebra kernels",752174,1.52
 pop_010,mplcp,area,,"hashing and Seen",20488,0.04
 pop_010,mplcp,area,,"allocation (malloc, free, Vec growth)",1671374,3.37
 pop_010,mplcp,area,,"memory copy and set",1579262,3.18
-pop_010,mplcp,area,,"setup, queue and bookkeeping",1067006,2.15
+pop_010,mplcp,area,,"setup, queue and bookkeeping",444117,0.89
 pop_010,mplcp,area,,"other",60341,0.12
 pop_010,mplcp,total,,"all",49628416,100
 pop_010,parametric_daqp,self,1,"rpopt::solver::lp_core::rev::iterate",29041436,69.35
@@ -859,12 +859,12 @@ pop_081,mplcp,area,,"region build: box chain",200313,26.05
 pop_081,mplcp,area,,"region build: redundancy, Chebyshev, law",110412,14.36
 pop_081,mplcp,area,,"LP engine (revised simplex)",212999,27.70
 pop_081,mplcp,area,,"DAQP",0,0.00
-pop_081,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",32645,4.25
+pop_081,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",46234,6.01
 pop_081,mplcp,area,,"linear algebra kernels",26203,3.41
 pop_081,mplcp,area,,"hashing and Seen",2161,0.28
 pop_081,mplcp,area,,"allocation (malloc, free, Vec growth)",132048,17.17
 pop_081,mplcp,area,,"memory copy and set",16833,2.19
-pop_081,mplcp,area,,"setup, queue and bookkeeping",31415,4.09
+pop_081,mplcp,area,,"setup, queue and bookkeeping",17826,2.32
 pop_081,mplcp,area,,"other",3917,0.51
 pop_081,mplcp,total,,"all",768945,100
 pop_081,parametric_daqp,self,1,"rpopt::solver::lp_core::rev::iterate",244092,36.89
@@ -983,12 +983,12 @@ masses3_N2,mplcp,area,,"region build: box chain",49817934,32.53
 masses3_N2,mplcp,area,,"region build: redundancy, Chebyshev, law",12900173,8.42
 masses3_N2,mplcp,area,,"LP engine (revised simplex)",53839913,35.15
 masses3_N2,mplcp,area,,"DAQP",1422654,0.93
-masses3_N2,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",19173672,12.52
+masses3_N2,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",21120000,13.79
 masses3_N2,mplcp,area,,"linear algebra kernels",3223522,2.10
 masses3_N2,mplcp,area,,"hashing and Seen",104944,0.07
 masses3_N2,mplcp,area,,"allocation (malloc, free, Vec growth)",6490795,4.24
 masses3_N2,mplcp,area,,"memory copy and set",2499973,1.63
-masses3_N2,mplcp,area,,"setup, queue and bookkeeping",3436708,2.24
+masses3_N2,mplcp,area,,"setup, queue and bookkeeping",1490380,0.97
 masses3_N2,mplcp,area,,"other",243358,0.16
 masses3_N2,mplcp,total,,"all",153153648,100
 masses3_N2,parametric_daqp,self,1,"rpopt::solver::lp_core::rev::iterate",91004441,66.59
@@ -1169,12 +1169,12 @@ masses4_N2,mplcp,area,,"region build: box chain",193899708,28.93
 masses4_N2,mplcp,area,,"region build: redundancy, Chebyshev, law",41197684,6.15
 masses4_N2,mplcp,area,,"LP engine (revised simplex)",293984649,43.86
 masses4_N2,mplcp,area,,"DAQP",4748632,0.71
-masses4_N2,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",68357384,10.20
+masses4_N2,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",73961028,11.03
 masses4_N2,mplcp,area,,"linear algebra kernels",22913426,3.42
 masses4_N2,mplcp,area,,"hashing and Seen",210498,0.03
 masses4_N2,mplcp,area,,"allocation (malloc, free, Vec growth)",15339094,2.29
 masses4_N2,mplcp,area,,"memory copy and set",17510837,2.61
-masses4_N2,mplcp,area,,"setup, queue and bookkeeping",11665514,1.74
+masses4_N2,mplcp,area,,"setup, queue and bookkeeping",6061870,0.90
 masses4_N2,mplcp,area,,"other",515012,0.08
 masses4_N2,mplcp,total,,"all",670342437,100
 masses4_N2,parametric_daqp,self,1,"rpopt::solver::lp_core::rev::iterate",436777069,78.86
@@ -1355,12 +1355,12 @@ masses5_N2,mplcp,area,,"region build: box chain",304331050,21.53
 masses5_N2,mplcp,area,,"region build: redundancy, Chebyshev, law",88505310,6.26
 masses5_N2,mplcp,area,,"LP engine (revised simplex)",779865959,55.18
 masses5_N2,mplcp,area,,"DAQP",5429351,0.38
-masses5_N2,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",113075545,8.00
+masses5_N2,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",119685960,8.47
 masses5_N2,mplcp,area,,"linear algebra kernels",36944303,2.61
 masses5_N2,mplcp,area,,"hashing and Seen",252229,0.02
 masses5_N2,mplcp,area,,"allocation (malloc, free, Vec growth)",31491623,2.23
 masses5_N2,mplcp,area,,"memory copy and set",28874555,2.04
-masses5_N2,mplcp,area,,"setup, queue and bookkeeping",24036280,1.70
+masses5_N2,mplcp,area,,"setup, queue and bookkeeping",17425865,1.23
 masses5_N2,mplcp,area,,"other",524375,0.04
 masses5_N2,mplcp,total,,"all",1413330580,100
 masses5_N2,parametric_daqp,self,1,"rpopt::solver::lp_core::rev::iterate",987443685,83.15
@@ -1541,12 +1541,12 @@ masses6_N2,mplcp,area,,"region build: box chain",409126556,18.04
 masses6_N2,mplcp,area,,"region build: redundancy, Chebyshev, law",136900418,6.04
 masses6_N2,mplcp,area,,"LP engine (revised simplex)",1381252931,60.90
 masses6_N2,mplcp,area,,"DAQP",15713796,0.69
-masses6_N2,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",137203493,6.05
+masses6_N2,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",144954433,6.39
 masses6_N2,mplcp,area,,"linear algebra kernels",66518029,2.93
 masses6_N2,mplcp,area,,"hashing and Seen",259036,0.01
 masses6_N2,mplcp,area,,"allocation (malloc, free, Vec growth)",36843900,1.62
 masses6_N2,mplcp,area,,"memory copy and set",40938278,1.81
-masses6_N2,mplcp,area,,"setup, queue and bookkeeping",42583686,1.88
+masses6_N2,mplcp,area,,"setup, queue and bookkeeping",34832746,1.54
 masses6_N2,mplcp,area,,"other",552401,0.02
 masses6_N2,mplcp,total,,"all",2267892524,100
 masses6_N2,parametric_daqp,self,1,"rpopt::solver::lp_core::rev::iterate",1909601002,85.88
@@ -1727,12 +1727,12 @@ masses4_N3,mplcp,area,,"region build: box chain",2623816990,20.74
 masses4_N3,mplcp,area,,"region build: redundancy, Chebyshev, law",590620423,4.67
 masses4_N3,mplcp,area,,"LP engine (revised simplex)",7476409632,59.11
 masses4_N3,mplcp,area,,"DAQP",7973670,0.06
-masses4_N3,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",960266044,7.59
+masses4_N3,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",1022133597,8.08
 masses4_N3,mplcp,area,,"linear algebra kernels",316437520,2.50
 masses4_N3,mplcp,area,,"hashing and Seen",2444799,0.02
 masses4_N3,mplcp,area,,"allocation (malloc, free, Vec growth)",197188095,1.56
 masses4_N3,mplcp,area,,"memory copy and set",291690104,2.31
-masses4_N3,mplcp,area,,"setup, queue and bookkeeping",174735941,1.38
+masses4_N3,mplcp,area,,"setup, queue and bookkeeping",112868388,0.89
 masses4_N3,mplcp,area,,"other",6927145,0.05
 masses4_N3,mplcp,total,,"all",12648510363,100
 masses4_N3,parametric_daqp,self,1,"rpopt::solver::lp_core::rev::iterate",6772177276,77.48
@@ -1913,12 +1913,12 @@ pop_097,mplcp,area,,"region build: box chain",13881098538,29.01
 pop_097,mplcp,area,,"region build: redundancy, Chebyshev, law",2704656904,5.65
 pop_097,mplcp,area,,"LP engine (revised simplex)",21324568132,44.56
 pop_097,mplcp,area,,"DAQP",1022797384,2.14
-pop_097,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",5704669699,11.92
+pop_097,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",6191805857,12.94
 pop_097,mplcp,area,,"linear algebra kernels",473928571,0.99
 pop_097,mplcp,area,,"hashing and Seen",16815421,0.04
 pop_097,mplcp,area,,"allocation (malloc, free, Vec growth)",986221606,2.06
 pop_097,mplcp,area,,"memory copy and set",904701395,1.89
-pop_097,mplcp,area,,"setup, queue and bookkeeping",781200818,1.63
+pop_097,mplcp,area,,"setup, queue and bookkeeping",294064660,0.61
 pop_097,mplcp,area,,"other",51157048,0.11
 pop_097,mplcp,total,,"all",47851815516,100
 pop_097,parametric_daqp,self,1,"rpopt::solver::lp_core::rev::iterate",33235282219,70.11
@@ -2099,12 +2099,12 @@ rand_t8_x5_m20_s1,mplcp,area,,"region build: box chain",3520352519,32.91
 rand_t8_x5_m20_s1,mplcp,area,,"region build: redundancy, Chebyshev, law",552561251,5.17
 rand_t8_x5_m20_s1,mplcp,area,,"LP engine (revised simplex)",2728291640,25.50
 rand_t8_x5_m20_s1,mplcp,area,,"DAQP",1204180142,11.26
-rand_t8_x5_m20_s1,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",1502899704,14.05
+rand_t8_x5_m20_s1,mplcp,area,,"neighbour search (scan, rank-1, members, candidates)",1745977964,16.32
 rand_t8_x5_m20_s1,mplcp,area,,"linear algebra kernels",259798696,2.43
 rand_t8_x5_m20_s1,mplcp,area,,"hashing and Seen",7525385,0.07
 rand_t8_x5_m20_s1,mplcp,area,,"allocation (malloc, free, Vec growth)",360925208,3.37
 rand_t8_x5_m20_s1,mplcp,area,,"memory copy and set",209943439,1.96
-rand_t8_x5_m20_s1,mplcp,area,,"setup, queue and bookkeeping",329632143,3.08
+rand_t8_x5_m20_s1,mplcp,area,,"setup, queue and bookkeeping",86553883,0.81
 rand_t8_x5_m20_s1,mplcp,area,,"other",21346835,0.20
 rand_t8_x5_m20_s1,mplcp,total,,"all",10697456962,100
 rand_t8_x5_m20_s1,parametric_daqp,self,1,"rpopt::solver::lp_core::rev::iterate",7504870265,67.13

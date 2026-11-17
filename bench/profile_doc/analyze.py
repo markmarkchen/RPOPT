@@ -155,6 +155,7 @@ RULES = [
     ("daqp", r"pdaqp::daqp"),
     ("box", r"boxlp::|propagate_box|engine_bound|box_chain|fill_r"),
     ("rb", r"mplcp::build::|mplcp_build|gen_cr_from_kkt|kkt_region|clip_flags|chebyshev|unique_hyperplane|remove_duplicate|region_rows|xtheta|certificate|law_|build_region|region_from"),
+    ("search", r"algorithms::mplcp::"),  # every remaining mplcp helper (idx_settled, ACache::ensure, daqp_certainly_empty, lex_lemke, tableau_for_gram, build_cand self)
     ("search", r"mplcp::(adjacent|rank1|null_basis|expand_candidates|pivot|Tab|Basis|scan|first_|index_first|walk|pop|solve|initial)|<rpopt::algorithms::mplcp::Tab|pivot_facet|pdaqp::pdaqp|pdaqp::(candidates|count|licq|gram)|rank1"),
     ("linalg", r"linalg::|nalgebra|matrixmultiply|gemm|Lu::|Mat::"),
     ("setup", r"MpProgram|serde|dedupe|Plcp|Presolve|presolve|from_json|Solution|unreduce|relabel|VecDeque|BinaryHeap|std::|core::|rpopt::"),
@@ -413,7 +414,7 @@ def norm_tables(hw, cg):
 
 def extra_table(hw):
     """cost of the regions mplcp returns beyond the other solver's: proportional estimate (every region at the average cost of mplcp's own), and the ratio after removing it"""
-    L = ["\\begin{tabular}{@{}llrrrrrrr@{}}", "\\toprule", "instance & against & regions & extra & extra \\% & ratio now & ratio without extras & extras at 2x average \\\\", "\\midrule"]
+    L = ["\\begin{tabular}{@{}llrrrrrrrr@{}}", "\\toprule", "instance & against & regions & extra & extra \\% & ratio now & no extras (estimate) & extras at 0.5x avg. & extras at 2x avg. \\\\", "\\midrule"]
     out = {}
     for p in ALL:
         if p not in hw or p not in ALLOC:
@@ -429,8 +430,8 @@ def extra_table(hw):
             share = dlt / Rm
             after = r * (1 - share) / 1.0
             after2 = r * (1 - 2 * share)
-            out[(p, alg)] = {"extra": dlt, "share": share, "now": r, "after": after, "after2": after2}
-            L.append(" & ".join([f"\\texttt{{{tx(p)}}}" if first else "", tx(SHORT[alg]), f"{Rm:,}".replace(",", "\\,"), f"{dlt:,}".replace(",", "\\,"), f"{100 * share:.1f}", f"{r:.3f}", f"{after:.3f}", f"{after2:.3f}"]) + " \\\\")
+            out[(p, alg)] = {"extra": dlt, "share": share, "now": r, "after": after, "after2": after2, "afterh": r * (1 - 0.5 * share)}
+            L.append(" & ".join([f"\\texttt{{{tx(p)}}}" if first else "", tx(SHORT[alg]), f"{Rm:,}".replace(",", "\\,"), f"{dlt:,}".replace(",", "\\,"), f"{100 * share:.1f}", f"{r:.3f}", f"{after:.3f}", f"{r * (1 - 0.5 * share):.3f}", f"{after2:.3f}"]) + " \\\\")
             first = False
         L.append("\\addlinespace")
     L.append("\\bottomrule\n\\end{tabular}")
@@ -441,7 +442,7 @@ def extra_table(hw):
 def bound_table(cg, hw):
     """what bounds the speedup: instructions of mplcp / of the other solver, the same with mplcp's non-build work set to zero, the IPC ratio, and the time ratio"""
     L = ["\\begin{tabular}{@{}llrrrrrr@{}}", "\\toprule",
-         "instance & against & Minstr ratio & build-only bound & IPC ratio & cycle ratio & time ratio \\\\", " & & (mplcp / other) & (mplcp build / other) & (mplcp / other) & (mplcp / other) & (mplcp / other) \\\\", "\\midrule"]
+         "instance & against & Minstr ratio & build-only bound & other work & IPC ratio & time floor & time ratio \\\\", " & & (mplcp / other) & (mplcp build / other) & (ratio $-$ bound) & (mplcp / other) & (bound / IPC ratio) & (mplcp / other) \\\\", "\\midrule"]
     out = {}
     for p in ALL:
         if p not in cg or p not in hw:
@@ -455,7 +456,7 @@ def bound_table(cg, hw):
             bm = build_inclusive(m, "mplcp")
             r = hw[p]["MP" if tag == "P" else "MX"]
             out[(p, alg)] = {"ins": m["total"] / w["total"], "bound": bm / w["total"], "ipc": r["ipc"], "cyc": r["cyc"], "ms": r["ms"]}
-            L.append(" & ".join([f"\\texttt{{{tx(p)}}}" if first else "", tx(SHORT[alg]), f"{m['total'] / w['total']:.3f}", f"{bm / w['total']:.3f}", f"{r['ipc']:.3f}", f"{r['cyc']:.3f}", f"{r['ms']:.3f}"]) + " \\\\")
+            L.append(" & ".join([f"\\texttt{{{tx(p)}}}" if first else "", tx(SHORT[alg]), f"{m['total'] / w['total']:.3f}", f"{bm / w['total']:.3f}", f"{(m['total'] - bm) / w['total']:.3f}", f"{r['ipc']:.3f}", f"{bm / w['total'] / r['ipc']:.3f}", f"{r['ms']:.3f}"]) + " \\\\")
             first = False
         L.append("\\addlinespace")
     L.append("\\bottomrule\n\\end{tabular}")
