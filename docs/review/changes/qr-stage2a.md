@@ -1,6 +1,6 @@
 # qr-stage2a: mplcp pivot decisions from a QR factorization of the active rows (switch, default off)
 
-Branch `qr-stage2a`, gated on main `c83ce3d` with code commit `93dc1b9`; rebased afterwards onto main `d9d8382` (code commit `c7361d8`; conflicts only in the three `Plcp` literals that gained `tu` and `tfl`; `cargo check` passes for all feature sets; the gate was not rerun). Results: `bench/results/mplcp_qr_stage2a.md`. MAP rows touched: the `Basis` paragraph (new QR paragraph) and the switch table.
+Branch `qr-stage2a`, gated on main `c83ce3d` with code commit `93dc1b9`; rebased afterwards onto main `d9d8382` (code commit `c7361d8`; conflicts only in the three `Plcp` literals that gained `tu` and `tfl`; `cargo check` passes for all feature sets). Re-gate after the rebase (head `5a7222c`, switch off): `region_hash` hash and sorted sets identical to main `d9d8382` on 157 of 157. Results: `bench/results/mplcp_qr_stage2a.md`. MAP rows touched: the `Basis` paragraph (new QR paragraph) and the switch table.
 Plan: `~/.claude/plans/pure-greeting-heron.md`, stage 2, step 1. Spike: `bench/results/mplcp_qr_stage0.md`; stage 1: `docs/review/changes/qr-stage1.md`.
 
 ## 1. Purpose
@@ -81,7 +81,7 @@ Remote work directory `/scratch/negishi/hsuhsing/qr-stage2a/` (deleted after the
 
 1. switch off: `region_hash` bit-identical on 157 of 157;
 2. switch on: sorted sets identical on 156 of 157; `masses4_N5` gains `[0, 9, 25, 55, 58]` (QP at the centre: no solution, a stray); 0 sets lost;
-3. variants: scale_variants 189 of 192 completed, 3 DNF: 180 identical, 7 improved, 2 worse (`pop_047` obj:1e-6 and allrows:1e6: 4 genuine sets lost that main keeps, where main already loses 70 and 90; `masses3_N6` and `masses4_N4` allrows:1e6 DNF as on main (B3, #129); `masses4_N4` obj:1e-9 not finished in 32 min with the switch on, cancelled by the coordinator); walk_scale 50: 47 identical, 2 improved, 1 worse;
+3. variants: scale_variants 188 of 192 completed, 4 DNF: 180 identical, 7 improved, 2 worse (`pop_047` obj:1e-6 and allrows:1e6: 4 genuine sets lost that main keeps, where main already loses 70 and 90; `masses3_N6` and `masses4_N4` allrows:1e6 DNF as on main (B3, #129); `masses4_N4` obj:1e-9 not finished in 32 min with the switch on, cancelled by the coordinator); walk_scale 50: 47 identical, 2 improved, 1 worse;
 4. timing (18 problems, paired, A/A): on/main median 1.016, geometric mean 1.016, off/main 1.002, A/A 0.999; callgrind +0.8% to +2.4% on four problems;
 5. counters: data-route fallbacks 0, QR zero 1.1 M and nonzero 99 k on masses4_N5, undecided 0; the rank-1 member loops cost the same under both paths (they read law rows, not the basis) and are 13% to 15.5% of the solve on `rand_t8_x5_m20_s1` and `pop_021`, 3% to 4% on the masses problems;
 6. tests: mplcp lib 18, QR 6, five integration binaries, all pass.
