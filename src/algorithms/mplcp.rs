@@ -3395,10 +3395,30 @@ enum Prov {
 /// A2 of the numerics audit (provenance facets sent to the known-toggle check or the Across probe). **Off by default**: on 157 problems it
 /// loses one genuine region (masses5_N4 [3, 8, 42, 58]), gains none, and costs a median 1.49x serial time (up to 7x), see
 /// `docs/review/changes/num-scale.md`. `set_prov_a2(true)` or `RPOPT_A2=1` in `scale_variants` turns it on.
-static PROV_A2: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static PROV_A2: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
-pub fn set_prov_a2(on: bool) {
-    PROV_A2.store(on, std::sync::atomic::Ordering::Relaxed);
+/// 0 off, 1 on, 2 probe only (the probes are solved and counted, their candidates dropped: isolates the probe cost)
+pub fn set_prov_a2(mode: u8) {
+    PROV_A2.store(mode, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// A2 cost counters: nanoseconds in the consumer of the provenance probes (`lex_lemke`, `tableau_for`, `lex_feasible`), probes with a basis,
+/// probes without, candidates emitted by provenance facets.
+static PROV_STATS: [std::sync::atomic::AtomicU64; 4] = [const { std::sync::atomic::AtomicU64::new(0) }; 4];
+
+pub fn prov_stats() -> [u64; 4] {
+    std::array::from_fn(|i| PROV_STATS[i].load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// `RPOPT_A2_WATCH=3,8,42,58`: a diagnostic that prints, to stderr, where a given active set is generated and how its build ends.
+fn watch_hit(set: &[usize]) -> bool {
+    static W: std::sync::OnceLock<Option<Vec<usize>>> = std::sync::OnceLock::new();
+    W.get_or_init(|| std::env::var("RPOPT_A2_WATCH").ok().map(|v| v.split(',').filter_map(|t| t.trim().parse().ok()).collect())).as_ref().map_or(false, |w| {
+        let mut a = set.to_vec();
+        a.sort_unstable();
+        a.dedup();
+        &a == w
+    })
 }
 
 thread_local! {
@@ -3467,7 +3487,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     // (The row is not made to vanish inside the Case-1/Case-2 decisions: tried first, 4 of 157 problems lost genuine regions, the rounding
     // that made the test miss also corrupts those decisions.) A row of Theta has no neighbour.
     if zrows.is_empty() {
-        if let (true, Prov::Var(var)) = (PROV_A2.load(std::sync::atomic::Ordering::Relaxed), prov) {
+        if let (true, Prov::Var(var)) = (PROV_A2.load(std::sync::atomic::Ordering::Relaxed) != 0, prov) {
             let toggle = (0..n).find(|&i| tab.row_var[i] == var).map(|i| z_toggle(tab, n, i));
             if toggle.as_ref().map_or(false, |z| seen.map_or(false, |sn| sn.contains_key(&p.active_set(z.iter().copied())))) {
                 walk_stat_bump(WALK_PROV_KNOWN);
@@ -5968,6 +5988,7 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
         #[cfg(feature = "mplcp_trace")]
         let first_new = cands.len();
         let c0 = cands.len();
+        let _prov_t0 = std::time::Instant::now();
         for nb in nbrs {
             if let Nbr::Across(pt) = &nb {
                 // fallback: the lexicographic Lemke basis at the probe point just across the facet (the QP's
@@ -5991,6 +6012,12 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
                     },
                 };
                 let _ = program;
+                if prov_path == 2 {
+                    PROV_STATS[if basis.is_some() { 1 } else { 2 }].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if PROV_A2.load(std::sync::atomic::Ordering::Relaxed) == 2 {
+                        continue;
+                    }
+                }
                 match basis {
                     Some(z) => {
                         crate::census_bump!(FallbackAcross, 1);
@@ -6031,6 +6058,15 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
                 _ => None,
             };
             cands.push(Cand { aset: plcp.active_set(z.into_iter()), hint, piv, entry, facet: facet_row(cur, k), cert: certified, kind: if is_toggle { 1 } else if facet_single { 2 } else { 3 } });
+        }
+        if prov_path == 2 {
+            PROV_STATS[0].fetch_add(_prov_t0.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
+            PROV_STATS[3].fetch_add((cands.len() - c0) as u64, std::sync::atomic::Ordering::Relaxed);
+        }
+        for c in &cands[c0..] {
+            if watch_hit(&c.aset) {
+                eprintln!("WATCH gen set {:?} parent {:?} facet row {k} prov_path {prov_path} kind {} hint {}", c.aset, cur.active_set, c.kind, c.hint.is_some());
+            }
         }
         if prov_path != 0 {
             // neighbours of a provenance facet not yet claimed (new sets are counted by comparing the region sets with main)
@@ -6820,6 +6856,9 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
             let mut _rs_over = 0u8;
             let t_bc = std::time::Instant::now();
             let mut built = crate::census_timed!(MplcpBuildNanos, build_cand(program, plcp, &tab, &c, cert_active(cmode, plcp.nt), parent_box.as_deref(), &guard));
+            if watch_hit(&c.aset) {
+                eprintln!("WATCH build set {:?} parent {:?} kind {}: {}", c.aset, cur.active_set, c.kind, match &built { Ok((cr, ..)) => format!("built, radius {:?}", cr.cheb_radius), Err(u) => format!("refused, undecided {u}") });
+            }
             #[cfg(feature = "radius_split")]
             radius_split::add(1, built.as_ref().ok().and_then(|x| x.0.cheb_radius), t_bc.elapsed().as_nanos() as u64);
             {
