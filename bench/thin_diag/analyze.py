@@ -128,6 +128,7 @@ def main():
         md.append(table_subphases(prob, pbs))
         md.append(table_counts(prob, pbs))
         md.append(hypotheses(prob, pbs, js[prob]))
+        md.append(split_tables(prob, pbs, med(dm), med(pm + pm2)))
         md.append(pd_compare(prob, alts))
     text = "\n".join(md)
     print(text)
@@ -230,6 +231,57 @@ def hypotheses(prob, pbs, j):
         tot[h] += v
     lines.append("")
     lines.append("By hypothesis: " + ", ".join(f"({h}) {tot[h]:.0f} us = {100 * tot[h] / D:.0f}%" for h in "abcde" if h in tot) + "\n")
+    return "\n".join(lines)
+
+
+SHARED = ["start_lp", "warm_cheb", "cold_cheb", "row_lp", "law_kkt", "box_prep", "post_cheb", "assembly"]
+
+
+def sides(m):
+    """per-build us on the two sides. Shared: LP engine (start, warm, cold, per-row LPs, and the engine fallbacks inside the box chain, estimated at the per-row cost per
+    iteration), law and KKT rows (program, mpqp_utils), box propagation, primal law, assembly (utils::unique_hyperplane_flags, remove_duplicate_rows).
+    mplcp only: box chain (boxlp, less its engine part), the row-test closure outside the LPs, facet-pair bound, candidate law (pivot), tightness guard, clip, margin, rest."""
+    su, c = m["sub_us"], m["cnt"]
+    pit = su["row_lp"] / c["it_row"] if c["it_row"] else 0
+    eng = min(c["it_box"] * pit, su["box_chain"])
+    sh = su["start_lp"] + su["warm_cheb"] + su["cold_cheb"] + su["row_lp"] + su["law_kkt"] + su["box_prep"] + su["post_cheb"] + su["assembly"] + eng
+    own = m["us"] - sh
+    return sh, own, eng
+
+
+def split_tables(prob, pbs, deg_ms, plain_ms):
+    lines = [f"**{prob}: mplcp's build cost, code only mplcp runs against shared code** (us per build; shared = LP engine incl. the box chain's engine fallbacks (estimated), law and KKT rows, box propagation, assembly; see the header of `sides` in analyze.py)\n",
+             "| bucket | total | shared | mplcp only | mplcp-only share | box-chain engine part (inside shared) | share of the solve (builds of the bucket) |", "|---|---|---|---|---|---|---|"]
+    tot = [0, 0, 0, 0]
+    for b in (0, 1, 2, 3):
+        m = pbs[b]
+        if not m:
+            continue
+        sh, own, eng = sides(m)
+        lines.append(f"| {BK[b]} | {m['us']:.0f} | {sh:.0f} | {own:.0f} | {100 * own / m['us']:.0f}% | {eng:.0f} | {100 * m['n'] * m['us'] / (deg_ms * 1e3):.1f}% |")
+        tot[0] += m["n"]; tot[1] += m["n"] * m["us"]; tot[2] += m["n"] * sh; tot[3] += m["n"] * eng
+    lines.append(f"| all successful | {tot[1] / tot[0]:.0f} | {tot[2] / tot[0]:.0f} | {(tot[1] - tot[2]) / tot[0]:.0f} | {100 * (tot[1] - tot[2]) / tot[1]:.0f}% | {tot[3] / tot[0]:.0f} | {100 * tot[1] / (deg_ms * 1e3):.1f}% |")
+    # solve shares of the fix candidates
+    t, n = pbs[0], pbs[2]
+    lines.append("")
+    lines.append(f"**{prob}: bounds for the fixes** (share of the instrumented solve of {deg_ms:.0f} ms; `excess` = thin builds x (bucket <1e-6 minus bucket 1e-4..1e-2); `all` = all successful builds)\n")
+    lines.append("| quantity | us per thin build (excess) | excess % of solve | all successful builds % of solve |")
+    lines.append("|---|---|---|---|")
+    def row(name, f):
+        ex = f(t) - f(n)
+        al = sum(pbs[b]["n"] * f(pbs[b]) for b in range(4) if pbs[b])
+        lines.append(f"| {name} | {ex:.0f} | {100 * t['n'] * ex / (deg_ms * 1e3):.1f}% | {100 * al / (deg_ms * 1e3):.1f}% |")
+    def eng(m):
+        return sides(m)[2]
+    row("box chain total", lambda m: m["sub_us"]["box_chain"])
+    row("  of it: engine fallbacks (estimated)", eng)
+    row("  of it: chain's own steps", lambda m: m["sub_us"]["box_chain"] - eng(m))
+    row("per-row LPs", lambda m: m["sub_us"]["row_lp"])
+    row("warm Chebyshev LP", lambda m: m["sub_us"]["warm_cheb"])
+    row("row tests outside the LPs", lambda m: m["sub_us"]["row_tests"] - m["sub_us"]["row_lp"])
+    row("all other sub-phases", lambda m: m["us"] - m["sub_us"]["box_chain"] - m["sub_us"]["row_tests"] - m["sub_us"]["warm_cheb"])
+    row("whole build", lambda m: m["us"])
+    lines.append("")
     return "\n".join(lines)
 
 
