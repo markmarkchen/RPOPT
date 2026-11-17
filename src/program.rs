@@ -178,6 +178,9 @@ impl MpProgram {
         merge_duplicates: bool,
         tol: Tolerances,
     ) -> Self {
+        if let Err(e) = tol.validate() {
+            panic!("MpProgram tolerances: {e}");
+        }
         let nt = f.cols;
         let mut p = MpProgram {
             a,
@@ -274,6 +277,7 @@ impl MpProgram {
     pub fn from_json_file_tol(path: &std::path::Path, merge_duplicates: bool, tol: Tolerances) -> std::io::Result<Self> {
         let txt = std::fs::read_to_string(path)?;
         let d: ProblemData = serde_json::from_str(&txt).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+        tol.validate().map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, format!("MpProgram tolerances: {e}")))?;
         Ok(Self::from_problem_data_tol(&d, merge_duplicates, tol))
     }
 
@@ -330,6 +334,9 @@ impl MpProgram {
     /// A copy of the program with the `zero`, `margin`, `radius` and `floor` groups of `t`. The `pre` group acts when the program is built (it moved rows already), so the
     /// copy keeps this program's `pre`; build with `new_opts_tol` to set it.
     pub fn with_tolerances(&self, t: Tolerances) -> MpProgram {
+        if let Err(e) = t.validate() {
+            panic!("MpProgram::with_tolerances: {e}");
+        }
         let mut p = self.clone();
         p.tol = Tolerances { pre: self.tol.pre, ..t };
         p.tol_theta = OnceLock::new();
