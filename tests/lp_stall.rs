@@ -5,7 +5,8 @@
 //! iteration limit (about 6,000 iterations); every float is the hex of its bits (written by `examples/lp_stall_probe.rs` with `LS_EMIT`).
 //! The rule is a process-wide switch, so everything is one test function.
 use rpopt::linalg::Mat;
-use rpopt::solver::lp::{farkas_box, rev_stalled, set_stall_k, STALL_K_DEFAULT, farkas_margin, last_status, lp_point, lp_point_from, LpStatus};
+use rpopt::solver::lp::bench::retry_probe;
+use rpopt::solver::lp::{farkas_box, rev_retried, rev_stalled, set_stall_k, STALL_K_DEFAULT, farkas_margin, last_status, lp_point, lp_point_from, LpStatus};
 
 struct Case {
     call: u8,
@@ -147,4 +148,44 @@ fn small_gap_stalls_in_either_phase_keep_the_optimum() {
     }
     set_stall_k(STALL_K_DEFAULT);
     assert!(rev_stalled() > before + 5, "the gap of 1 or 2 must stall many of these LPs ({} did)", rev_stalled() - before);
+}
+
+/// The retry after a stalled attempt whose tableau answer was `Undecided` (`lp_core::retry_without_stall`): the revised path runs cold with the rule off,
+/// as on main. On an LP that finishes it returns the revised answer, bit for bit the one the rule-off solve gives; on the captured stalling LP it hits the
+/// iteration limit, returns `None` and leaves the status `Undecided`; afterwards the rule is on again.
+#[test]
+fn retry_after_a_stall_runs_the_old_path() {
+    let _l = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    // finishing LP: the 9-dimensional box with an objective
+    let n = 9;
+    let mut a = Mat::zeros(0, n);
+    let mut b = vec![];
+    for i in 0..n {
+        for sgn in [1.0, -1.0] {
+            let mut r = vec![0.0; n];
+            r[i] = sgn;
+            a.push_row(&r);
+            b.push(1.0 + i as f64);
+        }
+    }
+    let c: Vec<f64> = (0..n).map(|i| (i as f64) - 4.0).collect();
+    set_stall_k(0);
+    let want = lp_point(Some(&c), &a, &b, &[]);
+    set_stall_k(STALL_K_DEFAULT);
+    let before = rev_retried();
+    let got = retry_probe(Some(&c), &a, &b).expect("the box LP finishes on the revised path");
+    assert_eq!(bits(&got), bits(&want));
+    assert_eq!(rev_retried(), (before.0 + 1, before.1 + 1));
+    // the captured stalling LP: no finish within the limit, status restored
+    let k = parse(include_str!("data/lp_stall_a.txt"));
+    assert_eq!(k.call, 6);
+    let _g = (farkas_margin(k.margin), farkas_box(k.fbox.clone()));
+    let before = rev_retried();
+    assert!(retry_probe(Some(&k.c), &k.a, &k.b).is_none(), "the stalling LP runs into the iteration limit without the rule");
+    assert_eq!(last_status(), LpStatus::Undecided);
+    assert_eq!(rev_retried(), (before.0 + 1, before.1));
+    // the rule is on again: the same LP stalls through the normal entry point
+    let s0 = rev_stalled();
+    let _ = solve(&k);
+    assert_eq!(rev_stalled(), s0 + 1);
 }

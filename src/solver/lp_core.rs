@@ -91,6 +91,10 @@ pub fn stall_k() -> usize {
 pub fn rev_stalled() -> usize {
     rev::REV_STALLED.load(Ordering::Relaxed)
 }
+/// Stalled attempts whose tableau answer was `Undecided` and that were retried without the rule, and how many of those retries finished (process-wide).
+pub fn rev_retried() -> (usize, usize) {
+    (rev::REV_RETRIED.load(Ordering::Relaxed), rev::REV_RETRY_DONE.load(Ordering::Relaxed))
+}
 pub const STALL_K_DEFAULT: usize = rev::STALL_K_DEFAULT;
 pub(crate) static TABLEAU_ONLY: AtomicBool = AtomicBool::new(false);
 
@@ -962,12 +966,15 @@ fn solve_from_inner(c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize], x0: Opt
             None => rev::Rhs::Plain,
             Some(x0) => rev::Rhs::Shift(x0),
         };
+        let mut stalled = false;
         if !TABLEAU_ONLY.load(Ordering::Relaxed) {
-            if let rev::Rev::Done(out) = rev::solve(&mut s.rev, c, a, b, eq, rhs, want) {
-                return out;
+            match rev::solve(&mut s.rev, c, a, b, eq, rhs, want) {
+                rev::Rev::Done(out) => return out,
+                rev::Rev::Stalled => stalled = true,
+                rev::Rev::Undecided => {}
             }
         }
-        match x0 {
+        let out = match x0 {
             None => solve_in(s, c, a, b, eq, want),
             Some(x0) => {
                 let mut bs = std::mem::take(&mut s.bshift);
@@ -984,7 +991,13 @@ fn solve_from_inner(c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize], x0: Opt
                 s.bshift = bs;
                 out
             }
+        };
+        if stalled && out.is_none() && last_status() == LpStatus::Undecided {
+            if let Some(o2) = retry_without_stall(&mut s.rev, c, a, b, eq, rhs, want) {
+                return o2;
+            }
         }
+        out
     })
 }
 
@@ -997,20 +1010,61 @@ pub(crate) fn solve_shifted(a: &Mat, bs: &[f64], eq: &[usize], x0: &[f64], want:
 fn solve_shifted_inner(a: &Mat, bs: &[f64], eq: &[usize], x0: &[f64], want: Want) -> Option<Core> {
     SCRATCH.with(|cell| {
         let mut guard = cell.borrow_mut();
+        let mut stalled = false;
         if !TABLEAU_ONLY.load(Ordering::Relaxed) {
-            if let rev::Rev::Done(out) = rev::solve(&mut guard.rev, None, a, bs, eq, rev::Rhs::Shifted(x0), want) {
-                return out;
+            match rev::solve(&mut guard.rev, None, a, bs, eq, rev::Rhs::Shifted(x0), want) {
+                rev::Rev::Done(out) => return out,
+                rev::Rev::Stalled => stalled = true,
+                rev::Rev::Undecided => {}
             }
         }
-        solve_in(&mut guard, None, a, bs, eq, want).map(|mut core| {
+        let out = solve_in(&mut guard, None, a, bs, eq, want).map(|mut core| {
             if !core.x.is_empty() {
                 for (v, o) in core.x.iter_mut().zip(x0) {
                     *v += o;
                 }
             }
             core
-        })
+        });
+        if stalled && out.is_none() && last_status() == LpStatus::Undecided {
+            if let Some(o2) = retry_without_stall(&mut guard.rev, None, a, bs, eq, rev::Rhs::Shifted(x0), want) {
+                return o2;
+            }
+        }
+        out
     })
+}
+
+/// Test hook (`lp::bench::retry_probe`): `retry_without_stall` on an LP without equality rows. `None`: the retry hit the iteration limit (status restored to
+/// `Undecided`); `Some(answer)`: it finished.
+pub fn retry_probe(c: Option<&[f64]>, a: &Mat, b: &[f64]) -> Option<Option<Vec<f64>>> {
+    SCRATCH.with(|cell| {
+        let mut g = cell.borrow_mut();
+        set_status(LpStatus::Undecided);
+        retry_without_stall(&mut g.rev, c, a, b, &[], rev::Rhs::Plain, Want::Point).map(|o| o.map(|core| core.x))
+    })
+}
+
+/// A revised attempt ended by the stall rule and the tableau ended `Undecided` (a result of `None` with that status): on main the LP would have run to the
+/// iteration limit of the revised path and, if it finished there, returned the revised answer. The revised path is run again cold with the rule off, so
+/// that such an LP ends exactly as on main (the iteration is deterministic): `Some(answer)` when it finishes, `None` when it hits the limit (the tableau's
+/// `Undecided` stands, status restored).
+fn retry_without_stall(rs: &mut rev::RevScratch, c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize], rhs: rev::Rhs, want: Want) -> Option<Option<Core>> {
+    let status = last_status();
+    rev::REV_RETRIED.fetch_add(1, Ordering::Relaxed);
+    rev::set_no_stall(true);
+    let r = rev::solve(rs, c, a, b, eq, rhs, want);
+    rev::set_no_stall(false);
+    match r {
+        rev::Rev::Done(out) => {
+            rev::REV_RETRY_DONE.fetch_add(1, Ordering::Relaxed);
+            Some(out)
+        }
+        _ => {
+            set_status(status);
+            None
+        }
+    }
 }
 
 fn solve_in(s: &mut Scratch, c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize], want: Want) -> Option<Core> {

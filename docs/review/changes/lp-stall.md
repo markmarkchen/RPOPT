@@ -1,6 +1,6 @@
 # lp-stall: stall rule of the revised simplex (lever B of `mplcp_build_analysis.md`)
 
-Branch `lp-stall` on main `d62077a`. Results, tables and method: `bench/results/lp_stall.md`. Gate scripts: `bench/lp_stall/`. **Not merged. Status after the Fable review: bug fixed (phase-1 stall), K = 1000 fails the merge rule (2 QP-confirmed regions lost on mplcp masses4_N5); K = 4000 keeps all sorted sets (section 5).**
+Branch `lp-stall` on main `d62077a`. Results, tables and method: `bench/results/lp_stall.md`. Gate scripts: `bench/lp_stall/`. **Not merged. Status: bug fixed (phase-1 stall); K = 1000 alone lost 2 QP-confirmed regions on mplcp masses4_N5 (section 5); with the retry of section 6 (default) the sorted sets equal main on 377 of 377 runs and 50 of 50 walk variants, gain 3.5% to 6.9%.**
 
 ## 1. Problem
 
@@ -37,15 +37,15 @@ About 2.4% of the LPs of the masses programs hit the revised simplex's iteration
 - **Re-gate, K = 4000:** sorted sets equal main on 377 of 377 runs and 50 of 50 walk variants; 4 runs differ in facet-row count and row hash only (mplcp masses5_N4, graph masses3_N7 and masses5_N4, mplp_lex masses5inf_N2). Time 0.965 (masses4_N4), 0.979 (masses5_N3), 0.988 (masses5inf_N2) against 0.900, 0.924, 0.905 at K = 1000.
 - **Tests:** `lp_stall` (2 tests), `lp_status`, `mplcp_certificate`, `mplcp_undecided`, lib: PASS on the fixed code.
 
-## 6. Decision for the user
+## 6. Retry without the rule (default; `bench/results/lp_stall.md` section 11)
 
-1. K = 1000: about 10%, but loses 2 QP-confirmed regions on one problem: fails the merge rule.
-2. K = 4000 (set `STALL_K_DEFAULT` to 4000, one constant): sets identical on every run, 1% to 3.5% gain; the facet-row hash still differs on 4 runs.
-3. Keep main.
-
-The default in this branch is still 1000.
+- **Cause of the losses:** finishing LPs diverted to the tableau that the tableau also gives up on (`Undecided`). **Change:** `Rev::Stalled` (a stall) is distinguished from the limit; if the tableau then ends `Undecided`, `lp_core::retry_without_stall` runs the revised path cold with the rule off for that call, so the LP ends as on main. `solve_from_inner` and `solve_shifted_inner`; counters `rev_retried()`; test `retry_after_a_stall_runs_the_old_path`.
+- **Undecided LPs:** mplcp masses4_N5 22,743 on main and on the branch (was +20); graph masses5_N4 534,916 against 534,907 (9 fewer; was +127), regions equal to main on both.
+- **Gate (fixed code with retry, K = 1000):** sorted sets equal main on 377 of 377 runs, walk 50 of 50; 6 runs differ in facet-row count and row hash only (mplcp masses4_N4, masses5_N4; graph masses3_N7, masses4_N5, masses5_N4; mplp_lex masses5inf_N2). Tests PASS.
+- **Time (A/A 0.998 to 1.001):** masses4_N4 0.931, masses5_N3 0.935, masses5inf_N2 0.965, masses4_N3 0.966, rand_t8 1.001, pop_021 1.011 (0.09 s, A/A range as wide).
+- **Decision:** the criterion (sets equal, gain holds) is met, K = 1000 stays the default. Options if the user wants less: K = 4000 (`STALL_K_DEFAULT`), or main.
 
 ## 7. Not done
 
 - Refactorizing the basis inverse at a plateau; the dense path's own plateau (13.4% of the stalls take 5,000+ tableau pivots).
-- Timing at K = 1000 after the review fixes (the first timing, section 8 of the results, is of the code before the fixes; the changes are an O(1) reordering).
+- The 6 facet-row differences are not classified (they are facet rows kept or dropped by borderline redundancy decisions; sets are equal).

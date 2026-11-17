@@ -154,3 +154,35 @@ Time at K = 4000 (release, paired, A/A 0.999 to 1.005; 5 alternations each):
 | masses5inf_N2 (mplp_lex) | 0.905 | 0.988 (0.985 to 1.000) | 1.005 |
 
 K = 4000 gains 3.5%, 2.1% and 1.2% against 10.0%, 7.6% and 9.5% at K = 1000: it removes only the iterations between 4,100 and the 6,200-iteration limit.
+
+## 11. Retry without the rule (the design change that makes K = 1000 mergeable)
+
+**Change.** `Rev::Stalled` is a third outcome of the revised path. When it ends a call and the tableau then ends `Undecided` (no result, or its own limit), `lp_core::retry_without_stall` runs the revised path again from the start with the rule off for that call (`NO_STALL`). The iteration is deterministic, so such an LP ends as on main: the revised answer if it finishes within the old limit, otherwise the tableau's `Undecided`, status restored. Calls where the tableau answers keep the tableau's answer (the rule's gain). Default K = 1000 (`STALL_K_DEFAULT`); `RPOPT_LPSTALL=0` is main's behaviour. Unit test `retry_after_a_stall_runs_the_old_path` (finishing LP: retry returns the rule-off answer bit for bit and counts; captured stalling LP: retry hits the limit, status `Undecided`, rule on again afterwards).
+
+**Undecided LPs (`undecided_count`, release, one solve each, main `d62077a` against the branch):**
+
+| solve | regions main / branch | undecided LPs main | branch |
+|---|---|--:|--:|
+| mplcp masses4_N5 | 68,286 / 68,286 | 22,743 | 22,743 |
+| graph masses5_N4 | 42,660 / 42,660 | 534,916 | 534,907 |
+
+mplcp: equal (before the retry: +20, and 2 regions lost). graph: 9 fewer: LPs that main left undecided and that the tableau answers after the stall; the region count is main's (before the retry 42,661).
+
+**Region sets (gate profile, fixed code with retry, K = 1000, against `d62077a`):** sorted active sets equal main on **377 of 377 runs** (mplcp 163, graph 157, mplp_lex 57) and on **50 of 50 walk variants**. Different only in facet-row count and row hash: mplcp masses4_N4 (+1 row) and masses5_N4 (-1), graph masses3_N7 (-4), masses4_N5 (-3) and masses5_N4 (+3), mplp_lex masses5inf_N2 (+1): 6 runs (K = 1000 without the retry: 7 runs and 2 sets lost, 1 gained).
+
+**Tests on the final code:** `lp_stall` (3 tests), `lp_status`, `mplcp_certificate`, `mplcp_undecided`, lib: PASS.
+
+**Time (release, serial, paired alternations; A/A = a second copy of main):**
+
+| problem | main solve (s) | branch / main, median (range, n) | A/A median (range, n) | K = 1000 without retry |
+|---|--:|---|---|--:|
+| masses4_N4 | 13.98 | **0.931** (0.924 to 0.938, 5) | 1.001 (0.997 to 1.016, 5) | 0.900 |
+| masses5_N3 | 6.52 | **0.935** (0.922 to 0.959, 5) | 0.999 (0.995 to 1.003, 5) | 0.924 |
+| masses5inf_N2 (mplp_lex) | 13.07 | **0.965** (0.953 to 0.970, 5) | 0.998 (0.976 to 1.005, 5) | 0.905 |
+| masses4_N3 | 1.54 | 0.966 (0.961 to 1.243, 7) | 0.999 (0.990 to 1.290, 7) | 0.944 |
+| rand_t8_x5_m20_s1 | 1.33 | 1.001 (0.990 to 1.017, 7) | 1.001 (0.997 to 1.012, 7) | 0.997 |
+| pop_021 | 0.09 | 1.011 (0.776 to 1.011, 7) | 1.000 (0.767 to 1.000, 7) | 1.000 |
+
+The first batch of masses4_N3, pop_021 and rand_t8 ran on a node with load 102 to 107 (all three binaries show outliers of +30% to +50%, the A/A included); the table is the repeat (`out_time_b`), also on a loaded node a422: the unloaded minimum of each binary agrees (1.49 s against 1.54 s). The retry costs about a third of the gain: 6.5% to 6.9% on masses4_N4 and masses5_N3, 3.5% on masses5inf_N2.
+
+**Decision.** The criterion was sets equal to main everywhere with facet-row-only differences and a gain that holds: met. K = 1000 stays the default (K = 4000, section 10, is not needed).

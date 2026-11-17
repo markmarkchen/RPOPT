@@ -33,8 +33,8 @@ for opt in "$@"; do
       done ;;
   esac
 done
-timeout 20m cargo build --release --example region_hash
-cp $T/release/examples/region_hash $W/bin/$TAG/release/
+timeout 20m cargo build --release --example region_hash --example lp_und
+cp $T/release/examples/region_hash $T/release/examples/lp_und $W/bin/$TAG/release/
 cp $T/release/examples/region_hash $W/bin/$TAG/release/region_hash2
 md5sum $W/bin/$TAG/*/*
 rm -rf $T

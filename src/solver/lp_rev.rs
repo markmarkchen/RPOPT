@@ -219,6 +219,17 @@ pub static REV_DUAL_CHECK: std::sync::atomic::AtomicBool = std::sync::atomic::At
 pub(crate) enum Rev {
     Done(Option<Core>),
     Undecided,
+    /// ended by the stall rule (not by the iteration limit): the caller runs the tableau and, if that ends Undecided, retries the revised path without the rule
+    Stalled,
+}
+
+thread_local! {
+    static NO_STALL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Switches the stall rule off for the calls of this thread (the retry of `lp_core` after a stalled attempt whose tableau answer was `Undecided`).
+pub(crate) fn set_no_stall(on: bool) {
+    NO_STALL.with(|c| c.set(on));
 }
 
 pub(crate) fn solve(rs: &mut RevScratch, c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize], rhs: Rhs, want: Want) -> Rev {
@@ -369,12 +380,17 @@ fn ftran<const N: usize>(st: &St<N>, ae: &[f64], oe: f64) -> [f64; N] {
 /// in `STALL_K` (1000) consecutive iterations gives up (`Rev::Undecided`, the tableau runs) at once. The rule only reads the state, but it is not free of
 /// effect: the rare LP that sits on such a plateau for `STALL_K` iterations and would still have finished (whole-solve census on masses4_N4: 7 of 909,187
 /// above 1,000, the longest finishing LP 6,177 iterations; the 1% sample of the captured LPs has at most 430) gets the tableau's answer instead.
+/// If the tableau then ends `Undecided` too, `lp_core` runs the revised path again cold with the rule off (`Rev::Stalled`, `set_no_stall`), so that such an LP ends as
+/// on main: the revised answer if it finishes within the old limit, `Undecided` if it does not.
 pub const STALL_EPS: f64 = 1e-9;
 pub const STALL_K_DEFAULT: usize = 1000;
 /// Gap (iterations) at which a phase gives up; 0 switches the rule off (the iteration limit alone, as before lp-stall).
 pub static STALL_K: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(STALL_K_DEFAULT);
 /// Process-wide: revised attempts ended by the stall rule.
 pub static REV_STALLED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Process-wide: stalled attempts whose tableau answer was `Undecided` and that were retried without the rule, and how many of those retries finished.
+pub static REV_RETRIED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+pub static REV_RETRY_DONE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// The bookkeeping of the stall rule: the best objective of a phase and the iterations since it last improved by more than `STALL_EPS (1 + |best|)`.
 pub(crate) struct Stall {
@@ -428,7 +444,7 @@ fn iterate<const N: usize, const P1: bool, const DEGEN: bool>(st: &mut St<N>, ro
     let mut degenerate = 0usize;
     let bland_limit = bland_after(N, m);
     let mut stall = Stall::new();
-    let stall_k = if DEGEN { 0 } else { STALL_K.load(std::sync::atomic::Ordering::Relaxed) };
+    let stall_k = if DEGEN || NO_STALL.with(|c| c.get()) { 0 } else { STALL_K.load(std::sync::atomic::Ordering::Relaxed) };
     let stall_on = stall_k > 0;
     for _ in 0..max_iter {
         if P1 {
@@ -805,8 +821,10 @@ fn run<const N: usize>(rs: &mut RevScratch, c: Option<&[f64]>, a: &Mat, b: &[f64
     probe::begin(N, m, eq.len(), c.is_some(), max_iter);
     let mut x_zero = true;
     let out = if c.is_some() {
-        if let Out::IterLimit | Out::Stalled = iterate::<N, true, false>(&mut st, rows, bs, inv, flags, c_scale, max_iter, &mut x_zero) {
-            return Rev::Undecided;
+        match iterate::<N, true, false>(&mut st, rows, bs, inv, flags, c_scale, max_iter, &mut x_zero) {
+            Out::IterLimit => return Rev::Undecided,
+            Out::Stalled => return Rev::Stalled,
+            _ => {}
         }
         let infeas: f64 = (0..N).filter(|&r| st.kind[r] == K_ART).map(|r| st.beta[r].abs()).sum();
         if infeas > 1e-9 * c_scale {
@@ -819,7 +837,8 @@ fn run<const N: usize>(rs: &mut RevScratch, c: Option<&[f64]>, a: &Mat, b: &[f64
         iterate::<N, false, true>(&mut st, rows, bs, inv, flags, c_scale, max_iter, &mut x_zero)
     };
     match out {
-        Out::IterLimit | Out::Stalled => Rev::Undecided,
+        Out::IterLimit => Rev::Undecided,
+        Out::Stalled => Rev::Stalled,
         Out::Unbounded { e, oe, u } => {
             let _ = super::take_marginal();
             if certificate::<N>(&st, rows, bs, flags, e, oe, &u) {
