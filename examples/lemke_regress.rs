@@ -11,6 +11,15 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let alg = MpqpAlgorithm::from_name(&args[1]).expect("algorithm");
     let reps: usize = args.get(3).and_then(|v| v.parse().ok()).unwrap_or(1);
+    if std::env::var("RPOPT_FARKAS_REFINE").map_or(false, |v| v == "0") {
+        rpopt::solver::lp::set_farkas_refine(false);
+    }
+    if let Some(m) = std::env::var("RPOPT_FARKAS").ok().and_then(|v| v.parse::<u8>().ok()) {
+        rpopt::solver::lp::set_farkas_mode(m);
+    }
+    if let Some(m) = std::env::var("RPOPT_CHEB_MARGIN").ok().and_then(|v| v.parse::<f64>().ok()) {
+        rpopt::utils::set_cheb_margin(m);
+    }
     let p = Arc::new(MpProgram::from_json_file(std::path::Path::new(&args[2])).unwrap());
     let name = std::path::Path::new(&args[2]).file_stem().unwrap().to_string_lossy().to_string();
     for _ in 0..reps {

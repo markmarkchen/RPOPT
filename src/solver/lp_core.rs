@@ -136,6 +136,26 @@ pub const FARKAS_R_DEFAULT: f64 = 1e4;
 pub const FARKAS_MARGIN: f64 = 1e-9;
 
 thread_local! {
+    static MARGIN: Cell<f64> = const { Cell::new(FARKAS_MARGIN) };
+}
+
+/// While the guard lives, Farkas acceptances on this thread claim emptiness only up to the relative band `m` instead of `FARKAS_MARGIN` (lemke-regress).
+/// The claim is the same theorem with another constant (no z in the box satisfies A z <= b + m (1 + |b|)). It is for the Chebyshev LP of a facet: its
+/// callers read "no ball" and "ball of radius <= 1e-9" alike (the branch is dropped), so what they need is exact emptiness of the data, not consistency with
+/// the primal exits' 1e-9 tolerance, which is what the wide band buys the row tests.
+pub struct FarkasMargin(f64);
+
+pub fn farkas_margin(m: f64) -> FarkasMargin {
+    FarkasMargin(MARGIN.with(|c| c.replace(m)))
+}
+
+impl Drop for FarkasMargin {
+    fn drop(&mut self) {
+        MARGIN.with(|c| c.set(self.0));
+    }
+}
+
+thread_local! {
     static FARKAS_R: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -342,6 +362,7 @@ fn farkas_raw<'a>(
         return old_ok;
     }
     // rigorous bound on the clamped multipliers
+    let margin = MARGIN.with(|c| c.get());
     let gamma = 1e-15 * (cnt as f64 + 4.0);
     let mut byc = 0.0;
     let mut absb = 0.0;
@@ -356,7 +377,7 @@ fn farkas_raw<'a>(
         // margin: the primal exits accept a point whose rows are violated by up to 1e-9 (1 + |b|), so a ray is trusted only when its bound clears that
         // band (masses5_N3 rows 14 and 21 had a margin of 1.6e-10 ysum: infeasible in exact terms, feasible to the primal tolerance); it also covers
         // the rounding of b - A x0 in the shifted right-hand side
-        allow += y.abs() * FARKAS_MARGIN * (1.0 + b(i).abs());
+        allow += y.abs() * margin * (1.0 + b(i).abs());
     }
     let mut lhs = byc;
     let mut abs_terms = absb;
@@ -388,7 +409,7 @@ fn farkas_raw<'a>(
         if nz != 1 || is_eq(i) {
             continue;
         }
-        let bound = (b(i) + FARKAS_MARGIN * (1.0 + b(i).abs())) / r[k1];
+        let bound = (b(i) + margin * (1.0 + b(i).abs())) / r[k1];
         if r[k1] > 0.0 {
             hi[k1] = hi[k1].min(bound);
         } else {
@@ -460,11 +481,14 @@ fn farkas_raw<'a>(
     });
     let _ = path;
     if old_ok && !new_ok && mode != 0 {
+        // trace: the refinement's own refusals (the as-given refusals when the refinement is off)
+        #[cfg(feature = "lemke_trace")]
+        if !count || !REFINE_ON.load(Ordering::Relaxed) {
+            ltrace::refused(path, n, m, idx, val, is_eq, row, b, byc, allow, gamma * abs_terms, tr_cls, &tr_r);
+        }
         if !count {
             return false;
         }
-        #[cfg(feature = "lemke_trace")]
-        ltrace::refused(path, n, m, idx, val, is_eq, row, b, byc, allow, gamma * abs_terms, tr_cls, &tr_r);
         FARKAS_REFUSED.add(1);
         // Every ray the old checks accept and the bound refuses ends the solve Undecided (`take_marginal`). The review (low item) asked to do so only when
         // `lhs + gamma * abs_terms < 0` and the allowance alone refuses; tried in lp-cert2-fix and rejected: graph on masses4_N3 went from 1.025 to 1.085 of
