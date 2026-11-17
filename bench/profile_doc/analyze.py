@@ -210,35 +210,39 @@ LAB = dict(AREAS)
 
 
 def write_areas(cg):
+    """two figures, three panels per row, fonts sized for print at the text width: fig_areas_pop.png (the six POP instances) and fig_areas_big.png (masses and mid-band)"""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    insts = [p for p in ALL if p in cg]
-    ncol = 4
-    nrow = (len(insts) + ncol - 1) // ncol
-    fig, axs = plt.subplots(nrow, ncol, figsize=(13, 2.9 * nrow))
-    axs = axs.flatten()
-    for ax, p in zip(axs, insts):
-        algs = [a for a in ("mplcp", "parametric_daqp", EXTRA.get(p)) if a and a in cg[p]]
-        for xi, a in enumerate(algs):
-            bot = 0
-            for ar in ORDER:
-                v = cg[p][a]["areas"].get(ar, 0) / 1e6
-                ax.bar(xi, v, bottom=bot, color=COL[ar], width=0.7, edgecolor="white", linewidth=0.3)
-                bot += v
-            ax.text(xi, bot, num(bot, 3).replace("\\,", ""), ha="center", va="bottom", fontsize=7)
-        ax.set_xticks(range(len(algs)))
-        ax.set_xticklabels([SHORT[a] for a in algs], fontsize=8)
-        ax.set_title(p, fontsize=9)
-        ax.tick_params(axis="y", labelsize=7)
-        ax.set_ylabel("Minstr per solve", fontsize=7)
-        ax.set_ylim(0, ax.get_ylim()[1] * 1.12)
-    for ax in axs[len(insts):]:
-        ax.axis("off")
     from matplotlib.patches import Patch
-    axs[-1].legend(handles=[Patch(color=COL[a], label=LAB[a]) for a in ORDER], loc="center", fontsize=7, frameon=False)
-    fig.tight_layout()
-    fig.savefig(f"{TEX}/fig_areas.png", dpi=130)
+    sets = [("fig_areas_pop.png", [p for p in POPS if p in cg]), ("fig_areas_big.png", [p for p in MASSES + MIDS if p in cg])]
+    for fn, insts in sets:
+        ncol = 3
+        nrow = (len(insts) + ncol - 1) // ncol
+        fig, axs = plt.subplots(nrow, ncol, figsize=(8.4, 2.35 * nrow + 1.5))
+        axs = axs.flatten()
+        for ax, p in zip(axs, insts):
+            algs = [a for a in ("mplcp", "parametric_daqp", EXTRA.get(p)) if a and a in cg[p]]
+            for xi, a in enumerate(algs):
+                bot = 0
+                for ar in ORDER:
+                    v = cg[p][a]["areas"].get(ar, 0) / 1e6
+                    ax.bar(xi, v, bottom=bot, color=COL[ar], width=0.7, edgecolor="white", linewidth=0.3)
+                    bot += v
+                ax.text(xi, bot, num(bot, 3).replace("\\,", ""), ha="center", va="bottom", fontsize=9)
+            ax.set_xticks(range(len(algs)))
+            ax.set_xticklabels([SHORT[a] for a in algs], fontsize=9)
+            ax.set_title(p.replace("_", "\u200a_"), fontsize=11)
+            ax.tick_params(axis="y", labelsize=9)
+            ax.set_ylabel("Minstr per solve", fontsize=9)
+            ax.set_ylim(0, ax.get_ylim()[1] * 1.15)
+            for sp in ("top", "right"):
+                ax.spines[sp].set_visible(False)
+        for ax in axs[len(insts):]:
+            ax.axis("off")
+        fig.legend(handles=[Patch(color=COL[a], label=LAB[a]) for a in ORDER], loc="lower center", ncol=2, fontsize=8.5, frameon=False)
+        fig.tight_layout(rect=(0, 1.45 / (2.35 * nrow + 1.5), 1, 1))
+        fig.savefig(f"{TEX}/{fn}", dpi=170)
 
 
 def area_table(cg, insts, algs_of, name):
@@ -414,7 +418,7 @@ def norm_tables(hw, cg):
 
 def extra_table(hw):
     """cost of the regions mplcp returns beyond the other solver's: proportional estimate (every region at the average cost of mplcp's own), and the ratio after removing it"""
-    L = ["\\begin{tabular}{@{}llrrrrrrrr@{}}", "\\toprule", "instance & against & regions & extra & extra \\% & ratio now & no extras (estimate) & extras at 0.5x avg. & extras at 2x avg. \\\\", "\\midrule"]
+    L = ["\\begin{tabular}{@{}llrrrrrrrr@{}}", "\\toprule", "instance & against & regions & extra & extra \\% & ratio now & no extras (est.) & at 0.5x & at 2x \\\\", "\\midrule"]
     out = {}
     for p in ALL:
         if p not in hw or p not in ALLOC:
@@ -442,7 +446,7 @@ def extra_table(hw):
 def bound_table(cg, hw):
     """what bounds the speedup: instructions of mplcp / of the other solver, the same with mplcp's non-build work set to zero, the IPC ratio, and the time ratio"""
     L = ["\\begin{tabular}{@{}llrrrrrr@{}}", "\\toprule",
-         "instance & against & Minstr ratio & build-only bound & other work & IPC ratio & time floor & time ratio \\\\", " & & (mplcp / other) & (mplcp build / other) & (ratio $-$ bound) & (mplcp / other) & (bound / IPC ratio) & (mplcp / other) \\\\", "\\midrule"]
+         "instance & against & Minstr ratio & build-only bound & other work & IPC ratio & time floor & time ratio \\\\", "\\midrule"]
     out = {}
     for p in ALL:
         if p not in cg or p not in hw:

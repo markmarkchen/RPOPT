@@ -20,11 +20,18 @@ static GLITCH: AtomicU64 = AtomicU64::new(0);
 pub fn glitches() -> u64 {
     GLITCH.load(Relaxed)
 }
+/// Largest rejected interval (the wrapped 48-bit difference of a glitch), for the log. A stale-high read inflates an interval instead of
+/// being caught by the backwards test, so the magnitude is reported next to the count.
+static GLITCH_MAX: AtomicU64 = AtomicU64::new(0);
+pub fn glitch_max() -> u64 {
+    GLITCH_MAX.load(Relaxed)
+}
 #[inline(always)]
 fn idelta(a: u64, b: u64) -> u64 {
     let d = a.wrapping_sub(b) & MASK48;
     if d > (1u64 << 44) {
         GLITCH.fetch_add(1, Relaxed);
+        GLITCH_MAX.fetch_max(d, Relaxed);
         0
     } else {
         d
@@ -499,6 +506,20 @@ pub fn load_sum(v: &[Vec<u64>]) {
 pub fn snapshot_total(s: &[u64]) -> (u64, u64) {
     let base: usize = all()[..4].iter().map(|a| a.len()).sum();
     (s[base + 3 * S_TOTAL + 1], s[base + 3 * S_TOTAL + 2])
+}
+
+/// (sum of the class and slot instructions that lie inside the solve, total instructions) of a snapshot: facet classes, the per-region and
+/// pd and combinatorial slots, against the solve total. The sum may not exceed the total (up to rounding).
+pub fn snapshot_class_sum(s: &[u64]) -> (u64, u64) {
+    let a = all();
+    let off = |k: usize| a[..k].iter().map(|x| x.len()).sum::<usize>();
+    let ft = off(0);
+    let mut sum: u64 = (0..NF).map(|f| s[ft + 3 * f + 2]).sum();
+    let sl = off(4);
+    for k in (S_EXPSETUP..=S_ENQ).chain(P_LICQ..=C_BOOK) {
+        sum += s[sl + 3 * k + 2];
+    }
+    (sum, s[sl + 3 * S_TOTAL + 2])
 }
 
 /// JSON of all accumulators: arrays of [events, cycles, instructions] (L, X, E: [cycles, instructions])

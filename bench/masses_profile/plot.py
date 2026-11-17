@@ -36,7 +36,7 @@ def stack(rows, mp, field):
 
 
 def draw(path, field, unit, scale):
-    fig, axes = plt.subplots(2, 5, figsize=(13, 6.6))
+    fig, axes = plt.subplots(2, 4, figsize=(10, 7.2))
     axes = axes.ravel()
     for ax, p in zip(axes, ORDER):
         bars = [stack(T[p]["mplcp"], MAP_M, field), stack(T[p]["pd"], MAP_P, field), stack(T[p]["comb"], MAP_C, field)]
@@ -47,21 +47,21 @@ def draw(path, field, unit, scale):
                 if v > 0:
                     ax.bar(xi, v, bottom=bottom, color=col, width=0.66, edgecolor="white", linewidth=0.4)
                 bottom += v
-            ax.text(xi, bottom, f"{bottom:.3g}", ha="center", va="bottom", fontsize=8)
+            ax.text(xi, bottom, (f"{bottom:.0f}" if bottom >= 100 else f"{bottom:.3g}"), ha="center", va="bottom", fontsize=8.5)
         d = T[p]["d"]
         ax.set_xticks([0, 1, 2])
-        ax.set_xticklabels(["mplcp", "pd", "comb"], fontsize=9)
-        ax.set_title(f"{p} ({d['regions']['mplcp']} regions)", fontsize=10)
-        ax.set_ylabel(unit, fontsize=9)
-        ax.tick_params(axis="y", labelsize=8)
+        ax.set_xticklabels(["mplcp", "pd", "comb"], fontsize=11)
+        ax.set_title(f"{p}\n{d['regions']['mplcp']} regions", fontsize=11)
+        ax.set_ylabel(unit, fontsize=11)
+        ax.tick_params(axis="y", labelsize=10)
         ax.set_ylim(0, ax.get_ylim()[1] * 1.1)
         for s in ("top", "right"):
             ax.spines[s].set_visible(False)
     for ax in axes[len(ORDER):]:
         ax.axis("off")
     handles = [plt.Rectangle((0, 0), 1, 1, color=c) for _, _, c in SEG]
-    fig.legend(handles, [lab for _, lab, _ in SEG], loc="lower center", ncol=3, fontsize=8, frameon=False, title="classes (mplcp) and phases (pd, comb)", title_fontsize=9)
-    fig.tight_layout(rect=(0, 0.13, 1, 1))
+    fig.legend(handles, [lab for _, lab, _ in SEG], loc="lower center", ncol=2, fontsize=10, frameon=False, title="classes (mplcp) and phases (pd, comb)", title_fontsize=11)
+    fig.tight_layout(rect=(0, 0.17, 1, 1))
     fig.savefig(path, dpi=200)
 
 

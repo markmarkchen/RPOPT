@@ -4,6 +4,7 @@ import re, os, statistics as st, csv
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.ticker
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 R = os.path.join(HERE, "..", "results") + "/"
@@ -51,7 +52,7 @@ col = {"pop": "#4e79a7", "masses": "#e15759", "rand": "#59a14f", "di": "#f28e2b"
 for f in fams:
     col.setdefault(f, "#9c755f")
 
-fig, ax = plt.subplots(2, 2, figsize=(13, 9.5))
+fig, ax = plt.subplots(2, 2, figsize=(10, 8.6))
 for j, (key, title) in enumerate([("r1", "against the fastest solver (any)"), ("r2", "against the fastest complete-partition solver")]):
     a = ax[0, j]
     for f in fams:
@@ -61,15 +62,20 @@ for j, (key, title) in enumerate([("r1", "against the fastest solver (any)"), ("
     a.axhline(1.0, color="black", lw=0.8)
     a.axhspan(0.93, 1.07, color="grey", alpha=0.12, lw=0)
     a.set_xscale("log"); a.set_yscale("log")
-    a.set_yticks([0.1, 0.2, 0.3, 0.5, 0.7, 1.0, 1.5, 2.0]); a.set_yticklabels(["0.1", "0.2", "0.3", "0.5", "0.7", "1", "1.5", "2"])
+    a.set_yticks([0.1, 0.2, 0.3, 0.5, 0.7, 1.0, 1.5, 2.0, 3.0]); a.set_yticklabels(["0.1", "0.2", "0.3", "0.5", "0.7", "1", "1.5", "2", "3"])
     a.set_xlabel("regions (problem size)"); a.set_ylabel("mplcp time / best other time")
     a.set_title(f"Ratio {title}", fontsize=11)
     above = sorted([p for p, v in rows.items() if v[key] > 1.07], key=lambda p: rows[p]["reg"])
+    import math
+    n = len(above)
+    lo, hi = math.log10(3.0), math.log10(60000.0)
+    a.set_ylim(0.09, 6.0)
     for i, p in enumerate(above):
         v = rows[p]
-        dy = [10, -12, 18, -20][i % 4]
-        a.annotate(p, (v["reg"], v[key]), fontsize=6.5, xytext=(4, dy), textcoords="offset points",
-                   arrowprops=dict(arrowstyle="-", lw=0.4, color="grey"))
+        lx = 10 ** (lo + (hi - lo) * (i + 0.5) / n)
+        ly = [4.6, 3.4, 2.5][i % 3] if n > 6 else [3.4, 2.5][i % 2]
+        a.annotate(p, (v["reg"], v[key]), fontsize=7.5, xytext=(lx, ly), textcoords="data", ha="center",
+                   arrowprops=dict(arrowstyle="-", lw=0.5, color="grey", shrinkA=1, shrinkB=2))
     if j == 0:
         a.legend(fontsize=8, loc="lower left", frameon=False)
 
@@ -89,9 +95,10 @@ for j, (key, title) in enumerate([("r1", "against the fastest solver (any)"), ("
     b.axhspan(0.93, 1.07, color="grey", alpha=0.12, lw=0)
     b.set_yscale("log")
     b.set_yticks([0.1, 0.2, 0.3, 0.5, 0.7, 1.0, 1.5, 2.0]); b.set_yticklabels(["0.1", "0.2", "0.3", "0.5", "0.7", "1", "1.5", "2"])
+    b.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
     b.set_xticks(pars)
     b.set_xlabel("number of parameters"); b.set_ylabel("median ratio")
-    b.set_title(f"Median ratio by parameter count, {title}", fontsize=11)
+    b.set_title(f"Median ratio by parameter count,\n{title}", fontsize=11)
     if j == 0:
         b.legend(fontsize=8, loc="lower left", frameon=False)
 fig.suptitle("mplcp runtime ratio on the 111 benchmark mpQPs (goal status 6; below 1 = mplcp faster; grey band = within noise)", fontsize=12)

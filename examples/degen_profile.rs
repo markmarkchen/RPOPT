@@ -31,8 +31,10 @@ fn main() {
     let mut ts = vec![];
     let mut snaps: Vec<Vec<u64>> = vec![];
     let mut glitch: Vec<u64> = vec![];
+    let mut gmax: Vec<u64> = vec![];
     for _ in 0..reps {
         let g0 = rpopt::degprof::glitches();
+        let m0 = rpopt::degprof::glitch_max();
         rpopt::degprof::reset();
         rpopt::degprof::mark(0);
         let t = Instant::now();
@@ -42,12 +44,21 @@ fn main() {
         rpopt::degprof::end_rep();
         snaps.push(rpopt::degprof::snapshot());
         glitch.push(rpopt::degprof::glitches() - g0);
+        gmax.push(if rpopt::degprof::glitches() > g0 { rpopt::degprof::glitch_max().max(m0) } else { 0 });
     }
     // sanity check per repetition
     let tot: Vec<(u64, u64)> = snaps.iter().map(|s| rpopt::degprof::snapshot_total(s)).collect();
     let mut ins: Vec<u64> = tot.iter().map(|x| x.1).collect();
     ins.sort_unstable();
     let med = ins[ins.len() / 2] as f64;
+    // the instructions charged to classes and slots inside the solve may not exceed the solve total; a violation in a repetition without a glitch is a bug of the instrumentation
+    for (k, s) in snaps.iter().enumerate() {
+        let (cs, t) = rpopt::degprof::snapshot_class_sum(s);
+        if counter && t > 0 && cs as f64 > 1.001 * t as f64 {
+            eprintln!("class sum {cs} exceeds total {t} in repetition {k} (glitches {})", glitch[k]);
+            assert!(glitch[k] > 0 || (cs as f64) <= 1.05 * t as f64, "class sum {cs} exceeds total {t} with no glitch");
+        }
+    }
     let mut rejected = vec![];
     let mut kept: Vec<Vec<u64>> = vec![];
     for (k, s) in snaps.into_iter().enumerate() {
@@ -78,9 +89,10 @@ fn main() {
     ts.sort_by(|a, b| a.total_cmp(b));
     let name = std::path::Path::new(f).file_stem().unwrap().to_string_lossy().to_string();
     println!(
-        "{{\"problem\":\"{name}\",\"alg\":\"{}\",\"regions\":{n},\"reps\":{reps},\"reps_kept\":{nk},\"glitches\":{:?},\"rejected\":[{}],\"instr_counter\":{counter},\"median_ms\":{:.4},\"prof\":{}}}",
+        "{{\"problem\":\"{name}\",\"alg\":\"{}\",\"regions\":{n},\"reps\":{reps},\"reps_kept\":{nk},\"glitches\":{:?},\"glitch_max\":{:?},\"rejected\":[{}],\"instr_counter\":{counter},\"median_ms\":{:.4},\"prof\":{}}}",
         args[1],
         glitch,
+        gmax,
         rejected.join(","),
         ts[ts.len() / 2],
         prof
