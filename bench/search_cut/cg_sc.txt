@@ -1,0 +1,16 @@
+m0 sc pop_021 /scratch/negishi/hsuhsing/search-cut/src-main/bench/problems_large/pop_021.json 0
+m0 sc pop_010 /scratch/negishi/hsuhsing/search-cut/src-main/bench/problems_large/pop_010.json 0
+m0 sc pop_073 /scratch/negishi/hsuhsing/search-cut/src-main/bench/problems_large/pop_073.json 0
+m0 sc rand_t10_x5_m20_s1 /scratch/negishi/hsuhsing/search-cut/src-main/bench/problems_large/rand_t10_x5_m20_s1.json 0
+m1 sc pop_021 /scratch/negishi/hsuhsing/search-cut/src-main/bench/problems_large/pop_021.json 1
+m1 sc pop_010 /scratch/negishi/hsuhsing/search-cut/src-main/bench/problems_large/pop_010.json 1
+m1 sc pop_073 /scratch/negishi/hsuhsing/search-cut/src-main/bench/problems_large/pop_073.json 1
+m1 sc rand_t10_x5_m20_s1 /scratch/negishi/hsuhsing/search-cut/src-main/bench/problems_large/rand_t10_x5_m20_s1.json 1
+m3 sc pop_021 /scratch/negishi/hsuhsing/search-cut/src-main/bench/problems_large/pop_021.json 3
+m3 sc pop_010 /scratch/negishi/hsuhsing/search-cut/src-main/bench/problems_large/pop_010.json 3
+m3 sc pop_073 /scratch/negishi/hsuhsing/search-cut/src-main/bench/problems_large/pop_073.json 3
+m3 sc rand_t10_x5_m20_s1 /scratch/negishi/hsuhsing/search-cut/src-main/bench/problems_large/rand_t10_x5_m20_s1.json 3
+m7 sc pop_021 /scratch/negishi/hsuhsing/search-cut/src-main/bench/problems_large/pop_021.json 7
+m7 sc pop_010 /scratch/negishi/hsuhsing/search-cut/src-main/bench/problems_large/pop_010.json 7
+m7 sc pop_073 /scratch/negishi/hsuhsing/search-cut/src-main/bench/problems_large/pop_073.json 7
+m7 sc rand_t10_x5_m20_s1 /scratch/negishi/hsuhsing/search-cut/src-main/bench/problems_large/rand_t10_x5_m20_s1.json 7

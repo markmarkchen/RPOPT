@@ -1,0 +1,6 @@
+main main 0 masses10_N2 /scratch/negishi/hsuhsing/search-cut/src-main/bench/problems_highdim/masses10_N2.json
+main main 0 masses15_N2 /scratch/negishi/hsuhsing/search-cut/src-main/bench/problems_highdim/masses15_N2.json
+main main 0 rand_t20_x5_m15_s0 /scratch/negishi/hsuhsing/search-cut/src-main/bench/problems_highdim/rand_t20_x5_m15_s0.json
+main main 0 rand_t20_x5_m20_s0 /scratch/negishi/hsuhsing/search-cut/src-main/bench/problems_highdim/rand_t20_x5_m20_s0.json
+main main 0 rand_t30_x5_m15_s0 /scratch/negishi/hsuhsing/search-cut/src-main/bench/problems_highdim/rand_t30_x5_m15_s0.json
+main main 0 rand_t30_x5_m20_s0 /scratch/negishi/hsuhsing/search-cut/src-main/bench/problems_highdim/rand_t30_x5_m20_s0.json

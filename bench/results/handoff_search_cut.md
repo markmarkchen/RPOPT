@@ -1,0 +1,12 @@
+# Hand-off: search-cut (branch `search-cut`, off `d62077a`; not merged)
+
+Result: `mplcp_search_cut.md`. Change note: `docs/review/changes/search-cut.md` (soundness of each bit). MAP rows 4a, 4b, 4d.
+
+Outcome: four exact cuts of work the neighbour search repeated for every facet (switch `MPLCP_SEARCH_CUT`, default 15, 0 = d62077a): -1.99% (pop_021), -4.23% (pop_010), -3.69% (pop_073), -0.96% (rand_t10) instructions; paired serial time 0.955 to 0.994 on nine problems, median 0.987 (A/A 1.002). `region_hash` identical to main on 163 of 163, walk_scale 50 of 50, mplcp tests pass. This is far below the 13% to 25% ceilings of the synthesis: the search group (`adjacent`, `rank1_inner`, `rank1_members_flat`, `null_basis_into`, `pivot_measure`, ...) is 14% to 26% of the instructions, and the cuts take 7% to 21% of it; the rest decides (zrows, multipliers, tie test, member polytope).
+
+Code: `src/algorithms/mplcp.rs` (`row_gnorm`, `vanish_row_g`, `AdjBufs.gcache`, `ACache`, `REGION_EPOCH`, `search_cut`, `rank1_case2`/`rank1_inner` gain a `pmeas` argument), `src/algorithms/seen_set.rs` (`words()`), `tests/mplcp_search_cut.rs`, `examples/sc_time.rs`, `bench/search_cut/` (build, callgrind, sets, walk_scale, test, timing tasks, manifests, `cmp_sets.py`, `an_time.py`, `an_time2.py`).
+Cluster: `/scratch/negishi/hsuhsing/search-cut/` (sources `src-{main,sc,sc2,fin}`, `bin/`, `out_cg`, `out_sets`, `out_ws`, `out_time`, `out_time2`, `out_test`); binaries are not in `bincache`.
+Merge notes: the forked QR step 2b edits `mplcp.rs` (Basis, QR laws). Expected conflicts: the `rank1_case2` and `rank1_inner` signatures and their three call sites (new last argument `pmeas`), the prologue of `rank1_inner` (`zall`, `key0`/`bits` blocks, `colw`), `AdjBufs` (two new fields) and the row loop at the top of `adjacent`. The QR branch of `rank1_inner` and `decide::dependency_qr` are untouched. `vanish_row` keeps its signature (it calls `vanish_row_g`).
+Not done: full suite, parallel mplcp timing, masses5_N4 and the large pop problems.
+
+Next levers (not exact, so not done here): a certificate that a facet whose rank-1 call ends before the member loop (68% on pop_021, 97% on pop_010) has nothing across it, before the n-row vanishing loop; a lazy facet polytope in `rank1_members_flat` when every member is decided by the pair cuts; a cheaper null basis for the tie test. Each changes which facets reach the walk or the LP unless a proof is attached, so each needs its own gate.
