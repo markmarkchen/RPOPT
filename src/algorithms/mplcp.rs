@@ -3538,13 +3538,15 @@ fn vanish_row(p: &Plcp, tab: &Tab, i: usize, rr: &[f64], g: &[f64], b: f64, gi: 
 }
 
 /// The norm of the gradient part of a law row (the row's `gnorm`).
-#[inline]
+#[inline(always)]
 fn row_gnorm(nt: usize, rr: &[f64]) -> f64 {
     (0..nt).map(|k| rr[1 + k] * rr[1 + k]).sum::<f64>().sqrt()
 }
 
 /// `vanish_row` with the gradient norm `gnorm = row_gnorm(nt, rr)` given (it does not depend on the facet, so the search forms it once per region).
+/// (`inline(always)`: as a call, with eight arguments and a struct result, it cost 1.3 M instructions on pop_010.)
 #[allow(clippy::too_many_arguments)]
+#[inline(always)]
 fn vanish_row_g(p: &Plcp, tab: &Tab, i: usize, rr: &[f64], g: &[f64], b: f64, gi: f64, gnorm: f64) -> VanishRow {
     let nt = p.nt;
     let own = rr[0].abs().max((b * gi).abs()).max(gnorm);
