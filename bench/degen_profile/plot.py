@@ -13,17 +13,17 @@ TITLE = {"pop_014": "pop_014 (19 regions)", "pop_009": "pop_009 (63)", "pop_059"
 # stack order bottom to top; (key, label, colour)
 SEG = [
     ("construction", "construction inside the solve", "#8c8c8c"),
-    ("bookkeeping", "bookkeeping, Seen hashing, queue, other", "#c9c9c9"),
+    ("bookkeeping", "bookkeeping, hashing, other", "#c9c9c9"),
     ("idx", "index-first, entry skip", "#9ecae1"),
-    ("nd", "nondegenerate crossing (scan, pivot, lookup)", "#4292c6"),
-    ("z3a", "zero pivot: scan, dependency, sign set", "#fdae6b"),
+    ("nd", "nondegenerate crossing", "#4292c6"),
+    ("z3a", "zero pivot: scan, mu, signs", "#fdae6b"),
     ("z3b", "zero pivot: member lookups", "#fd8d3c"),
     ("z3c", "zero pivot: member tests", "#d94801"),
     ("tie", "ties: walks", "#8c6bb1"),
-    ("near", "near-degenerate: failed builds, certificates", "#cb181d"),
+    ("near", "near-degenerate (failed builds)", "#cb181d"),
     ("build", "successful region builds", "#41ab5d"),
-    ("pd_test", "pd: count, LICQ, Gram tests and law", "#fed976"),
-    ("pd_daqp", "pd: DAQP and LP verification", "#e7298a"),
+    ("pd_test", "pd: count, LICQ, Gram, law", "#fed976"),
+    ("pd_daqp", "pd: DAQP, LP verification", "#e7298a"),
 ]
 MAP_M = {"1": "idx", "2a": "nd", "2b": "nd", "2c": "nd", "3a": "z3a", "3b": "z3b", "3c-found": "z3c", "3c-empty": "z3c", "4": "tie", "5a": "near", "5b": "near", "6": "build", "7": "bookkeeping", "8": "construction"}
 MAP_P = {"p1": "construction", "p2": "pd_test", "p3": "pd_test", "p4": "pd_daqp", "p5": "pd_daqp", "p6": "build", "p7": "bookkeeping"}
@@ -38,7 +38,7 @@ def stack(rows, mp, field):
 
 
 def draw(path, field, unit, scale):
-    fig, axes = plt.subplots(2, 4, figsize=(13.5, 6.4))
+    fig, axes = plt.subplots(2, 4, figsize=(10.5, 6.6))
     axes = axes.ravel()
     for ax, p in zip(axes, ORDER):
         m = stack(T[p]["mplcp"], MAP_M, field)
@@ -50,21 +50,21 @@ def draw(path, field, unit, scale):
                 if v > 0:
                     ax.bar(xi, v, bottom=bottom, color=col, width=0.62, edgecolor="white", linewidth=0.4)
                 bottom += v
-            ax.text(xi, bottom, f"{bottom:.3g}", ha="center", va="bottom", fontsize=8)
+            ax.text(xi, bottom, f"{bottom:.3g}", ha="center", va="bottom", fontsize=9)
         ax.set_xticks([0, 1])
-        ax.set_xticklabels(["mplcp", "param.\nDAQP"], fontsize=8)
-        ax.set_title(TITLE[p], fontsize=9)
-        ax.set_ylabel(unit, fontsize=8)
-        ax.tick_params(axis="y", labelsize=8)
+        ax.set_xticklabels(["mplcp", "param.\nDAQP"], fontsize=9)
+        ax.set_title(TITLE[p], fontsize=10)
+        ax.set_ylabel(unit, fontsize=9)
+        ax.tick_params(axis="y", labelsize=9)
         ax.set_ylim(0, ax.get_ylim()[1] * 1.08)
         for s in ("top", "right"):
             ax.spines[s].set_visible(False)
     leg = axes[-1]
     leg.axis("off")
     handles = [plt.Rectangle((0, 0), 1, 1, color=c) for _, _, c in SEG]
-    leg.legend(handles, [lab for _, lab, _ in SEG], loc="center left", fontsize=8, frameon=False, title="classes (mplcp) and phases (pd)", title_fontsize=8)
+    leg.legend(handles, [lab for _, lab, _ in SEG], loc="center left", fontsize=8, frameon=False, title="classes (mplcp) and phases (pd)", title_fontsize=9)
     fig.tight_layout()
-    fig.savefig(path, dpi=170)
+    fig.savefig(path, dpi=200)
 
 
 draw(sys.argv[2], "ms", "ms per solve", 1.0)

@@ -1,0 +1,41 @@
+\section{Where the time goes on the losing instances}
+
+The sections above say what degeneracy forces \texttt{mplcp} to compute. This section measures how much of a solve each kind of work takes, on the instances where \texttt{mplcp} loses to \texttt{parametric\_daqp}: \texttt{pop\_014}, \texttt{pop\_009}, \texttt{pop\_059} and \texttt{pop\_021}, all with $n_x = 2$, then the two instances near the boundary (\texttt{pop\_010}, \texttt{pop\_081}) and one control that \texttt{mplcp} wins clearly (\texttt{pop\_012}, 5 parameters, 1047 regions; it is a documented clear win in the benchmark table, 0.84 of the time of \texttt{parametric\_daqp}, and it is larger than the losers, so it is a reference rather than a twin).
+
+\paragraph{How it was measured.} A feature-gated build reads the time-stamp counter and the retired-instruction counter of the thread at every class boundary, so each interval of the solve is charged to exactly one class and the classes add up to the solve. The ms columns are the class's share of the cycles times the uninstrumented median solve; the instructions are the counted ones. The instrumented solve is 1\% to 6\% slower than the plain one, and its instruction count agrees with a callgrind run of the plain binary to within 2\%; the same callgrind runs reproduce the build, the facet loop and the member-test totals of \texttt{mplcp} to within 2\%. The classes follow the sections of this note: (1) facets settled without a scan; (2) the nondegenerate crossing of Section~4, with the scan, the pivot and the lookup, and the facets with no vanishing row at the boundary of $\Theta$; (3) the zero pivot of Section~5, split into (3a) the scan, the dependency $\mu$ and the sign set, (3b) the lookups of members that are all known, and (3c) the tests of unknown members, whose time is charged to the facet that found a region or found all of them empty; (4) the ties of Section~6, the walk with its Chebyshev LPs; (5) the near-degenerate data of Section~8, that is, builds that fail (Empty, Thin, Singular, Undecided) with their retries; (6) successful region builds; (7) bookkeeping, Seen hashing and the rest; (8) the construction inside the solve. Weakly active constraints (Section~7) have no time of their own, because the presolve removes the implied rows before the solve: it removed 2 of 14 rows on \texttt{pop\_014}, 1 of 18 on \texttt{pop\_009}, 2 of 16 on \texttt{pop\_059}, 1 of 36 on \texttt{pop\_010}, and none on \texttt{pop\_021}, \texttt{pop\_081} and \texttt{pop\_012}. Tables~\ref{tab:prof1} and~\ref{tab:prof2} give the profile, Table~\ref{tab:profn} the number of items behind each row, and Figures~\ref{fig:prof-time} and~\ref{fig:prof-instr} show the same data as stacked bars. The program constructor (JSON, row processing, presolve, 0.3 to 0.8 ms on these instances) runs before the solver and is not part of the solve time; class 8 is only what happens inside the solve.
+
+TABLES_HERE
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{degen_profile_time.png}
+\caption{Time per solve by class (\texttt{mplcp}, left bar of each pair) and by phase (\texttt{parametric\_daqp}, right bar). The colours of the shared parts agree: green is the region build, grey the construction and the bookkeeping. Each panel has its own scale.}
+\label{fig:prof-time}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{degen_profile_instr.png}
+\caption{Retired instructions per solve, same layout as Figure~\ref{fig:prof-time}.}
+\label{fig:prof-instr}
+\end{figure}
+
+Figures~\ref{fig:flow-mplcp} and~\ref{fig:flow-pd} lay the two procedures side by side with the measured cost of each step on \texttt{pop\_014}, the instance with the largest gap (\texttt{mplcp} 0.456 ms against 0.377 ms, ratio 1.21); the other losers have the same shape (Table~\ref{tab:prof1}). Both are drawn with the same styles and sizes. Every solid box carries three numbers, the time in ms, the share of the solve and the instructions ($\mathrm{k}$ thousand, $\mathrm{M}$ million). Dashed boxes are decisions and carry none: for \texttt{mplcp} the scan is charged to the outcome where each facet ends, and for \texttt{parametric\_daqp} the work of a phase is charged to the phase's own box.
+
+FLOW_MPLCP
+
+FLOW_PD
+
+\clearpage
+
+\paragraph{Reading.} In both solvers most of the solve is the region build: 63\% to 72\% of the time of \texttt{mplcp} on the four losers and \texttt{pop\_010}, and 80\% to 96\% for \texttt{parametric\_daqp}. The builds of \texttt{mplcp} are the cheaper ones in instructions (\texttt{pop\_014}: 2301 against 2533 kinstr), because the law comes from the tableau. The gap is therefore not in the builds. It sits in the zero pivot of Section~5 and in the fixed construction.
+
+With the presolve on, ties and failed builds are empty on every instance but \texttt{pop\_021}, which has two tie facets (0.1\%), and weakly active constraints cost nothing. What remains of the four kinds of degeneracy is the zero pivot: 21\% to 32\% of the time and instructions of a loser. Most of it is the scan with the dependency and the sign set (3a: 120 facets of 4.9 kinstr each on \texttt{pop\_014}, 15.7\% of its solve). The member lookups are cheap (about 0.1 kinstr per facet), the member tests are 4.5\% on \texttt{pop\_014} and 19\% on \texttt{pop\_021}, and a nondegenerate crossing is only 0.3\% to 3\%.
+
+On \texttt{pop\_014}, \texttt{mplcp} is 0.079 ms slower: the neighbour search costs +0.071 ms, the construction inside the solve +0.024 ms, and the cheaper builds and bookkeeping give back 0.016 ms. \texttt{parametric\_daqp} pays 0.04 to 0.14 ms for its candidate tests on the three small losers, because a dependent entering constraint is rejected by a count (Table~\ref{tab:costs}). On \texttt{pop\_081}, with 4 regions, the construction alone is 27\% of the \texttt{mplcp} solve (0.022 ms against 0.004 ms) and explains the whole gap.
+
+On the control the zero pivot is only 10.7\% of the time, with 3.5 zero-pivot facets per region against 5 to 12 on the losers, and the DAQP stage and the candidate tests of \texttt{parametric\_daqp} cost more than the search of \texttt{mplcp}. Instructions and time do not move together on every instance: \texttt{pop\_010} has 17.5\% more instructions than \texttt{parametric\_daqp} but only 2.7\% more time, because \texttt{mplcp} retires its instructions faster there (0.27 against 0.31 TSC ticks per instruction).
+
+\paragraph{What the presolve saves.} The weakly active constraints do cost a lot when they are left in. On \texttt{pop\_059}, with the presolve off, 38 facets end in the walk (2.44 Minstr, 18\% of the solve), 6 builds fail (0.55 Minstr) and one extra region appears (53 against 52); \texttt{mplcp} takes 1.795 ms instead of 1.288 ms (1.39 times) and \texttt{parametric\_daqp} 1.305 ms instead of 1.113 ms (1.17 times), against 0.039 ms that the presolve adds to the construction. On the other instances it saves at most 4\% of the solve, and not enough to repay its construction cost on \texttt{pop\_014} (0.018 ms saved, 0.044 ms spent). It removes the weakly active constraints and the ties and failed builds that they cause; the zero pivot stays.
+
+\clearpage

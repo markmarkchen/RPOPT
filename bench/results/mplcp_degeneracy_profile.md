@@ -1,6 +1,7 @@
 # Where the time goes on the instances mplcp loses: a profile by degeneracy class (main b5aec56a)
 
 Measurement only. The default solver path is unchanged: the instrumentation is the cargo feature `degen_profile` (off by default; `src/degprof.rs`, hooks in `mplcp.rs` and `pdaqp.rs`, driver `examples/degen_profile.rs`).
+The results are also Section 10 of `Report/rust migration report/degeneracy/degeneracy.tex` (tables, both figures, two flowcharts for pop_014; built by `bench/degen_profile/build_note.py` from `gen_tex.py`, `gen_flow.py` and `note_section.tex`).
 Figures: `mplcp_degeneracy_profile.png` (time) and `mplcp_degeneracy_profile_instr.png` (instructions); data: `mplcp_degeneracy_profile.csv`; raw job outputs: `mplcp_degeneracy_profile_raw/`; scripts: `bench/degen_profile/`.
 
 ## Instances
