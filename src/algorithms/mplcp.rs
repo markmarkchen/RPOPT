@@ -2122,11 +2122,13 @@ fn r1cost() -> u32 {
 /// the region tableau are formed once per region and not once per facet; bit 1 the Seen key, size, bit set and z rows of the region's active set are
 /// formed once per region and not once per facet (and the bit-set width comes from the Seen table, not from a scan of the constraint indices);
 /// bit 2 the pivot measure of the facet's single vanishing row is formed once per facet (`adjacent` hands the value it formed to `rank1_inner`, and
-/// `rank1_inner` keeps the one it formed for its later uses). 0 = the code of d62077a.
+/// `rank1_inner` keeps the one it formed for its later uses); bit 3 the column of the complement slack of every z row (a linear search of the column
+/// variables) is looked up in the per-region cache of bit 1 and not searched for in every facet. 0 = the code of d62077a.
 pub const SC_GNORM: u32 = 1;
 pub const SC_AKEY: u32 = 2;
 pub const SC_PMEAS: u32 = 4;
-pub const SC_DEFAULT: u32 = SC_GNORM | SC_AKEY | SC_PMEAS;
+pub const SC_COLW: u32 = 8;
+pub const SC_DEFAULT: u32 = SC_GNORM | SC_AKEY | SC_PMEAS | SC_COLW;
 static SEARCH_CUT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
 
 pub fn set_search_cut(mask: u32) {
@@ -2139,7 +2141,7 @@ fn search_cut() -> u32 {
     if v != u32::MAX {
         return v;
     }
-    let m = std::env::var("MPLCP_SEARCH_CUT").ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(SC_DEFAULT) & 7;
+    let m = std::env::var("MPLCP_SEARCH_CUT").ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(SC_DEFAULT) & 15;
     SEARCH_CUT.store(m, std::sync::atomic::Ordering::Relaxed);
     m
 }
@@ -2160,6 +2162,8 @@ struct ACache {
     alen: usize,
     bits: Vec<u64>,
     zrows: Vec<usize>,
+    /// for the z row `zrows[a]` with multiplier z_j: the column of the slack w_j (`SC_COLW`)
+    colw: Vec<usize>,
 }
 
 impl ACache {
@@ -2173,6 +2177,8 @@ impl ACache {
         self.bits.clear();
         self.bits.resize(sn.words(), 0);
         self.zrows.clear();
+        self.colw.clear();
+        let want_colw = search_cut() & SC_COLW != 0;
         self.key = sn.eq_key();
         self.alen = p.eq.len();
         for &e in p.eq.iter() {
@@ -2185,6 +2191,9 @@ impl ACache {
                 self.bits[ix >> 6] |= 1u64 << (ix & 63);
                 self.alen += 1;
                 self.zrows.push(i);
+                if want_colw {
+                    self.colw.push(tab.col_of(x - n));
+                }
             }
         }
         self.epoch = epoch;
@@ -2395,7 +2404,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     // the scratch of this call (r1cost bit 3 keeps the small vectors between calls; off, they are allocated per call as before)
     let r1c = r1cost();
     let mut bufs = R1Hold(R1_BUFS.with(|c| std::mem::take(&mut *c.borrow_mut())));
-    let R1Bufs { bits, nbf, lam, zall, pmv, pmu, zpos, e2, f2, pc, pf, ps } = &mut bufs.0;
+    let R1Bufs { bits, nbf, lam, zall, pmv, pmu, zpos, ccols, e2, f2, pc, pf, ps } = &mut bufs.0;
     if r1c & R1C_POOL == 0 {
         *zall = vec![];
         *pmv = vec![];
@@ -2404,11 +2413,16 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     }
     zall.clear();
     let a_cut = search_cut() & SC_AKEY != 0 && seen.is_some();
+    let c_cut = a_cut && search_cut() & SC_COLW != 0;
     if a_cut {
         A_CACHE.with(|cell| {
             let mut ac = cell.borrow_mut();
             ac.ensure(p, tab, seen.unwrap());
             zall.extend_from_slice(&ac.zrows);
+            ccols.clear();
+            if c_cut {
+                ccols.extend_from_slice(&ac.colw);
+            }
         });
     } else {
         zall.extend((0..n).filter(|&i| tab.rvar(i) >= n && tab.rvar(i) < 2 * n));
@@ -2476,7 +2490,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             break;
         }
         let mut mi = -tab.entry_settled(i, kk);
-        let colw = tab.col_of(tab.rvar(i) - n);
+        let colw = if c_cut { ccols[ai] } else { tab.col_of(tab.rvar(i) - n) };
         let j = tab.rvar(i) - n;
         // scale of a multiplier: a_c = sum mu_j a_j, so mu_j is in units of ||a_c|| / ||a_j|| = sqrt(M_cc / M_jj)
         let ujj = (mcc / p.m[j * n + j].max(1e-300)).sqrt();
@@ -3656,6 +3670,8 @@ struct R1Bufs {
     pmv: Vec<usize>,
     pmu: Vec<f64>,
     zpos: Vec<usize>,
+    /// the columns of the complement slacks of the z rows `zall`, copied from the region cache (`SC_COLW`)
+    ccols: Vec<usize>,
     /// the member polytope (r1cost bit 1): rows and offsets, the base rows of the facet first
     e2: crate::linalg::Mat,
     f2: Vec<f64>,
