@@ -695,16 +695,21 @@ fn optimise(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64, outer: (&[f64],
         sc.alpha.copy_from_slice(&sc.r[best * n..(best + 1) * n]);
         let alpha = &sc.alpha[..n];
         // slacks and R
-        for (rj, sj) in sc.r.chunks_exact_mut(n).zip(sc.s.iter_mut()) {
+        // pass 1: slacks, and the rows whose entry in column li is not zero (branch-free); pass 2: the rank-one update of those rows
+        let mut nz = 0usize;
+        for (j, (rj, sj)) in sc.r.chunks_exact(n).zip(sc.s.iter_mut()).enumerate() {
             let rjl = rj[li];
             *sj += bt * rjl;
-            if rjl != 0.0 {
-                let c = rjl / ali;
-                for (x, a) in rj.iter_mut().zip(alpha) {
-                    *x -= c * a;
-                }
-                rj[li] = c;
+            sc.cand[nz] = j as u32;
+            nz += (rjl != 0.0) as usize;
+        }
+        for &jj in &sc.cand[..nz] {
+            let rj = &mut sc.r[jj as usize * n..(jj as usize + 1) * n];
+            let c = rj[li] / ali;
+            for (x, a) in rj.iter_mut().zip(alpha) {
+                *x -= c * a;
             }
+            rj[li] = c;
         }
         sc.s[best] = 0.0;
         // W and y
