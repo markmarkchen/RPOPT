@@ -83,3 +83,21 @@ problems main's silent return does not miss a neighbour that is not found by ano
   Then re-gate. The A2 counters of the harness are in `walk_stats()[17..20]` and `prov_stats()`.
 - C9: a NaN radius used to count as empty or thin and now goes to the undecided path (a retry, then the probe): only reachable with NaN data.
 - C10: a panic with a message where the arena offset would have wrapped (pop_036 stores about 6e8 indices, 2^32 is 4.3e9).
+
+## 7. Rebase onto c83ce3d (QR stage 1)
+
+The seven commits were replayed onto main c83ce3d (branch `num-scale-r`). Changes beyond a plain replay:
+- `examples/scale_variants.rs` existed on main (scale-gate harness); the branch's version, a superset (the `same` variant and the provenance counters), was kept.
+- A2's one new tableau read in `adjacent` (`tab.row_var[i] == var`) now goes through `Basis::row_of`, as stage 1 requires: no direct `tab.t`, `rho`, `tv` or `rv` read is added. A2 stays off by default, C9 and C10 on, the counters kept.
+- `cargo check` passes for default, `lp_census`, `radius_split`, `--tests` and `--examples`.
+
+Gate on Negishi (default build, A2 off; main c83ce3d against the rebased branch, both built in node-local `/tmp`; scripts in `bench/ns_rebase/`):
+
+| check | result |
+|---|---|
+| `region_hash` on the 157 problems (gate profile) | regions, facet rows, hash and sets identical on 157 of 157; sorted active-set files identical on 157 of 157 (no NaN occurs, so C9 changed nothing) |
+| 50 walk_scale variants | output and sets identical on 50 of 50 |
+| lib `mplcp` and `seen_set` filters, 5 `mplcp_*` integration tests | all pass |
+| serial timing, 6 problems, release, 1-CPU tasks | median A/B 1.0005 (A/A 0.9997), 0 of 6 outside the A/A range |
+
+Timing per problem (A/B median, A/A median, alternations): masses2_N8 0.948 (0.955, 7); masses4_N3 1.005 (0.998, 5); masses4_N5 0.998 (0.998, 5); masses5_N4 1.008 (1.004, 5); pop_005 0.995 (1.006, 7); rand_t12_x5_m20_s0 1.003 (1.001, 7). The nodes carried a load1 of 74 to 89, so single alternations ranged widely (0.76 to 1.31); the medians are the evidence.
