@@ -210,7 +210,69 @@ pub mod fdiag {
     }
 }
 
-/// The Farkas acceptance on the nonzero multipliers `val` of the rows `idx` (the rows and `b` are those of the LP as solved, that is shifted).
+/// Rays refused as given and accepted after refinement (lemke-regress).
+pub static FARKAS_REFINED: FarkasCount = FarkasCount::new();
+
+/// Switch of the ray refinement (default on).
+static REFINE_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+pub fn set_farkas_refine(on: bool) {
+    REFINE_ON.store(on, Ordering::Relaxed);
+}
+
+/// Largest n that is refined: the dense factorisation costs O(n^2 cnt) per ray.
+const REFINE_MAX_N: usize = 64;
+
+/// A ray `val` on the rows `idx` with its equations `sum_i y_i a_ik = 0` corrected: two rounds of a minimum-norm step `delta = -pinv(M) s`, `M = [a_ik]` (n x cnt),
+/// `s = M y` the residual, on the rows the acceptance uses (equalities free, inequality multipliers clamped at 0 and kept at 0 if the step would make them
+/// negative). The result is only a candidate: it goes through the same rigorous bound as any ray, so soundness does not depend on how it was found (the proof of
+/// the bound holds for every multiplier vector). The residual of a simplex ray is rounding of the basis solve (1e-12 to 1e-10 of `ysum`); after the step it is at
+/// the rounding of the sums, and the term `sum |s_k| R_k` of a wide assumed box no longer refuses the ray.
+fn refine_ray<'a>(n: usize, idx: &[usize], val: &[f64], is_eq: &dyn Fn(usize) -> bool, row: &dyn Fn(usize) -> &'a [f64]) -> Option<Vec<f64>> {
+    let cnt = idx.len();
+    if cnt == 0 || n > REFINE_MAX_N {
+        return None;
+    }
+    let mut y: Vec<f64> = (0..cnt).map(|q| if is_eq(idx[q]) { val[q] } else { val[q].max(0.0) }).collect();
+    let free: Vec<usize> = (0..cnt).filter(|&q| is_eq(idx[q]) || y[q] > 0.0).collect();
+    if free.is_empty() {
+        return None;
+    }
+    let mut mm = nalgebra::DMatrix::<f64>::zeros(n, free.len());
+    for (c, &q) in free.iter().enumerate() {
+        let r = row(idx[q]);
+        for k in 0..n {
+            mm[(k, c)] = r[k];
+        }
+    }
+    let svd = mm.clone().svd(true, true);
+    let ymax = y.iter().fold(0.0f64, |a, v| a.max(v.abs()));
+    for _ in 0..2 {
+        let mut s = nalgebra::DVector::<f64>::zeros(n);
+        for k in 0..n {
+            let mut t = 0.0;
+            for (c, &q) in free.iter().enumerate() {
+                t += mm[(k, c)] * y[q];
+            }
+            s[k] = -t;
+        }
+        let d = svd.solve(&s, 1e-14).ok()?;
+        for (c, &q) in free.iter().enumerate() {
+            y[q] += d[c];
+            if !is_eq(idx[q]) && y[q] < 0.0 {
+                y[q] = 0.0;
+            }
+        }
+    }
+    if y.iter().any(|v| !v.is_finite() || v.abs() > 1e3 * ymax.max(1e-300)) {
+        return None;
+    }
+    // back to the full support (rows dropped from `free` stay 0)
+    Some(y)
+}
+
+/// The Farkas acceptance on the nonzero multipliers `val` of the rows `idx` (the rows and `b` are those of the LP as solved, that is shifted). A ray that the old
+/// tolerances accept and the rigorous bound refuses is refined once (`refine_ray`) and checked again; the refined ray is accepted only if it passes the full bound.
 pub(crate) fn farkas_accept<'a>(
     n: usize,
     m: usize,
@@ -220,6 +282,35 @@ pub(crate) fn farkas_accept<'a>(
     row: &dyn Fn(usize) -> &'a [f64],
     b: &dyn Fn(usize) -> f64,
     path: &'static str,
+) -> bool {
+    if farkas_raw(n, m, idx, val, is_eq, row, b, path, true) {
+        return true;
+    }
+    if !REFINE_ON.load(Ordering::Relaxed) || !MARGINAL.with(|c| c.get()) {
+        return false;
+    }
+    if let Some(y) = refine_ray(n, idx, val, is_eq, row) {
+        MARGINAL.with(|c| c.set(false));
+        if farkas_raw(n, m, idx, &y, is_eq, row, b, path, false) {
+            FARKAS_REFINED.add(1);
+            return true;
+        }
+        MARGINAL.with(|c| c.set(true));
+    }
+    false
+}
+
+#[allow(clippy::too_many_arguments)]
+fn farkas_raw<'a>(
+    n: usize,
+    m: usize,
+    idx: &[usize],
+    val: &[f64],
+    is_eq: &dyn Fn(usize) -> bool,
+    row: &dyn Fn(usize) -> &'a [f64],
+    b: &dyn Fn(usize) -> f64,
+    path: &'static str,
+    count: bool,
 ) -> bool {
     let cnt = idx.len();
     let ysum: f64 = val.iter().map(|v| v.abs()).sum::<f64>().max(1e-300);
@@ -307,6 +398,10 @@ pub(crate) fn farkas_accept<'a>(
     let r_default = FARKAS_R_DEFAULT.max(100.0 * offset);
     let mut rs_assumed = 0.0;
     let mut undeclared = false;
+    #[cfg(feature = "lemke_trace")]
+    let mut tr_cls = [0.0f64; 3];
+    #[cfg(feature = "lemke_trace")]
+    let mut tr_r = vec![0.0f64; n];
     FARKAS_R.with(|c| {
         let c = c.borrow();
         for k in 0..n {
@@ -336,6 +431,12 @@ pub(crate) fn farkas_accept<'a>(
                 sa += t.abs();
             }
             lhs += s.abs() * rk;
+            #[cfg(feature = "lemke_trace")]
+            {
+                let ci = if declared.is_some() { 0 } else if own.is_some() { 1 } else { 2 };
+                tr_cls[ci] += s.abs() * rk;
+                tr_r[k] = rk;
+            }
             if declared.is_none() && own.is_none() {
                 rs_assumed += s.abs() * rk;
             }
@@ -343,7 +444,7 @@ pub(crate) fn farkas_accept<'a>(
         }
     });
     let new_ok = ycs > 0.0 && lhs + gamma * abs_terms + allow < 0.0;
-    if new_ok && old_ok {
+    if new_ok && old_ok && count {
         FARKAS_ACCEPTED.add(1);
         if undeclared {
             // accepted on an assumed box; "tight" = it would not survive a feasible set 100 times larger than assumed
@@ -359,6 +460,11 @@ pub(crate) fn farkas_accept<'a>(
     });
     let _ = path;
     if old_ok && !new_ok && mode != 0 {
+        if !count {
+            return false;
+        }
+        #[cfg(feature = "lemke_trace")]
+        ltrace::refused(path, n, m, idx, val, is_eq, row, b, byc, allow, gamma * abs_terms, tr_cls, &tr_r);
         FARKAS_REFUSED.add(1);
         // Every ray the old checks accept and the bound refuses ends the solve Undecided (`take_marginal`). The review (low item) asked to do so only when
         // `lhs + gamma * abs_terms < 0` and the allowance alone refuses; tried in lp-cert2-fix and rejected: graph on masses4_N3 went from 1.025 to 1.085 of
@@ -1134,5 +1240,120 @@ mod farkas_tests {
         let a = [[1.0], [-1.0], [1.0], [-1.0]];
         let b = [0.0, -1e-3, 10.0, 10.0];
         assert!(farkas_accept(1, 4, &[0, 1], &[1.0, 1.0], &|_| false, &|i| &a[i][..], &|i| b[i], "test"));
+    }
+}
+
+/// Diagnostic of the refusals (feature `lemke_trace`): who asks, with what box, and by what margin; LPs dumped for the exact recheck.
+#[cfg(feature = "lemke_trace")]
+pub mod ltrace {
+    use std::collections::HashMap;
+    use std::io::Write;
+    use std::sync::Mutex;
+    #[derive(Default, Clone)]
+    pub struct Agg {
+        pub count: u64,
+        /// log10 of the ratio (-b.y) / (sum |s_k| R_k + allow + rounding), buckets -3..=0 (the ray is accepted at ratio > 1, so every refusal has ratio <= 1)
+        pub hist: [u64; 8],
+        pub cls: [f64; 3],
+        pub ratio_sum: f64,
+        pub m_sum: u64,
+    }
+    pub static AGG: Mutex<Option<HashMap<String, Agg>>> = Mutex::new(None);
+    static TOTAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    static DUMPED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    fn env(k: &str, d: u64) -> u64 {
+        std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d)
+    }
+    fn site(bt: &str) -> String {
+        // the frames of this crate below farkas_accept (inlined ones included), innermost first, with the source line of each
+        let mut out: Vec<String> = vec![];
+        let mut last: Option<String> = None;
+        for l in bt.lines() {
+            let l = l.trim();
+            if let Some(at) = l.strip_prefix("at ") {
+                if let Some(n) = last.take() {
+                    let f = at.rsplit('/').next().unwrap_or(at);
+                    out.push(format!("{n} ({f})"));
+                }
+                continue;
+            }
+            let name = match l.find(": ") {
+                Some(pos) if l[..pos].chars().all(|c| c.is_ascii_digit()) => &l[pos + 2..],
+                _ => l,
+            };
+            last = None;
+            if name.starts_with("rpopt::") && !name.contains("ltrace") && !name.contains("farkas_accept") {
+                let name = name.rsplit_once("::h").map_or(name, |x| x.0);
+                last = Some(name.trim_start_matches("rpopt::").to_string());
+            }
+        }
+        out.truncate(7);
+        out.join(" < ")
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn refused<'a>(path: &str, n: usize, m: usize, idx: &[usize], val: &[f64], is_eq: &dyn Fn(usize) -> bool, row: &dyn Fn(usize) -> &'a [f64], b: &dyn Fn(usize) -> f64, byc: f64, allow: f64, rnd: f64, cls: [f64; 3], rk: &[f64]) {
+        let t = TOTAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let every = env("LR_BT", 16);
+        let dump_every = env("LR_DUMP_EVERY", 0);
+        let want_dump = dump_every > 0 && t % dump_every == 0 && DUMPED.load(std::sync::atomic::Ordering::Relaxed) < env("LR_DUMP_MAX", 200);
+        let sampled = (every > 0 && t % every == 0) || want_dump;
+        let rs: f64 = cls.iter().sum();
+        let ratio = (-byc) / (rs + allow + rnd).max(1e-300);
+        let lg = ratio.max(1e-300).log10();
+        let bucket = ((-lg).floor().max(0.0) as usize).min(7);
+        let key_site = if sampled { site(&std::backtrace::Backtrace::force_capture().to_string()) } else { String::new() };
+        if sampled {
+            let mut g = AGG.lock().unwrap();
+            let e = g.get_or_insert_with(HashMap::new).entry(format!("{path}|n={n}|{key_site}")).or_default();
+            e.count += 1;
+            e.hist[bucket] += 1;
+            for i in 0..3 {
+                e.cls[i] += cls[i];
+            }
+            e.ratio_sum += ratio;
+            e.m_sum += m as u64;
+        }
+        if want_dump {
+            if let Ok(f) = std::env::var("LR_DUMP") {
+                DUMPED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let mut s = format!("{{\"path\":\"{path}\",\"n\":{n},\"m\":{m},\"ratio\":{ratio:e},\"byc\":{byc:e},\"allow\":{allow:e},\"rnd\":{rnd:e},\"cls\":[{:e},{:e},{:e}],\"site\":\"{key_site}\",\"A\":[", cls[0], cls[1], cls[2]);
+                for i in 0..m {
+                    if i > 0 {
+                        s.push(',');
+                    }
+                    s.push('[');
+                    s.push_str(&row(i).iter().map(|v| format!("{v:?}")).collect::<Vec<_>>().join(","));
+                    s.push(']');
+                }
+                s.push_str("],\"b\":[");
+                s.push_str(&(0..m).map(|i| format!("{:?}", b(i))).collect::<Vec<_>>().join(","));
+                s.push_str("],\"eq\":[");
+                s.push_str(&(0..m).filter(|&i| is_eq(i)).map(|i| i.to_string()).collect::<Vec<_>>().join(","));
+                s.push_str("],\"y_idx\":[");
+                s.push_str(&idx.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(","));
+                s.push_str("],\"y_val\":[");
+                s.push_str(&val.iter().map(|v| format!("{v:?}")).collect::<Vec<_>>().join(","));
+                s.push_str("],\"R\":[");
+                s.push_str(&rk.iter().map(|v| format!("{v:?}")).collect::<Vec<_>>().join(","));
+                s.push_str("]}\n");
+                if let Ok(mut fh) = std::fs::OpenOptions::new().create(true).append(true).open(f) {
+                    let _ = fh.write_all(s.as_bytes());
+                }
+            }
+        }
+    }
+    pub fn total() -> u64 {
+        TOTAL.load(std::sync::atomic::Ordering::Relaxed)
+    }
+    pub fn report() -> String {
+        let g = AGG.lock().unwrap();
+        let mut v: Vec<(&String, &Agg)> = g.as_ref().map(|h| h.iter().collect()).unwrap_or_default();
+        v.sort_by(|a, b| b.1.count.cmp(&a.1.count));
+        let mut out = format!("refusals total {}\n", total());
+        for (k, a) in v {
+            let rs: f64 = a.cls.iter().sum::<f64>().max(1e-300);
+            out += &format!("{:6} hist(-log10 ratio 0..7) {:?} cls(declared,own,assumed) {:.2},{:.2},{:.2} avg_m {:.0} :: {}\n", a.count, a.hist, a.cls[0] / rs, a.cls[1] / rs, a.cls[2] / rs, a.m_sum as f64 / a.count as f64, k);
+        }
+        out
     }
 }

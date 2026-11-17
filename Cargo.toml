@@ -26,6 +26,8 @@ mplcp_trace = []
 radius_split = []
 # Measurements for task #118 (engine bounds taken as exact, lp_core refactor path): examples/box118_diag.rs
 box118_diag = []
+# Diagnostic of Farkas refusals (task lemke-regress): sites, margins, LP dumps (examples/lemke_regress.rs)
+lemke_trace = []
 
 [[example]]
 name = "mplcp_trace"
