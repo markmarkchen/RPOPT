@@ -877,6 +877,21 @@ mpMILP. Problems are given as matrices or as JSON (see `bench/mpc_problems.py`).
 
 </details>
 
+## Development
+
+Builds and test runs on the Negishi cluster (measurements in `bench/results/build_speed.md`):
+
+- **Profiles.** `release` (fat LTO) is for headline timings and standings. `gate` (no LTO, incremental) is for tests and
+  every untimed check; Rust does not reorder float arithmetic, so results do not depend on LTO. `ab` (thin LTO, 16 codegen
+  units, incremental) is for A/B timing: build both source versions with `ab` and compare. The roughly 4% absolute
+  slowdown cancels in the ratio, which agreed with `release` to under 1 point on three problems (A/A 0.99 to 1.00).
+  Effects below about 2%, and any absolute number, need `release`.
+- **Cached builds.** `bench/build/build_cached.sh <src-dir> <profile> <features|-> <example>...` (copy at
+  `~/rpopt/ci/build_cached.sh` on Negishi, run inside an sbatch job; `build_job.sbatch` is the wrapper) checks the binary
+  cache, and otherwise extracts a snapshot of the compiled dependencies and builds only the `rpopt` crate and the requested
+  examples in a private node-local directory. After a one-line change gate and ab rebuild in 22 to 32 s (56 to 73 s cold);
+  release takes about 135 s (fat LTO of every example, no incremental state).
+
 ## Project layout
 
 <details>

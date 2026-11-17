@@ -73,6 +73,17 @@ lto = false
 codegen-units = 16
 incremental = true
 
+# A/B timing runs: two source versions built with this profile and timed against each other. Thin LTO
+# links in parallel and rebuilds incrementally (23 s against 94 s for fat LTO after a one-file change),
+# and costs about 5% in absolute speed that cancels in the ratio of two builds of the same profile
+# (checked in bench/results/build_speed.md). Headline timings and standings keep `release` (fat LTO).
+#   cargo build --profile ab --example mplcp_bench
+[profile.ab]
+inherits = "release"
+lto = "thin"
+codegen-units = 16
+incremental = true
+
 [[example]]
 name = "build_profile"
 required-features = ["radius_split"]
