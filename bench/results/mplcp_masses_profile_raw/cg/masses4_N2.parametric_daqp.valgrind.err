@@ -1,0 +1,17 @@
+==3663568== Callgrind, a call-graph generating cache profiler
+==3663568== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==3663568== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==3663568== Command: /home/hsuhsing/rpopt/massprof/bin/alg_time parametric_daqp 4 /home/hsuhsing/rpopt/massprof/probs/masses4_N2.json
+==3663568== 
+==3663568== For interactive control, run 'callgrind_control -h'.
+DEPROWS removed 0 of 34 ms 3.387 undecided 0 uncertified 0 guarded 0 maxbound 0.00e0 rows [] boxR 1.000e4
+DUALCERT dual 0 fallback 0
+DEPSUPP 
+DEPGUARD 
+LABELS original
+LOAD ms 100.020 presolve on
+==3663568== 
+==3663568== Events    : Ir
+==3663568== Collected : 2783861415
+==3663568== 
+==3663568== I   refs:      2,783,861,415

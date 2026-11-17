@@ -245,6 +245,18 @@ fn drop_weakly_active_duplicates(regions: Vec<CriticalRegion>) -> Vec<CriticalRe
 /// LP is feasible exactly when the unreduced critical region is nonempty, which the region
 /// construction itself checks, so the call is skipped here (identical output).
 fn combinatorial(program: &MpProgram, parallel: bool) -> Vec<CriticalRegion> {
+    #[cfg(feature = "degen_profile")]
+    {
+        crate::degprof::mark(1);
+        crate::degprof::mark(2);
+    }
+    let r = combinatorial_impl(program, parallel);
+    #[cfg(feature = "degen_profile")]
+    crate::degprof::mark(3);
+    r
+}
+
+fn combinatorial_impl(program: &MpProgram, parallel: bool) -> Vec<CriticalRegion> {
     let m = program.num_constraints();
     if m <= 64 {
         return combinatorial_mask(program, parallel);
@@ -276,6 +288,8 @@ fn combinatorial(program: &MpProgram, parallel: bool) -> Vec<CriticalRegion> {
         let res: Vec<Vec<ChildResult>> = if parallel { groups.par_iter().map(check).collect() } else { groups.iter().map(check).collect() };
         let mut feasible: Vec<Vec<usize>> = vec![];
         let mut points: Vec<Witnesses> = vec![];
+        #[cfg(feature = "degen_profile")]
+        let _d_bk = crate::degprof::tick();
         for ((children, _), res) in groups.into_iter().zip(res) {
             for (c, r) in children.into_iter().zip(res) {
                 match r {
@@ -288,6 +302,10 @@ fn combinatorial(program: &MpProgram, parallel: bool) -> Vec<CriticalRegion> {
                 }
             }
         }
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::slot(crate::degprof::C_BOOK, _d_bk);
+        #[cfg(feature = "degen_profile")]
+        let _d_en = crate::degprof::tick();
         if depth + 1 != max_depth {
             let children = |(c, p): (&Vec<usize>, &Witnesses)| -> (Vec<Vec<usize>>, Witnesses) { (generate_children_sets(c, m, Some(&murder)), p.clone()) };
             groups = if parallel {
@@ -298,6 +316,8 @@ fn combinatorial(program: &MpProgram, parallel: bool) -> Vec<CriticalRegion> {
         } else {
             groups = vec![];
         }
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::slot(crate::degprof::C_ENUM, _d_en);
     }
     combinatorial_equality_set(program, &eq, &mut regions);
     regions
@@ -336,6 +356,8 @@ fn combinatorial_mask(program: &MpProgram, parallel: bool) -> Vec<CriticalRegion
         }
         let check = |(s, w): &(u64, Witnesses)| check_group_mask(program, *s, w, &murder, m, nx, is_lp);
         let res: Vec<GroupOut> = if parallel { parents.par_iter().map(check).collect() } else { parents.iter().map(check).collect() };
+        #[cfg(feature = "degen_profile")]
+        let _d_bk = crate::degprof::tick();
         for g in &res {
             for &c in &g.infeasible {
                 murder.add_combo(&mask_to_vec(c));
@@ -352,6 +374,8 @@ fn combinatorial_mask(program: &MpProgram, parallel: bool) -> Vec<CriticalRegion
                 parents.extend(g.feasible);
             }
         }
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::slot(crate::degprof::C_BOOK, _d_bk);
     }
     combinatorial_equality_set(program, &eq, &mut regions);
     regions
@@ -382,13 +406,19 @@ fn check_group_mask(program: &MpProgram, s: u64, w: &Witnesses, murder: &Combina
     let mut out = GroupOut::default();
     let mut ok: Vec<usize> = vec![];
     for i in start..m {
+        #[cfg(feature = "degen_profile")]
+        let _d_en = crate::degprof::tick();
         crate::census_bump!(CombGen, 1);
         // PPOPT: children surviving the pruning list; for mpLPs, sets that can still reach n_x
         if !murder.check_child64(s, i) || (is_lp && i >= set.len() + m - nx) {
             crate::census_bump!(CombPruned, 1);
+            #[cfg(feature = "degen_profile")]
+            crate::degprof::slot(crate::degprof::C_ENUM, _d_en);
             continue;
         }
         *set.last_mut().unwrap() = i;
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::slot(crate::degprof::C_ENUM, _d_en);
         match g.check(&set) {
             None => out.infeasible.push(s | (1u64 << i)),
             Some(region) => {
@@ -466,6 +496,8 @@ impl<'a> GroupCtx<'a> {
     fn check(&mut self, c: &[usize]) -> Option<Option<CriticalRegion>> {
         let program = self.program;
         crate::census_purpose!(Feasibility);
+        #[cfg(feature = "degen_profile")]
+        let mut _d_g = crate::degprof::PhaseGuard::new(crate::degprof::C_RANK);
         crate::stats::rank();
         let (law, certified) = match self.law_first && c.len() <= self.nx {
             true => match program.optimal_control_law_dual_rank(c, true) {
@@ -480,7 +512,12 @@ impl<'a> GroupCtx<'a> {
         }
         crate::stats::lp(1);
         let k = c[c.len() - 1];
-        if !self.w.iter().chain(self.found.iter()).any(|z| self.tight(z, k)) {
+        #[cfg(feature = "degen_profile")]
+        _d_g.to(crate::degprof::C_WIT);
+        let _has_wit = self.w.iter().chain(self.found.iter()).any(|z| self.tight(z, k));
+        if !_has_wit {
+            #[cfg(feature = "degen_profile")]
+            _d_g.to(crate::degprof::C_LP);
             crate::census_bump!(CombLp, 1);
             let z = match self.w.first() {
                 Some(x0) => {
@@ -504,11 +541,18 @@ impl<'a> GroupCtx<'a> {
             return Some(None);
         }
         crate::stats::lp(1); // PPOPT's check_optimality LP, skipped (see `combinatorial`)
-        Some(if self.law_first {
+        #[cfg(feature = "degen_profile")]
+        drop(_d_g);
+        #[cfg(feature = "degen_profile")]
+        let _d_b = crate::degprof::tick();
+        let built = if self.law_first {
             law.and_then(|l| crate::mpqp_utils::gen_cr_from_law_lambda_first(program, c, l, true))
         } else {
             crate::mpqp_utils::gen_cr_from_active_set_lambda_first(program, c, true)
-        })
+        };
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::slot(if built.is_some() { crate::degprof::C_BUILD } else { crate::degprof::C_BUILDNONE }, _d_b);
+        Some(built)
     }
 
     /// Witnesses of a feasible child with new element `k` (call after the whole group).

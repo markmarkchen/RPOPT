@@ -6050,6 +6050,10 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
     let mut cands = vec![];
     #[cfg(feature = "degen_profile")]
     let _d_setup = crate::degprof::tick();
+    #[cfg(feature = "degen_profile")]
+    let _d_sat = cur.active_set.len() >= program.num_x();
+    #[cfg(feature = "degen_profile")]
+    crate::degprof::set_sat(_d_sat);
     // every function that reads `A_CACHE` or `gcache` (adjacent, toggle_known, all_neighbours_known, rank1_case2) must stay under this bump:
     // call them only from here, with this region's tableau
     REGION_EPOCH.with(|c| c.set(c.get() + 1));
@@ -6388,6 +6392,8 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
     crate::census::batch(&cens);
     #[cfg(feature = "radius_split")]
     crate::bprof::ovadd(2, _ov_loop.elapsed().as_nanos() as u64);
+    #[cfg(feature = "degen_profile")]
+    crate::degprof::region_commit(_d_sat, _d_setup, &cur.active_set);
     cands
 }
 
@@ -7175,6 +7181,8 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
             let mut _rs_over = 0u8;
             #[cfg(feature = "degen_profile")]
             let (_d_b0, mut _d_over) = (crate::degprof::tick(), 0u8);
+            #[cfg(feature = "degen_profile")]
+            crate::degprof::sub_clear();
             let t_bc = std::time::Instant::now();
             let mut built = crate::census_timed!(MplcpBuildNanos, build_cand(program, plcp, &tab, &c, cert_active(cmode, plcp.nt), parent_box.as_deref(), &guard));
             if watch_hit(&c.aset) {
@@ -7227,7 +7235,7 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
             #[cfg(feature = "degen_profile")]
             {
                 let code = crate::degprof::take_build_code(built.is_ok());
-                crate::degprof::build_commit(if _d_over != 0 { _d_over } else { code } as usize, _d_b0);
+                crate::degprof::build_commit(if _d_over != 0 { _d_over } else { code } as usize, _d_b0, built.as_ref().ok().and_then(|x| x.0.cheb_radius), &c.aset);
             }
             undecided_done(&mut seen, &mut undecided, &guard.memo, &c.aset, built.is_ok(), matches!(built, Err(true)));
             #[cfg(feature = "mplcp_trace")]

@@ -1,0 +1,9 @@
+masses3_N2 mplcp
+masses3_N2 parametric_daqp
+masses3_N2 combinatorial
+masses4_N2 mplcp
+masses4_N2 parametric_daqp
+masses4_N2 combinatorial
+masses5_N2 mplcp
+masses5_N2 parametric_daqp
+masses5_N2 combinatorial

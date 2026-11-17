@@ -772,6 +772,8 @@ pub fn pdaqp(program: &MpProgram) -> Vec<CriticalRegion> {
     while let Some(k) = queue.pop_front() {
         #[cfg(feature = "degen_profile")]
         let _d_p0 = crate::degprof::tick();
+        #[cfg(feature = "degen_profile")]
+        let mut _d_built = false;
         a.clear();
         let mut r = k;
         while r != 0 {
@@ -824,6 +826,10 @@ pub fn pdaqp(program: &MpProgram) -> Vec<CriticalRegion> {
                 crate::bprof::add(crate::bprof::MISC, _bp_law);
                 if let Some(cr) = gen_cr_from_kkt(program, &a, kkt, true) {
                     regions.push(cr);
+                    #[cfg(feature = "degen_profile")]
+                    {
+                        _d_built = true;
+                    }
                 }
                 #[cfg(feature = "lp_census")]
                 crate::census::bump(crate::census::Counter::PdBuildNanos, t_build.elapsed().as_nanos() as u64);
@@ -852,6 +858,10 @@ pub fn pdaqp(program: &MpProgram) -> Vec<CriticalRegion> {
         }
         #[cfg(feature = "degen_profile")]
         crate::degprof::slot(crate::degprof::P_PUSH, _d_s);
+        #[cfg(feature = "degen_profile")]
+        if _d_built {
+            crate::degprof::pd_region_log(&a, _d_p0);
+        }
     }
     #[cfg(feature = "degen_profile")]
     crate::degprof::mark(3);
