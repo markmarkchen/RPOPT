@@ -14,6 +14,9 @@ if not os.path.exists(f):
 env = dict(os.environ, RAYON_NUM_THREADS="1")
 order = labels[:]
 random.Random(zlib.crc32(f"{name}{alt}{lab_s}".encode())).shuffle(order)
+# next run: alternate the order of a two-label pair by the parity of alt (the seed above is per task, so a pair can get the same order in every alternation; goal status 6 had this)
+if len(order) == 2 and int(alt) % 2 == 1:
+    order.reverse()
 load0 = os.getloadavg()[0]
 times, regions, loads, pres = {}, {}, {}, {}
 for lab in order:

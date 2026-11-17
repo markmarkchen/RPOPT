@@ -1,7 +1,7 @@
 //! Serial solve time of one algorithm: median over `reps` solves after one warm-up solve.
 //!
 //!   alg_time <algorithm> <reps> <problem.json>...
-//! Prints `name algorithm regions median_ms` per problem. Used for A/B timing of a change to a
+//! Prints `name algorithm regions median_ms load_ms <L> presolve_ms <P>` per problem (median timed solve; one program construction; the presolve's added construction cost, median of 7 on/off pairs). Used for A/B timing of a change to a
 //! shared builder on solvers other than mplcp.
 use rpopt::algorithms::{solve_mpqp_with, MpqpAlgorithm, SolveOptions};
 use rpopt::program::MpProgram;

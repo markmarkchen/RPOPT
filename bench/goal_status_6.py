@@ -75,6 +75,7 @@ def verdict(x):
     return "below" if x < 0.93 else ("within noise" if x <= 1.07 else "above")
 
 def tab(rows, head, align):
+    print()
     print("| " + " | ".join(head) + " |")
     print("|" + "|".join(("---:" if a == "r" else "---") for a in align) + "|")
     for r in rows:
@@ -139,6 +140,8 @@ for p in TARGET:
                 diffs.append((p, k, sorted(old), v))
 print(f"solver-problem pairs compared: {tot}; differing: {len(diffs)}")
 for d in diffs: print("  ", d)
+xs = [(p, k, v[0], N[p]["regs"]["mplcp"][0]) for p in list(TARGET) + ["pop_045"] for k, v in N[p]["regs"].items() if k != "mplcp" and v != N[p]["regs"]["mplcp"]]
+print(f"cross-solver: solver counts differing from mplcp's on the same problem: {len(xs)}", xs)
 inc = [(p, k, v) for p in list(TARGET) + ["pop_045"] for k, v in N[p]["regs"].items() if len(v) > 1]
 print("pairs with more than one count across tasks:", inc)
 
