@@ -20,7 +20,7 @@
 
 #![allow(dead_code)]
 
-use super::{classify_gap, classify_pivot, comp, pivot_measure, pivot_part, refined_dependency, PivotClass, Plcp, Tab, MU_NONZERO, REFINED_ZERO};
+use super::{Basis, classify_gap, classify_pivot, comp, pivot_measure, pivot_part, refined_dependency, PivotClass, Plcp, Tab, MU_NONZERO, REFINED_ZERO};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::time::Instant;
 
@@ -179,7 +179,7 @@ fn row_check_general(tab: &Tab, u: &[f64], n: usize, r: usize) -> f64 {
 /// Error of the entries a decision on row `r` reads: row r against its partner column. O(n), the per-decision estimate of layer 2.
 pub(crate) fn local_error(p: &Plcp, tab: &Tab, r: usize) -> f64 {
     let n = p.n;
-    debug_assert!(tab.pend.is_none() && tab.n == n && tab.nc == n);
+    debug_assert!(tab.settled() && tab.n == n && tab.nc == n);
     LOCAL_N.fetch_add(1, Relaxed);
     let u = p.unit_vec();
     if aligned(tab, n, r) {
@@ -194,7 +194,7 @@ pub(crate) fn local_error(p: &Plcp, tab: &Tab, r: usize) -> f64 {
 /// Zero for the diagonal entry T[r,r] of an aligned tableau, which is its own partner (nothing to compare).
 pub(crate) fn pair_error(p: &Plcp, tab: &Tab, r: usize, s: usize) -> f64 {
     let n = p.n;
-    debug_assert!(tab.pend.is_none() && tab.nc == n);
+    debug_assert!(tab.settled() && tab.nc == n);
     if r == s && aligned(tab, n, r) {
         return 0.0;
     }
@@ -219,7 +219,7 @@ pub(crate) fn pair_error(p: &Plcp, tab: &Tab, r: usize, s: usize) -> f64 {
 /// The measure is bit for bit `pivot_measure` (same operations in the same order); the error is `local_error(c)`.
 pub(crate) fn measure_and_error(p: &Plcp, tab: &Tab, c: usize, kk: usize) -> (f64, f64) {
     let n = p.n;
-    debug_assert!(tab.pend.is_none() && tab.n == n && tab.nc == n);
+    debug_assert!(tab.settled() && tab.n == n && tab.nc == n);
     LOCAL_N.fetch_add(1, Relaxed);
     let u = p.unit_vec();
     let vc = tab.row_var[c];
@@ -276,7 +276,7 @@ pub(crate) fn measure_and_error(p: &Plcp, tab: &Tab, c: usize, kk: usize) -> (f6
 pub(crate) fn tab_error(p: &Plcp, tab: &Tab, mode: ErrMode) -> f64 {
     let t0 = Instant::now();
     let n = p.n;
-    debug_assert!(tab.pend.is_none() && tab.n == n && tab.nc == n);
+    debug_assert!(tab.settled() && tab.n == n && tab.nc == n);
     let u = p.unit_vec();
     let (cap_active, cap_schur) = match mode {
         ErrMode::Full => (usize::MAX, SCHUR_SAMPLE),
@@ -477,7 +477,7 @@ pub(crate) fn dependency(p: &Plcp, tab: &Tab, c: usize, kk: usize) -> Dep {
     let floor = nonzero_floor();
     let cheap = cheap_path(p, tab, c, kk, pp, floor);
     if AUDIT.load(Relaxed) {
-        let (mf, ef) = measure_and_error(p, tab, c, kk);
+        let (mf, ef) = tab.measure_and_error(p, c, kk);
         let full_nz = usable(mf) && mf > floor && clears(mf, ef);
         let cheap_nz = matches!(&cheap, Ok(_));
         CHEAP_CMP[0].fetch_add(1, Relaxed);
@@ -524,7 +524,7 @@ fn cheap_path(p: &Plcp, tab: &Tab, c: usize, kk: usize, pp: f64, floor: f64) -> 
             }
             probe
         }
-        Some(i) => pair_error(p, tab, i, kk),
+        Some(i) => tab.pair_error(p, i, kk),
     };
     if clears(m, err) {
         Ok(nonzero(m, err))
@@ -537,15 +537,15 @@ fn cheap_path(p: &Plcp, tab: &Tab, c: usize, kk: usize, pp: f64, floor: f64) -> 
 fn probe_error(p: &Plcp, tab: &Tab, c: usize) -> f64 {
     let n = p.n;
     let mut e = 0.0f64;
-    if let Some(i) = (0..n).find(|&i| tab.row_var[i] >= n && tab.row_var[i] < 2 * n) {
-        let s = tab.col_of(tab.row_var[i] - n);
+    if let Some(i) = (0..n).find(|&i| tab.rvar(i) >= n && tab.rvar(i) < 2 * n) {
+        let s = tab.col_of(tab.rvar(i) - n);
         if s != c {
-            e = e.max(pair_error(p, tab, c, s));
+            e = e.max(tab.pair_error(p, c, s));
         }
     }
     let s2 = (c + 1) % n;
     if s2 != c {
-        e = e.max(pair_error(p, tab, c, s2));
+        e = e.max(tab.pair_error(p, c, s2));
     }
     if e.is_finite() { e } else { f64::INFINITY }
 }
@@ -553,14 +553,14 @@ fn probe_error(p: &Plcp, tab: &Tab, c: usize) -> f64 {
 /// `pivot_measure` (bit for bit: same operations in the same order) and the slack row whose column entry attains it (`None`: the pivot part).
 pub(crate) fn measure_argmax(p: &Plcp, tab: &Tab, c: usize, kk: usize) -> (f64, Option<usize>) {
     let n = p.n;
-    let vc = tab.row_var[c];
+    let vc = tab.rvar(c);
     let mcc = p.m[vc * n + vc].max(1e-300);
     let mut m = pivot_part(p, tab, c, kk);
     let mut arg = None;
     for i in 0..n {
-        let vi = tab.row_var[i];
+        let vi = tab.rvar(i);
         if i != c && vi < n {
-            let v = tab.t[i * n + kk].abs() / (p.m[vi * n + vi].max(1e-300) * mcc).sqrt();
+            let v = tab.entry(i, kk).abs() / (p.m[vi * n + vi].max(1e-300) * mcc).sqrt();
             if v > m {
                 m = v;
                 arg = Some(i);
@@ -572,14 +572,14 @@ pub(crate) fn measure_argmax(p: &Plcp, tab: &Tab, c: usize, kk: usize) -> (f64, 
 
 /// The earlier decision, with the whole local error of row c (`measure_and_error`): kept for the audit and the equivalence tests.
 pub(crate) fn dependency_full(p: &Plcp, tab: &Tab, c: usize, kk: usize) -> Dep {
-    let (m, err) = measure_and_error(p, tab, c, kk);
+    let (m, err) = tab.measure_and_error(p, c, kk);
     dependency_m(p, tab, c, kk, m, err)
 }
 
 /// `dependency` for a caller that already has the pivot measure and an error for it (at least `local_error(c)`).
 pub(crate) fn dependency_m(p: &Plcp, tab: &Tab, c: usize, kk: usize, m: f64, err: f64) -> Dep {
     let n = p.n;
-    let var = tab.row_var[c];
+    let var = tab.rvar(c);
     // a non-finite or subnormal measure decides nothing: it goes to the rows like a value inside the band
     let m = if usable(m) { m } else { NONFINITE.fetch_add(1, Relaxed); 0.0 };
     if m > nonzero_floor() && clears(m, err) {
@@ -595,9 +595,9 @@ pub(crate) fn dependency_m(p: &Plcp, tab: &Tab, c: usize, kk: usize, m: f64, err
 /// The rows decide (the pivot measure `m` did not clear its error or the floor). `err` may be NaN (not computed); with the audit on it is then computed.
 fn dependency_rows(p: &Plcp, tab: &Tab, c: usize, kk: usize, m: f64, err: f64) -> Dep {
     let n = p.n;
-    let var = tab.row_var[c];
+    let var = tab.rvar(c);
     let m = if usable(m) { m } else { NONFINITE.fetch_add(1, Relaxed); 0.0 };
-    let err = if err.is_nan() && AUDIT.load(Relaxed) { local_error(p, tab, c) } else { err };
+    let err = if err.is_nan() && AUDIT.load(Relaxed) { tab.local_error(p, c) } else { err };
     let none = |class, path, rho| Dep { class, path, rho, rows: vec![], mult: vec![], measure: m, err };
     if p.arows.rows == 0 || var >= n {
         let class = classify_pivot(p, tab, c, kk);
@@ -606,8 +606,8 @@ fn dependency_rows(p: &Plcp, tab: &Tab, c: usize, kk: usize, m: f64, err: f64) -
         return none(class, path, None);
     }
     let t0 = Instant::now();
-    let rows: Vec<usize> = (0..n).filter(|&i| tab.row_var[i] >= n && tab.row_var[i] < 2 * n).collect();
-    let zj: Vec<usize> = rows.iter().map(|&i| tab.row_var[i] - n).collect();
+    let rows: Vec<usize> = (0..n).filter(|&i| tab.rvar(i) >= n && tab.rvar(i) < 2 * n).collect();
+    let zj: Vec<usize> = rows.iter().map(|&i| tab.rvar(i) - n).collect();
     let Some((mu, rho)) = refined_dependency(p, &zj, var) else {
         note(Kind::PivotZero, Path::Undecided, t0.elapsed().as_nanos() as u64);
         return none(PivotClass::Undecided, Path::Undecided, None);
