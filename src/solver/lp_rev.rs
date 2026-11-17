@@ -31,6 +31,159 @@
 use super::{bland_after, Core, Want, PIVOT_TOL};
 use crate::linalg::Mat;
 
+/// Measurement of the revised path's iterations (feature `stall_probe`, task lp-stall): a per-iteration trace of the last `solve`, read by `examples/lp_stall_probe.rs`.
+#[cfg(feature = "stall_probe")]
+pub mod probe {
+    use std::cell::RefCell;
+    /// One iteration: phase (1 phase 1, 2 phase 2, 3 feasibility), objective measure, hash of the basis set, Bland active
+    #[derive(Clone, Copy, Debug)]
+    pub struct It {
+        pub phase: u8,
+        pub obj: f64,
+        pub hash: u64,
+        pub bland: bool,
+        /// hash of the whole numeric state (basis inverse, basic values, multipliers, degenerate counter)
+        pub state: u64,
+    }
+    #[derive(Default, Clone, Debug)]
+    pub struct Trace {
+        pub its: Vec<It>,
+        pub capped: bool,
+        pub stalled: bool,
+        pub done: bool,
+        pub n: usize,
+        pub m: usize,
+        pub neq: usize,
+        pub has_c: bool,
+        pub max_iter: usize,
+    }
+    thread_local! { static T: RefCell<Trace> = RefCell::new(Trace::default()); }
+    pub fn begin(n: usize, m: usize, neq: usize, has_c: bool, max_iter: usize) {
+        T.with(|t| *t.borrow_mut() = Trace { its: Vec::new(), capped: false, stalled: false, done: false, n, m, neq, has_c, max_iter });
+    }
+    pub fn iter(it: It) {
+        T.with(|t| t.borrow_mut().its.push(it));
+    }
+    pub fn capped() {
+        T.with(|t| t.borrow_mut().capped = true);
+    }
+    pub fn stalled() {
+        T.with(|t| t.borrow_mut().stalled = true);
+    }
+    /// Iterations since the best objective of the phase last improved by more than `eps (1 + |best|)`: the largest such gap, and the first
+    /// iteration at which the gap exceeded each of `ks` (-1 when it never did).
+    pub fn gap_stats(its: &[It], eps: f64, ks: &[usize]) -> (usize, Vec<i64>) {
+        let (mut maxgap, mut first) = (0usize, vec![-1i64; ks.len()]);
+        let (mut best, mut since, mut ph) = (f64::INFINITY, 0usize, 0u8);
+        for (k, i) in its.iter().enumerate() {
+            if i.phase != ph || i.obj < best - eps * (1.0 + best.abs()) {
+                ph = i.phase;
+                best = i.obj;
+                since = 0;
+            } else {
+                since += 1;
+                maxgap = maxgap.max(since);
+                for (j, &kk) in ks.iter().enumerate() {
+                    if since > kk && first[j] < 0 {
+                        first[j] = k as i64;
+                    }
+                }
+            }
+        }
+        (maxgap, first)
+    }
+    pub const EPS: [f64; 3] = [1e-12, 1e-9, 1e-6];
+    pub const KS: [usize; 5] = [100, 250, 500, 1000, 2000];
+    /// Whole-solve census: per outcome, the largest gap per eps, how many LPs exceed each K, the largest number of visits of one basis.
+    #[derive(Default, Debug)]
+    pub struct Census {
+        pub done: u64,
+        pub refused: u64,
+        pub capped: u64,
+        pub max_iters_done: usize,
+        pub max_gap_done: [usize; 3],
+        pub over_done: [[u64; 5]; 3],
+        pub over_capped: [[u64; 5]; 3],
+        pub max_visit_done: usize,
+        pub visit_ge_done: [u64; 4],
+        pub visit_ge_capped: [u64; 4],
+        pub iters_done: u64,
+        pub iters_capped: u64,
+        pub iters_refused: u64,
+    }
+    pub static CENSUS: std::sync::Mutex<Option<Census>> = std::sync::Mutex::new(None);
+    pub fn census_report() -> String {
+        format!("{:#?}", CENSUS.lock().unwrap().as_ref())
+    }
+    pub fn end(done: bool) {
+        let t = T.with(|t| {
+            let mut t = t.borrow_mut();
+            t.done = done;
+            t.clone()
+        });
+        if t.max_iter == 0 {
+            return;
+        }
+        let mut g = CENSUS.lock().unwrap();
+        let c = g.get_or_insert_with(Census::default);
+        let mut visits: std::collections::HashMap<(u8, u64), usize> = Default::default();
+        for i in &t.its {
+            *visits.entry((i.phase, i.hash)).or_default() += 1;
+        }
+        let mv = visits.values().copied().max().unwrap_or(0);
+        let n = t.its.len() as u64;
+        let which = if done { 0 } else if t.capped { 1 } else { 2 };
+        match which {
+            0 => {
+                c.done += 1;
+                c.iters_done += n;
+                c.max_iters_done = c.max_iters_done.max(t.its.len());
+                c.max_visit_done = c.max_visit_done.max(mv);
+            }
+            1 => {
+                c.capped += 1;
+                c.iters_capped += n;
+            }
+            _ => {
+                c.refused += 1;
+                c.iters_refused += n;
+            }
+        }
+        for (v, &th) in [8usize, 12, 16, 32].iter().enumerate() {
+            if mv >= th {
+                if which == 0 {
+                    c.visit_ge_done[v] += 1;
+                } else if which == 1 {
+                    c.visit_ge_capped[v] += 1;
+                }
+            }
+        }
+        for (e, &eps) in EPS.iter().enumerate() {
+            let (mg, first) = gap_stats(&t.its, eps, &KS);
+            if which == 0 {
+                c.max_gap_done[e] = c.max_gap_done[e].max(mg);
+            }
+            for (j, &f) in first.iter().enumerate() {
+                if f >= 0 {
+                    if which == 0 {
+                        c.over_done[e][j] += 1;
+                    } else if which == 1 {
+                        c.over_capped[e][j] += 1;
+                    }
+                }
+            }
+        }
+    }
+    pub fn take() -> Trace {
+        T.with(|t| std::mem::take(&mut *t.borrow_mut()))
+    }
+    pub fn hash(b: &[usize]) -> u64 {
+        let mut v: Vec<usize> = b.to_vec();
+        v.sort_unstable();
+        v.iter().fold(0xcbf29ce484222325u64, |h, &x| (h ^ x as u64).wrapping_mul(0x100000001b3))
+    }
+}
+
 const MAX_N: usize = 16;
 /// column flags
 const F_EQ: u8 = 1;
@@ -66,6 +219,17 @@ pub static REV_DUAL_CHECK: std::sync::atomic::AtomicBool = std::sync::atomic::At
 pub(crate) enum Rev {
     Done(Option<Core>),
     Undecided,
+    /// ended by the stall rule (not by the iteration limit): the caller runs the tableau and, if that ends Undecided, retries the revised path without the rule
+    Stalled,
+}
+
+thread_local! {
+    static NO_STALL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Switches the stall rule off for the calls of this thread (the retry of `lp_core` after a stalled attempt whose tableau answer was `Undecided`).
+pub(crate) fn set_no_stall(on: bool) {
+    NO_STALL.with(|c| c.set(on));
 }
 
 pub(crate) fn solve(rs: &mut RevScratch, c: Option<&[f64]>, a: &Mat, b: &[f64], eq: &[usize], rhs: Rhs, want: Want) -> Rev {
@@ -77,6 +241,13 @@ pub(crate) fn solve(rs: &mut RevScratch, c: Option<&[f64]>, a: &Mat, b: &[f64], 
             }
         };
     }
+    #[cfg(feature = "stall_probe")]
+    {
+        let r = dispatch!(1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16);
+        probe::end(matches!(r, Rev::Done(_)));
+        return r;
+    }
+    #[cfg(not(feature = "stall_probe"))]
     dispatch!(1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16)
 }
 
@@ -97,6 +268,8 @@ enum Out<const N: usize> {
     Optimal,
     Unbounded { e: usize, oe: f64, u: [f64; N] },
     IterLimit,
+    /// the objective has not improved for `STALL_K` iterations (see `STALL_EPS`)
+    Stalled,
 }
 
 /// a . x with four partial sums (short dependency chains).
@@ -201,6 +374,66 @@ fn ftran<const N: usize>(st: &St<N>, ae: &[f64], oe: f64) -> [f64; N] {
     u
 }
 
+/// Stall rule (task lp-stall, `bench/results/lp_stall.md`). On 2.4% of the LPs of the masses programs the iteration cycles on a plateau of the objective
+/// (rounding noise of the basis inverse: the same bases are visited hundreds of times, the objective moves in the 9th digit) until the iteration limit
+/// (about 6,000 iterations) and the tableau then solves the LP. A phase that has not lowered its best objective by more than `STALL_EPS (1 + |best|)`
+/// in `STALL_K` (1000) consecutive iterations gives up (`Rev::Stalled`, the tableau runs, with a cold retry without the rule if the tableau ends Undecided) at once. The rule only reads the state, but it is not free of
+/// effect: the rare LP that sits on such a plateau for `STALL_K` iterations and would still have finished (whole-solve census on masses4_N4: 7 of 909,187
+/// above 1,000, the longest finishing LP 6,177 iterations; the 1% sample of the captured LPs has at most 430) gets the tableau's answer instead.
+/// If the tableau then ends `Undecided` too, `lp_core` runs the revised path again cold with the rule off (`Rev::Stalled`, `set_no_stall`), so that such an LP ends as
+/// on main: the revised answer if it finishes within the old limit, `Undecided` if it does not.
+pub const STALL_EPS: f64 = 1e-9;
+pub const STALL_K_DEFAULT: usize = 1000;
+/// Gap (iterations) at which a phase gives up; 0 switches the rule off (the iteration limit alone, as before lp-stall).
+pub static STALL_K: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(STALL_K_DEFAULT);
+/// Process-wide: revised attempts ended by the stall rule.
+pub static REV_STALLED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Process-wide: stalled attempts whose tableau answer was `Undecided` and that were retried without the rule, and how many of those retries finished.
+pub static REV_RETRIED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+pub static REV_RETRY_DONE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// The bookkeeping of the stall rule: the best objective of a phase and the iterations since it last improved by more than `STALL_EPS (1 + |best|)`.
+pub(crate) struct Stall {
+    best: f64,
+    since: usize,
+}
+
+impl Stall {
+    pub(crate) fn new() -> Self {
+        Stall { best: f64::MAX, since: 0 }
+    }
+    /// Records the objective at the start of an iteration; true when `k` iterations went by without an improvement (the gap reached `k`).
+    #[inline(always)]
+    pub(crate) fn step(&mut self, obj: f64, k: usize) -> bool {
+        if obj < self.best - STALL_EPS * (1.0 + self.best.abs()) {
+            self.best = obj;
+            self.since = 0;
+            false
+        } else {
+            self.since += 1;
+            self.since >= k
+        }
+    }
+}
+
+/// The dual objective b'y of the current basis (phase 2) or the sum of the artificials (phase 1): what the simplex lowers.
+#[inline(always)]
+fn objective<const N: usize, const P1: bool>(st: &St<N>, bs: &[f64], flags: &[u8]) -> f64 {
+    let mut obj = 0.0;
+    for r in 0..N {
+        if P1 {
+            if st.kind[r] == K_ART {
+                obj += st.beta[r];
+            }
+        } else if st.kind[r] != K_ART {
+            let j = st.basis[r];
+            let v = st.beta[r] * bs[j];
+            obj += if flags[j] & F_NEG != 0 { -v } else { v };
+        }
+    }
+    obj
+}
+
 /// Simplex iterations: phase 1 (`P1`, artificials not blocked) or phase 2 (artificials blocked
 /// at zero). `DEGEN`: zero objective, all basic values stay zero, every ratio is 0, so the ratio
 /// test only picks the eligible row with the largest pivot (Bland: smallest basis index).
@@ -210,6 +443,9 @@ fn iterate<const N: usize, const P1: bool, const DEGEN: bool>(st: &mut St<N>, ro
     let m = bs.len();
     let mut degenerate = 0usize;
     let bland_limit = bland_after(N, m);
+    let mut stall = Stall::new();
+    let stall_k = if DEGEN || NO_STALL.with(|c| c.get()) { 0 } else { STALL_K.load(std::sync::atomic::Ordering::Relaxed) };
+    let stall_on = stall_k > 0;
     for _ in 0..max_iter {
         if P1 {
             let mut obj = 0.0;
@@ -223,6 +459,27 @@ fn iterate<const N: usize, const P1: bool, const DEGEN: bool>(st: &mut St<N>, ro
             }
         }
         let bland = degenerate > bland_limit;
+        // the stall test is made here but acted on after the optimal exit below: an LP that is optimal at the iteration where the gap reaches K keeps its answer
+        let stalled = stall_on && stall.step(objective::<N, P1>(st, bs, flags), stall_k);
+        #[cfg(feature = "stall_probe")]
+        {
+            let obj = objective::<N, P1>(st, bs, flags);
+            let mut state = 0xcbf29ce484222325u64;
+            let mut mix = |x: u64| state = (state ^ x).wrapping_mul(0x100000001b3).rotate_left(5);
+            for k in 0..N {
+                for r in 0..N {
+                    mix(st.bt[k][r].to_bits());
+                }
+                mix(st.beta[k].to_bits());
+                mix(st.pi[k].to_bits());
+                mix(st.w[k].to_bits());
+                mix(st.sigma[k].to_bits());
+                mix(st.basis[k] as u64);
+            }
+            mix(degenerate as u64);
+            mix(*x_zero as u64);
+            probe::iter(probe::It { phase: if P1 { 1 } else if DEGEN { 3 } else { 2 }, obj, hash: probe::hash(&st.basis), bland, state });
+        }
         let mut v = [0.0f64; N];
         for k in 0..N {
             v[k] = if P1 { st.w[k] * st.sigma[k] } else { st.sigma[k] * st.pi[k] };
@@ -238,6 +495,12 @@ fn iterate<const N: usize, const P1: bool, const DEGEN: bool>(st: &mut St<N>, ro
         };
         if enter == usize::MAX {
             return Out::Optimal;
+        }
+        if stalled {
+            REV_STALLED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            #[cfg(feature = "stall_probe")]
+            probe::stalled();
+            return Out::Stalled;
         }
         let ae = &rows[enter * N..(enter + 1) * N];
         let (enter_d, enter_neg) = if P1 {
@@ -328,6 +591,8 @@ fn iterate<const N: usize, const P1: bool, const DEGEN: bool>(st: &mut St<N>, ro
         pivot::<N>(st, flags, m, leave, enter, enter_neg, &u, d2, d1);
         *x_zero = false;
     }
+    #[cfg(feature = "stall_probe")]
+    probe::capped();
     Out::IterLimit
 }
 
@@ -552,10 +817,14 @@ fn run<const N: usize>(rs: &mut RevScratch, c: Option<&[f64]>, a: &Mat, b: &[f64
         }
     }
     let max_iter = 50 * (2 * N + m + eq.len()) + 1000;
+    #[cfg(feature = "stall_probe")]
+    probe::begin(N, m, eq.len(), c.is_some(), max_iter);
     let mut x_zero = true;
     let out = if c.is_some() {
-        if let Out::IterLimit = iterate::<N, true, false>(&mut st, rows, bs, inv, flags, c_scale, max_iter, &mut x_zero) {
-            return Rev::Undecided;
+        match iterate::<N, true, false>(&mut st, rows, bs, inv, flags, c_scale, max_iter, &mut x_zero) {
+            Out::IterLimit => return Rev::Undecided,
+            Out::Stalled => return Rev::Stalled,
+            _ => {}
         }
         let infeas: f64 = (0..N).filter(|&r| st.kind[r] == K_ART).map(|r| st.beta[r].abs()).sum();
         if infeas > 1e-9 * c_scale {
@@ -569,6 +838,7 @@ fn run<const N: usize>(rs: &mut RevScratch, c: Option<&[f64]>, a: &Mat, b: &[f64
     };
     match out {
         Out::IterLimit => Rev::Undecided,
+        Out::Stalled => Rev::Stalled,
         Out::Unbounded { e, oe, u } => {
             let _ = super::take_marginal();
             if certificate::<N>(&st, rows, bs, flags, e, oe, &u) {
@@ -655,5 +925,46 @@ fn run<const N: usize>(rs: &mut RevScratch, c: Option<&[f64]>, a: &Mat, b: &[f64
             };
             Rev::Done(Some(Core { x: xv, dual }))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The gap is counted from the last improvement larger than `STALL_EPS (1 + |best|)`: rounding noise below it does not restart the count.
+    #[test]
+    fn stall_counts_the_gap_since_the_last_real_improvement() {
+        let mut s = Stall::new();
+        assert!(!s.step(5.0, 3)); // first value: improvement over MAX
+        assert!(!s.step(4.0, 3));
+        assert_eq!(s.since, 0);
+        // noise at 1e-12 relative and an increase: not improvements
+        assert!(!s.step(4.0 - 1e-12, 3));
+        assert!(!s.step(4.5, 3));
+        assert_eq!(s.since, 2);
+        assert!(s.step(4.0 - 2e-12, 3), "the third iteration without progress (gap = K) stalls");
+        // a real improvement restarts the count
+        assert!(!s.step(3.0, 3));
+        assert_eq!(s.since, 0);
+    }
+
+    #[test]
+    fn stall_threshold_is_relative_to_the_best_objective() {
+        let mut s = Stall::new();
+        s.step(1e6, 10);
+        // 1e-9 (1 + 1e6) = 1e-3: a drop of 1e-4 is noise, a drop of 1e-2 is progress
+        s.step(1e6 - 1e-4, 10);
+        assert_eq!(s.since, 1);
+        s.step(1e6 - 1e-2, 10);
+        assert_eq!(s.since, 0);
+    }
+
+    #[test]
+    fn nan_objective_stalls() {
+        let mut s = Stall::new();
+        s.step(1.0, 2);
+        assert!(!s.step(f64::NAN, 2));
+        assert!(s.step(f64::NAN, 2));
     }
 }

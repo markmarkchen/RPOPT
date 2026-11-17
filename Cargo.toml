@@ -18,6 +18,8 @@ serde_json = "1.0.154"
 default = ["mimalloc"]
 mimalloc = ["dep:mimalloc"]
 lp_census = []
+# Per-iteration trace of the revised simplex and pivot counts of the dense one (task lp-stall): examples/lp_stall_probe.rs
+stall_probe = []
 # Slow test tier: tests marked `cfg_attr(not(feature = "slow_tests"), ignore)` (minutes each on one core) are skipped
 # by the merge gate and run before every push (`ci_build.sh <tag> full` on Negishi, or `--features slow_tests`).
 slow_tests = []
@@ -28,6 +30,18 @@ radius_split = []
 box118_diag = []
 # Diagnostic of Farkas refusals (task lemke-regress): sites, margins, LP dumps (examples/lemke_regress.rs)
 lemke_trace = []
+
+[[example]]
+name = "lp_stall_probe"
+required-features = ["stall_probe"]
+
+[[example]]
+name = "thin_check"
+required-features = ["radius_split"]
+
+[[example]]
+name = "lp_stall_census"
+required-features = ["stall_probe"]
 
 [[example]]
 name = "mplcp_trace"
