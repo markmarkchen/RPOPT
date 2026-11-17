@@ -2,6 +2,8 @@
 
 Branch `search-cut` on main `d62077a`. Results: `bench/results/mplcp_search_cut.md`. Hand-off: `bench/results/handoff_search_cut.md`. MAP rows touched: 4a, 4b, 4d.
 
+**Note (search-cut-cleanup):** the switch `MPLCP_SEARCH_CUT`, `set_search_cut` and the old paths described below were removed; the code is the always-on cached path. See `docs/review/changes/search-cut-cleanup.md`.
+
 ## 1. Purpose
 
 Lever A of `mplcp_build_analysis.md`: the serial excess over the winner sits in the neighbour search outside the LP kernels and the builds. A callgrind split of

@@ -2328,16 +2328,13 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     }
     zall.clear();
     let a_cut = seen.is_some();
-    let c_cut = a_cut;
     if a_cut {
         A_CACHE.with(|cell| {
             let mut ac = cell.borrow_mut();
             ac.ensure(p, tab, seen.unwrap());
             zall.extend_from_slice(&ac.zrows);
             ccols.clear();
-            if c_cut {
-                ccols.extend_from_slice(&ac.colw);
-            }
+            ccols.extend_from_slice(&ac.colw);
         });
     } else {
         zall.extend((0..n).filter(|&i| tab.rvar(i) >= n && tab.rvar(i) < 2 * n));
@@ -2405,7 +2402,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             break;
         }
         let mut mi = -tab.entry_settled(i, kk);
-        let colw = if c_cut { ccols[ai] } else { tab.col_of(tab.rvar(i) - n) };
+        let colw = if a_cut { ccols[ai] } else { tab.col_of(tab.rvar(i) - n) };
         let j = tab.rvar(i) - n;
         // scale of a multiplier: a_c = sum mu_j a_j, so mu_j is in units of ||a_c|| / ||a_j|| = sqrt(M_cc / M_jj)
         let ujj = (mcc / p.m[j * n + j].max(1e-300)).sqrt();
@@ -2550,7 +2547,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     let ic = p.ineq[var];
     let mut key0 = 0u128;
     let mut alen = p.eq.len();
-    if let (Some(sn), true) = (seen, a_cut) {
+    if let Some(sn) = seen {
         // A + {c}: the key and the bits of A (cached for the region) with the word and the bit of c
         A_CACHE.with(|cell| {
             let ac = cell.borrow();
@@ -2560,23 +2557,6 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             bits.extend_from_slice(&ac.bits);
             bits[ic >> 6] |= 1u64 << (ic & 63);
         });
-    } else if let Some(sn) = seen {
-        key0 = sn.eq_key() ^ sn.z(ic);
-        let words = (p.ineq.iter().chain(p.eq.iter()).copied().max().unwrap_or(0) >> 6) + 1;
-        bits.clear();
-        bits.resize(words, 0);
-        for &e in p.eq.iter() {
-            bits[e >> 6] |= 1u64 << (e & 63);
-        }
-        bits[ic >> 6] |= 1u64 << (ic & 63);
-        for &x in tab.rvars().iter() {
-            if x >= n && x < 2 * n {
-                let i = p.ineq[x - n];
-                key0 ^= sn.z(i);
-                bits[i >> 6] |= 1u64 << (i & 63);
-                alen += 1;
-            }
-        }
     }
     let mut zc: Option<Vec<usize>> = None;
     let mut members: Vec<(usize, Vec<usize>)> = vec![];

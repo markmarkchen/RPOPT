@@ -16,6 +16,8 @@ Branch `r1-prefilter` off main `14837de`. Results: `bench/results/mplcp_r1_prefi
 | `bench/search_cut/` | `cln_build.sh`, `sets_cln.txt`, `ws_cln.txt`, `cg_cln.txt`, `cg_m14.txt`; older scripts keep their `MPLCP_SEARCH_CUT` argument (the variable is now ignored) |
 | MAP rows 4a, 4b, 4d, README | the switch mentioned in them removed |
 
+What the old test checked that the new one does not: the order of the regions (the new test sorts them), the exact bits of E and f (the new one rounds to 1e-9), and the Chebyshev radius (not hashed). What it checks that the old one did not: the regions of main, not only agreement between code paths of one binary, so a change elsewhere in `mplcp` that alters the regions also fails it (regenerate the constants as the header of the test says). Review: `docs/review/reviews/search-cut-cleanup.md`; after it, the unreachable `else if let Some(sn) = seen` branch of `rank1_inner` (the old key and bit-set rebuild) and the alias `c_cut` were removed.
+
 ## Why it is exact
 
 The removed code is the mask-0 path, which the gate of `search-cut` showed to give the same regions as the cached path. The remaining code is the cached path as merged: the arithmetic of every computed quantity is unchanged. The file contains nothing else changed.

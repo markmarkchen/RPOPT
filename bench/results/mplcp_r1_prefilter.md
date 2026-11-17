@@ -32,7 +32,7 @@ Binary: `build_profile` with `--features radius_split` (release), one cold solve
 | pop_073 | 3.07 | 168, 0.17 (5.5%) | 188, 0.18 (5.9%) | 0.06 (2.0%) | 0 |
 | rand_t10_x5_m20_s1 | 3,102 | 2,295, 2.61 (0.1%) | 101,978, 254 (8.2%) | 182 (5.9%) | 28,493, 449 (14.5%) |
 
-The 5,366 calls of pop_021 that end before the member loop are 712 + 4,652; pop_010 963 = 218 + 745. No facet of these four problems left rank-1 for the walk (class `walk_empty` is 0), so the Err exits (reasons 3 to 7, 9) do not occur in them.
+The 5,364 calls of pop_021 that end before the member loop are 712 + 4,652; pop_010 963 = 218 + 745. No facet of these four problems left rank-1 for the walk (class `walk_empty` is 0), so the Err exits (reasons 3 to 7, 9) do not occur in them.
 
 Findings:
 
@@ -59,17 +59,17 @@ The condition that does fire: the pivot measure of the single vanishing row is c
 
 Ceiling (time of entry to member list of the facets the test would catch, share of the solve; the lookups of the test are not yet subtracted):
 
-| problem | entry to member list, all exits | share of those facets the test catches | ceiling | lookups to subtract |
+| problem | entry to member list, all_known class (section 2) | share of those facets the test catches | ceiling | lookups to subtract |
 |---|--:|--:|--:|---|
 | pop_021 | 3.4% | 49% | 1.7% | up to |A| finds on each of 7,919 facets |
 | pop_010 | 3.9% | 100% | 3.9% | |A| finds on 997 facets |
-| pop_073 | 2.0% | 100% | 2.0% | |A| finds on 377 facets |
+| pop_073 | 2.0% | 99% (352 of 356) | 2.0% | |A| finds on 377 facets |
 | rand_t10_x5_m20_s1 | 5.9% | 68% | 4.0% | |A| finds on 142,048 facets |
 
-A find on the Seen table is about 30 to 50 ns (key XOR, probe, verify), so |A| finds (|A| not measured here; 6 to 15 assumed) cost 0.2 to 0.7 us per facet against a saved 0.4 to 1.8 us per caught facet (entry to member list per call: pop_010 0.40 us, pop_021 0.68 us, rand_t10 1.8 us). Net: pop_021 about 1%, pop_073 about 1%, pop_010 about 2% to 3%, rand_t10 about 3%. These are ceilings built on timers that overstate the small classes, and the per-problem A/A noise of 1-CPU timings is 3% to 7% (`~/.claude/CLAUDE.md`: single problems 0.93 to 1.03). The task threshold was 3% on these problems; the test reaches it on none with margin, so it was not implemented and no timing was run.
+A find on the Seen table is about 30 to 50 ns (key XOR, probe, verify), so |A| finds (|A| not measured here; 6 to 15 assumed) cost 0.2 to 0.7 us per facet against a saved 0.4 to 1.8 us per caught facet (entry to member list per call: pop_010 0.40 us, pop_021 0.68 us, rand_t10 1.8 us). Net: at most about 1% to 3% (pop_021 and pop_073 about 1%, pop_010 up to 3%, rand_t10 up to 3%), and zero or negative at the upper lookup cost; only rand_t10 supports about 3%. These are ceilings built on timers that overstate the small classes, and the per-problem A/A noise of 1-CPU timings is 3% to 7% (`~/.claude/CLAUDE.md`: single problems 0.93 to 1.03). The task threshold was 3% on these problems; the test reaches it on none with margin, so it was not implemented and no timing was run.
 
 ## 5. Conclusion
 
 * Part 1 is done and gated (163 of 163, 50 of 50, 7 of 7 tests); the cleanup changes instructions by -0.16% and -0.26%.
-* Part 2: the facets that end before the member loop are 68% (pop_021) and 97% (pop_010) of the rank-1 calls but cost 3% to 13% of the solve in total, of which at most 2% to 6% is the part a test could skip, and 1% to 3% net of the test's own lookups. No parent information (multiplier signs, empty P-) is available to the child. The one test that would fire (zero pivot and every A + {c} - {j} known) is not exact by construction and does not clear 3%. Not built.
+* Part 2: the facets that end before the member loop are 68% (pop_021) and 97% (pop_010) of the rank-1 calls but cost 7% to 15% of the solve in total (pm empty plus all known: 7.2%, 15.1%, 11.4%, 8.3%), of which at most 2% to 6% is the part a test could skip, and at most about 1% to 3% net of the test's own lookups. No parent information (multiplier signs, empty P-) is available to the child. The one test that would fire (zero pivot and every A + {c} - {j} known) is not exact by construction and does not clear 3%. Not built.
 * Left for a decision, only if a larger target is wanted: `r1_mem_empty` (15% of pop_021, 14.5% of rand_t10) is members tested and found empty by the polytope tests (DAQP, LP): that is the next cost in this group, and it is a proof (an emptiness certificate), not a setup cost.

@@ -2,6 +2,9 @@
 //! that decides nothing, so a solve must return the regions of the code without them. The reference is stored: the region count, the facet-row count and the hashes
 //! printed by `examples/region_hash.rs` (same program loading, same solve call, same hashing: E and f rounded to 1e-9, regions sorted by active set; `sets` is the hash
 //! of the sorted active sets alone) for main at 14837de, the last commit with the switch. The values below are the `region_hash mplcp` lines of that commit.
+//!
+//! After a legitimate change of the regions (a new rule, a changed tolerance) regenerate the constants from `region_hash mplcp <problem.json>` (the fields `regions N facet_rows M hash H sets S`).
+//! The values are specific to the toolchain (`DefaultHasher` is SipHash 1-3 with fixed keys: stable in practice, not by guarantee) and to 64-bit targets (`usize` is hashed as 8 bytes).
 use rpopt::algorithms::{solve_mpqp_with, MpqpAlgorithm, SolveOptions};
 use rpopt::program::MpProgram;
 use rpopt::Tolerances;
@@ -33,7 +36,10 @@ fn search_caches_return_the_reference_regions() {
                     v.extend(r.e.row(k).iter().map(|x| (x * scale).round() as i64));
                     v.push((r.f[k] * scale).round() as i64);
                 }
-                (r.active_set.clone(), v)
+                let mut a = r.active_set.clone();
+                a.sort_unstable();
+                a.dedup();
+                (a, v)
             })
             .collect();
         recs.sort();
