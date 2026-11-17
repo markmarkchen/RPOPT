@@ -10,7 +10,7 @@ scripts and manifests are in `bench/qr_stage2a/`, remote work directory `/scratc
 |---|---|
 | 1. switch off, `region_hash` against main | bit-identical on **157 of 157** (hash, sorted sets) |
 | 2. switch on, sorted region sets on the 157 | identical on 156; **masses4_N5 gains one set**, `[0, 9, 25, 55, 58]`, the QP at its centre has no solution (`qp_none`: a stray, not a genuine region); 0 sets lost |
-| 3. variants (scale_variants 188 of 192 completed, 4 DNF, walk_scale 50) | scale_variants: 180 identical, 7 improved, 2 worse; walk_scale: 47 identical, 2 improved, 1 worse (details below; the worse ones are 4 more genuine sets lost on `pop_047`, where main already loses 70 to 90, and 2 extra sets on `masses5_N3` `theta:1e3`) |
+| 3. variants (scale_variants 189 of 192 completed, 3 DNF, walk_scale 50) | scale_variants: 180 identical, 7 improved, 2 worse; walk_scale: 47 identical, 2 improved, 1 worse (details below; the worse ones are 4 more genuine sets lost on `pop_047`, where main already loses 70 to 90, and 2 extra sets on `masses5_N3` `theta:1e3`) |
 | 4. timing core (18 problems, paired, shuffled, A/A) | on/main median **1.016**, geometric mean 1.016; off/main median 1.002; A/A median 0.999 (nodes at load 80 to 140: A/A ranges 0.81 to 1.13). Large masses 0.97 to 1.01, small problems 2 to 5% slower, pop_002 1.045, pop_033 1.025 |
 | 5. counters | data-route fallbacks 0 (main: 224 to 6,443 per problem with `reason5` retries); QR decisions: zero 1.1 M, nonzero 99 k, cheap tableau proofs 27 k, undecided 0, state mismatch 0 on masses4_N5 |
 | 6. targeted tests | mplcp lib 18 passed (1 ignored), QR unit tests 6 of 6, mplcp_certificate, mplcp_facet_pair, mplcp_rows, mplcp_tableau_law, mplcp_undecided all pass |
@@ -61,7 +61,7 @@ Not identical (lost / gained sets against the unscaled solve, genuine = confirme
 | **pop_047 obj:1e-6** | lost 70 (70 / 0) | lost 74 (74 / 0): 4 genuine sets lost that main keeps, `[6,7,9,12,29,33,39]`, `[6,8,16,22,27,33,39]`, `[6,8,16,27,31,33,39]`, `[6,8,9,16,27,33,39]` |
 | **pop_047 allrows:1e6** | lost 90 (90 / 0) | lost 94 (94 / 0): 6 sets lost that main keeps, 2 sets main loses that the switch keeps |
 
-Not completed (4 of 192, counting both main and the switch): `masses3_N6 allrows:1e6` and `masses4_N4 allrows:1e6` are DNF as on main (B3, #129; main needs 3,732 s on the first and did not finish the second); `masses4_N4 obj:1e-9` did not finish in 32 min with the switch on and was cancelled by the coordinator (main needs 2,411 s; the objective-scaling breaks are B1, #129).
+Not completed (3 of 192): `masses3_N6 allrows:1e6` and `masses4_N4 allrows:1e6` are DNF as on main (B3, #129; main needs 3,732 s on the first and did not finish the second); `masses4_N4 obj:1e-9` did not finish in 32 min with the switch on and was cancelled by the coordinator (main needs 2,411 s; the objective-scaling breaks are B1, #129).
 The variants where the base solve differs from the scaled solve by thousands of sets (obj:1e-9, theta:1e3) are the known scale failures of main; the switch moves them by a handful of sets in either direction.
 
 `walk_scale` (50 variants of 5 problems, `ws_all.txt`: 10 base, 30 row-scaled, 10 theta or budget1), the sets of the solve under the switch against main's base: 47 identical, 2 improved, 1 worse.
