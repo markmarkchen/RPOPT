@@ -147,6 +147,21 @@ pub struct ImpliedRow {
     pub bound: f64,
 }
 
+/// Cut A switch (default on): certificate multipliers from the duals of the bounded n-variable LP instead of the dense certificate LP.
+static DUAL_CERT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+static DUAL_PATH: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static DUAL_FALLBACK: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Switches the dual-based certificate of the implied-row test off (the dense certificate LP then runs for every row, as on main); default on.
+pub fn set_dual_cert(on: bool) {
+    DUAL_CERT.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// (certificates taken from the duals, certificates that fell back to the dense LP), process-wide.
+pub fn dual_cert_counts() -> (usize, usize) {
+    (DUAL_PATH.load(std::sync::atomic::Ordering::Relaxed), DUAL_FALLBACK.load(std::sync::atomic::Ordering::Relaxed))
+}
+
 /// Result of `implied_rows_cert`: the certified rows, the rows whose LP ended undecided (kept) and those whose certificate did not verify (kept).
 #[derive(Clone, Debug, Default)]
 pub struct ImpliedRows {
@@ -1002,44 +1017,81 @@ impl MpProgram {
                 out.undecided += 1;
                 continue;
             }
-            // certificate: min sum l_j b_j  s.t.  sum_j l_j [A_j, -F_j] = [A_k, -F_k], l_j >= 0 on inequality rows
-            let ineq: Vec<usize> = (0..rows.len()).filter(|p| !eq.contains(p)).collect();
-            let mut d = Mat::zeros(n + ineq.len(), rows.len());
-            for (c, &i) in rows.iter().enumerate() {
-                for r in 0..n {
-                    d[(r, c)] = pa[(i, r)];
-                }
-            }
-            for (r, &c) in ineq.iter().enumerate() {
-                d[(n + r, c)] = -1.0;
-            }
-            let mut rhs: Vec<f64> = pa.row(k).to_vec();
-            rhs.extend(std::iter::repeat(0.0).take(ineq.len()));
-            let cost: Vec<f64> = rows.iter().map(|&i| pb[i]).collect();
-            let eqd: Vec<usize> = (0..n).collect();
-            let lam = match solve_lp(Some(&cost), &d, &rhs, &eqd) {
-                Some(s) => s.x,
-                None => {
-                    out.uncertified += 1;
-                    continue;
+            // sign clean-up (review 2, R1): the certificate is checked, not trusted, so l_j >= 0 on inequality rows is enforced here
+            let clean = |lam: &mut Vec<f64>| {
+                for (c, l) in lam.iter_mut().enumerate() {
+                    if !eq.contains(&c) && *l < 0.0 {
+                        *l = 0.0;
+                    }
+                    if l.abs() < 1e-12 {
+                        *l = 0.0;
+                    }
                 }
             };
-            // sign clean-up (review 2, R1): the certificate is checked, not trusted, so l_j >= 0 on inequality rows is enforced here
-            let mut lam = lam;
-            for (c, l) in lam.iter_mut().enumerate() {
-                if !eq.contains(&c) && *l < 0.0 {
-                    *l = 0.0;
-                }
-                if l.abs() < 1e-12 {
-                    *l = 0.0;
-                }
-            }
-            let (resid, gap, _) = certificate_check(&pa, &pb, k, 0.0, rows.iter().enumerate().map(|(c, &i)| (i, lam[c])));
             // NaN fails both comparisons: a non-finite resid or gap keeps the row (finding 50)
-            if !(resid.is_finite() && gap.is_finite() && resid <= 1e-9 && gap <= eps_k) {
-                out.uncertified += 1;
-                continue;
+            let check = |lam: &[f64]| {
+                let (resid, gap, _) = certificate_check(&pa, &pb, k, 0.0, rows.iter().enumerate().map(|(c, &i)| (i, lam[c])));
+                (resid.is_finite() && gap.is_finite() && resid <= 1e-9 && gap <= eps_k).then_some((resid, gap))
+            };
+            // cut A (presolve-cut): the multipliers are the duals of max a_k z over the alive rows, an n-variable LP (revised path up to n = 16); the dense
+            // certificate LP below is the fallback when they are unavailable or fail the check
+            let mut accepted: Option<(Vec<f64>, f64, f64)> = None;
+            if DUAL_CERT.load(std::sync::atomic::Ordering::Relaxed) {
+                // `a` still ends with the reversed row k: drop it for the bounded LP
+                a.data.truncate(a.data.len() - n);
+                a.rows -= 1;
+                b.pop();
+                let negk = neg;
+                if let Some(s) = solve_lp(Some(&negk), &a, &b, &eq) {
+                    let mut lam = s.dual;
+                    if lam.len() == rows.len() {
+                        clean(&mut lam);
+                        if let Some((resid, gap)) = check(&lam) {
+                            accepted = Some((lam, resid, gap));
+                        }
+                    }
+                }
+                if accepted.is_some() {
+                    DUAL_PATH.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                } else {
+                    DUAL_FALLBACK.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
             }
+            let (lam, resid, gap) = match accepted {
+                Some(t) => t,
+                None => {
+                    // certificate: min sum l_j b_j  s.t.  sum_j l_j [A_j, -F_j] = [A_k, -F_k], l_j >= 0 on inequality rows
+                    let ineq: Vec<usize> = (0..rows.len()).filter(|p| !eq.contains(p)).collect();
+                    let mut d = Mat::zeros(n + ineq.len(), rows.len());
+                    for (c, &i) in rows.iter().enumerate() {
+                        for r in 0..n {
+                            d[(r, c)] = pa[(i, r)];
+                        }
+                    }
+                    for (r, &c) in ineq.iter().enumerate() {
+                        d[(n + r, c)] = -1.0;
+                    }
+                    let mut rhs: Vec<f64> = pa.row(k).to_vec();
+                    rhs.extend(std::iter::repeat(0.0).take(ineq.len()));
+                    let cost: Vec<f64> = rows.iter().map(|&i| pb[i]).collect();
+                    let eqd: Vec<usize> = (0..n).collect();
+                    let mut lam = match solve_lp(Some(&cost), &d, &rhs, &eqd) {
+                        Some(s) => s.x,
+                        None => {
+                            out.uncertified += 1;
+                            continue;
+                        }
+                    };
+                    clean(&mut lam);
+                    match check(&lam) {
+                        Some((resid, gap)) => (lam, resid, gap),
+                        None => {
+                            out.uncertified += 1;
+                            continue;
+                        }
+                    }
+                }
+            };
             alive[k] = false;
             let support: Vec<(usize, f64)> = rows.iter().enumerate().filter(|(c, _)| lam[*c] != 0.0).map(|(c, &i)| (i, lam[c])).collect();
             out.rows.push(ImpliedRow { k, direct: support.clone(), support, resid, gap, bound: 0.0 });

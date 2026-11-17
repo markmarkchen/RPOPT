@@ -46,6 +46,8 @@ pub fn load(path: &std::path::Path, tol: rpopt::Tolerances) -> rpopt::program::M
             idx,
             r.box_r
         );
+        let (dual, fallback) = rpopt::program::dual_cert_counts();
+        eprintln!("DUALCERT dual {dual} fallback {fallback}");
         let supp: Vec<String> = r.removed.iter().map(|x| format!("{}:{}", x.k, x.support.iter().map(|(j, _)| j.to_string()).collect::<Vec<_>>().join(","))).collect();
         eprintln!("DEPSUPP {}", supp.join(" "));
         let gu: Vec<String> = r.guarded.iter().map(|x| format!("{}:{:.2e}", x.k, x.bound)).collect();
