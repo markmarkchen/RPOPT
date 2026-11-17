@@ -17,7 +17,7 @@ set -euo pipefail
 W=/scratch/negishi/hsuhsing/lp-stall
 set -- $(sed -n "$((SLURM_ARRAY_TASK_ID + ${CHUNK_OFF:-0} + 1))p" $W/$1)
 name=$1; alg=$2; path=$3; alt=$4; mode=$5; reps=$6
-out=$W/out_time; mkdir -p $out
+out=$W/${TIME_OUT:-out_time}; mkdir -p $out
 res=$out/$name.$alt.$mode.time
 [ -s $res ] && exit 0
 case $mode in ABA) bs="new main main2";; AB) bs="new main";; AA) bs="main main2";; esac
@@ -26,7 +26,7 @@ case $mode in ABA) bs="new main main2";; AB) bs="new main";; AA) bs="main main2"
   for b in $(printf "%s\n" $bs | shuf); do
     case $b in new) exe=$W/bin/new/release/region_hash;; main) exe=$W/bin/main/release/region_hash;; main2) exe=$W/bin/main/release/region_hash2;; esac
     for r in $(seq 1 $reps); do
-      s=$(RAYON_NUM_THREADS=1 $exe $alg $path | grep -o "solve_s [0-9.]*" | cut -d" " -f2)
+      s=$(RPOPT_LPSTALL=${NEW_K:-1000} RAYON_NUM_THREADS=1 $exe $alg $path | grep -o "solve_s [0-9.]*" | cut -d" " -f2)
       echo "$b $s"
     done
   done

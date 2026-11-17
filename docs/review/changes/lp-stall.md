@@ -1,6 +1,6 @@
 # lp-stall: stall rule of the revised simplex (lever B of `mplcp_build_analysis.md`)
 
-Branch `lp-stall` on main `d62077a`. Results, tables and method: `bench/results/lp_stall.md`. Gate scripts: `bench/lp_stall/`. **Not merged: the rule changes the route of a few finishing LPs, which needs the user's approval (section 4).**
+Branch `lp-stall` on main `d62077a`. Results, tables and method: `bench/results/lp_stall.md`. Gate scripts: `bench/lp_stall/`. **Not merged. Status after the Fable review: bug fixed (phase-1 stall), K = 1000 fails the merge rule (2 QP-confirmed regions lost on mplcp masses4_N5); K = 4000 keeps all sorted sets (section 5).**
 
 ## 1. Problem
 
@@ -29,16 +29,23 @@ About 2.4% of the LPs of the masses programs hit the revised simplex's iteration
 - **Time** (release, 1 CPU, paired, A/A 0.99 to 1.04): masses4_N4 0.900, masses5_N3 0.924, masses4_N3 0.944, masses5inf_N2 (mplp_lex) 0.905; pop_021, rand_t8, masses6one_N1 0.99 to 1.00.
 - **Tests:** `lp_stall`, `lp_status`, `mplcp_certificate`, `mplcp_undecided`, lib: all pass.
 
-## 5. Decision for the user
+## 5. After the review (details: `bench/results/lp_stall.md` section 10, `docs/review/reviews/lp-stall.md`)
 
-1. Accept K = 1000 (about 10% on masses4_N4/5_N3, region sets equal on 375 of 377 runs, two runs with a region more or fewer), or
-2. choose a larger K (K = 2000 removes 66% of the stall iterations instead of 82%; the gap sweep shows masses4_N5 still loses 1 set at 2000 and 3000, none at 4000), or
-3. keep main (`RPOPT_LPSTALL=0` is the default behaviour of main).
+- **Fixes:** a phase-1 stall now reaches the tableau (it was read as "phase 1 done"; new test, which fails on the old code); the stall test is acted on after the optimal exit; the rule gives up when the gap reaches K (was K + 1); doc comment corrected (census 6,177, not 429).
+- **Classification at K = 1000 (exact rational recheck, QP at the exact centre):** mplcp masses4_N5 lost [14, 29, 55, 58, 76] (radius 1.10e-8, QP agrees, covered by another region) and [6, 8, 21, 43] (radius 4.41e-8, QP agrees, **covered by nothing**): both QP-confirmed, so the merge rule fails. graph masses5_N4 gained [6, 12, 44, 61]: exact radius -4.5e-11, an empty set (QP finds [4, 5, 6]). Cause: diverted finishing LPs on which the tableau also gives up: `undecided_count` +20 (mplcp masses4_N5: 22,743 to 22,763) and +127 (graph masses5_N4).
+- **Re-gate, fixed code, K = 1000:** identical to the first gate (370 of 377 runs identical, walk 50 of 50).
+- **Re-gate, K = 4000:** sorted sets equal main on 377 of 377 runs and 50 of 50 walk variants; 4 runs differ in facet-row count and row hash only (mplcp masses5_N4, graph masses3_N7 and masses5_N4, mplp_lex masses5inf_N2). Time 0.965 (masses4_N4), 0.979 (masses5_N3), 0.988 (masses5inf_N2) against 0.900, 0.924, 0.905 at K = 1000.
+- **Tests:** `lp_stall` (2 tests), `lp_status`, `mplcp_certificate`, `mplcp_undecided`, lib: PASS on the fixed code.
 
-The two lost regions on masses4_N5 and the +1 on graph masses5_N4 are not classified (sliver radius, QP check) here; that is the next step if option 1 or 2 is chosen.
+## 6. Decision for the user
 
-## 6. Not done
+1. K = 1000: about 10%, but loses 2 QP-confirmed regions on one problem: fails the merge rule.
+2. K = 4000 (set `STALL_K_DEFAULT` to 4000, one constant): sets identical on every run, 1% to 3.5% gain; the facet-row hash still differs on 4 runs.
+3. Keep main.
 
-- Classification of the 3 changed region sets (radius, QP-genuine).
-- Refactorizing the basis inverse at a plateau (would remove the cycles instead of ending them, but changes bits of every LP with a plateau above its trigger).
-- The dense path's own plateau (13.4% of the stalls take 5,000+ tableau pivots).
+The default in this branch is still 1000.
+
+## 7. Not done
+
+- Refactorizing the basis inverse at a plateau; the dense path's own plateau (13.4% of the stalls take 5,000+ tableau pivots).
+- Timing at K = 1000 after the review fixes (the first timing, section 8 of the results, is of the code before the fixes; the changes are an O(1) reordering).

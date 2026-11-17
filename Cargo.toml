@@ -36,6 +36,10 @@ name = "lp_stall_probe"
 required-features = ["stall_probe"]
 
 [[example]]
+name = "thin_check"
+required-features = ["radius_split"]
+
+[[example]]
 name = "lp_stall_census"
 required-features = ["stall_probe"]
 

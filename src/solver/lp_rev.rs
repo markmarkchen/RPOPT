@@ -366,8 +366,9 @@ fn ftran<const N: usize>(st: &St<N>, ae: &[f64], oe: f64) -> [f64; N] {
 /// Stall rule (task lp-stall, `bench/results/lp_stall.md`). On 2.4% of the LPs of the masses programs the iteration cycles on a plateau of the objective
 /// (rounding noise of the basis inverse: the same bases are visited hundreds of times, the objective moves in the 9th digit) until the iteration limit
 /// (about 6,000 iterations) and the tableau then solves the LP. A phase that has not lowered its best objective by more than `STALL_EPS (1 + |best|)`
-/// in `STALL_K` (1000) consecutive iterations gives up (`Rev::Undecided`, the tableau runs) at once. The rule only reads the state, so it changes the answer of
-/// no LP that finishes, provided no finishing LP has such a gap: the longest gap of a finishing LP was 429 iterations on the captured LPs.
+/// in `STALL_K` (1000) consecutive iterations gives up (`Rev::Undecided`, the tableau runs) at once. The rule only reads the state, but it is not free of
+/// effect: the rare LP that sits on such a plateau for `STALL_K` iterations and would still have finished (whole-solve census on masses4_N4: 7 of 909,187
+/// above 1,000, the longest finishing LP 6,177 iterations; the 1% sample of the captured LPs has at most 430) gets the tableau's answer instead.
 pub const STALL_EPS: f64 = 1e-9;
 pub const STALL_K_DEFAULT: usize = 1000;
 /// Gap (iterations) at which a phase gives up; 0 switches the rule off (the iteration limit alone, as before lp-stall).
@@ -385,7 +386,7 @@ impl Stall {
     pub(crate) fn new() -> Self {
         Stall { best: f64::MAX, since: 0 }
     }
-    /// Records the objective at the start of an iteration; true when more than `k` iterations went by without an improvement.
+    /// Records the objective at the start of an iteration; true when `k` iterations went by without an improvement (the gap reached `k`).
     #[inline(always)]
     pub(crate) fn step(&mut self, obj: f64, k: usize) -> bool {
         if obj < self.best - STALL_EPS * (1.0 + self.best.abs()) {
@@ -394,7 +395,7 @@ impl Stall {
             false
         } else {
             self.since += 1;
-            self.since > k
+            self.since >= k
         }
     }
 }
@@ -442,14 +443,8 @@ fn iterate<const N: usize, const P1: bool, const DEGEN: bool>(st: &mut St<N>, ro
             }
         }
         let bland = degenerate > bland_limit;
-        if stall_on {
-            if stall.step(objective::<N, P1>(st, bs, flags), stall_k) {
-                REV_STALLED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                #[cfg(feature = "stall_probe")]
-                probe::stalled();
-                return Out::Stalled;
-            }
-        }
+        // the stall test is made here but acted on after the optimal exit below: an LP that is optimal at the iteration where the gap reaches K keeps its answer
+        let stalled = stall_on && stall.step(objective::<N, P1>(st, bs, flags), stall_k);
         #[cfg(feature = "stall_probe")]
         {
             let obj = objective::<N, P1>(st, bs, flags);
@@ -484,6 +479,12 @@ fn iterate<const N: usize, const P1: bool, const DEGEN: bool>(st: &mut St<N>, ro
         };
         if enter == usize::MAX {
             return Out::Optimal;
+        }
+        if stalled {
+            REV_STALLED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            #[cfg(feature = "stall_probe")]
+            probe::stalled();
+            return Out::Stalled;
         }
         let ae = &rows[enter * N..(enter + 1) * N];
         let (enter_d, enter_neg) = if P1 {
@@ -804,7 +805,7 @@ fn run<const N: usize>(rs: &mut RevScratch, c: Option<&[f64]>, a: &Mat, b: &[f64
     probe::begin(N, m, eq.len(), c.is_some(), max_iter);
     let mut x_zero = true;
     let out = if c.is_some() {
-        if let Out::IterLimit = iterate::<N, true, false>(&mut st, rows, bs, inv, flags, c_scale, max_iter, &mut x_zero) {
+        if let Out::IterLimit | Out::Stalled = iterate::<N, true, false>(&mut st, rows, bs, inv, flags, c_scale, max_iter, &mut x_zero) {
             return Rev::Undecided;
         }
         let infeas: f64 = (0..N).filter(|&r| st.kind[r] == K_ART).map(|r| st.beta[r].abs()).sum();
@@ -922,9 +923,8 @@ mod tests {
         // noise at 1e-12 relative and an increase: not improvements
         assert!(!s.step(4.0 - 1e-12, 3));
         assert!(!s.step(4.5, 3));
-        assert!(!s.step(4.0 - 2e-12, 3));
-        assert_eq!(s.since, 3);
-        assert!(s.step(4.0, 3), "the fourth iteration without progress stalls");
+        assert_eq!(s.since, 2);
+        assert!(s.step(4.0 - 2e-12, 3), "the third iteration without progress (gap = K) stalls");
         // a real improvement restarts the count
         assert!(!s.step(3.0, 3));
         assert_eq!(s.since, 0);
@@ -945,7 +945,6 @@ mod tests {
     fn nan_objective_stalls() {
         let mut s = Stall::new();
         s.step(1.0, 2);
-        assert!(!s.step(f64::NAN, 2));
         assert!(!s.step(f64::NAN, 2));
         assert!(s.step(f64::NAN, 2));
     }

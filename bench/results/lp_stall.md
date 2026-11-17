@@ -6,7 +6,8 @@ Branch `lp-stall` on main `d62077a`. Serial, Negishi (1 CPU, 1900M, a420 exclude
 
 1. **What the stalls are.** The 2.4% of LPs that reach the iteration limit are not hard geometry and not exact cycles: after about 100 pivots the objective sits on a plateau, the revised iteration then visits the same 70 to 900 bases over and over (median one basis 211 times) while the objective moves in its 9th digit (rounding noise of the basis inverse, which is never refactorized), until the limit (about 6,200 iterations). Bland's rule is almost never on (median 0 iterations): the interleaved pivots have ratios just above 1e-12 and reset the degenerate counter. No state ever repeats bit for bit (0 of 1,535), so an exact-repeat detector cannot work.
 2. **A rule that leaves every finishing LP unchanged does not exist.** On the 1% sample of finishing LPs that the capture holds, the longest plateau of any finishing LP is 430 iterations. In a whole solve (census, all 909,187 revised LPs of masses4_N4) 7 finishing LPs have a plateau longer than 1,000 iterations and 3 longer than 2,000; the longest finishing LP used 6,177 iterations, just inside the limit. These LPs are the same noisy cycles that happen to escape. Any rule that ends the attempt before the limit changes the route of these LPs (answer from the tableau instead of from the revised path). The only rule with zero changed LPs is the limit itself.
-3. **The rule.** `lp_rev::Stall`: a phase that has not lowered its best objective by more than `1e-9 (1 + |best|)` within `K = 1000` iterations gives up (`Undecided`, the tableau runs). It reads the state only, so an LP that never has such a gap is untouched, bit for bit. It catches 1,535 of 1,535 captured stalls and 715 of 715 (masses4_N4 mplcp) in the census.
+3. **The rule.** `lp_rev::Stall`: a phase that has not lowered its best objective by more than `1e-9 (1 + |best|)` within `K = 1000` iterations gives up (`Undecided`, the tableau runs). It reads the state only, so an LP that never has such a gap is untouched, bit for bit. It catches 1,534 of 1,535 captured stalls (the other is a feasibility LP without an objective) and 715 of 715 (masses4_N4 mplcp) in the census.
+4. **Merge rule.** At K = 1000 the two regions lost on mplcp masses4_N5 are QP-confirmed (exact radii 1.1e-8 and 4.4e-8), so the rule "no QP-confirmed region lost" fails; the one region gained on graph masses5_N4 is empty (exact radius -4.5e-11). At K = 4000 the sorted sets equal main on 377 of 377 runs and 50 of 50 walk variants (4 runs differ in facet-row count and row hash), for a gain of 1.2% to 3.5% instead of 7.6% to 10%. Section 10.
 
 ## 1. Pivot counts (captured LPs, `dump/`, 20 files, 135,675 records)
 
@@ -114,3 +115,42 @@ Nodes a422, a423, a425, a431. The gain matches the census: the stalls cost 13% o
 ## 9. Tests
 
 Gate-profile binaries of the branch, one task each: `lp_stall` (new: two captured stalling LPs go to the tableau through the rule, one stall counted, the answer bit-identical to the rule-off run; a finishing LP is silent), `lp_status`, `mplcp_certificate`, `mplcp_undecided`, and the lib unit tests (3 new for `Stall`): all PASS. `cargo check` passes with the default features and with `lp_census`, `radius_split`, `box118_diag`, `lemke_trace`, `mplcp_trace`, `stall_probe` (all examples).
+
+## 10. Review fixes, classification of the changed regions, re-gate, K = 4000
+
+**Fixes after the Fable review** (`docs/review/reviews/lp-stall.md`): a phase-1 stall now returns `Undecided` like a phase-2 one (it was read as "phase 1 done"; new test `small_gap_stalls_in_either_phase_keep_the_optimum`, which fails on the pre-fix code and passes on the fixed one, both run on Negishi); the stall test is acted on after the optimal exit; the rule gives up when the gap reaches K (it was K + 1; the probe's "gap > K" columns in sections 1 to 6 count the old way, one iteration apart); the `Stall` doc comment now states the census (6,177) instead of 429. All of sections 1 to 6 were measured before these fixes (the replay ran the version with the K + 1 rule); the re-gate below is on the fixed code. Gate tests on the fixed code: `lp_stall`, `lp_status`, `mplcp_certificate`, `mplcp_undecided`, lib: all PASS.
+
+**Re-gate at K = 1000, fixed code, against `d62077a`:** the same result as before the fixes, line for line: mplcp 160 of 163, graph 154 of 157, mplp_lex 56 of 57 identical, walk_scale 50 of 50; the same 7 problems differ with the same region counts and hashes.
+
+**The three changed regions** (`examples/thin_check.rs` mode c on the branch, `bench/thin_exact.py`, exact rational recheck; each solve at K = 1000, one task each):
+
+| run | set | exact radius (certified) | QP at the float centre | QP at the exact centre | covered by a region of the branch's solution |
+|---|---|--:|---|---|---|
+| mplcp masses4_N5, lost | [14, 29, 55, 58, 76] | 1.103e-8 | none | **agrees** (same active set) | yes: the exact centre lies strictly inside another region |
+| mplcp masses4_N5, lost | [6, 8, 21, 43] | 4.409e-8 | no law (Schur complement singular, sigma_min 9.8e-8) | **agrees** (same active set) | **no** |
+| graph masses5_N4, gained | [6, 12, 44, 61] | **-4.5e-11** (empty) | QP has another active set, [4, 5, 6] | none | yes ([4, 5, 6]) |
+
+So the gained set is a false positive (an empty set that the tableau's answer let through) and harms nothing. **Both lost masses4_N5 regions are QP-confirmed at their exact centre**, and [6, 8, 21, 43] is covered by nothing: with K = 1000 the merge rule "no QP-confirmed region lost" fails (on a 4.4e-8 sliver).
+
+**Cause (the reviewer's suspicion, checked):** the LPs that finish after a long plateau are diverted to the tableau, and some of those the tableau also gives up on. `undecided_count()` (LPs that ended Undecided, `examples/lp_und.rs`, one solve each): mplcp masses4_N5 22,743 on main, 22,763 on the branch (+20); graph masses5_N4 534,916 against 535,043 (+127). The lost slivers are decided by such LPs.
+
+**Re-gate at K = 4000** (fixed code, `RPOPT_LPSTALL=4000`):
+
+| set | identical | different |
+|---|--:|---|
+| mplcp, 163 | 162 | masses5_N4: facet rows 1,528,772 to 1,528,770 and hash, sets equal |
+| graph, 157 | 155 | masses3_N7 (-4 facet rows), masses5_N4 (-1 facet row): hash only, sets equal |
+| mplp_lex, 57 | 56 | masses5inf_N2: +1 facet row, hash only |
+| walk_scale, 50 | 50 | |
+
+Sorted sets are identical to main on all 377 runs, and 50 of 50 walk variants (K = 1000 had 2 runs with another region count). Four runs still differ in facet rows and row hash.
+
+Time at K = 4000 (release, paired, A/A 0.999 to 1.005; 5 alternations each):
+
+| problem | K = 1000 | K = 4000 | A/A |
+|---|--:|--:|--:|
+| masses4_N4 | 0.900 | 0.965 (0.942 to 1.003) | 0.999 |
+| masses5_N3 | 0.924 | 0.979 (0.971 to 0.980) | 0.999 |
+| masses5inf_N2 (mplp_lex) | 0.905 | 0.988 (0.985 to 1.000) | 1.005 |
+
+K = 4000 gains 3.5%, 2.1% and 1.2% against 10.0%, 7.6% and 9.5% at K = 1000: it removes only the iterations between 4,100 and the 6,200-iteration limit.

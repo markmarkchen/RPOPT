@@ -25,6 +25,10 @@ fn scaled(m: &Mat, k: f64) -> Mat {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    // RPOPT_LPSTALL=<k>: gap of the revised simplex's stall rule (default 1000, 0 = off)
+    if let Some(k) = std::env::var("RPOPT_LPSTALL").ok().and_then(|v| v.parse().ok()) {
+        rpopt::solver::lp::set_stall_k(k);
+    }
     if let Some(v) = std::env::var("RPOPT_FIX_OFF").ok().and_then(|v| v.parse::<u32>().ok()) {
         rpopt::algorithms::mplcp::set_fix_off(v);
     }

@@ -628,9 +628,11 @@ The algorithms visit the same active sets as PPOPT, but answer most of PPOPT's L
   Hessian factorization is cached per program.
 - **LP solver.** Allocation-free dense dual simplex. A revised, const-generic path handles up to 16 variables, and a
   fixed-size path handles up to 4. Answers are verified on the original rows, with sparse Farkas certificates.
-  The revised path gives up on an objective plateau after 1,000 iterations without a drop of 1e-9 (relative) and
-  hands the LP to the tableau (`RPOPT_LPSTALL=0` switches this off; branch `lp-stall`, awaiting approval:
-  about 10% on masses4_N4 and masses5_N3, but a few finishing LPs change route, see `bench/results/lp_stall.md`).
+  The revised path gives up on an objective plateau after K iterations without a drop of 1e-9 (relative) and hands
+  the LP to the tableau (`RPOPT_LPSTALL=<K>`, 0 = off; branch `lp-stall`, awaiting approval). K = 1000: about 10% on
+  masses4_N4, masses5_N3 and masses5inf_N2, but the region sets differ from main on 2 of 377 runs (mplcp masses4_N5
+  loses 2 QP-confirmed slivers, graph masses5_N4 gains 1 empty set) and the facet-row hash on 5 more; see
+  `bench/results/lp_stall.md` for K = 4000.
 - **Region construction without redundancy LPs.** The parameter box is tightened by interval propagation and
   clipped exactly against the region's rows, so almost every row is settled as redundant or as a facet without an
   LP (masses2_N6: 21,632 redundancy LPs became 8).

@@ -60,8 +60,11 @@ fn solve(k: &Case) -> (Option<Vec<f64>>, LpStatus) {
     (x, last_status())
 }
 
+static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[test]
 fn stalled_lp_goes_to_the_tableau_early_with_the_same_answer() {
+    let _l = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     for text in [include_str!("data/lp_stall_a.txt"), include_str!("data/lp_stall_b.txt")] {
         let k = parse(text);
         // rule off: the revised path runs to its iteration limit, the tableau answers; the rule never fires
@@ -98,4 +101,50 @@ fn stalled_lp_goes_to_the_tableau_early_with_the_same_answer() {
     assert_eq!(rev_stalled(), before);
     assert_eq!(bits(&x_on), bits(&x_off));
     assert!(x_on.is_some());
+}
+
+/// A stall in phase 1 (the dual feasibility phase) must reach the tableau like one in phase 2 (bug found by the review of lp-stall: the phase-1 exit read
+/// `Stalled` as "phase 1 done" and returned unbounded/infeasible). With a gap of 1 or 2 iterations many random LPs stall in either phase; every answer must
+/// still be the optimum the tableau finds.
+#[test]
+fn small_gap_stalls_in_either_phase_keep_the_optimum() {
+    let _l = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut seed = 0x9e3779b97f4a7c15u64;
+    let mut rnd = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0
+    };
+    let before = rev_stalled();
+    for k in [1usize, 2] {
+        for _ in 0..300 {
+            let (n, m) = (5usize, 24usize);
+            let mut a = Mat::zeros(0, n);
+            let mut b = vec![];
+            for i in 0..n {
+                for sgn in [1.0, -1.0] {
+                    let mut r = vec![0.0; n];
+                    r[i] = sgn;
+                    a.push_row(&r);
+                    b.push(1.0);
+                }
+            }
+            while a.rows < m {
+                let r: Vec<f64> = (0..n).map(|_| rnd()).collect();
+                a.push_row(&r);
+                // most rows pass through the origin: degenerate pivots, the objective does not move, a gap of 1 or 2 iterations stalls
+                b.push(if rnd() > -0.4 { 0.0 } else { 0.2 + rnd().abs() });
+            }
+            let c: Vec<f64> = (0..n).map(|_| if rnd() > 0.2 { rnd() } else { 0.0 }).collect();
+            set_stall_k(0);
+            let want = lp_point(Some(&c), &a, &b, &[]).expect("bounded and feasible");
+            set_stall_k(k);
+            let got = lp_point(Some(&c), &a, &b, &[]).expect("a stalled attempt must fall back to the tableau, not end the LP");
+            let obj = |x: &[f64]| x.iter().zip(&c).map(|(x, c)| x * c).sum::<f64>();
+            assert!((obj(&got) - obj(&want)).abs() <= 1e-9 * (1.0 + obj(&want).abs()), "k = {k}: {} against {}", obj(&got), obj(&want));
+        }
+    }
+    set_stall_k(STALL_K_DEFAULT);
+    assert!(rev_stalled() > before + 5, "the gap of 1 or 2 must stall many of these LPs ({} did)", rev_stalled() - before);
 }
