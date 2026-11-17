@@ -2402,8 +2402,9 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         null_basis_into(g, nbf);
         lam.clear();
         for &i in pm.iter() {
-            let rr = law_row(i);
-            lam.push(rr[0] - b * law_gam(i, &rr));
+            let lr = law_row(i);
+            let rr: &[f64] = &lr;
+            lam.push(rr[0] - b * law_gam(i, rr));
             for vv in nbf.chunks_exact(nt) {
                 lam.push((0..nt).map(|k| rr[1 + k] * vv[k]).sum());
             }
@@ -2444,8 +2445,9 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     let lam: Vec<Vec<f64>> = pm
         .iter()
         .map(|&i| {
-            let rr = law_row(i);
-            let mut v = vec![rr[0] - b * law_gam(i, &rr)];
+            let lr = law_row(i);
+            let rr: &[f64] = &lr;
+            let mut v = vec![rr[0] - b * law_gam(i, rr)];
             for vv in nb.iter() {
                 v.push((0..nt).map(|k| rr[1 + k] * vv[k]).sum());
             }
@@ -3224,7 +3226,8 @@ struct VanishRow {
 /// level (identically zero) is judged against `row_data_scale`. Rows within `VANISH_GAP_HI` of own are flagged `gap`.
 fn vanish_row(p: &Plcp, tab: &Tab, i: usize, g: &[f64], b: f64, gi: f64) -> VanishRow {
     let nt = p.nt;
-    let rr = &tab.law_row(i);
+    let lr = tab.law_row(i);
+    let rr: &[f64] = &lr;
     let gnorm = (0..nt).map(|k| rr[1 + k] * rr[1 + k]).sum::<f64>().sqrt();
     let own = rr[0].abs().max((b * gi).abs()).max(gnorm);
     let off_dev = (rr[0] - b * gi).abs();
@@ -3388,7 +3391,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     let mut vanish_gap = false;
     let gfl = p.gfloor_vec();
     for i in 0..n {
-        let rr = &tab.law_row(i);
+        let lr = tab.law_row(i);
+        let rr: &[f64] = &lr;
         let gi: f64 = (0..nt).map(|k| rr[1 + k] * g[k]).sum();
         gam[i] = gi;
         let vr = vanish_row(p, tab, i, g, b, gi);
@@ -4748,7 +4752,8 @@ impl Tab {
         let nt = src.width() - 1;
         for i in 0..n {
             src.row_into(i, &mut self.t[i * nc..i * nc + n]);
-            let rr = src.law_row(i);
+            let lr = src.law_row(i);
+            let rr: &[f64] = &lr;
             self.t[i * nc + n] = gam[i];
             self.rho[i * w] = rr[0] - b * gam[i];
             for (c, v) in nb.iter().enumerate() {

@@ -20,6 +20,9 @@ Dispatch (`algorithms/mod.rs` ~120-145): `Mplcp` and `MplcpParallel` on an mpLP 
 
 The pLCP is `w - M z = q + R theta`, `M = A Q^-1 A'` (PSD). A region is a complementary basis; its tableau is
 `x_B = rho + T y_N` (`Tab`, mplcp.rs ~225) with variables `w_i = i`, `z_i = n + i`, facet parameter `alpha = 2n`.
+Every reader of a region's basis goes through the `Basis` trait (mplcp.rs ~420, implemented for `Tab`; `docs/review/changes/qr-stage1.md`):
+entries, rows, columns, law rows, pivot entry/part/measure, lexicographic vectors, principal child, variable maps. Only the walk's own pivoting,
+`tableau_for`, `snap_noise`, the work-tableau fill and `decide`'s error estimates still touch `Tab` fields.
 Exploration is breadth first over facets; `Seen` is the set of active sets claimed so far.
 
 | # | Stage | Function (file, line) | Inputs -> outputs | Guarantee |
@@ -54,7 +57,8 @@ not part of the pivoting pipeline.
 
 ### Tableau handling
 
-`Tab::pivot` 278, `defer_pivot` 284, `pivoted` 308, `flush` 345, `tv` 239, `rv` 260, `col_of` 372. `tableau_for` pivots in
+`Tab::pivot` 278, `defer_pivot` 284, `pivoted` 308, `flush` 345, `tv` 239, `rv` 260; since qr-stage1 the readers call `Basis` (`entry` = `tv`, `law_entry` = `rv`,
+`col_of`, `principal_child` = `pivoted`, `pivot_here` = `pivot`, `lex_vec`, `pivot_measure`, ...; trait at 420, impl at 485). `tableau_for` pivots in
 the order of `z`, retries once in greedy order, then refuses (Lean has a 3-pair counterexample, so a refusal means
 "not found with two orders"). `candidate_law` refuses a pivot below `1e-9 M_vv` (relative) and falls back to the KKT law.
 
