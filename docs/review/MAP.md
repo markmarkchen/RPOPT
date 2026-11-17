@@ -23,6 +23,11 @@ The pLCP is `w - M z = q + R theta`, `M = A Q^-1 A'` (PSD). A region is a comple
 Every reader of a region's basis goes through the `Basis` trait (mplcp.rs ~420, implemented for `Tab`; `docs/review/changes/qr-stage1.md`):
 entries, rows, columns, law rows, pivot entry/part/measure, lexicographic vectors, principal child, variable maps. Only the walk's own pivoting,
 `tableau_for`, `snap_noise`, the work-tableau fill and `decide`'s error estimates still touch `Tab` fields.
+Since qr-stage2a (switch `mplcp::set_qr_decisions`, `MPLCP_QR=1` in the examples, default off) a region's tableau carries a QR factorization of its active rows
+(`Tab::qr`, `mplcp_qr.rs`: `QrData` = B = A L^-T formed once in `Plcp::qrd`, `QrBasis` = thin QR with Gram-Schmidt add and Givens drop, `QrState`); children get the
+parent's QR plus one add or drop in `principal_child` / `pivot_here` (`Tab::qr_toggled`), `tableau_for` factors it from the active rows. The Case-1 decision
+(`decide::dependency_qr`, in `adjacent`) and the rank-1 gate (the QR branch of `rank1_inner`, `QrState::dependency_rows`) read rho = |r_c|^2 / |b_c|^2 and mu = R^-1 Q' b_c
+from it with the data route's thresholds; laws, rows, children and the walk stay on the tableau (`docs/review/changes/qr-stage2a.md`).
 Exploration is breadth first over facets; `Seen` is the set of active sets claimed so far.
 
 | # | Stage | Function (file, line) | Inputs -> outputs | Guarantee |
@@ -210,6 +215,7 @@ examples in `ppopt_rs/examples/` and turned into setter calls; the library itsel
 | `PIVDD_ON` (2354) | `set_pivot_dd` | `MPLCP_PIVDD=0` | on | off: gap-band pivots fall to the old rule (no `rho`) |
 | `RHO_CHECK` (2335) | `set_rho_check` | `MPLCP_RHOCHECK=0` | on | `rho` check on the rank-1 trigger band |
 | `RHO_WIDE` (~2365) | `set_rho_wide` | `MPLCP_RHO_WIDE=0` (region_hash, walk_scale) | on (no effect with the layer on: `dependency` has the 1e-3 floor) | rank-1 and the branch `tve <= PTOL` of `adjacent` ask the rows only up to `MEASURE_NONZERO` (old) |
+| `QR_DECISIONS` (mplcp.rs) | `set_qr_decisions` | `MPLCP_QR=1` (region_hash, walk_scale, scale_variants) | off | on: Case 1 and the rank-1 gate decide from the QR factors of the active rows (read when `Plcp::new` runs; programs with equality rows keep the tableau path); off: bit-identical to main (157 of 157 `region_hash`) |
 | `ON` (mplcp_decide.rs) | `set_layer1` | `MPLCP_LAYER1=0` (region_hash, walk_scale) | on | off: main exactly; on: the layer decides again only the rank-1 calls main refuses with reason 3 or 5 |
 | `AUDIT` (mplcp_decide.rs) | `set_layer1_audit` | `MPLCP_L1_AUDIT=1`, `MPLCP_L1_REPORT=1` | off | row verdicts for every nonzero-pivot answer, S1 count, cheap against whole-row error path |
 | `K_BITS`, `EMIN_BITS`, `FLOOR_BITS`, `LAW_BITS`, `PARTS` | `set_layer1_params`, `set_layer1_floor`, `set_layer1_law_trust`, `set_layer1_parts` | `MPLCP_L1_K`, `_EMIN`, `_FLOOR`, `_LAWTRUST`, `_PARTS` | 64, 1e-10, 1e-3, 1e-10, 14 | error multiple, error floor, smallest tableau-final nonzero pivot, local error above which the KKT law is solved, ablation mask (bit 0 Case 1 (off by default), 1 rank-1 fallback, 2 KKT law, 3 keep z-column check) |
