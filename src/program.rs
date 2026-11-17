@@ -140,9 +140,11 @@ pub struct ImpliedRows {
 
 /// `max_i |a_k,i - sum_j l_j a_j,i|`, `sum_j l_j b_j - b_k` and the rounding allowance for a certificate `(j, l_j)` against the rows of the (x, theta) polytope.
 /// The allowance, in the style of `farkas_accept`, is `gamma_s (n R max_r(|a_kr| + sum_j |l_j a_jr|) + |b_k| + sum_j |l_j b_j|)` with `s` the number of
-/// products and sums per entry (the certificate length plus 2) and `gamma_s = s u / (1 - s u)`, `u = 2^-53`; it covers the rounding of the residual and of the gap
-/// inside the box |z_i| <= `r`. A NaN anywhere (an infinite entry times a zero multiplier included) is propagated: the returned values are then non-finite and the
-/// caller must treat the row as uncertified.
+/// rounded operations (the certificate length plus 6: the products and sums per entry, the rounding of the sums `mag` and `gabs` themselves, and about 4 more
+/// operations in the bound's own arithmetic `n R mag`, `gamma (...)` and the final `n resid R + gap + round`) and `gamma_s = s u / (1 - s u)`, `u = 2^-53`; it covers the rounding of the residual and of the gap
+/// inside the box |z_i| <= `r`. Underflow of `l a` is outside the relative model (an absolute error below the smallest subnormal per product is not covered).
+/// A NaN or infinity in row k or in a row of the certificate (an infinite entry times a zero multiplier included) is propagated: resid, gap or `round` is
+/// then non-finite (`round` is NaN when `mag` or `gabs` is, or when R = 0 meets an infinite `mag`) and the caller must treat the row as uncertified.
 fn certificate_check(pa: &Mat, pb: &[f64], k: usize, r_box: f64, cert: impl Iterator<Item = (usize, f64)> + Clone) -> (f64, f64, f64) {
     let mut resid = 0.0f64;
     let mut mag = 0.0f64;
@@ -169,7 +171,7 @@ fn certificate_check(pa: &Mat, pb: &[f64], k: usize, r_box: f64, cert: impl Iter
         len += 1;
     }
     let gap = gsum - pb[k];
-    let s = (len + 2) as f64;
+    let s = (len + 6) as f64;
     let u = 0.5f64.powi(53);
     let gamma = s * u / (1.0 - s * u);
     let round = gamma * (pa.cols as f64 * r_box * mag + gabs);
@@ -886,7 +888,8 @@ impl MpProgram {
                     None => *acc.entry(j).or_insert(0.0) += l,
                 }
             }
-            let sup: Vec<(usize, f64)> = acc.into_iter().filter(|(_, v)| v.abs() > 1e-12).collect();
+            // `!(|v| <= 1e-12)` keeps a NaN multiplier (it fails every comparison), so the check below sees it and the row is dropped
+            let sup: Vec<(usize, f64)> = acc.into_iter().filter(|(_, v)| !(v.abs() <= 1e-12)).collect();
             let k = out.rows[idx].k;
             let (resid, gap, round) = certificate_check(&pa, &pb, k, out.box_r, sup.iter().cloned());
             let row = &mut out.rows[idx];
@@ -895,10 +898,12 @@ impl MpProgram {
             // the rounding allowance (finding 49) is part of the reported bound; a non-finite resid, gap or bound is NaN or infinite here and is caught below
             row.bound = n as f64 * resid * out.box_r + if gap > 0.0 || gap.is_nan() { gap } else { 0.0 } + round;
             row.support = sup.clone();
-            if row.bound.is_finite() && resid.is_finite() && gap.is_finite() {
+            // the composed certificate is gated like the direct one: finite values, resid <= 1e-9 and gap <= eps_k (review 3, F3)
+            let eps_k = eps_rel * (1.0 + pb[k].abs());
+            if row.bound.is_finite() && resid.is_finite() && gap.is_finite() && resid <= 1e-9 && gap <= eps_k {
                 composed.insert(k, sup);
             } else {
-                // finding 50: a non-finite resid, gap or bound is uncertified; the row stays (rows below it in the loop then treat k as a kept row)
+                // finding 50 (reachable only by overflow or a composed value that fails the gate): a non-finite resid, gap or bound is uncertified; the row stays (rows below it in the loop then treat k as a kept row)
                 drop_rows.push(idx);
             }
         }
@@ -1780,5 +1785,32 @@ pub(crate) fn plain_box(a: &Mat, b: &[f64]) -> Option<(Vec<f64>, Vec<f64>)> {
         Some((lo, hi))
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod certificate_tests {
+    use super::*;
+
+    #[test]
+    fn infinite_entry_with_a_zero_multiplier_is_not_finite() {
+        // rows 0, 1 and 2 of A (x in R^2, theta in R^1 -> 3 columns); row 2 carries an infinite entry in a theta column or in b
+        let pa = Mat::from_rows(&[vec![1.0, 0.0, 0.0], vec![0.0, 1.0, 0.0], vec![1.0, 1.0, f64::INFINITY]]);
+        let pb = vec![1.0, 1.0, 2.0];
+        // row 2 as candidate k = 2? use k = 0 with the certificate (1, 1.0) and (2, 0.0): the zero multiplier meets the infinite entry
+        let (resid, _, _) = certificate_check(&pa, &pb, 0, 1e4, vec![(1usize, 0.0), (2usize, 0.0)].into_iter());
+        assert!(!resid.is_finite(), "{}", resid);
+        let pa = Mat::from_rows(&[vec![1.0, 0.0], vec![0.0, 1.0], vec![1.0, 1.0]]);
+        let pb = vec![1.0, 1.0, f64::INFINITY];
+        let (_, gap, round) = certificate_check(&pa, &pb, 0, 1e4, vec![(1usize, 0.0), (2usize, 0.0)].into_iter());
+        assert!(!gap.is_finite() && !round.is_finite(), "{} {}", gap, round);
+    }
+
+    #[test]
+    fn finite_certificate_has_a_small_positive_allowance() {
+        let pa = Mat::from_rows(&[vec![1.0, 1.0], vec![1.0, 0.0], vec![0.0, 1.0]]);
+        let pb = vec![2.0, 1.0, 1.0];
+        let (resid, gap, round) = certificate_check(&pa, &pb, 0, 1e9, vec![(1usize, 1.0), (2usize, 1.0)].into_iter());
+        assert!(resid == 0.0 && gap == 0.0 && round > 0.0 && round < 1e-5, "{} {} {}", resid, gap, round);
     }
 }

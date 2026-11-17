@@ -248,7 +248,9 @@ fn infinite_entry_in_another_row_keeps_the_row_uncertified() {
     let c = p.implied_rows_cert(1e-8);
     assert!(!c.rows.iter().any(|x| x.k == 4), "{:?}", c);
     assert!(c.rows.iter().all(|x| x.bound.is_finite() && x.resid.is_finite() && x.gap.is_finite()), "{:?}", c);
-    assert!(c.uncertified + c.undecided >= 1, "{:?}", c);
+    // the infinite entry makes the LP undecided or the certificate non-finite; with the LP deciding Infeasible the NaN residual fires `uncertified`
+    assert!(c.uncertified >= 1 || c.undecided >= 1, "which counter fired: uncertified {} undecided {}", c.uncertified, c.undecided);
+    eprintln!("infinite-entry test: uncertified {} undecided {}", c.uncertified, c.undecided);
 }
 
 #[test]
@@ -259,6 +261,11 @@ fn bound_contains_a_rounding_allowance() {
     r.push(([1.0, 1.0], 2.0, 0.75));
     let c = prog(&r, &THETA, &[]).implied_rows_cert(1e-8);
     let x = &c.rows[0];
-    assert!(x.bound > x.resid * 2.0 * c.box_r + x.gap.max(0.0), "{:?}", x);
+    // n = 3 columns (x1, x2, theta); a resid of 0 and a gap of at most 0 make the old formula 0, so the whole bound is the rounding allowance
+    let n = 3.0;
+    assert!(x.resid == 0.0 || x.resid < 1e-12, "{:?}", x);
+    let old = n * x.resid * c.box_r + x.gap.max(0.0);
+    assert!(x.bound > old, "{:?}", x);
+    assert!(x.bound - old < 1e-6, "allowance far above the order of gamma n R: {:?}", x);
     assert!(x.bound < 1e-6, "{:?}", x);
 }
