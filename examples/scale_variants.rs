@@ -31,6 +31,9 @@ fn parse_set(s: &str) -> Vec<usize> {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     rpopt::algorithms::mplcp::layer1_env_init();
+    if let Some(m) = std::env::var("RPOPT_A2").ok().and_then(|v| v.parse::<u8>().ok()) {
+        rpopt::algorithms::mplcp::set_prov_a2(m);
+    }
     let p = MpProgram::from_json_file(std::path::Path::new(&args[1])).unwrap();
     let variant = args[2].as_str();
     let parts: Vec<&str> = variant.split(':').collect();
@@ -94,9 +97,10 @@ fn main() {
     crs.sort_by(|x, y| x.0.cmp(&y.0));
     let nsets = crs.len();
     let name = std::path::Path::new(&args[1]).file_stem().unwrap().to_string_lossy().to_string();
+    let ps = rpopt::algorithms::mplcp::prov_stats();
     let ws = rpopt::algorithms::mplcp::walk_stats();
     let wsstr = format!(
-        "empty_exit {} budget {} cycle {} probe_fail {} probe_capped {} facet_lp_fail {} lemke_none {} tab_refused {} lex_infeas {} tab_refuse {} tab_rescued {} gap_entry {} band_probe {} vanish_gap {} cycle_carried {} lp_none {} lexcmp_diff {} resolve_fallbacks {} slot17 {} slot18 {} slot19 {}",
+        "empty_exit {} budget {} cycle {} probe_fail {} probe_capped {} facet_lp_fail {} lemke_none {} tab_refused {} lex_infeas {} tab_refuse {} tab_rescued {} gap_entry {} band_probe {} vanish_gap {} cycle_carried {} lp_none {} lexcmp_diff {} resolve_fallbacks {} prov_known {} prov_probe {} prov_new {}",
         ws[0], ws[1], ws[2], ws[3], ws[4], ws[5], ws[6], ws[7], ws[8], ws[9], ws[10], ws[11], ws[12], ws[13], ws[14], ws[15], ws[16], rpopt::algorithms::mplcp::resolve_fallbacks(), ws[17], ws[18], ws[19]
     );
     if is_base {
@@ -106,7 +110,8 @@ fn main() {
             out.push_str(&format!("{a:?}\t{cs}\n"));
         }
         std::fs::write(&args[3], out).unwrap();
-        println!("RESULT {name} base regions {nsets} solve_s {dt:.2} {wsstr}");
+        println!("PROV probe_ns {} basis_ok {} basis_none {} cands {}", ps[0], ps[1], ps[2], ps[3]);
+    println!("RESULT {name} base regions {nsets} solve_s {dt:.2} {wsstr}");
         return;
     }
     let mut regs: BTreeMap<Vec<usize>, Option<Vec<f64>>> = BTreeMap::new();
@@ -162,5 +167,6 @@ fn main() {
         }
     }
     std::fs::write(&args[3], out).unwrap();
+    println!("PROV probe_ns {} basis_ok {} basis_none {} cands {}", ps[0], ps[1], ps[2], ps[3]);
     println!("RESULT {name} {variant} base {} sets {} lost {lost} gained {gained} lost_qp_genuine {l_gen} gained_qp_genuine {g_gen} solve_s {dt:.2} {wsstr}", base.len(), nsets);
 }
