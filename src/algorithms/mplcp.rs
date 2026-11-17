@@ -2120,10 +2120,9 @@ fn facet_polytope(nb: &[Vec<f64>], g: &[f64], b: f64, e_all: &Mat, f_all: &[f64]
 #[allow(clippy::too_many_arguments)]
 fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usize], pv: &[usize], e_all: &Mat, f_all: &[f64], seen: Option<&Seen>, region_centre: Option<&[f64]>, refine: bool) -> Option<Vec<Nbr>> {
     let can_layer = decide::layer1() && decide::part(1) && refine && p.arows.rows > 0 && PIVDD_ON.load(std::sync::atomic::Ordering::Relaxed);
-    // a region with a QR factorization of its active rows (stage 2) takes the layer's decision on the first pass: the structural zero and the multipliers
-    // come from the factors, and the tableau's symmetry test (reason 5) is not run; the retry below would repeat the same call
+    // a region with a QR factorization of its active rows (stage 2) decides inside the first pass (see `rank1_inner`), so the layer's retry would repeat it
     let qr_first = can_layer && tab.qr.is_some();
-    match rank1_inner(p, tab, g, b, gam, zrows, pv, e_all, f_all, seen, region_centre, refine, qr_first) {
+    match rank1_inner(p, tab, g, b, gam, zrows, pv, e_all, f_all, seen, region_centre, refine, false) {
         Ok(v) => Some(v),
         Err(r) if can_layer && !qr_first && (r == 3 || r == 5) => {
             let res = rank1_inner(p, tab, g, b, gam, zrows, pv, e_all, f_all, seen, region_centre, refine, true);
@@ -2177,6 +2176,8 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     let mut forced = false;
     // (mu, rho) of the gap decision below, reused by the multiplier step of a forced call (same active set, same rows)
     let mut first_dep: Option<(Vec<f64>, f64)> = None;
+    // the decision came from the QR factors (stage 2)
+    let mut qr_decided = false;
     // layer 1 (`decide`): the pivot, the multipliers and their signs come from one decision on the scale-free measure and the error of this tableau
     // (a structural zero is always decided from the original rows); the old bands below run only with the layer off, with equality rows, or in the twin audit
     let l1_dep: Option<decide::Dep> = if layer { Some(decide::dependency(p, tab, c, kk)) } else { None };
@@ -2185,6 +2186,24 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             { crate::census_reason!(3); return Err(3); }
         }
         forced = true;
+    } else if let Some(q) = tab.qr.as_deref().filter(|_| p.arows.rows > 0 && refine && PIVDD_ON.load(std::sync::atomic::Ordering::Relaxed)) {
+        // stage 2: the structural zero and the multipliers come from the QR factors of the active rows (rho = |r_c|^2 / |b_c|^2, mu = R^-1 Q' b_c; the thresholds
+        // of the data route), for every call, in place of the tableau's measure and of the data-route solve of its band. The call is then a forced one: the
+        // tableau's multipliers and its symmetry test (reason 5) are not used, as for a pivot the rows decided; the laws stay the tableau's.
+        let zj: Vec<usize> = (0..n).filter(|&i| tab.rvar(i) >= n && tab.rvar(i) < 2 * n).map(|i| tab.rvar(i) - n).collect();
+        let (rho, mu) = q.dependency(var, &zj, RHO_ZERO);
+        decide::qr_note(rho, mu.is_some());
+        match mu {
+            Some(mu) => {
+                first_dep = Some((mu, rho));
+                forced = true;
+                qr_decided = true;
+            }
+            None => {
+                // nonzero or undecided: not a rank-1 facet of this form
+                { crate::census_reason!(3); return Err(3); }
+            }
+        }
     } else if pivot_part(p, tab, c, kk) > MEASURE_ZERO || pivot_measure(p, tab, c, kk) > MEASURE_ZERO {
         // a measure in the undecided band (the tableau pivot, a difference of Gram entries, only resolves 1e-9) is decided by the dependency
         // residual of the original rows (`refined_dependency`): zero when rho is at most RHO_ZERO
@@ -2220,7 +2239,9 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     // (layer 1, review S2 of mplcp-r3-v3: the check is kept. Dropping it, or relaxing it for every call decided from the rows, loses [1,3,4,33,38,83] on masses3_N6
     // row 0.4 x1e6 and [1,4,8,33,50] on row 0.1 x1e6: the rank-1 candidate of a facet whose row c has z entries of 1e-8 to 1e-5 is built with a worse centre
     // and fails where the walk's succeeds. The 1e-5 bound stays for the calls main also decided from the rows, those with measure above MEASURE_ZERO.)
-    let zrelax = match &l1_dep { Some(d) => d.measure > MEASURE_ZERO, None => forced };
+    // (decided from the QR factors, the measure that main reads for this bound is formed only when an entry of row c is above the tight bound: the same value as
+    // main's `forced`, which is true exactly when the measure is above MEASURE_ZERO)
+    let mut zrelax: Option<bool> = match &l1_dep { Some(d) => Some(d.measure > MEASURE_ZERO), None => if qr_decided { None } else { Some(forced) } };
     for (col, &cv) in tab.cvars().iter().enumerate().take(n) {
         if (l1_dep.is_none() || decide::part(3)) && cv >= n && cv < 2 * n {
             // after a structural zero was decided from the original rows the entries of row c on the z columns are rounding of the tableau (up to
@@ -2229,7 +2250,8 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             if forced && tab.entry_settled(c, col).abs() > 1e-8 {
                 crate::census::bump_slot(crate::census::PG_BASE + 80, 1);
             }
-            if tab.entry_settled(c, col).abs() > if zrelax && ZCOL_RELAX.load(std::sync::atomic::Ordering::Relaxed) { 1e-5 } else { 1e-8 } {
+            let ze = tab.entry_settled(c, col).abs();
+            if ze > 1e-8 && ze > if *zrelax.get_or_insert_with(|| pivot_part(p, tab, c, kk) > MEASURE_ZERO || pivot_measure(p, tab, c, kk) > MEASURE_ZERO) && ZCOL_RELAX.load(std::sync::atomic::Ordering::Relaxed) { 1e-5 } else { 1e-8 } {
                 #[cfg(feature = "lp_census")]
                 if forced {
                     crate::census::bump_slot(crate::census::PG_BASE + 88, 1);
@@ -3660,7 +3682,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         // facet is a rank-1 Case 2 and not a Case-1 toggle (`demoted`).
         let single = zrows.len() == 1 && var < n && tve > 0.0;
         // layer 1: the toggle decision is one `dependency` call on the scale-free measure (never an absolute test of tve; review S1 of mplcp-r3-v3)
-        let l1_dep: Option<decide::Dep> = if single && decide::layer1() && decide::part(0) && p.arows.rows > 0 { Some(decide::dependency(p, tab, v, kk)) } else { None };
+        // (a region with a QR factorization of its active rows (stage 2) always takes this decision: rho from the factors replaces main's measure and data-route bands)
+        let l1_dep: Option<decide::Dep> = if single && p.arows.rows > 0 && ((decide::layer1() && decide::part(0)) || tab.qr.is_some()) { Some(decide::dependency(p, tab, v, kk)) } else { None };
         // the O(n) column loop is needed only when the decision is not already fixed by the pivot part: above
         // MEASURE_ZERO a call with tve > PTOL cannot be demoted, and a call with tve <= PTOL is nonzero above
         // MEASURE_RHO_MAX (between MEASURE_NONZERO and that cap the rows decide, so the full measure is needed); the
@@ -3740,7 +3763,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
             // the rate of row i along the entering variable, judged in the units of the row and the column (scale-free)
             let ucol = |v: usize| if v < n { (p.m[v * n + v].max(1e-300)).sqrt() } else if v < 2 * n { 1.0 / (p.m[(v - n) * n + (v - n)].max(1e-300)).sqrt() } else { 1.0 };
             let blocked = if let Some(d) = &l1_dep {
-                let derr = if d.err.is_nan() { tab.local_error(p, v) } else { d.err };
+                // (only the other vanishing rows read it: with a single vanishing row the O(n) local error is not formed)
+                let derr = if zrows.len() < 2 { 0.0 } else if d.err.is_nan() { tab.local_error(p, v) } else { d.err };
                 // the rate of another vanishing row, a negative entry beyond the error of this tableau blocks; one inside the error but not at rounding level is not trusted
                 zrows.iter().any(|&i| {
                     if i == v {

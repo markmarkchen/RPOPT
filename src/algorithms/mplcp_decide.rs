@@ -379,6 +379,12 @@ pub fn fallback_counts() -> [u64; 4] {
 /// QR basis present, [4] data-route fallbacks (the QR switch is on, the basis has no factorization), [5] QR and tableau disagree on the active rows, [6] ns in the QR decision.
 static QRC: [AtomicU64; 7] = [ZERO; 7];
 
+/// Counts one decision of the rank-1 gate taken from the QR factors: a zero (with its multipliers), a nonzero or an undecided rho.
+pub(crate) fn qr_note(rho: f64, zero: bool) {
+    let k = if zero { 0 } else if rho.is_finite() && rho >= super::RHO_NONZERO { 1 } else { 2 };
+    QRC[k].fetch_add(1, Relaxed);
+}
+
 pub fn qr_counts() -> [u64; 7] {
     std::array::from_fn(|i| QRC[i].load(Relaxed))
 }

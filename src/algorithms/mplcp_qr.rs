@@ -423,6 +423,24 @@ impl QrState {
         (rho, mu)
     }
 
+    /// rho of row `c` and, when `rho <= zero_below`, the multipliers of its dependency in the order of `zj` (pLCP indices of the z-basic rows; every one must be
+    /// active in the basis). `None` for the multipliers when the pivot is not zero, or when `zj` is not the basis's active set.
+    pub(super) fn dependency(&self, c: usize, zj: &[usize], zero_below: f64) -> (f64, Option<Vec<f64>>) {
+        let (_, rho, h) = self.basis.residual(self.data.brow(c));
+        if !(rho <= zero_below) || zj.len() != self.basis.k() {
+            return (rho, None);
+        }
+        let mu = self.basis.mu(&h);
+        let mut out = Vec::with_capacity(zj.len());
+        for &j in zj {
+            match self.basis.active.iter().position(|&x| x == j) {
+                Some(a) => out.push(mu[a]),
+                None => return (rho, None),
+            }
+        }
+        (rho, Some(out))
+    }
+
     /// Bytes of the factors.
     pub(super) fn bytes(&self) -> usize {
         self.basis.bytes()
