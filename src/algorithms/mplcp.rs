@@ -440,6 +440,8 @@ trait Basis: Sized {
     fn row_of(&self, var: usize) -> Option<usize>;
     /// Entry (i, k) of T (a pending pivot applied).
     fn entry(&self, i: usize, k: usize) -> f64;
+    /// `entry` for a basis with no pending pivot (the caller guarantees `settled()`); the explicit tableau skips the pending-pivot test.
+    fn entry_settled(&self, i: usize, k: usize) -> f64;
     /// Coefficient k of the law of the variable basic in row i (k = 0 constant, then the parameters).
     fn law_entry(&self, i: usize, k: usize) -> f64;
     /// Row i of T into `out` (length ncols).
@@ -530,6 +532,11 @@ impl Basis for Tab {
         } else {
             self.tv(i, k)
         }
+    }
+    #[inline(always)]
+    fn entry_settled(&self, i: usize, k: usize) -> f64 {
+        debug_assert!(self.pend.is_none());
+        self.t[i * self.nc + k]
     }
     #[inline(always)]
     fn law_entry(&self, i: usize, k: usize) -> f64 {
@@ -2134,10 +2141,10 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             // after a structural zero was decided from the original rows the entries of row c on the z columns are rounding of the tableau (up to
             // 1e-6 on masses4_N5), not a different structure
             #[cfg(feature = "lp_census")]
-            if forced && tab.entry(c, col).abs() > 1e-8 {
+            if forced && tab.entry_settled(c, col).abs() > 1e-8 {
                 crate::census::bump_slot(crate::census::PG_BASE + 80, 1);
             }
-            if tab.entry(c, col).abs() > if zrelax && ZCOL_RELAX.load(std::sync::atomic::Ordering::Relaxed) { 1e-5 } else { 1e-8 } {
+            if tab.entry_settled(c, col).abs() > if zrelax && ZCOL_RELAX.load(std::sync::atomic::Ordering::Relaxed) { 1e-5 } else { 1e-8 } {
                 #[cfg(feature = "lp_census")]
                 if forced {
                     crate::census::bump_slot(crate::census::PG_BASE + 88, 1);
@@ -2160,7 +2167,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     zall.extend((0..n).filter(|&i| tab.rvar(i) >= n && tab.rvar(i) < 2 * n));
     let zrows_all: &Vec<usize> = zall;
     #[cfg(feature = "lp_census")]
-    let mu_max = zrows_all.iter().fold(0.0f64, |m, &i| m.max(tab.entry(i, kk).abs()));
+    let mu_max = zrows_all.iter().fold(0.0f64, |m, &i| m.max(tab.entry_settled(i, kk).abs()));
     let mcc = p.m[var * n + var].max(1e-300);
     // a multiplier in the undecided band of the tableau is recomputed from the original data (`refined_multipliers`); the call goes on only
     // when every such entry comes out as zero (noise) or clearly nonzero
@@ -2177,7 +2184,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             let m = &d.mult[ai];
             if decide::audit_on() {
                 let j = tab.rvar(i) - n;
-                decide::audit_mult(-tab.entry(i, kk), m.mu, (mcc / p.m[j * n + j].max(1e-300)).sqrt(), d.err);
+                decide::audit_mult(-tab.entry_settled(i, kk), m.mu, (mcc / p.m[j * n + j].max(1e-300)).sqrt(), d.err);
             }
             if m.band && !BAND_REAL.load(std::sync::atomic::Ordering::Relaxed) {
                 { crate::census_reason!(6); return Err(6); }
@@ -2192,7 +2199,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     if l1_dep.is_none() && refine {
         let in_band = |i: usize| {
             let j = tab.rvar(i) - n;
-            let nu = tab.entry(i, kk).abs() / (mcc / p.m[j * n + j].max(1e-300)).sqrt();
+            let nu = tab.entry_settled(i, kk).abs() / (mcc / p.m[j * n + j].max(1e-300)).sqrt();
             nu > (if TRIG_EXT.load(std::sync::atomic::Ordering::Relaxed) { ZERO_GUARD_MIN } else { MU_ZERO }) && nu <= MU_NONZERO
         };
         if forced || zrows_all.iter().any(|&i| in_band(i)) {
@@ -2220,7 +2227,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         if l1_dep.is_some() {
             break;
         }
-        let mut mi = -tab.entry(i, kk);
+        let mut mi = -tab.entry_settled(i, kk);
         let colw = tab.col_of(tab.rvar(i) - n);
         let j = tab.rvar(i) - n;
         // scale of a multiplier: a_c = sum mu_j a_j, so mu_j is in units of ||a_c|| / ||a_j|| = sqrt(M_cc / M_jj)
@@ -2230,9 +2237,9 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         // the rule before the scale-free tests, for the census
         #[cfg(feature = "lp_census")]
         {
-            let old_mismatch = (tab.entry(c, colw) - mi).abs() > 1e-8 * (1.0 + mi.abs());
+            let old_mismatch = (tab.entry_settled(c, colw) - mi).abs() > 1e-8 * (1.0 + mi.abs());
             let old_small = m > PTOL && m <= 1e-7 * mu_max.max(1.0);
-            let new_mismatch = (tab.entry(c, colw) - mi).abs() > 1e-8 * (ujj + mi.abs());
+            let new_mismatch = (tab.entry_settled(c, colw) - mi).abs() > 1e-8 * (ujj + mi.abs());
             if old_mismatch && !new_mismatch {
                 crate::census_bump!(MuMismatchFreed, 1);
             }
@@ -2249,7 +2256,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
                 crate::census_bump!(MuGap, 1);
             }
         }
-        if !forced && (tab.entry(c, colw) - mi).abs() > 1e-8 * (ujj + mi.abs()) {
+        if !forced && (tab.entry_settled(c, colw) - mi).abs() > 1e-8 * (ujj + mi.abs()) {
             { crate::census_reason!(5); return Err(5); }
         }
         let nu_tab = nu;
@@ -2613,7 +2620,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         let cand = |jj: usize| { let mut v: Vec<usize> = zs.iter().cloned().filter(|&x| x != jj).collect(); v.push(var); p.active_set(v.into_iter()) };
         let in_pm = pm.iter().map(|&r| tab.rvar(r) - n).collect::<Vec<_>>();
         if zs.iter().any(|&jj| cand(jj) == want) || out.iter().any(|nb| if let Nbr::Z(z, _) = nb { p.active_set(z.iter().copied()) == want } else { false }) {
-            let cj: Vec<(usize, bool, f64)> = zs.iter().filter(|&&jj| cand(jj) == want).map(|&jj| (jj, in_pm.contains(&jj), tab.entry(zrows_all[zs.iter().position(|&x| x == jj).unwrap()], kk))).collect();
+            let cj: Vec<(usize, bool, f64)> = zs.iter().filter(|&&jj| cand(jj) == want).map(|&jj| (jj, in_pm.contains(&jj), tab.entry_settled(zrows_all[zs.iter().position(|&x| x == jj).unwrap()], kk))).collect();
             eprintln!("want: rank1 facet z {:?} c {} l1 {} forced {} pm {:?} out {} sets, want-candidate (j, in_pm, T[i,kk]) {:?}, want in out {}", zs, var, l1_dep.is_some(), forced, in_pm, out.len(), cj, out.iter().any(|nb| if let Nbr::Z(z, _) = nb { p.active_set(z.iter().copied()) == want } else { false }));
         }
     }
@@ -3234,10 +3241,8 @@ struct VanishRow {
 /// its row's constant and gradient together, so the test is invariant to it. It also has to pass the old test (scale
 /// max(1, own)), so the vanishing set only shrinks against the earlier absolute floor. A row whose own size is at rounding
 /// level (identically zero) is judged against `row_data_scale`. Rows within `VANISH_GAP_HI` of own are flagged `gap`.
-fn vanish_row(p: &Plcp, tab: &Tab, i: usize, g: &[f64], b: f64, gi: f64) -> VanishRow {
+fn vanish_row(p: &Plcp, tab: &Tab, i: usize, rr: &[f64], g: &[f64], b: f64, gi: f64) -> VanishRow {
     let nt = p.nt;
-    let mut lb = Vec::new();
-    let rr: &[f64] = tab.law_row(i, &mut lb);
     let gnorm = (0..nt).map(|k| rr[1 + k] * rr[1 + k]).sum::<f64>().sqrt();
     let own = rr[0].abs().max((b * gi).abs()).max(gnorm);
     let off_dev = (rr[0] - b * gi).abs();
@@ -3274,8 +3279,10 @@ fn vanish_row(p: &Plcp, tab: &Tab, i: usize, g: &[f64], b: f64, gi: f64) -> Vani
 /// `vanish_row(..).vanishes`, for callers with their own tableau (the hybrid's derived nodes).
 #[allow(dead_code, private_interfaces)]
 pub(crate) fn vanishes_on_facet(p: &Plcp, tab: &Tab, i: usize, g: &[f64], b: f64) -> bool {
-    let gi: f64 = (0..p.nt).map(|k| tab.law_entry(i, 1 + k) * g[k]).sum();
-    vanish_row(p, tab, i, g, b, gi).vanishes
+    let mut lb = Vec::new();
+    let rr: &[f64] = tab.law_row(i, &mut lb);
+    let gi: f64 = (0..p.nt).map(|k| rr[1 + k] * g[k]).sum();
+    vanish_row(p, tab, i, rr, g, b, gi).vanishes
 }
 
 /// Data scale of the law of variable `v` (a slack w_j, or a multiplier z_j in the units of w_j divided by M_jj): the size of the row of
@@ -3405,7 +3412,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         let rr: &[f64] = tab.law_row(i, &mut lbuf);
         let gi: f64 = (0..nt).map(|k| rr[1 + k] * g[k]).sum();
         gam[i] = gi;
-        let vr = vanish_row(p, tab, i, g, b, gi);
+        let vr = vanish_row(p, tab, i, rr, g, b, gi);
         // a gradient at the rounding level of its constraint's gradient data is no direction to measure the alpha column against (the dump on
         // masses3_N7: slack rows with gradient 1e-15, gam 1e-15, ratio 1, counted as decreasing)
         // (the gate `gnorm < 1e-6` is an absolute constant: it only skips the floor for ordinary gradients, since a multiplier row's gradient
@@ -3469,7 +3476,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         let var = tab.rvar(v);
         let kk = tab.col_of(comp(var, n));
         let pp = gam[v];
-        let tve = -tab.entry(v, kk) / pp;
+        let tve = -tab.entry_settled(v, kk) / pp;
         // Single vanishing slack row: the scale-free measure decides in both directions. A pivot below the
         // absolute PTOL is still nonzero when it is not small against the scale of M (`nonzero_rel`), and a
         // pivot above PTOL is rounding of an exact dependence when the measure is at most MEASURE_ZERO: that
@@ -3562,7 +3569,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
                     if i == v {
                         return false;
                     }
-                    let val = tab.entry(i, kk) + gam[i] * tve;
+                    let val = tab.entry_settled(i, kk) + gam[i] * tve;
                     let meas = val.abs() * ucol(tab.cvar(kk)) / ucol(tab.rvar(i));
                     match decide::entry_sign(val, meas, derr) {
                         Some(decide::Sign::Neg) => true,
@@ -3571,7 +3578,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
                     }
                 })
             } else {
-                zrows.iter().any(|&i| i != v && walk_rule(FIX_WALK_BLOCK, -(tab.entry(i, kk) + gam[i] * tve) > PTOL, || -(tab.entry(i, kk) + gam[i] * tve) * ucol(tab.cvar(kk)) / ucol(tab.rvar(i)) > MEASURE_NONZERO))
+                zrows.iter().any(|&i| i != v && walk_rule(FIX_WALK_BLOCK, -(tab.entry_settled(i, kk) + gam[i] * tve) > PTOL, || -(tab.entry_settled(i, kk) + gam[i] * tve) * ucol(tab.cvar(kk)) / ucol(tab.rvar(i)) > MEASURE_NONZERO))
             };
             if !blocked {
                 if decide::audit_on() {
@@ -3881,7 +3888,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
                                 z.push(var);
                                 let aset = p.active_set(z.into_iter());
                                 let tag = if w.contains(&aset) && !a.contains(&aset) { "WALK-ONLY" } else if a.contains(&aset) { "both" } else { "-" };
-                                eprintln!("   j={} (constraint {}) refined mu {:.3e} nu {:.2e} tableau nu {:.2e} member-set {}", zj, p.ineq[zj], mu_r[k], mu_r[k].abs() / u, tab.entry(zall[k], tab.col_of(comp(var, p.n))).abs() / u, tag);
+                                eprintln!("   j={} (constraint {}) refined mu {:.3e} nu {:.2e} tableau nu {:.2e} member-set {}", zj, p.ineq[zj], mu_r[k], mu_r[k].abs() / u, tab.entry_settled(zall[k], tab.col_of(comp(var, p.n))).abs() / u, tag);
                             }
                         }
                     }
@@ -3972,16 +3979,16 @@ fn rank1_probe(p: &Plcp, tab: &Tab, zrows: &[usize], pv: &[usize], gam: &[f64]) 
                 return (3, 0, vec![], vec![], c);
             }
             let kk = tab.col_of(comp(var, n));
-            let zero_pivot = pv.len() == 1 && pv[0] == c && tab.entry(c, kk).abs() <= PTOL * gam[c].abs().max(1.0);
+            let zero_pivot = pv.len() == 1 && pv[0] == c && tab.entry_settled(c, kk).abs() <= PTOL * gam[c].abs().max(1.0);
             if !zero_pivot {
                 return (2, kk, vec![], vec![], c);
             }
-            let slack_zero = (0..n).all(|i| i == c || tab.rvar(i) >= n || tab.entry(i, kk).abs() <= 1e-8);
+            let slack_zero = (0..n).all(|i| i == c || tab.rvar(i) >= n || tab.entry_settled(i, kk).abs() <= 1e-8);
             if !slack_zero {
                 return (1, kk, vec![], vec![], c);
             }
-            let pm: Vec<usize> = (0..n).filter(|&i| tab.rvar(i) >= n && tab.rvar(i) < 2 * n && -tab.entry(i, kk) > PTOL).collect();
-            let mu: Vec<f64> = pm.iter().map(|&i| -tab.entry(i, kk)).collect();
+            let pm: Vec<usize> = (0..n).filter(|&i| tab.rvar(i) >= n && tab.rvar(i) < 2 * n && -tab.entry_settled(i, kk) > PTOL).collect();
+            let mu: Vec<f64> = pm.iter().map(|&i| -tab.entry_settled(i, kk)).collect();
             (0, kk, pm, mu, c)
         }
         2 => (4, 0, vec![], vec![], 0),

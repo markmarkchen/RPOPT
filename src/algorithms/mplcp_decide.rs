@@ -560,7 +560,7 @@ pub(crate) fn measure_argmax(p: &Plcp, tab: &Tab, c: usize, kk: usize) -> (f64, 
     for i in 0..n {
         let vi = tab.rvar(i);
         if i != c && vi < n {
-            let v = tab.entry(i, kk).abs() / (p.m[vi * n + vi].max(1e-300) * mcc).sqrt();
+            let v = tab.entry_settled(i, kk).abs() / (p.m[vi * n + vi].max(1e-300) * mcc).sqrt();
             if v > m {
                 m = v;
                 arg = Some(i);
