@@ -596,8 +596,8 @@ pub(super) fn set_guard_count_init(on: bool) {
 
 /// Fraction of the 2n objectives that may fall back to the engine (fallbacks plus failed starts) before the guard switches the chain off. Default
 /// INFINITY: never (masses-build study, `bench/results/mplcp_masses_build.md`; 0.2 was the value before). Bits of an f64, read once at the start of
-/// a solve (`ChainGuard::new`). NaN compares false with everything and so behaves like INFINITY; a negative value (or 0.0) switches the chain off at
-/// region 100 as soon as one objective fell back.
+/// a solve (`ChainGuard::new`). NaN compares false with everything and so behaves like INFINITY; 0.0 switches the chain off at region 100 as soon as one
+/// objective fell back, while a negative value (reachable only through `set_guard_frac`) fires at region 100 with no fallback at all.
 static GUARD_FRAC: AtomicU64 = AtomicU64::new(0x7FF0000000000000);
 
 pub(super) fn set_guard_frac(x: f64) {

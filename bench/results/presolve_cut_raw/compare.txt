@@ -1,0 +1,19 @@
+### solved sets, B1 against C1
+* combinatorial: 55 of 55 pairs identical
+* combinatorial_graph: 60 of 60 pairs identical
+* geometric: 59 of 59 pairs identical
+* graph: 60 of 60 pairs identical
+* mplcp: 157 of 157 pairs identical
+* mplp_lex: 59 of 59 pairs identical
+* parametric_daqp: 60 of 60 pairs identical
+* walk variants: 50 of 50 pairs identical
+* dp di_N10: identical True
+* dp di_N12: identical True
+* dp di_N8: identical True
+
+### removed sets, B1 against C1
+* mplcp: pairs 157; same removed rows and rows_before 157; same guarded/uncertified/undecided 157; removals total (C1) 174
+  largest change of maxbound: 4.140e-04 (pop_063.err: 5.260e-04 -> 1.120e-04)
+* walk files: pairs 50; same removed rows and rows_before 50; same guarded/uncertified/undecided 50; removals total (C1) 0
+  largest change of maxbound: 0.000e+00 (: 0.000e+00 -> 0.000e+00)
+* dual path / fallback over the 157 mplcp runs (C1) that reached the presolve: 174 / 0 (fallback includes rows whose dense LP also fails)

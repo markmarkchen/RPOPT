@@ -50,7 +50,7 @@ for n in names(f'{D}/dp/C1') if os.path.isdir(f'{D}/dp/C1') else []:
     print(f'* dp {n}: identical {same}')
 
 print('\n### removed sets, B1 against C1')
-for title, bd, cd, pat in [('mplcp 163', f'{D}/hash/mplcp_B1', f'{D}/hash/mplcp_C1', '*.err'), ('walk files', f'{D}/ws/B1', f'{D}/ws/C1', '*.err')]:
+for title, bd, cd, pat in [('mplcp', f'{D}/hash/mplcp_B1', f'{D}/hash/mplcp_C1', '*.err'), ('walk files', f'{D}/ws/B1', f'{D}/ws/C1', '*.err')]:
     n_pairs = n_eq_rows = n_eq_cnt = tot_rem = 0
     dual = fb = 0
     worst = (0.0, '', 0.0, 0.0)
@@ -83,11 +83,12 @@ for title, bd, cd, pat in [('mplcp 163', f'{D}/hash/mplcp_B1', f'{D}/hash/mplcp_
     for d in diffs:
         print('  DIFF', d)
 # DUALCERT counts are process-wide per run: sum over the mplcp runs
-dual = fb = 0
+dual = fb = runs = 0
 for f in glob.glob(f'{D}/hash/mplcp_C1/*.err'):
     _, dc = dep(f)
     if dc:
+        runs += 1
         dual += dc[0]
         fb += dc[1]
-print(f'* dual path / fallback over the 163 mplcp runs (C1): {dual} / {fb}')
+print(f'* dual path / fallback over the {runs} mplcp runs (C1) that reached the presolve: {dual} / {fb} (fallback includes rows whose dense LP also fails)')
 sys.exit(1 if bad_all else 0)

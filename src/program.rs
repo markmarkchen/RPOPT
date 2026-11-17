@@ -157,7 +157,8 @@ pub fn set_dual_cert(on: bool) {
     DUAL_CERT.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// (certificates taken from the duals, certificates that fell back to the dense LP), process-wide.
+/// (certificates taken from the duals, certificates that fell back to the dense LP), process-wide. The fallback count includes the rows where the dense LP
+/// also fails or its certificate fails the check (those end uncertified). Tests assert on the per-call `ImpliedRows::dual` and `fallback` instead.
 pub fn dual_cert_counts() -> (usize, usize) {
     (DUAL_PATH.load(std::sync::atomic::Ordering::Relaxed), DUAL_FALLBACK.load(std::sync::atomic::Ordering::Relaxed))
 }
@@ -172,6 +173,10 @@ pub struct ImpliedRows {
     pub guarded: Vec<ImpliedRow>,
     /// Half-width R of the Farkas box that the bounds refer to: `max(1e4, 100 offset)`.
     pub box_r: f64,
+    /// Certificates of this call taken from the duals of the bounded LP (cut A).
+    pub dual: usize,
+    /// Rows of this call whose dual certificate was unavailable or failed the check, so the dense certificate LP ran (it may also fail: the row is then uncertified).
+    pub fallback: usize,
 }
 
 /// `max_i |a_k,i - sum_j l_j a_j,i|`, `sum_j l_j b_j - b_k` and the rounding allowance for a certificate `(j, l_j)` against the rows of the (x, theta) polytope.
@@ -914,8 +919,9 @@ impl MpProgram {
     /// against the whole polytope: feasible means the row binds somewhere, so it is neither strongly redundant nor implied); only the other rows go through the
     /// equality LP of `find_redundant_constraints`, the rows of `A_t` and the equality rows as before. The kept rows are those of `process_constraints`, except that
     /// a row whose equality LP ends undecided is kept when its implied-test LP is feasible. Returns `necessary` for the kept rows of `A` (their new indices).
-    /// One difference remains for an empty (x, theta) polytope (no point satisfies all rows): the sequential pass then drops every row, while this form keeps each row
-    /// whose implied-test LP is feasible and drops the `A_t` rows (example `x <= 0, -x <= -1`: kept both here, none with the presolve off).
+    /// One difference remains for an empty (x, theta) polytope (no point satisfies all rows): the sequential pass then drops every row except the equality rows (it
+    /// keeps those, `utils.rs`), while this form keeps each row whose implied-test LP is feasible and drops the `A_t` rows (example `x <= 0, -x <= -1`, no equality
+    /// row: kept both here, none with the presolve off).
     fn process_constraints_merged(&mut self, eps_rel: f64) -> Vec<bool> {
         self.clear_label_map();
         self.invalidate();
@@ -976,6 +982,12 @@ impl MpProgram {
     /// their LP. With `None` the first stage runs here. A row whose implied-test LP against the whole system is feasible is also feasible against the rows that
     /// are still alive in the sequential pass (a subset), so the skipped rows are exactly the rows the sequential LP would keep.
     fn implied_rows_cert_known(&self, eps_rel: f64, guard: f64, known: Option<&[bool]>) -> ImpliedRows {
+        self.implied_rows_cert_with(eps_rel, guard, known, DUAL_CERT.load(std::sync::atomic::Ordering::Relaxed))
+    }
+
+    /// `implied_rows_cert_known` with the certificate source given per call (`dual` false: the dense certificate LP for every row, as on main), so that tests
+    /// can compare the two without the process-wide switch.
+    fn implied_rows_cert_with(&self, eps_rel: f64, guard: f64, known: Option<&[bool]>, dual: bool) -> ImpliedRows {
         use crate::solver::lp::{last_status, lp_feasible, solve_lp, LpStatus};
         let (pa, pb) = self.xtheta_polytope();
         let m = self.num_constraints();
@@ -1033,13 +1045,12 @@ impl MpProgram {
                 let (resid, gap, _) = certificate_check(&pa, &pb, k, 0.0, rows.iter().enumerate().map(|(c, &i)| (i, lam[c])));
                 (resid.is_finite() && gap.is_finite() && resid <= 1e-9 && gap <= eps_k).then_some((resid, gap))
             };
-            // cut A (presolve-cut): the multipliers are the duals of max a_k z over the alive rows, an n-variable LP (revised path up to n = 16); the dense
+            // cut A (presolve-cut): the multipliers are the duals of max a_k z over the alive rows, an n-variable LP (the revised simplex of `lp_rev` for n <= 16, the dense tableau above); the dense
             // certificate LP below is the fallback when they are unavailable or fail the check
             let mut accepted: Option<(Vec<f64>, f64, f64)> = None;
-            if DUAL_CERT.load(std::sync::atomic::Ordering::Relaxed) {
+            if dual {
                 // `a` still ends with the reversed row k: drop it for the bounded LP
-                a.data.truncate(a.data.len() - n);
-                a.rows -= 1;
+                a.pop_row();
                 b.pop();
                 let negk = neg;
                 if let Some(s) = solve_lp(Some(&negk), &a, &b, &eq) {
@@ -1052,8 +1063,10 @@ impl MpProgram {
                     }
                 }
                 if accepted.is_some() {
+                    out.dual += 1;
                     DUAL_PATH.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 } else {
+                    out.fallback += 1;
                     DUAL_FALLBACK.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 }
             }
@@ -2256,6 +2269,12 @@ mod two_stage_tests {
             let ks = |r: &ImpliedRows| r.rows.iter().map(|x| x.k).collect::<Vec<_>>();
             assert_eq!(ks(&two), ks(&seq), "eq={eq}");
             assert_eq!((two.uncertified, two.undecided), (seq.uncertified, seq.undecided), "eq={eq}");
+            // cut A: every certificate comes from the duals (no fallback), and the dense certificate LP removes the same rows
+            assert_eq!((two.fallback, seq.fallback), (0, 0), "eq={eq}");
+            assert_eq!(two.dual, two.rows.len() + two.guarded.len() + two.uncertified, "eq={eq}");
+            let dense = p.implied_rows_cert_with(1e-8, f64::INFINITY, None, false);
+            assert_eq!((dense.dual, dense.fallback), (0, 0), "eq={eq}");
+            assert_eq!(ks(&dense), ks(&two), "eq={eq}");
             if !eq {
                 assert_eq!(ks(&two), vec![1]);
             } else {
@@ -2284,7 +2303,7 @@ mod two_stage_tests {
         }
     }
 
-    /// An empty (x, theta) polytope (x <= 0 and x >= 1): the presolve on keeps both rows, off drops all (see `process_constraints_merged`).
+    /// An empty (x, theta) polytope (x <= 0 and x >= 1): the presolve on keeps both rows, off drops all (no equality row here; with one, off keeps it; see `process_constraints_merged`).
     #[test]
     fn empty_polytope_on_keeps_what_off_drops() {
         let mk = |pre: Presolve| {
