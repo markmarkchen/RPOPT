@@ -5,7 +5,7 @@ import json, re, statistics as st, sys
 
 R = json.load(open(sys.argv[1]))
 RES = sys.argv[2]
-base = {v["key"][:-5]: v for v in R.values() if v["key"].endswith(".base")}
+base = {v["key"][:-5]: v for v in R.values() if v["key"].endswith(".base") and not v["key"].startswith("control")}
 var = {k: v for k, v in R.items() if not k.endswith(".base")}
 
 
@@ -148,7 +148,8 @@ print("walk variants: implied rows (A_t), implicit eq, strong rows etc. identica
 chg = []
 for k, v in sorted(var.items()):
     b = base[v["key"].split(".")[0]]
-    d = [(st_, v[st_].get(f), b[st_].get(f)) for st_, f in [("theta_rows", "implied_by_program"), ("implicit", "n_implicit")] if v[st_].get(f) != b[st_].get(f)]
+    bs = {"theta_rows": "theta_rows_default", "implicit": "implicit"}  # a variant is the default-loaded program
+    d = [(st_, v[st_].get(f), b[bs[st_]].get(f)) for st_, f in [("theta_rows", "implied_by_program"), ("implicit", "n_implicit")] if v[st_].get(f) != b[bs[st_]].get(f)]
     if d:
         chg.append((k, d))
 print("variants where the A_t-implied or implicit count differs from base:", chg)
@@ -177,4 +178,25 @@ rel = sorted(((g(s, "fh_col_norms", "max") / g(s, "a_col_norms", "min")), (g(s, 
 print("[F;H] column norms against A column norms: max(F)/min(A) median", fm(med([r[0] for r in rel]), 2), "max", max(rel)[0::2], "; min(F)/max(A) median", fm(med([r[1] for r in rel]), 2), "min", min((r[1], r[2]) for r in rel))
 print("rows m: median", med([v["dims"]["m"] for v in base.values()]), "max", max((v["dims"]["m"], k) for k, v in base.items()), "; mt max", max((v["dims"]["mt"], k) for k, v in base.items()))
 print("rows m_orig - m:", sum(v["dims"]["m_orig"] - v["dims"]["m"] for v in base.values()), "in", sum(1 for v in base.values() if v["dims"]["m"] != v["dims"]["m_orig"]), "problems; A_t rows added by base_processing:", sum(v["dims"]["mt"] - v["dims"]["mt_orig"] for v in base.values()))
+print("## review additions")
+rn = [(v["dims"]["at_row_norm_min"], v["dims"]["at_row_norm_max"], v["dims"]["at_rows_nonunit"], v["dims"]["at_rows_dense_nonunit"], v["dims"]["mt"], k) for k, v in sorted(base.items()) if v["dims"]["mt"]]
+print("base A_t row norms: programs with non-unit rows", sum(1 for r in rn if r[2]), "rows", sum(r[2] for r in rn), "dense non-unit", sum(r[3] for r in rn), "of", sum(r[4] for r in rn))
+for r in rn:
+    if r[2]:
+        print("  ", r[5], "min", fm(r[0], 4), "max", fm(r[1], 4), "nonunit", r[2], "dense", r[3], "mt", r[4])
+print("variant A_t row norm (min, max, nonunit):", [(k, fm(v["dims"]["at_row_norm_min"], 5), fm(v["dims"]["at_row_norm_max"], 3), v["dims"]["at_rows_nonunit"]) for k, v in sorted(var.items()) if "theta" in k])
+print("statuses not ok (all 203):", sum(1 for v in R.values() if v["implicit"]["status"] != "ok"), "unverified:", sum(1 for v in R.values() if v["implicit"]["unverified"]))
+print("t* on row:*:1e-6 variants, smallest", sorted((v["implicit"]["t_final"], k) for k, v in var.items() if k.endswith("1e-6") and v["implicit"]["t_final"] is not None)[:4])
+print("t* on all variants, smallest", sorted((v["implicit"]["t_final"], k) for k, v in var.items() if v["implicit"]["t_final"] is not None)[:3])
+print("undecided A_t tests, before / default:", sum(v["theta_rows"].get("undecided_prog", 0) + v["theta_rows"].get("undecided_at", 0) for v in base.values()), sum(v["theta_rows_default"].get("undecided_prog", 0) + v["theta_rows_default"].get("undecided_at", 0) for v in base.values()))
+print("null dims:", sorted(set(v["dims"]["null_dim"] for v in base.values() if v["dims"]["null_dim"])))
+ctl = R.get("control_flat.base")
+if ctl:
+    print("control:", {k: ctl["implicit"][k] for k in ["n_implicit", "in_a", "rows_a", "iters", "t_final", "status", "unverified", "x_eliminated"]}, "m", ctl["dims"]["m"], "neq", ctl["dims"]["neq"])
+tot = lambda s, f: sum(v[s][f] for v in base.values() if f in v.get(s, {}))
+print("aggregate ms: candidates (implicit + A_t by program, before + implied default)", fm(tot("implicit", "ms") + tot("theta_rows", "ms_prog") + tot("implied_default", "ms")), "; all six rows", fm(tot("implicit", "ms") + tot("theta_rows", "ms_at") + tot("theta_rows", "ms_prog") + tot("strong", "ms") + tot("implied", "ms") + tot("implied_default", "ms")), "; constructor with process_constraints", fm(tot("load", "ms_with_process_constraints")))
+sol = [k for k in base if k in S]
+print("108 programs: candidates ms", fm(sum(base[k]["implicit"]["ms"] + base[k]["theta_rows"].get("ms_prog", 0) + base[k]["implied_default"]["ms"] for k in sol)), "solve ms", fm(sum(S[k] for k in sol), 0))
+print("per-program %: candidates median", fm(med([(base[k]["implicit"]["ms"] + base[k]["theta_rows"].get("ms_prog", 0) + base[k]["implied_default"]["ms"]) / S[k] * 100 for k in sol]), 3), "; implied default alone median", fm(med([base[k]["implied_default"]["ms"] / S[k] * 100 for k in sol]), 3))
+print("pop_091 solve", S.get("pop_091"), "di_N30 solve", S.get("di_N30"), "di_N30 implied default ms", base["di_N30"]["implied_default"]["ms"])
 print("rows before/after process_constraints: A", sum(v["load"]["rows_before"] for v in base.values()), "->", sum(v["load"]["rows_after"] for v in base.values()), "; A_t", sum(v["load"]["theta_rows_before"] for v in base.values()), "->", sum(v["load"]["theta_rows_after"] for v in base.values()))

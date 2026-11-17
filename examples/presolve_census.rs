@@ -241,6 +241,11 @@ fn analyse(p: &MpProgram, name: &str, variant: &str, orig: &ProblemData, is_base
     let fhat = if mt > 0 { vstack(&[&p.f, &p.h, &p.a_t], nt) } else { fh.clone() };
     let rank_fhat = if fhat.rows == 0 { 0 } else { rank(&fhat) };
     let cn_fh = col_norms(&fh);
+    let at_rn: Vec<f64> = (0..mt).map(|i| p.a_t.row(i).iter().map(|v| v * v).sum::<f64>().sqrt()).collect();
+    let rn_min = at_rn.iter().cloned().fold(f64::INFINITY, f64::min);
+    let rn_max = at_rn.iter().cloned().fold(0.0, f64::max);
+    let rn_nonunit = at_rn.iter().filter(|&&x| (x - 1.0).abs() > 1e-9).count();
+    let rn_dense = (0..mt).filter(|&i| (at_rn[i] - 1.0).abs() > 1e-9 && p.a_t.row(i).iter().filter(|v| v.abs() > 0.0).count() > 1).count();
     let cn_at = if mt > 0 { col_norms(&p.a_t) } else { vec![] };
     let zero_theta = (0..nt).filter(|&j| cn_fh[j] == 0.0 && (mt == 0 || cn_at[j] == 0.0)).count();
     let zero_theta_fh = (0..nt).filter(|&j| cn_fh[j] == 0.0).count();
@@ -270,6 +275,7 @@ fn analyse(p: &MpProgram, name: &str, variant: &str, orig: &ProblemData, is_base
         json!({
             "name": name, "variant": variant, "qp": p.is_qp(), "nx": nx, "nt": nt, "m_orig": orig.a.len(), "mt_orig": orig.a_t.len(), "m": m, "mt": mt,
             "neq_orig": orig.equality_indices.len(), "neq": eq.len(), "eq_rank": eqrank, "rank_a": rank_a, "rank_fh": rank_fh, "rank_fh_at": rank_fhat,
+            "at_row_norm_min": rn_min, "at_row_norm_max": rn_max, "at_rows_nonunit": rn_nonunit, "at_rows_dense_nonunit": rn_dense,
             "zero_theta_cols": zero_theta, "zero_theta_cols_fh": zero_theta_fh, "zero_x_cols_a": cn_a.iter().filter(|&&x| x == 0.0).count(),
             "null_dim": null_dim, "at_rows_touching_null": at_touch_null, "rank_at_on_null": rank_at_on_null,
             "ms": t0.elapsed().as_secs_f64() * 1e3,
