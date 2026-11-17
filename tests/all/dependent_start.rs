@@ -16,7 +16,7 @@ use std::sync::Arc;
 /// preprocessing merge of duplicate rows removes from these programs); `merge = true` is the default.
 fn check(name: &str, algo: MpqpAlgorithm, merge: bool) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/problems_large").join(format!("{name}.json"));
-    let prog = Arc::new(MpProgram::from_json_file_opts(&path, merge).unwrap());
+    let prog = Arc::new(MpProgram::from_json_file_pre(&path, merge, rpopt::Tolerances::default(), rpopt::Presolve::off()).unwrap());
     let sol = solve_mpqp(&prog, algo);
     assert!(!sol.critical_regions.is_empty(), "{name} {algo:?} merge={merge}: no critical regions");
     // every feasible sampled parameter lies in a region and the law matches a direct solve
@@ -58,7 +58,7 @@ fn geometric_dependent_start() {
 /// no sampled parameter lies strictly inside two regions, and none lies in no region.
 fn no_overlap(name: &str, merge: bool) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/problems_large").join(format!("{name}.json"));
-    let prog = Arc::new(MpProgram::from_json_file_opts(&path, merge).unwrap());
+    let prog = Arc::new(MpProgram::from_json_file_pre(&path, merge, rpopt::Tolerances::default(), rpopt::Presolve::off()).unwrap());
     let sol = solve_mpqp(&prog, MpqpAlgorithm::Mplcp);
     let mut rng = StdRng::seed_from_u64(11);
     let (mut feasible, mut overlaps, mut gaps) = (0, 0, 0);

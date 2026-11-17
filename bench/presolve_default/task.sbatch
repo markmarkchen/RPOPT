@@ -37,6 +37,10 @@ case $kind in
     [ -s $d/$2.out ] && exit 0
     RPOPT_DEP_ROWS=$1 timeout 540 $H/bin/walk_scale_pd ~/rpopt/walk-fix/probs/$3 $4 $d/$2.sets > $d/$2.out.tmp 2> $d/$2.err
     mv $d/$2.out.tmp $d/$2.out ;;
+  time)
+    # "<problem> <alt> <reps|auto> <entries> <path>": paired entries in shuffled order (time_task.py), out_time/<problem>.<alt>.<entries>.json
+    set +u; source /etc/profile.d/modules.sh; module load conda; conda activate cplex_py310; set -u
+    python $H/src/bench/presolve_default/time_task.py "$@" ;;
   loc)
     d=$H/out/loc/$1; mkdir -p $d
     [ -s $d/$2.out ] && exit 0

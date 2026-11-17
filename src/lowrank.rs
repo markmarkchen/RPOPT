@@ -176,7 +176,9 @@ fn primal_row(p: &MpProgram, xl: &Mat, j: usize, nt: usize) -> Vec<f64> {
 
 /// Compresses a solution of a continuous `MpProgram`; `None` for mixed-integer solutions.
 pub fn compress(sol: &Solution) -> Option<CompressedSolution> {
+    // reported labels are rows of the program before the implied-row removal: compress against that program
     let program = sol.continuous.clone()?;
+    let program = if program.full_rows().is_some() { Arc::new(program.without_presolve()) } else { program };
     let nx = program.num_x();
     let nt = program.num_t();
     let m = program.num_constraints();
