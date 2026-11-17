@@ -33,6 +33,9 @@ pub use probe::margin_probe;
 #[path = "mplcp_build.rs"]
 mod build;
 
+#[path = "mplcp_qr.rs"]
+mod qr;
+
 #[path = "mplcp_decide.rs"]
 mod decide;
 pub use decide::{env_init as layer1_env_init, report as layer1_report, audit_ratios as layer1_audit_ratios, audit_table as layer1_audit_table, s1_counts as layer1_s1_counts, local_stats as layer1_local_stats, nonfinite_count as layer1_nonfinite, audit_counts as layer1_audit_counts, decision_counts as layer1_decision_counts, error_stats as layer1_error_stats, layer1, reset_counts as layer1_reset_counts, set_layer1, set_layer1_audit, set_layer1_params};
@@ -84,6 +87,21 @@ struct Plcp {
     unit: std::sync::OnceLock<Vec<f64>>,
     /// `row_grad_floor` of each variable 0..2n, computed on first use
     gfloor: std::sync::OnceLock<Vec<f64>>,
+    /// rows b_i = L^-1 a_i of the QR path (stage 2 of the redesign), formed once when the switch `set_qr_decisions` is on; `None` with the switch off, with
+    /// equality rows or an mpLP (those regions keep the tableau path)
+    qrd: Option<std::sync::Arc<qr::QrData>>,
+}
+
+/// Stage 2, step 1 of the mplcp redesign: pivot decisions (Case 1 of `adjacent`, the rank-1 gate of `rank1_inner`) from a QR factorization of the
+/// active rows instead of the Gram tableau. Default off; read when a `Plcp` is formed, so set it before `solve`.
+static QR_DECISIONS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_qr_decisions(on: bool) {
+    QR_DECISIONS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn qr_decisions() -> bool {
+    QR_DECISIONS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// Rows of [M | q | R] that are a positive multiple of another row (within 1e-9 of the row's largest entry).
@@ -232,7 +250,11 @@ impl Plcp {
                 }
             }
         }
-        Some(Plcp { n, nt, m, q, r, ineq, eq, pos, xe, coord_bound, tu: program.radius_u(), tfl: program.tolerances().floor, twin: Default::default(), arows, aqi, kq, kc: kcv, kh, kb, kf, m_diag_unreduced, unit: Default::default(), gfloor: Default::default() })
+        let mut plcp = Plcp { n, nt, m, q, r, ineq, eq, pos, xe, coord_bound, tu: program.radius_u(), tfl: program.tolerances().floor, twin: Default::default(), arows, aqi, kq, kc: kcv, kh, kb, kf, m_diag_unreduced, unit: Default::default(), gfloor: Default::default(), qrd: None };
+        if qr_decisions() && plcp.eq.is_empty() {
+            plcp.qrd = qr::QrData::new(&plcp).map(std::sync::Arc::new);
+        }
+        Some(plcp)
     }
 
     /// Full active set (equalities first) of the z-basic rows.
@@ -268,9 +290,23 @@ struct Tab {
     row_var: Vec<usize>,
     col_var: Vec<usize>,
     pend: Option<Pend>,
+    /// QR factorization of the active rows (the z-basic rows), carried with the tableau when the QR decisions are on (see `qr`); `None` otherwise, and
+    /// for the walk's work tableau
+    qr: Option<Box<qr::QrState>>,
 }
 
 impl Tab {
+    /// The QR state after the principal pivot (r, c) of this tableau (which has not been pivoted yet): one add or drop of the row variable's pair.
+    /// `None` when the added row is dependent on the active rows (the child then decides from the data route, as with the switch off).
+    #[inline]
+    fn qr_toggled(&self, q: &qr::QrState, r: usize, c: usize) -> Option<Box<qr::QrState>> {
+        let n = q.data.n;
+        let var = self.row_var[r];
+        debug_assert_eq!(self.col_var[c], comp(var, n), "a QR basis follows principal pivots only");
+        let mut s = q.clone();
+        if s.toggle(var, n) { Some(Box::new(s)) } else { None }
+    }
+
     /// Entry (i, k) of T (with the deferred pivot, if any, applied).
     #[inline]
     fn tv(&self, i: usize, k: usize) -> f64 {
@@ -375,7 +411,7 @@ impl Tab {
         let mut row_var = self.row_var.clone();
         let mut col_var = self.col_var.clone();
         std::mem::swap(&mut row_var[r], &mut col_var[c]);
-        Tab { n, nc, w, t, rho, row_var, col_var, pend: None }
+        Tab { n, nc, w, t, rho, row_var, col_var, pend: None, qr: None }
     }
 
     /// Applies the pending pivot to the values.
@@ -657,10 +693,18 @@ impl Basis for Tab {
     }
     #[inline]
     fn principal_child(&self, r: usize, c: usize) -> Tab {
-        self.pivoted(r, c)
+        let mut t = self.pivoted(r, c);
+        if let Some(q) = &self.qr {
+            t.qr = self.qr_toggled(q, r, c);
+        }
+        t
     }
     #[inline]
     fn pivot_here(&mut self, r: usize, c: usize) {
+        if let Some(q) = self.qr.take() {
+            // the row variable before the pivot decides: a slack enters the active set, a multiplier leaves it
+            self.qr = self.qr_toggled(&q, r, c);
+        }
         self.pivot(r, c)
     }
     fn pivot_law_row(&self, r: usize, c: usize) -> Vec<f64> {
@@ -674,10 +718,10 @@ impl Basis for Tab {
         }
     }
     fn len_bytes(&self) -> usize {
-        (self.t.len() + self.rho.len()) * 8 + (self.row_var.len() + self.col_var.len()) * 8
+        (self.t.len() + self.rho.len()) * 8 + (self.row_var.len() + self.col_var.len()) * 8 + self.qr.as_ref().map_or(0, |q| q.bytes())
     }
     fn heap_bytes(&self) -> usize {
-        (self.t.capacity() + self.rho.capacity() + self.row_var.capacity() + self.col_var.capacity()) * 8
+        (self.t.capacity() + self.rho.capacity() + self.row_var.capacity() + self.col_var.capacity()) * 8 + self.qr.as_ref().map_or(0, |q| q.bytes())
     }
     #[inline]
     fn local_error(&self, p: &Plcp, r: usize) -> f64 {
@@ -714,6 +758,15 @@ fn pivot_floor(p: &Plcp, i: usize) -> f64 {
 /// 3-pair counterexample where both tried orders refuse a basis that the order 1, 3, 2 accepts, so a refusal means
 /// "not found with these two orders" (the callers fall back, see `TabSrc::resolve`), not "singular".
 fn tableau_for(p: &Plcp, z: &[usize]) -> Option<Tab> {
+    let mut tab = tableau_for_gram(p, z)?;
+    if let Some(d) = &p.qrd {
+        tab.qr = qr::QrState::from_rows(d, z).map(Box::new);
+    }
+    Some(tab)
+}
+
+/// The Gram part of `tableau_for`: the tableau alone.
+fn tableau_for_gram(p: &Plcp, z: &[usize]) -> Option<Tab> {
     let (n, nt) = (p.n, p.nt);
     let w = 1 + nt;
     let fresh = || {
@@ -722,7 +775,7 @@ fn tableau_for(p: &Plcp, z: &[usize]) -> Option<Tab> {
             rho[i * w] = p.q[i];
             rho[i * w + 1..i * w + 1 + nt].copy_from_slice(&p.r[i * nt..(i + 1) * nt]);
         }
-        Tab { n, nc: n, w, t: p.m.clone(), rho, row_var: (0..n).collect(), col_var: (n..2 * n).collect(), pend: None }
+        Tab { n, nc: n, w, t: p.m.clone(), rho, row_var: (0..n).collect(), col_var: (n..2 * n).collect(), pend: None, qr: None }
     };
     let mut tab = fresh();
     let mut ok = true;
@@ -2067,15 +2120,39 @@ fn facet_polytope(nb: &[Vec<f64>], g: &[f64], b: f64, e_all: &Mat, f_all: &[f64]
 #[allow(clippy::too_many_arguments)]
 fn rank1_case2(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usize], pv: &[usize], e_all: &Mat, f_all: &[f64], seen: Option<&Seen>, region_centre: Option<&[f64]>, refine: bool) -> Option<Vec<Nbr>> {
     let can_layer = decide::layer1() && decide::part(1) && refine && p.arows.rows > 0 && PIVDD_ON.load(std::sync::atomic::Ordering::Relaxed);
+    // a region with a QR factorization of its active rows (stage 2) decides inside the first pass (see `rank1_inner`), so the layer's retry would repeat it
+    let qr_first = can_layer && tab.qr.is_some();
     match rank1_inner(p, tab, g, b, gam, zrows, pv, e_all, f_all, seen, region_centre, refine, false) {
         Ok(v) => Some(v),
-        Err(r) if can_layer && (r == 3 || r == 5) => {
+        Err(r) if can_layer && !qr_first && (r == 3 || r == 5) => {
             let res = rank1_inner(p, tab, g, b, gam, zrows, pv, e_all, f_all, seen, region_centre, refine, true);
             decide::note_fallback(r as usize, res.is_ok());
+            if let Err(r2) = &res {
+                r1_refused(*r2);
+            }
             res.ok()
         }
-        Err(_) => None,
+        Err(r) => {
+            r1_refused(r);
+            None
+        }
     }
+}
+
+/// Rank-1 calls refused (the facet goes to the walk) by the code `rank1_inner` returned (0 none recorded, 1 shape, 2 slack row, 3 pivot, 4 z column of row c,
+/// 5 symmetry or law, 6 band multiplier, 7 tie, 8 constant tie, 9 empty P-, 10 LP undecided).
+static R1_REFUSED: [std::sync::atomic::AtomicUsize; 12] = [const { std::sync::atomic::AtomicUsize::new(0) }; 12];
+
+#[cfg_attr(not(feature = "radius_split"), allow(unused_variables))]
+fn r1_refused(code: u8) {
+    // counted only in the profiling build: the default build pays nothing
+    #[cfg(feature = "radius_split")]
+    R1_REFUSED[(code as usize).min(11)].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Counts only under `radius_split`; zeros otherwise.
+pub fn r1_refusals() -> [usize; 12] {
+    std::array::from_fn(|i| R1_REFUSED[i].load(std::sync::atomic::Ordering::Relaxed))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2085,6 +2162,9 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     crate::census_t0!(cm);
     #[cfg(feature = "radius_split")]
     let mut _r1t = std::time::Instant::now();
+    // cost of the call by decision path (see `bprof::qrcost_add`): entry to the multipliers, then to the member list, then the member loop
+    #[cfg(feature = "radius_split")]
+    let (_qrp, mut _qrt) = (tab.qr.is_some() as usize, std::time::Instant::now());
     if d1 == 0 || zrows.len() != 1 || pv.len() != 1 || pv[0] != zrows[0] {
         { crate::census_reason!(1); return Err(1); }
     }
@@ -2100,6 +2180,8 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     let mut forced = false;
     // (mu, rho) of the gap decision below, reused by the multiplier step of a forced call (same active set, same rows)
     let mut first_dep: Option<(Vec<f64>, f64)> = None;
+    // the decision came from the QR factors (stage 2)
+    let mut qr_decided = false;
     // layer 1 (`decide`): the pivot, the multipliers and their signs come from one decision on the scale-free measure and the error of this tableau
     // (a structural zero is always decided from the original rows); the old bands below run only with the layer off, with equality rows, or in the twin audit
     let l1_dep: Option<decide::Dep> = if layer { Some(decide::dependency(p, tab, c, kk)) } else { None };
@@ -2108,6 +2190,27 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             { crate::census_reason!(3); return Err(3); }
         }
         forced = true;
+    } else if let Some(q) = tab.qr.as_deref().filter(|_| p.arows.rows > 0 && refine && PIVDD_ON.load(std::sync::atomic::Ordering::Relaxed)) {
+        // stage 2: the structural zero and the multipliers come from the QR factors of the active rows (rho = |r_c|^2 / |b_c|^2, mu = R^-1 Q' b_c; the thresholds
+        // of the data route), for every call, in place of the tableau's measure and of the data-route solve of its band. The call is then a forced one: the
+        // tableau's multipliers and its symmetry test (reason 5) are not used, as for a pivot the rows decided; the laws stay the tableau's.
+        let (rho, mu) = q.dependency_rows(var, tab.rvars(), n, RHO_ZERO);
+        decide::qr_note(rho, mu.is_some());
+        match mu {
+            Some(mu) => {
+                first_dep = Some((mu, rho));
+                forced = true;
+                qr_decided = true;
+            }
+            None => {
+                if rho <= RHO_ZERO {
+                    // a zero pivot whose multipliers could not be formed: the QR active set and the tableau disagree
+                    decide::qr_mismatch();
+                }
+                // nonzero or undecided: not a rank-1 facet of this form
+                { crate::census_reason!(3); return Err(3); }
+            }
+        }
     } else if pivot_part(p, tab, c, kk) > MEASURE_ZERO || pivot_measure(p, tab, c, kk) > MEASURE_ZERO {
         // a measure in the undecided band (the tableau pivot, a difference of Gram entries, only resolves 1e-9) is decided by the dependency
         // residual of the original rows (`refined_dependency`): zero when rho is at most RHO_ZERO
@@ -2143,7 +2246,9 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     // (layer 1, review S2 of mplcp-r3-v3: the check is kept. Dropping it, or relaxing it for every call decided from the rows, loses [1,3,4,33,38,83] on masses3_N6
     // row 0.4 x1e6 and [1,4,8,33,50] on row 0.1 x1e6: the rank-1 candidate of a facet whose row c has z entries of 1e-8 to 1e-5 is built with a worse centre
     // and fails where the walk's succeeds. The 1e-5 bound stays for the calls main also decided from the rows, those with measure above MEASURE_ZERO.)
-    let zrelax = match &l1_dep { Some(d) => d.measure > MEASURE_ZERO, None => forced };
+    // (decided from the QR factors, the measure that main reads for this bound is formed only when an entry of row c is above the tight bound: the same value as
+    // main's `forced`, which is true exactly when the measure is above MEASURE_ZERO)
+    let mut zrelax: Option<bool> = match &l1_dep { Some(d) => Some(d.measure > MEASURE_ZERO), None => if qr_decided { None } else { Some(forced) } };
     for (col, &cv) in tab.cvars().iter().enumerate().take(n) {
         if (l1_dep.is_none() || decide::part(3)) && cv >= n && cv < 2 * n {
             // after a structural zero was decided from the original rows the entries of row c on the z columns are rounding of the tableau (up to
@@ -2152,7 +2257,8 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             if forced && tab.entry_settled(c, col).abs() > 1e-8 {
                 crate::census::bump_slot(crate::census::PG_BASE + 80, 1);
             }
-            if tab.entry_settled(c, col).abs() > if zrelax && ZCOL_RELAX.load(std::sync::atomic::Ordering::Relaxed) { 1e-5 } else { 1e-8 } {
+            let ze = tab.entry_settled(c, col).abs();
+            if ze > 1e-8 && ze > if *zrelax.get_or_insert_with(|| pivot_part(p, tab, c, kk) > MEASURE_ZERO || pivot_measure(p, tab, c, kk) > MEASURE_ZERO) && ZCOL_RELAX.load(std::sync::atomic::Ordering::Relaxed) { 1e-5 } else { 1e-8 } {
                 #[cfg(feature = "lp_census")]
                 if forced {
                     crate::census::bump_slot(crate::census::PG_BASE + 88, 1);
@@ -2312,6 +2418,12 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             zeroed_pos.push(ai);
         }
     }
+    #[cfg(feature = "radius_split")]
+    {
+        crate::bprof::qrcost_add(_qrp, 0, 1);
+        crate::bprof::qrcost_add(_qrp, 1, _qrt.elapsed().as_nanos() as u64);
+        _qrt = std::time::Instant::now();
+    }
     // Safeguard: when no multiplier is positive but some positive one was decided zero, "no neighbour across the facet" would be wrong if one of them is a
     // true tiny multiplier (it would be the only member). The recomputation from the original data decides: all exactly zero (rounding level) means a
     // boundary facet, anything else goes to the walk.
@@ -2465,7 +2577,19 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         if pm.len() < 2 {
             null_basis_into(g, nbf);
         }
-        return rank1_members_flat(p, tab, g, b, e_all, f_all, pm, mu, lam, nbf, e2, f2, pc, pf, ps, &members, region_centre, var, r1c & R1C_CHEAP != 0);
+        #[cfg(feature = "radius_split")]
+        {
+            crate::bprof::qrcost_add(_qrp, 2, _qrt.elapsed().as_nanos() as u64);
+            crate::bprof::qrcost_add(_qrp, 4, members.len() as u64);
+            crate::bprof::qrcost_add(_qrp, 5, if pm.len() >= 2 { pm.len() as u64 } else { 0 });
+            crate::bprof::qrcost_add(_qrp, 6, pm.len() as u64);
+            crate::bprof::qrcost_add(_qrp, 7, 1);
+            _qrt = std::time::Instant::now();
+        }
+        let _res = rank1_members_flat(p, tab, g, b, e_all, f_all, pm, mu, lam, nbf, e2, f2, pc, pf, ps, &members, region_centre, var, r1c & R1C_CHEAP != 0);
+        #[cfg(feature = "radius_split")]
+        crate::bprof::qrcost_add(_qrp, 3, _qrt.elapsed().as_nanos() as u64);
+        return _res;
     }
     let nb = null_basis(g);
     let lam: Vec<Vec<f64>> = pm
@@ -3565,7 +3689,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         // facet is a rank-1 Case 2 and not a Case-1 toggle (`demoted`).
         let single = zrows.len() == 1 && var < n && tve > 0.0;
         // layer 1: the toggle decision is one `dependency` call on the scale-free measure (never an absolute test of tve; review S1 of mplcp-r3-v3)
-        let l1_dep: Option<decide::Dep> = if single && decide::layer1() && decide::part(0) && p.arows.rows > 0 { Some(decide::dependency(p, tab, v, kk)) } else { None };
+        // (a region with a QR factorization of its active rows (stage 2) always takes this decision: rho from the factors replaces main's measure and data-route bands)
+        let l1_dep: Option<decide::Dep> = if single && p.arows.rows > 0 && ((decide::layer1() && decide::part(0)) || tab.qr.is_some()) { Some(decide::dependency(p, tab, v, kk)) } else { None };
         // the O(n) column loop is needed only when the decision is not already fixed by the pivot part: above
         // MEASURE_ZERO a call with tve > PTOL cannot be demoted, and a call with tve <= PTOL is nonzero above
         // MEASURE_RHO_MAX (between MEASURE_NONZERO and that cap the rows decide, so the full measure is needed); the
@@ -3645,7 +3770,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
             // the rate of row i along the entering variable, judged in the units of the row and the column (scale-free)
             let ucol = |v: usize| if v < n { (p.m[v * n + v].max(1e-300)).sqrt() } else if v < 2 * n { 1.0 / (p.m[(v - n) * n + (v - n)].max(1e-300)).sqrt() } else { 1.0 };
             let blocked = if let Some(d) = &l1_dep {
-                let derr = if d.err.is_nan() { tab.local_error(p, v) } else { d.err };
+                // (only the other vanishing rows read it: with a single vanishing row the O(n) local error is not formed)
+                let derr = if zrows.len() < 2 { 0.0 } else if d.err.is_nan() { tab.local_error(p, v) } else { d.err };
                 // the rate of another vanishing row, a negative entry beyond the error of this tableau blocks; one inside the error but not at rounding level is not trusted
                 zrows.iter().any(|&i| {
                     if i == v {
@@ -4856,7 +4982,7 @@ impl Tab {
 
     /// A tableau of the given shape with zero values (the buffers of the walk's work tableau).
     fn with_shape(n: usize, nc: usize, w: usize) -> Tab {
-        Tab { n, nc, w, t: vec![0.0; n * nc], rho: vec![0.0; n * w], row_var: vec![0; n], col_var: vec![0; nc], pend: None }
+        Tab { n, nc, w, t: vec![0.0; n * nc], rho: vec![0.0; n * w], row_var: vec![0; n], col_var: vec![0; nc], pend: None, qr: None }
     }
 
     /// The walk's work tableau of the facet with normal `g` (the caller's `gam` = ρ-gradients dotted with g), offset `b` and null basis `nb`,
@@ -4887,7 +5013,7 @@ impl Tab {
 
     /// A tableau with no rows, for a region that has none (its children are all built without a parent pivot).
     fn empty() -> Tab {
-        Tab { n: 0, nc: 0, w: 0, t: vec![], rho: vec![], row_var: vec![], col_var: vec![], pend: None }
+        Tab { n: 0, nc: 0, w: 0, t: vec![], rho: vec![], row_var: vec![], col_var: vec![], pend: None, qr: None }
     }
 }
 
@@ -7167,7 +7293,7 @@ fn lp_plcp(program: &MpProgram) -> Plcp {
         }
     }
     let m_diag_unreduced: Vec<f64> = (0..n).map(|i| m[i * n + i].abs()).collect();
-    Plcp { n, nt, m, q, r, ineq: vec![], eq: vec![], pos: vec![], xe: Mat::zeros(0, 0), coord_bound: -1.0, tu: program.radius_u(), tfl: program.tolerances().floor, twin: Default::default(), arows: Mat::zeros(0, 0), aqi: Mat::zeros(0, 0), kq: Mat::zeros(0, 0), kc: vec![], kh: Mat::zeros(0, 0), kb: vec![], kf: Mat::zeros(0, 0), m_diag_unreduced, unit: Default::default(), gfloor: Default::default() }
+    Plcp { n, nt, m, q, r, ineq: vec![], eq: vec![], pos: vec![], xe: Mat::zeros(0, 0), coord_bound: -1.0, tu: program.radius_u(), tfl: program.tolerances().floor, twin: Default::default(), arows: Mat::zeros(0, 0), aqi: Mat::zeros(0, 0), kq: Mat::zeros(0, 0), kc: vec![], kh: Mat::zeros(0, 0), kb: vec![], kf: Mat::zeros(0, 0), m_diag_unreduced, unit: Default::default(), gfloor: Default::default(), qrd: None }
 }
 
 /// State of the depth-first form of Algorithm 1 (pairs are decided one by one; `choice[j]` is
@@ -7346,7 +7472,7 @@ fn permuted(p: &Plcp, perm: &[usize]) -> Plcp {
             m[a * n + b] = p.m[i * n + j];
         }
     }
-    Plcp { n, nt, m, q, r, ineq: p.ineq.clone(), eq: p.eq.clone(), pos: p.pos.clone(), xe: p.xe.clone(), coord_bound: p.coord_bound, tu: p.tu, tfl: p.tfl, twin: Default::default(), arows: Mat::zeros(0, 0), aqi: Mat::zeros(0, 0), kq: Mat::zeros(0, 0), kc: vec![], kh: Mat::zeros(0, 0), kb: vec![], kf: Mat::zeros(0, 0), m_diag_unreduced: perm.iter().map(|&i| p.m_diag_unreduced[i]).collect(), unit: Default::default(), gfloor: Default::default() }
+    Plcp { n, nt, m, q, r, ineq: p.ineq.clone(), eq: p.eq.clone(), pos: p.pos.clone(), xe: p.xe.clone(), coord_bound: p.coord_bound, tu: p.tu, tfl: p.tfl, twin: Default::default(), arows: Mat::zeros(0, 0), aqi: Mat::zeros(0, 0), kq: Mat::zeros(0, 0), kc: vec![], kh: Mat::zeros(0, 0), kb: vec![], kf: Mat::zeros(0, 0), m_diag_unreduced: perm.iter().map(|&i| p.m_diag_unreduced[i]).collect(), unit: Default::default(), gfloor: Default::default(), qrd: None }
 }
 
 /// Herceg et al. (2015) Algorithm 1: enumerates the feasible complementary bases of the pLCP and

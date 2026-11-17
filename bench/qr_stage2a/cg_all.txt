@@ -1,0 +1,8 @@
+main main 0 rand_t8_x5_m20_s0 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/rand_t8_x5_m20_s0.json
+on q2 1 rand_t8_x5_m20_s0 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/rand_t8_x5_m20_s0.json
+main main 0 rand_t16_x5_m15_s0 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/rand_t16_x5_m15_s0.json
+on q2 1 rand_t16_x5_m15_s0 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/rand_t16_x5_m15_s0.json
+main main 0 masses2_N8 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/masses2_N8.json
+on q2 1 masses2_N8 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/masses2_N8.json
+main main 0 pop_005 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/pop_005.json
+on q2 1 pop_005 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/pop_005.json
