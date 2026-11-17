@@ -1372,7 +1372,7 @@ fn walk_one(p: &Plcp, tab: &mut Tab, e: usize, fpoly: Facet, depth: usize, centr
                             // Three outcomes: a verified infeasible LP or a solved ball of radius <= 1e-9 drop the branch (empty, thin);
                             // anything else (iteration limit, unverified ray) is undecided: the branch may be a real sub-facet, so the
                             // parent's centre goes to the probe (no child frame, no walk budget).
-                            if other.is_none() && ball_status != crate::solver::lp::LpStatus::Infeasible && !fix_off(FIX_LPSTAT) {
+                            if ((other.is_none() && ball_status != crate::solver::lp::LpStatus::Infeasible) || other.as_ref().map_or(false, |s| !s.x[d1].is_finite())) && !fix_off(FIX_LPSTAT) {
                                 walk_stat_bump(WALK_LP_NONE);
                                 lost.extend(centre.or(witness).map(|c| c.to_vec()));
                                 undecided_lp = true;
@@ -1918,7 +1918,7 @@ fn z_rows(tab: &Tab, n: usize) -> Vec<usize> {
 fn null_basis_into(g: &[f64], out: &mut Vec<f64>) {
     let nt = g.len();
     out.clear();
-    let skip = (0..nt).max_by(|&a, &b| g[a].abs().partial_cmp(&g[b].abs()).unwrap()).unwrap();
+    let skip = (0..nt).max_by(|&a, &b| g[a].abs().partial_cmp(&g[b].abs()).unwrap_or_else(|| g[a].abs().total_cmp(&g[b].abs()))).unwrap();
     for k in 0..nt {
         if k == skip {
             continue;
@@ -1957,7 +1957,7 @@ impl Drop for R1Hold {
 fn null_basis(g: &[f64]) -> Vec<Vec<f64>> {
     let nt = g.len();
     let mut basis: Vec<Vec<f64>> = vec![];
-    let skip = (0..nt).max_by(|&a, &b| g[a].abs().partial_cmp(&g[b].abs()).unwrap()).unwrap();
+    let skip = (0..nt).max_by(|&a, &b| g[a].abs().partial_cmp(&g[b].abs()).unwrap_or_else(|| g[a].abs().total_cmp(&g[b].abs()))).unwrap();
     for k in 0..nt {
         if k == skip {
             continue;
@@ -2590,7 +2590,8 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
             _r1t = std::time::Instant::now();
         }
         // an LP without a verified answer is not a proof that the piece is empty: the walk decides the facet
-        if ball.is_none() && lp_status != crate::solver::lp::LpStatus::Infeasible {
+        // a non-finite radius is undecided, never empty (C9 of the numerics audit)
+        if (ball.is_none() && lp_status != crate::solver::lp::LpStatus::Infeasible) || ball.as_ref().map_or(false, |s| !s.x[d1].is_finite()) {
             crate::census_bump!(R1LpUndecided, 1);
             { crate::census_reason!(10); return Err(10); }
         }
@@ -2798,7 +2799,8 @@ fn rank1_members_flat(p: &Plcp, tab: &Tab, g: &[f64], b: f64, e_all: &Mat, f_all
             crate::census_purpose!(Neighbour);
             crate::utils::chebyshev_ball_status(e2, f2, &[])
         };
-        if ball.is_none() && lp_status != crate::solver::lp::LpStatus::Infeasible {
+        // a non-finite radius is undecided, never empty (C9 of the numerics audit)
+        if (ball.is_none() && lp_status != crate::solver::lp::LpStatus::Infeasible) || ball.as_ref().map_or(false, |s| !s.x[d1].is_finite()) {
             crate::census_bump!(R1LpUndecided, 1);
             { crate::census_reason!(10); return Err(10); }
         }
@@ -3385,7 +3387,51 @@ struct R1Bufs {
 /// `cert` is asked only when the fast path has failed, that is, when the slow path (Case 2) would
 /// run: if it names a known region R that is the only one across the facet, the search is skipped
 /// (unless `audit`, which runs it anyway). The third result is that region.
-fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[f64], ws: &mut Option<Tab>, cert: Option<&dyn Fn() -> Option<usize>>, audit: bool, seen: Option<&Seen>, region_centre: Option<&[f64]>) -> (Vec<Nbr>, Option<usize>) {
+/// Where a facet row of a region came from (the builder's record): a row of Theta, or the pLCP variable that vanishes on it (the slack of
+/// an inactive constraint that becomes active, or the multiplier of an active constraint that leaves).
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Prov {
+    Unknown,
+    Theta,
+    Var(usize),
+}
+
+/// A2 of the numerics audit (provenance facets sent to the known-toggle check or the Across probe). **Off by default**: on 157 problems it
+/// loses one genuine region (masses5_N4 [3, 8, 42, 58]), gains none, and costs a median 1.49x serial time (up to 7x), see
+/// `docs/review/changes/num-scale.md`. `set_prov_a2(true)` or `RPOPT_A2=1` in `scale_variants` turns it on.
+static PROV_A2: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+/// 0 off, 1 on, 2 probe only (the probes are solved and counted, their candidates dropped: isolates the probe cost)
+pub fn set_prov_a2(mode: u8) {
+    PROV_A2.store(mode, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// A2 cost counters: nanoseconds in the consumer of the provenance probes (`lex_lemke`, `tableau_for`, `lex_feasible`), probes with a basis,
+/// probes without, candidates emitted by provenance facets.
+static PROV_STATS: [std::sync::atomic::AtomicU64; 4] = [const { std::sync::atomic::AtomicU64::new(0) }; 4];
+
+pub fn prov_stats() -> [u64; 4] {
+    std::array::from_fn(|i| PROV_STATS[i].load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// `RPOPT_A2_WATCH=3,8,42,58`: a diagnostic that prints, to stderr, where a given active set is generated and how its build ends.
+fn watch_hit(set: &[usize]) -> bool {
+    static W: std::sync::OnceLock<Option<Vec<usize>>> = std::sync::OnceLock::new();
+    W.get_or_init(|| std::env::var("RPOPT_A2_WATCH").ok().map(|v| v.split(',').filter_map(|t| t.trim().parse().ok()).collect())).as_ref().map_or(false, |w| {
+        let mut a = set.to_vec();
+        a.sort_unstable();
+        a.dedup();
+        &a == w
+    })
+}
+
+thread_local! {
+    /// how the last `adjacent` call used its provenance: 0 not at all, 2 sent to the Across probe, 3 skipped (toggle known)
+    static PROV_PATH: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+}
+
+fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[f64], ws: &mut Option<Tab>, cert: Option<&dyn Fn() -> Option<usize>>, audit: bool, seen: Option<&Seen>, region_centre: Option<&[f64]>, prov: Prov) -> (Vec<Nbr>, Option<usize>) {
+    PROV_PATH.with(|c| c.set(0));
     #[cfg(feature = "lp_census")]
     let _cen_t = std::time::Instant::now();
     #[cfg(feature = "lp_census")]
@@ -3438,6 +3484,34 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     IDX_PATH.with(|c| c.set(0));
     #[cfg(feature = "radius_split")]
     crate::bprof::set_exit(0);
+    // no row passes the vanishing test, yet the facet is a row of the region's own system (a lambda row or an inactive-constraint row, by the
+    // builder's record, as `idx_settled`): the builder's law and the tableau differ by rounding (6e-9 to 1e-7), so the test missed the facet's
+    // own row. Its Case-1 toggle A xor {i} is looked up: known means nothing across to find; unknown (or the row is not in the tableau)
+    // sends the facet to the Across probe at the region centre projected onto the facet, instead of returning nothing as a boundary of Theta.
+    // (The row is not made to vanish inside the Case-1/Case-2 decisions: tried first, 4 of 157 problems lost genuine regions, the rounding
+    // that made the test miss also corrupts those decisions.) A row of Theta has no neighbour.
+    if zrows.is_empty() {
+        if let (true, Prov::Var(var)) = (PROV_A2.load(std::sync::atomic::Ordering::Relaxed) != 0, prov) {
+            let toggle = tab.row_of(var).map(|i| z_toggle(tab, n, i));
+            if toggle.as_ref().map_or(false, |z| seen.map_or(false, |sn| sn.contains_key(&p.active_set(z.iter().copied())))) {
+                walk_stat_bump(WALK_PROV_KNOWN);
+                PROV_PATH.with(|c| c.set(3));
+            } else if let Some(c) = region_centre.filter(|c| c.len() == nt) {
+                let s = -b - g.iter().zip(c).map(|(x, y)| x * y).sum::<f64>();
+                let on: Vec<f64> = c.iter().zip(g.iter()).map(|(ci, gk)| ci + s * gk).collect();
+                let probes: Vec<Nbr> = PROBE_STEPS
+                    .iter()
+                    .map(|&step| {
+                        let delta = step * (1.0 + on.iter().fold(0.0f64, |m, v| m.max(v.abs())));
+                        Nbr::Across(on.iter().zip(g.iter()).map(|(x, gk)| x + delta * gk).collect())
+                    })
+                    .collect();
+                PROV_PATH.with(|c| c.set(2));
+                walk_stat_bump(WALK_PROV_PROBE);
+                return (probes, None);
+            }
+        }
+    }
     if zrows.is_empty() {
         IDX_PATH.with(|c| c.set(1));
         #[cfg(feature = "radius_split")]
@@ -4444,6 +4518,11 @@ const WALK_CYCLE_CARRIED: usize = 14;
 const WALK_LP_NONE: usize = 15;
 #[allow(dead_code)]
 const WALK_LEXCMP_DIFF: usize = 16;
+/// A2 (provenance facets, no row passes the vanishing test): facets whose Case-1 toggle is already in Seen (skipped), facets sent to the
+/// Across probe, and candidates of those facets not yet in Seen when found
+const WALK_PROV_KNOWN: usize = 17;
+const WALK_PROV_PROBE: usize = 18;
+const WALK_PROV_NEW: usize = 19;
 static WALK_STATS: [std::sync::atomic::AtomicUsize; 20] = [const { std::sync::atomic::AtomicUsize::new(0) }; 20];
 
 fn walk_stat_bump(i: usize) {
@@ -5796,7 +5875,20 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
         crate::bprof::r1clear();
         #[cfg(feature = "radius_split")]
         let _sc_t = std::time::Instant::now();
-        let (nbrs, certified) = adjacent(plcp, tab, cur.e.row(k), cur.f[k], &cur.e, &cur.f, ws, if cert.is_some() { Some(&cfun as &dyn Fn() -> Option<usize>) } else { None }, cert.map_or(false, |c| c.audit), seen, center.map(|c| c.as_slice()));
+        let nl_ = cur.lambda_set.len();
+        let nr_ = cur.regular_set.1.len();
+        let pos_of = |j: usize| plcp.pos.get(j).copied().filter(|&q| q != usize::MAX);
+        let prov = if cur.e.rows != nl_ + nr_ + cur.omega_set.len() {
+            Prov::Unknown
+        } else if k < nl_ {
+            pos_of(cur.lambda_set[k]).map_or(Prov::Unknown, |q| Prov::Var(plcp.n + q))
+        } else if k < nl_ + nr_ {
+            pos_of(cur.regular_set.1[k - nl_]).map_or(Prov::Unknown, Prov::Var)
+        } else {
+            Prov::Theta
+        };
+        let (nbrs, certified) = adjacent(plcp, tab, cur.e.row(k), cur.f[k], &cur.e, &cur.f, ws, if cert.is_some() { Some(&cfun as &dyn Fn() -> Option<usize>) } else { None }, cert.map_or(false, |c| c.audit), seen, center.map(|c| c.as_slice()), prov);
+        let prov_path = PROV_PATH.with(|c| c.get());
         #[cfg(feature = "radius_split")]
         {
             let ns = _sc_t.elapsed().as_nanos() as u64;
@@ -5900,6 +5992,8 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
         let hint = mk_hint();
         #[cfg(feature = "mplcp_trace")]
         let first_new = cands.len();
+        let c0 = cands.len();
+        let _prov_t0 = if prov_path == 2 { Some(std::time::Instant::now()) } else { None };
         for nb in nbrs {
             if let Nbr::Across(pt) = &nb {
                 // fallback: the lexicographic Lemke basis at the probe point just across the facet (the QP's
@@ -5923,6 +6017,12 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
                     },
                 };
                 let _ = program;
+                if prov_path == 2 {
+                    PROV_STATS[if basis.is_some() { 1 } else { 2 }].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if PROV_A2.load(std::sync::atomic::Ordering::Relaxed) == 2 {
+                        continue;
+                    }
+                }
                 match basis {
                     Some(z) => {
                         crate::census_bump!(FallbackAcross, 1);
@@ -5963,6 +6063,23 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
                 _ => None,
             };
             cands.push(Cand { aset: plcp.active_set(z.into_iter()), hint, piv, entry, facet: facet_row(cur, k), cert: certified, kind: if is_toggle { 1 } else if facet_single { 2 } else { 3 } });
+        }
+        if prov_path == 2 {
+            PROV_STATS[0].fetch_add(_prov_t0.map_or(0, |t| t.elapsed().as_nanos() as u64), std::sync::atomic::Ordering::Relaxed);
+            PROV_STATS[3].fetch_add((cands.len() - c0) as u64, std::sync::atomic::Ordering::Relaxed);
+        }
+        for c in &cands[c0..] {
+            if watch_hit(&c.aset) {
+                eprintln!("WATCH gen set {:?} parent {:?} facet row {k} prov_path {prov_path} kind {} hint {}", c.aset, cur.active_set, c.kind, c.hint.is_some());
+            }
+        }
+        if prov_path != 0 {
+            // neighbours of a provenance facet not yet claimed (new sets are counted by comparing the region sets with main)
+            for c in &cands[c0..] {
+                if !seen.map_or(false, |sn| sn.contains_key(&c.aset)) {
+                    walk_stat_bump(WALK_PROV_NEW);
+                }
+            }
         }
         #[cfg(feature = "mplcp_trace")]
         {
@@ -6744,6 +6861,9 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
             let mut _rs_over = 0u8;
             let t_bc = std::time::Instant::now();
             let mut built = crate::census_timed!(MplcpBuildNanos, build_cand(program, plcp, &tab, &c, cert_active(cmode, plcp.nt), parent_box.as_deref(), &guard));
+            if watch_hit(&c.aset) {
+                eprintln!("WATCH build set {:?} parent {:?} kind {}: {}", c.aset, cur.active_set, c.kind, match &built { Ok((cr, ..)) => format!("built, radius {:?}", cr.cheb_radius), Err(u) => format!("refused, undecided {u}") });
+            }
             #[cfg(feature = "radius_split")]
             radius_split::add(1, built.as_ref().ok().and_then(|x| x.0.cheb_radius), t_bc.elapsed().as_nanos() as u64);
             {

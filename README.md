@@ -606,6 +606,8 @@ Region sets on the 157 problems are identical to main, the three sets that must 
 and the z-column check of a forced rank-1 call is not redundant (dropping it loses `[1,4,8,33,50]` on `masses3_N6` with one row scaled by 1e6). An earlier version that replaced main's decisions cost 4 to 19% on millisecond problems.
 Details: `docs/review/changes/mplcp-layer1.md`, `bench/results/mplcp_layer1.md`.
 
+**Numerics audit, A2 (num-scale).** Facets that fall through the vanishing-row test (52 of 157 problems, 143,461 facets) can be sent to the known-toggle check or the Across probe (`mplcp::set_prov_a2`, **off by default**): on 157 problems it loses one genuine thin region (masses5_N4 [3,8,42,58], radius 7.3e-7: three probe arrivals spend its build-retry budget) and gains none, and doubles the solve where it fires (the probes are 53% to 55% of it, 80% of them find no basis). NaN radii and sorts now treated as undecided and a hard assert on the visited-set arena offset (C9, C10) are on. Details: `docs/review/changes/num-scale.md`, `bench/results/num_scale.md`; the scaling-invariance harness and table are in `bench/results/scaling_invariance.md`.
+
 ## How it is fast
 
 <details>
