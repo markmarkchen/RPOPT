@@ -377,6 +377,8 @@ Layer 1 (`mplcp_decide.rs`, change note `changes/mplcp-layer1.md`): a fallback f
 (audit `tab_error`). Review concerns: (a) a tableau "nonzero" pivot below the floor 1e-3 must go to the rows (noise reaches 1e6 x the observed asymmetry); (b) the z-column check of a forced
 rank-1 call is not redundant (dropping it loses regions on row-scaled problems); (c) layer 1b is not done: `vanish_row`, ratio ties (reasons 7, 8), the walk's own tests, absolute `tve` tests.
 
+Measured, no exact lever above 5% (small-search): the search and per-facet scan (`adjacent`, `rank1_inner`) cost 1.3x to 2.9x parametric_daqp's candidate tests per region on pop_059, pop_014, pop_009, pop_021; an empty-member memo in `rank1_members_flat` is not exact and is on tag `small-search-memo-2faa6b5` (`bench/results/mplcp_small_search.md`).
+
 ## 8. Unverified in this map
 
 - Exact meaning of `CERT` modes 5 and 6 (referenced in `cert_active`, not documented at the setter).

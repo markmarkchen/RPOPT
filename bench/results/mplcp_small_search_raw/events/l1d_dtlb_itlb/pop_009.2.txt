@@ -1,0 +1,2 @@
+pop_009 slot0 mplcp ms 1.9285 cycles 1175755 instr 2844150 cpi 0.413 l1d 18594 (6.54/1000 instr) dtlb 52 (0.02/1000 instr) itlb 1 (0.00/1000 instr)
+pop_009 slot1 parametric_daqp ms 1.7013 cycles 1022794 instr 2744746 cpi 0.373 l1d 11662 (4.25/1000 instr) dtlb 28 (0.01/1000 instr) itlb 0 (0.00/1000 instr)

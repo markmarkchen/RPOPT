@@ -493,6 +493,9 @@ mod imp {
         R1LpUndecided,
         /// rank-1 calls answered with exactly one member (|P-| = 1: an ordinary basis exchange)
         R1Single,
+        /// parametric_daqp: candidates generated (supersets and subsets pushed), and those already explored (dropped by the hash set)
+        PdGen,
+        PdGenKnown,
         /// end marker: the Case-2 component block starts here
         CounterEnd,
     }

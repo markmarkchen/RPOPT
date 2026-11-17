@@ -1,0 +1,65 @@
+## timed_solve incl 1,429,054  callees sum 1,429,040  self 14
+     1,406,848 rpopt::algorithms::solve_mpqp_with
+        22,192 core::ptr::drop_in_place<rpopt::solution::Solution>
+## rpopt::algorithms::solve_mpqp_with incl 1,406,848  callees sum 1,404,974  self 1,874
+     1,371,410 rpopt::algorithms::mplcp::solve_with_dedupe
+        27,688 rpopt::linalg::min_eigenvalue_sym
+         3,594 hashbrown::map::HashMap<K,V,S,A>::insert
+         1,138 free
+           566 __rustc::__rust_alloc
+           249 __rustc::__rust_alloc_zeroed
+           193 hashbrown::raw::RawTable<T,A>::reserve_rehash
+           136 __memcpy_avx_unaligned_erms
+## rpopt::algorithms::mplcp::solve_with_dedupe incl 1,371,410  callees sum 1,355,253  self 16,157
+     1,278,191 rpopt::algorithms::mplcp::pivot_solve
+        40,729 rpopt::algorithms::mplcp::Plcp::new
+        21,808 alloc::raw_vec::RawVecInner<A>::reserve::do_reserve_and_handle
+         5,454 free
+         4,366 core::slice::sort::unstable::ipnsort
+         1,990 core::ptr::drop_in_place<rpopt::algorithms::mplcp::Plcp>
+         1,632 malloc
+           855 __memcpy_avx_unaligned_erms
+           228 __rustc::__rust_alloc
+## rpopt::algorithms::mplcp::pivot_solve incl 1,278,191  callees sum 1,269,755  self 8,436
+       673,020 rpopt::algorithms::mplcp::build_cand
+       225,799 rpopt::algorithms::mplcp::initial_region
+       223,644 rpopt::algorithms::mplcp::expand_candidates
+       112,630 rpopt::algorithms::mplcp::TabSrc::resolve
+         7,435 free
+         4,375 rpopt::algorithms::seen_set::SeenSet::insert
+         4,081 __memcpy_avx_unaligned_erms
+         4,036 alloc::raw_vec::RawVec<T,A>::grow_one
+         4,031 rpopt::algorithms::mplcp::idx_ctx
+         3,239 rpopt::algorithms::mplcp::new_seen
+         1,400 rpopt::algorithms::mplcp::entry_skip_row
+         1,307 rpopt::algorithms::mplcp::undecided_done
+## rpopt::algorithms::mplcp::initial_region incl 225,799  callees sum 213,128  self 12,671
+       102,658 rpopt::mpqp_utils::gen_cr_from_active_set
+       100,413 rpopt::program::MpProgram::gen_optimal_active_set
+         5,844 rpopt::utils::chebyshev_ball
+         2,661 free
+         1,392 malloc
+           160 __memcpy_avx_unaligned_erms
+## rpopt::program::MpProgram::gen_optimal_active_set incl 100,413  callees sum 99,617  self 796
+        64,924 rpopt::program::MpProgram::feasible_space_chebychev_ball
+        32,341 rpopt::program::MpProgram::solve_theta
+         1,845 rpopt::linalg::is_full_rank_rows
+           459 free
+            48 malloc
+## rpopt::algorithms::mplcp::Plcp::new incl 40,729  callees sum 17,502  self 23,227
+         9,091 calloc
+         4,878 __rustc::__rust_alloc_zeroed
+         1,843 alloc::raw_vec::RawVecInner<A>::reserve::do_reserve_and_handle
+         1,274 __memcpy_avx_unaligned_erms
+           342 __rustc::__rust_alloc
+            48 malloc
+            26 __memset_avx2_unaligned_erms
+## rpopt::algorithms::mplcp::build_cand incl 673,020  callees sum 665,172  self 7,848
+       652,492 rpopt::algorithms::mplcp::build_checked
+         4,562 __rustc::__rust_alloc_zeroed
+         2,395 calloc
+         1,864 __memcpy_avx_unaligned_erms
+         1,819 free
+         1,170 rpopt::algorithms::mplcp::Tab::rv
+           480 malloc
+           390 rpopt::algorithms::mplcp::Tab::tv

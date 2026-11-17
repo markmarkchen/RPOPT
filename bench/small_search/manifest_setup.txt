@@ -1,0 +1,15 @@
+mplcp pop_014 /home/hsuhsing/rpopt/ss2/src/bench/problems_large/pop_014.json
+parametric_daqp pop_014 /home/hsuhsing/rpopt/ss2/src/bench/problems_large/pop_014.json
+mplcp pop_081 /home/hsuhsing/rpopt/ss2/src/bench/problems_large/pop_081.json
+parametric_daqp pop_081 /home/hsuhsing/rpopt/ss2/src/bench/problems_large/pop_081.json
+mplcp pop_059 /home/hsuhsing/rpopt/ss2/src/bench/problems_large/pop_059.json
+parametric_daqp pop_059 /home/hsuhsing/rpopt/ss2/src/bench/problems_large/pop_059.json
+mplcp di_doc_N3 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/di_doc_N3.json
+parametric_daqp di_doc_N3 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/di_doc_N3.json
+geometric di_doc_N3 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/di_doc_N3.json
+mplcp dinv_N8 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/dinv_N8.json
+parametric_daqp dinv_N8 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/dinv_N8.json
+geometric dinv_N8 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/dinv_N8.json
+mplcp di_N30 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/di_N30.json
+parametric_daqp di_N30 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/di_N30.json
+geometric di_N30 /home/hsuhsing/rpopt/mplcp-build-speed/ab_prob/di_N30.json

@@ -1,0 +1,3 @@
+# small-search: record of the runs
+
+These are the scripts, manifests and parsers as they ran for `bench/results/mplcp_small_search.md`. They are a record, not a rerunnable kit: the sbatch files name the Negishi scratch trees (`~/rpopt/ss`, `~/rpopt/ss2`, binaries in `bin` or `bin2`), `gate_sets.sbatch`, `gate_ws.sbatch` and `callgrind_memo.sbatch` set `MPLCP_EMPTY_MEMO` and need the binaries of tag `small-search-memo-2faa6b5`, and the parsers read `/tmp` paths (`sscpi.py` takes a directory argument; `sspd.py` needs `/tmp/ss_counter_names.json`, the `Counter` names of `src/census.rs` in order).

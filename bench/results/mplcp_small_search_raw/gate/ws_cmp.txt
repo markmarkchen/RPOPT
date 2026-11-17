@@ -1,0 +1,489 @@
+DIFF masses3_N6.base | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 217 smallest_raw 1.084e-15 smallest_ratio_to_row_max 1.084e-15
+ADDEDSPLIT alpha_rows 217 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 56, 25, 41, 54, 41, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 20, 8, 15, 24, 10, 51, 70, 16, 3, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [135, 1, 15, 66]
+RESULT masses3_N6 base regions 22153 empty_exit 3 budget 1 cycle 42 probe_fail 59 probe_capped 0 facet_lp_fail 2 lemke_none 59 tab_refused 0 lex_infeas 0 tab_refuse 136 tab_rescued 0 gap_entry 0 band_probe 1 vanish_gap 16162 cycle_carried 0 lp_none 63 lexcmp_d
+ | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 216 smallest_raw 1.084e-15 smallest_ratio_to_row_max 1.084e-15
+ADDEDSPLIT alpha_rows 216 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 58, 26, 40, 52, 40, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 20, 8, 15, 27, 12, 48, 69, 14, 3, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [131, 1, 15, 69]
+RESULT masses3_N6 base regions 22153 empty_exit 3 budget 1 cycle 36 probe_fail 59 probe_capped 0 facet_lp_fail 0 lemke_none 59 tab_refused 0 lex_infeas 0 tab_refuse 136 tab_rescued 0 gap_entry 0 band_probe 1 vanish_gap 16123 cycle_carried 0 lp_none 56 lexcmp_d
+ | sets identical: True
+DIFF masses3_N6.budget1 | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 217 smallest_raw 1.084e-15 smallest_ratio_to_row_max 1.084e-15
+ADDEDSPLIT alpha_rows 217 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 56, 25, 41, 54, 41, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 20, 8, 15, 24, 10, 51, 70, 16, 3, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [135, 1, 15, 66]
+RESULT masses3_N6 budget1 regions 22153 empty_exit 0 budget 402 cycle 2 probe_fail 900 probe_capped 0 facet_lp_fail 313 lemke_none 806 tab_refused 94 lex_infeas 0 tab_refuse 98 tab_rescued 0 gap_entry 0 band_probe 1 vanish_gap 16189 cycle_carried 0 lp_none 2 l
+ | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 216 smallest_raw 1.084e-15 smallest_ratio_to_row_max 1.084e-15
+ADDEDSPLIT alpha_rows 216 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 58, 26, 40, 52, 40, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 20, 8, 15, 27, 12, 48, 69, 14, 3, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [131, 1, 15, 69]
+RESULT masses3_N6 budget1 regions 22153 empty_exit 0 budget 398 cycle 0 probe_fail 900 probe_capped 0 facet_lp_fail 311 lemke_none 806 tab_refused 94 lex_infeas 0 tab_refuse 98 tab_rescued 0 gap_entry 0 band_probe 1 vanish_gap 16151 cycle_carried 0 lp_none 0 l
+ | sets identical: True
+DIFF masses3_N6.row_0.1_1e-6 | row 8 of 84 scaled by 1e-6
+REJECT guard_singular_released=5 dep_tests_certified=(5, 0)
+ADDED added_rows 374 smallest_raw 8.389e-16 smallest_ratio_to_row_max 8.389e-16
+ADDEDSPLIT alpha_rows 362 other_rows 12 other_smallest_scaled_ratio 1.477e-9
+ADDEDHIST raw [0, 0, 0, 0, 2, 6, 35, 17, 0, 0, 75, 39, 74, 63, 62, 1, 0, 0, 0, 0] scaled [0, 0, 0, 0, 7, 2, 53, 27, 30, 40, 21, 71, 78, 37, 8, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [187, 13, 28, 146]
+RESULT masses3_N6 row:0.1:1e-6 regions 22155 empty_exit 7 budget 1 cycle 311 probe_fail 96 probe_capped 0 facet_lp_fail 3 lemke_none 84 tab_refused 12 lex_infeas 0 tab_refuse 171 tab_rescued 0 gap_entry 0 band_probe 3 vanish_gap 16156 cycle_carried 0 lp_none 4
+ | row 8 of 84 scaled by 1e-6
+REJECT guard_singular_released=4 dep_tests_certified=(4, 0)
+ADDED added_rows 385 smallest_raw 9.359e-16 smallest_ratio_to_row_max 9.359e-16
+ADDEDSPLIT alpha_rows 373 other_rows 12 other_smallest_scaled_ratio 1.477e-9
+ADDEDHIST raw [0, 0, 0, 0, 2, 6, 35, 17, 0, 0, 74, 39, 81, 65, 65, 1, 0, 0, 0, 0] scaled [0, 0, 0, 0, 7, 2, 53, 26, 33, 40, 23, 72, 79, 39, 11, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [196, 16, 28, 145]
+RESULT masses3_N6 row:0.1:1e-6 regions 22155 empty_exit 7 budget 1 cycle 306 probe_fail 84 probe_capped 0 facet_lp_fail 1 lemke_none 71 tab_refused 13 lex_infeas 0 tab_refuse 172 tab_rescued 0 gap_entry 0 band_probe 3 vanish_gap 16127 cycle_carried 0 lp_none 4
+ | sets identical: True
+DIFF masses3_N6.row_0.1_1e6 | row 8 of 84 scaled by 1e6
+REJECT guard_singular_released=3 dep_tests_certified=(3, 0)
+ADDED added_rows 33413 smallest_raw 1.946e-16 smallest_ratio_to_row_max 9.070e-17
+ADDEDSPLIT alpha_rows 24321 other_rows 9092 other_smallest_scaled_ratio 3.138e-10
+ADDEDHIST raw [0, 0, 0, 0, 9, 43, 45, 44, 207, 2555, 7725, 6449, 5522, 5281, 5262, 270, 1, 0, 0, 0] scaled [615, 1638, 3077, 1561, 1093, 823, 261, 196, 502, 1474, 4703, 5616, 5918, 4689, 1243, 4, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [15276, 116
+RESULT masses3_N6 row:0.1:1e6 regions 22154 empty_exit 4780 budget 276 cycle 12248 probe_fail 24593 probe_capped 0 facet_lp_fail 3 lemke_none 14738 tab_refused 9855 lex_infeas 0 tab_refuse 28418 tab_rescued 0 gap_entry 0 band_probe 441 vanish_gap 15983 cycle_c
+ | row 8 of 84 scaled by 1e6
+REJECT guard_singular_released=3 dep_tests_certified=(3, 0)
+ADDED added_rows 33447 smallest_raw 1.946e-16 smallest_ratio_to_row_max 9.070e-17
+ADDEDSPLIT alpha_rows 24366 other_rows 9081 other_smallest_scaled_ratio 3.138e-10
+ADDEDHIST raw [0, 0, 0, 0, 8, 43, 45, 44, 207, 2549, 7735, 6439, 5530, 5301, 5277, 268, 1, 0, 0, 0] scaled [615, 1638, 3074, 1555, 1089, 828, 259, 196, 509, 1455, 4710, 5617, 5949, 4693, 1256, 4, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [15315, 117
+RESULT masses3_N6 row:0.1:1e6 regions 22154 empty_exit 4778 budget 273 cycle 12214 probe_fail 24526 probe_capped 0 facet_lp_fail 2 lemke_none 14720 tab_refused 9806 lex_infeas 0 tab_refuse 28330 tab_rescued 0 gap_entry 0 band_probe 437 vanish_gap 15964 cycle_c
+ | sets identical: True
+DIFF masses3_N6.row_0.4_1e-6 | row 33 of 84 scaled by 1e-6
+REJECT guard_singular_released=11 dep_tests_certified=(11, 0)
+ADDED added_rows 256 smallest_raw 1.084e-15 smallest_ratio_to_row_max 1.334e-20
+ADDEDSPLIT alpha_rows 223 other_rows 33 other_smallest_scaled_ratio 3.572e-7
+ADDEDHIST raw [0, 0, 0, 8, 18, 14, 1, 0, 0, 0, 56, 25, 39, 51, 38, 0, 0, 2, 3, 1] scaled [0, 0, 0, 14, 27, 6, 20, 7, 14, 25, 10, 50, 68, 12, 3, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [128, 6, 15, 107]
+RESULT masses3_N6 row:0.4:1e-6 regions 22153 empty_exit 1 budget 0 cycle 26 probe_fail 31 probe_capped 0 facet_lp_fail 2 lemke_none 23 tab_refused 8 lex_infeas 0 tab_refuse 73 tab_rescued 0 gap_entry 0 band_probe 1 vanish_gap 16146 cycle_carried 0 lp_none 41 l
+ | row 33 of 84 scaled by 1e-6
+REJECT guard_singular_released=11 dep_tests_certified=(11, 0)
+ADDED added_rows 255 smallest_raw 1.084e-15 smallest_ratio_to_row_max 1.334e-20
+ADDEDSPLIT alpha_rows 222 other_rows 33 other_smallest_scaled_ratio 3.572e-7
+ADDEDHIST raw [0, 0, 0, 8, 18, 14, 1, 0, 0, 0, 58, 26, 38, 49, 37, 0, 0, 2, 3, 1] scaled [0, 0, 0, 14, 27, 6, 20, 7, 14, 28, 12, 47, 67, 10, 3, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [124, 6, 15, 110]
+RESULT masses3_N6 row:0.4:1e-6 regions 22153 empty_exit 1 budget 0 cycle 20 probe_fail 31 probe_capped 0 facet_lp_fail 0 lemke_none 23 tab_refused 8 lex_infeas 0 tab_refuse 73 tab_rescued 0 gap_entry 0 band_probe 1 vanish_gap 16114 cycle_carried 0 lp_none 34 l
+ | sets identical: True
+DIFF masses3_N6.row_0.4_1e6 | row 33 of 84 scaled by 1e6
+REJECT guard_singular_released=14 dep_tests_certified=(14, 0)
+ADDED added_rows 12879 smallest_raw 4.895e-16 smallest_ratio_to_row_max 4.895e-16
+ADDEDSPLIT alpha_rows 12359 other_rows 520 other_smallest_scaled_ratio 2.068e-10
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 3, 3, 97, 2855, 2550, 2425, 2535, 2296, 115, 0, 0, 0, 0] scaled [77, 45, 75, 78, 62, 159, 83, 136, 288, 813, 2812, 3030, 2971, 1883, 363, 4, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [7129, 247, 3939, 1569]
+RESULT masses3_N6 row:0.4:1e6 regions 22151 empty_exit 2972 budget 88 cycle 2319 probe_fail 5986 probe_capped 0 facet_lp_fail 2 lemke_none 4138 tab_refused 1848 lex_infeas 0 tab_refuse 7677 tab_rescued 0 gap_entry 0 band_probe 219 vanish_gap 16024 cycle_carrie
+ | row 33 of 84 scaled by 1e6
+REJECT guard_singular_released=13 dep_tests_certified=(13, 0)
+ADDED added_rows 12875 smallest_raw 4.895e-16 smallest_ratio_to_row_max 4.895e-16
+ADDEDSPLIT alpha_rows 12366 other_rows 509 other_smallest_scaled_ratio 2.068e-10
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 3, 3, 93, 2846, 2554, 2424, 2530, 2304, 118, 0, 0, 0, 0] scaled [65, 44, 75, 78, 62, 159, 83, 140, 287, 816, 2805, 3034, 2966, 1893, 364, 4, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [7131, 250, 3940, 1559]
+RESULT masses3_N6 row:0.4:1e6 regions 22151 empty_exit 2971 budget 89 cycle 2310 probe_fail 6010 probe_capped 0 facet_lp_fail 0 lemke_none 4126 tab_refused 1884 lex_infeas 0 tab_refuse 7710 tab_rescued 0 gap_entry 0 band_probe 223 vanish_gap 16009 cycle_carrie
+ | sets identical: True
+DIFF masses3_N6.row_0.7_1e-6 | row 58 of 84 scaled by 1e-6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 219 smallest_raw 1.084e-15 smallest_ratio_to_row_max 1.084e-15
+ADDEDSPLIT alpha_rows 216 other_rows 3 other_smallest_scaled_ratio 4.456e-6
+ADDEDHIST raw [0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 56, 24, 41, 54, 41, 0, 0, 0, 0, 0] scaled [0, 0, 0, 2, 0, 1, 20, 7, 15, 24, 10, 51, 70, 16, 3, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [135, 1, 15, 68]
+RESULT masses3_N6 row:0.7:1e-6 regions 22153 empty_exit 3 budget 1 cycle 41 probe_fail 59 probe_capped 0 facet_lp_fail 2 lemke_none 54 tab_refused 5 lex_infeas 0 tab_refuse 141 tab_rescued 0 gap_entry 0 band_probe 1 vanish_gap 16173 cycle_carried 0 lp_none 61 
+ | row 58 of 84 scaled by 1e-6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 218 smallest_raw 1.084e-15 smallest_ratio_to_row_max 1.084e-15
+ADDEDSPLIT alpha_rows 215 other_rows 3 other_smallest_scaled_ratio 4.456e-6
+ADDEDHIST raw [0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 58, 25, 40, 52, 40, 0, 0, 0, 0, 0] scaled [0, 0, 0, 2, 0, 1, 20, 7, 15, 27, 12, 48, 69, 14, 3, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [131, 1, 15, 71]
+RESULT masses3_N6 row:0.7:1e-6 regions 22153 empty_exit 3 budget 1 cycle 35 probe_fail 59 probe_capped 0 facet_lp_fail 0 lemke_none 54 tab_refused 5 lex_infeas 0 tab_refuse 141 tab_rescued 0 gap_entry 0 band_probe 1 vanish_gap 16134 cycle_carried 0 lp_none 54 
+ | sets identical: True
+DIFF masses3_N6.row_0.7_1e6 | row 58 of 84 scaled by 1e6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 16880 smallest_raw 4.842e-16 smallest_ratio_to_row_max 4.842e-16
+ADDEDSPLIT alpha_rows 16196 other_rows 684 other_smallest_scaled_ratio 2.579e-10
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 1, 23, 80, 3876, 3400, 3064, 3382, 2930, 124, 0, 0, 0, 0] scaled [19, 45, 69, 123, 98, 206, 137, 176, 377, 1168, 3615, 3878, 3806, 2646, 517, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [9276, 225, 5187, 2193]
+RESULT masses3_N6 row:0.7:1e6 regions 22153 empty_exit 3553 budget 123 cycle 2425 probe_fail 8410 probe_capped 5 facet_lp_fail 2 lemke_none 6852 tab_refused 1558 lex_infeas 0 tab_refuse 8524 tab_rescued 0 gap_entry 0 band_probe 588 vanish_gap 15996 cycle_carri
+ | row 58 of 84 scaled by 1e6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 16960 smallest_raw 4.842e-16 smallest_ratio_to_row_max 4.842e-16
+ADDEDSPLIT alpha_rows 16276 other_rows 684 other_smallest_scaled_ratio 2.579e-10
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 1, 23, 80, 3904, 3406, 3071, 3394, 2957, 124, 0, 0, 0, 0] scaled [19, 45, 69, 123, 98, 206, 137, 177, 378, 1173, 3637, 3882, 3818, 2679, 519, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [9323, 224, 5213, 2201]
+RESULT masses3_N6 row:0.7:1e6 regions 22153 empty_exit 3553 budget 123 cycle 2429 probe_fail 8423 probe_capped 5 facet_lp_fail 0 lemke_none 6861 tab_refused 1562 lex_infeas 0 tab_refuse 8526 tab_rescued 0 gap_entry 0 band_probe 590 vanish_gap 15970 cycle_carri
+ | sets identical: True
+DIFF masses3_N6.theta_1e-3 | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 13 smallest_raw 2.362e-12 smallest_ratio_to_row_max 2.362e-12
+ADDEDSPLIT alpha_rows 13 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 5, 0, 0, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 3, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [0, 0, 8, 5]
+RESULT masses3_N6 theta:1e-3 regions 15395 empty_exit 0 budget 0 cycle 62 probe_fail 80 probe_capped 0 facet_lp_fail 2 lemke_none 70 tab_refused 10 lex_infeas 0 tab_refuse 10 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 18706 cycle_carried 0 lp_none 82 le
+ | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 8 smallest_raw 2.362e-12 smallest_ratio_to_row_max 2.362e-12
+ADDEDSPLIT alpha_rows 8 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 0, 0, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [0, 0, 6, 2]
+RESULT masses3_N6 theta:1e-3 regions 15395 empty_exit 0 budget 0 cycle 48 probe_fail 60 probe_capped 0 facet_lp_fail 2 lemke_none 53 tab_refused 7 lex_infeas 0 tab_refuse 7 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 18708 cycle_carried 0 lp_none 65 lexc
+ | sets identical: True
+DIFF masses3_N6.theta_1e3 | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 1572 smallest_raw 1.055e-18 smallest_ratio_to_row_max 1.055e-18
+ADDEDSPLIT alpha_rows 1570 other_rows 2 other_smallest_scaled_ratio 1.546e-6
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 334, 206, 192, 178, 197, 209, 120, 134, 0, 0] scaled [0, 0, 0, 0, 0, 10, 34, 41, 69, 122, 361, 198, 146, 163, 206, 123, 97, 2, 0, 0] joint(both,raw_only,scaled_only,neither) [930, 100, 366, 176]
+RESULT masses3_N6 theta:1e3 regions 23896 empty_exit 54 budget 0 cycle 14 probe_fail 17 probe_capped 0 facet_lp_fail 3 lemke_none 16 tab_refused 1 lex_infeas 0 tab_refuse 25 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 29638 cycle_carried 0 lp_none 17 lex
+ | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 1570 smallest_raw 1.055e-18 smallest_ratio_to_row_max 1.055e-18
+ADDEDSPLIT alpha_rows 1568 other_rows 2 other_smallest_scaled_ratio 1.546e-6
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 334, 206, 191, 178, 197, 209, 120, 133, 0, 0] scaled [0, 0, 0, 0, 0, 10, 34, 41, 69, 122, 360, 198, 146, 163, 206, 122, 97, 2, 0, 0] joint(both,raw_only,scaled_only,neither) [928, 100, 366, 176]
+RESULT masses3_N6 theta:1e3 regions 23891 empty_exit 54 budget 0 cycle 7 probe_fail 12 probe_capped 0 facet_lp_fail 3 lemke_none 12 tab_refused 0 lex_infeas 0 tab_refuse 8 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 29617 cycle_carried 0 lp_none 10 lexcm
+ | sets identical: False
+DIFF masses4_N3.base | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 10 smallest_raw 5.509e-15 smallest_ratio_to_row_max 5.509e-15
+ADDEDSPLIT alpha_rows 10 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 2, 2, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 4, 2, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [2, 2, 4, 2]
+RESULT masses4_N3 base regions 2954 empty_exit 0 budget 0 cycle 7 probe_fail 7 probe_capped 0 facet_lp_fail 0 lemke_none 6 tab_refused 1 lex_infeas 0 tab_refuse 1 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 4448 cycle_carried 0 lp_none 7 lexcmp_diff 0 re
+ | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 9 smallest_raw 5.509e-15 smallest_ratio_to_row_max 5.509e-15
+ADDEDSPLIT alpha_rows 9 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 1, 2, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 4, 1, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [1, 2, 4, 2]
+RESULT masses4_N3 base regions 2953 empty_exit 0 budget 0 cycle 3 probe_fail 3 probe_capped 0 facet_lp_fail 0 lemke_none 3 tab_refused 0 lex_infeas 0 tab_refuse 0 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 4435 cycle_carried 0 lp_none 3 lexcmp_diff 0 re
+ | sets identical: False
+DIFF masses4_N3.budget1 | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 10 smallest_raw 5.509e-15 smallest_ratio_to_row_max 5.509e-15
+ADDEDSPLIT alpha_rows 10 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 2, 2, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 4, 2, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [2, 2, 4, 2]
+RESULT masses4_N3 budget1 regions 2954 empty_exit 0 budget 68 cycle 2 probe_fail 73 probe_capped 0 facet_lp_fail 17 lemke_none 72 tab_refused 1 lex_infeas 0 tab_refuse 1 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 4448 cycle_carried 0 lp_none 4 lexcmp_di
+ | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 9 smallest_raw 5.509e-15 smallest_ratio_to_row_max 5.509e-15
+ADDEDSPLIT alpha_rows 9 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 1, 2, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 4, 1, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [1, 2, 4, 2]
+RESULT masses4_N3 budget1 regions 2953 empty_exit 0 budget 64 cycle 1 probe_fail 61 probe_capped 0 facet_lp_fail 17 lemke_none 61 tab_refused 0 lex_infeas 0 tab_refuse 0 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 4435 cycle_carried 0 lp_none 2 lexcmp_di
+ | sets identical: False
+DIFF masses4_N3.row_0.1_1e-6 | row 5 of 52 scaled by 1e-6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 6 smallest_raw 5.508e-14 smallest_ratio_to_row_max 5.508e-14
+ADDEDSPLIT alpha_rows 6 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 2, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 2, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [2, 0, 4, 0]
+RESULT masses4_N3 row:0.1:1e-6 regions 2953 empty_exit 0 budget 0 cycle 7 probe_fail 6 probe_capped 0 facet_lp_fail 0 lemke_none 3 tab_refused 3 lex_infeas 0 tab_refuse 3 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 4423 cycle_carried 0 lp_none 7 lexcmp_d
+ | row 5 of 52 scaled by 1e-6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 5 smallest_raw 5.508e-14 smallest_ratio_to_row_max 5.508e-14
+ADDEDSPLIT alpha_rows 5 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 1, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 1, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [1, 0, 4, 0]
+RESULT masses4_N3 row:0.1:1e-6 regions 2952 empty_exit 0 budget 0 cycle 2 probe_fail 1 probe_capped 0 facet_lp_fail 0 lemke_none 1 tab_refused 0 lex_infeas 0 tab_refuse 0 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 4411 cycle_carried 0 lp_none 2 lexcmp_d
+ | sets identical: False
+DIFF masses4_N3.row_0.1_1e6 | row 5 of 52 scaled by 1e6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 26873 smallest_raw 3.487e-17 smallest_ratio_to_row_max 1.792e-18
+ADDEDSPLIT alpha_rows 1987 other_rows 24886 other_smallest_scaled_ratio 1.483e-10
+ADDEDHIST raw [0, 0, 0, 0, 14, 18, 13, 30, 272, 3259, 8338, 8193, 3134, 2637, 773, 142, 48, 2, 0, 0] scaled [2170, 5106, 9116, 4699, 1758, 1296, 443, 259, 306, 347, 315, 472, 376, 187, 23, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [2115, 5632, 27
+RESULT masses4_N3 row:0.1:1e6 regions 2953 empty_exit 3307 budget 373 cycle 8051 probe_fail 24943 probe_capped 0 facet_lp_fail 0 lemke_none 13463 tab_refused 11480 lex_infeas 0 tab_refuse 20889 tab_rescued 0 gap_entry 0 band_probe 259 vanish_gap 4435 cycle_car
+ | row 5 of 52 scaled by 1e6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 27043 smallest_raw 3.487e-17 smallest_ratio_to_row_max 1.792e-18
+ADDEDSPLIT alpha_rows 2001 other_rows 25042 other_smallest_scaled_ratio 1.483e-10
+ADDEDHIST raw [0, 0, 0, 0, 14, 18, 13, 30, 279, 3295, 8418, 8204, 3135, 2662, 777, 142, 54, 2, 0, 0] scaled [2170, 5190, 9148, 4713, 1774, 1300, 449, 259, 308, 349, 315, 471, 384, 190, 23, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [2130, 5654, 26
+RESULT masses4_N3 row:0.1:1e6 regions 2953 empty_exit 3310 budget 374 cycle 8025 probe_fail 24986 probe_capped 0 facet_lp_fail 0 lemke_none 13492 tab_refused 11494 lex_infeas 0 tab_refuse 20906 tab_rescued 0 gap_entry 0 band_probe 259 vanish_gap 4433 cycle_car
+ | sets identical: True
+DIFF masses4_N3.row_0.4_1e-6 | row 20 of 52 scaled by 1e-6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 22 smallest_raw 1.636e-15 smallest_ratio_to_row_max 1.636e-15
+ADDEDSPLIT alpha_rows 22 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 6, 0, 0, 4, 7, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 5, 0, 0, 0, 2, 2, 4, 6, 3, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [9, 2, 4, 7]
+RESULT masses4_N3 row:0.4:1e-6 regions 2954 empty_exit 0 budget 0 cycle 30 probe_fail 7 probe_capped 0 facet_lp_fail 0 lemke_none 4 tab_refused 3 lex_infeas 0 tab_refuse 3 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 4452 cycle_carried 0 lp_none 36 lexcmp
+ | row 20 of 52 scaled by 1e-6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 15 smallest_raw 5.509e-15 smallest_ratio_to_row_max 5.509e-15
+ADDEDSPLIT alpha_rows 15 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 6, 0, 0, 1, 3, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 5, 0, 0, 0, 2, 2, 4, 1, 1, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [2, 2, 4, 7]
+RESULT masses4_N3 row:0.4:1e-6 regions 2953 empty_exit 0 budget 0 cycle 9 probe_fail 3 probe_capped 0 facet_lp_fail 0 lemke_none 1 tab_refused 2 lex_infeas 0 tab_refuse 2 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 4439 cycle_carried 0 lp_none 10 lexcmp_
+ | sets identical: False
+DIFF masses4_N3.row_0.4_1e6 | row 20 of 52 scaled by 1e6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 1635 smallest_raw 6.190e-16 smallest_ratio_to_row_max 6.190e-16
+ADDEDSPLIT alpha_rows 681 other_rows 954 other_smallest_scaled_ratio 1.038e-10
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 24, 316, 417, 278, 238, 198, 147, 17, 0, 0, 0, 0] scaled [320, 199, 72, 59, 83, 120, 86, 56, 71, 85, 126, 190, 104, 45, 19, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [394, 239, 123, 912]
+RESULT masses4_N3 row:0.4:1e6 regions 2954 empty_exit 1209 budget 60 cycle 1175 probe_fail 4519 probe_capped 0 facet_lp_fail 0 lemke_none 2896 tab_refused 1623 lex_infeas 0 tab_refuse 3610 tab_rescued 0 gap_entry 0 band_probe 183 vanish_gap 4440 cycle_carried 
+ | row 20 of 52 scaled by 1e6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 1636 smallest_raw 6.190e-16 smallest_ratio_to_row_max 6.190e-16
+ADDEDSPLIT alpha_rows 682 other_rows 954 other_smallest_scaled_ratio 1.038e-10
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 24, 316, 417, 278, 238, 199, 147, 17, 0, 0, 0, 0] scaled [320, 199, 72, 59, 83, 120, 86, 56, 71, 85, 128, 187, 106, 45, 19, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [395, 239, 123, 912]
+RESULT masses4_N3 row:0.4:1e6 regions 2954 empty_exit 1209 budget 60 cycle 1178 probe_fail 4528 probe_capped 0 facet_lp_fail 0 lemke_none 2902 tab_refused 1626 lex_infeas 0 tab_refuse 3613 tab_rescued 0 gap_entry 0 band_probe 183 vanish_gap 4438 cycle_carried 
+ | sets identical: True
+DIFF masses4_N3.row_0.7_1e-6 | row 36 of 52 scaled by 1e-6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 10 smallest_raw 5.509e-15 smallest_ratio_to_row_max 5.509e-15
+ADDEDSPLIT alpha_rows 10 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 2, 2, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 4, 2, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [2, 2, 4, 2]
+RESULT masses4_N3 row:0.7:1e-6 regions 2954 empty_exit 0 budget 0 cycle 7 probe_fail 7 probe_capped 0 facet_lp_fail 0 lemke_none 2 tab_refused 5 lex_infeas 0 tab_refuse 5 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 4452 cycle_carried 0 lp_none 7 lexcmp_d
+ | row 36 of 52 scaled by 1e-6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 9 smallest_raw 5.509e-15 smallest_ratio_to_row_max 5.509e-15
+ADDEDSPLIT alpha_rows 9 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 1, 2, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 4, 1, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [1, 2, 4, 2]
+RESULT masses4_N3 row:0.7:1e-6 regions 2953 empty_exit 0 budget 0 cycle 3 probe_fail 3 probe_capped 0 facet_lp_fail 0 lemke_none 1 tab_refused 2 lex_infeas 0 tab_refuse 2 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 4439 cycle_carried 0 lp_none 3 lexcmp_d
+ | sets identical: False
+DIFF masses4_N3.row_0.7_1e6 | row 36 of 52 scaled by 1e6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 4584 smallest_raw 2.861e-16 smallest_ratio_to_row_max 6.008e-18
+ADDEDSPLIT alpha_rows 1233 other_rows 3351 other_smallest_scaled_ratio 1.238e-10
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 3, 57, 737, 1533, 920, 629, 331, 340, 28, 4, 2, 0, 0] scaled [388, 676, 939, 491, 342, 288, 111, 180, 166, 185, 195, 312, 204, 94, 13, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [794, 688, 172, 3078]
+RESULT masses4_N3 row:0.7:1e6 regions 2954 empty_exit 1970 budget 160 cycle 3464 probe_fail 10502 probe_capped 0 facet_lp_fail 0 lemke_none 6926 tab_refused 3576 lex_infeas 0 tab_refuse 7940 tab_rescued 0 gap_entry 0 band_probe 176 vanish_gap 4477 cycle_carrie
+ | row 36 of 52 scaled by 1e6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 4569 smallest_raw 2.861e-16 smallest_ratio_to_row_max 6.008e-18
+ADDEDSPLIT alpha_rows 1221 other_rows 3348 other_smallest_scaled_ratio 1.238e-10
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 3, 57, 736, 1531, 920, 622, 326, 340, 28, 4, 2, 0, 0] scaled [387, 674, 939, 491, 342, 288, 111, 180, 159, 185, 195, 307, 204, 94, 13, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [789, 681, 172, 3075]
+RESULT masses4_N3 row:0.7:1e6 regions 2953 empty_exit 1965 budget 160 cycle 3421 probe_fail 10452 probe_capped 0 facet_lp_fail 0 lemke_none 6895 tab_refused 3557 lex_infeas 0 tab_refuse 7919 tab_rescued 0 gap_entry 0 band_probe 176 vanish_gap 4466 cycle_carrie
+ | sets identical: False
+DIFF masses4_N3.theta_1e-3 | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 2 smallest_raw 6.902e-11 smallest_ratio_to_row_max 6.902e-11
+ADDEDSPLIT alpha_rows 2 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [0, 0, 2, 0]
+RESULT masses4_N3 theta:1e-3 regions 1489 empty_exit 0 budget 0 cycle 6 probe_fail 0 probe_capped 0 facet_lp_fail 4 lemke_none 0 tab_refused 0 lex_infeas 0 tab_refuse 0 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 2342 cycle_carried 0 lp_none 8 lexcmp_dif
+ | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 2 smallest_raw 6.902e-11 smallest_ratio_to_row_max 6.902e-11
+ADDEDSPLIT alpha_rows 2 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [0, 0, 2, 0]
+RESULT masses4_N3 theta:1e-3 regions 1489 empty_exit 0 budget 0 cycle 5 probe_fail 0 probe_capped 0 facet_lp_fail 4 lemke_none 0 tab_refused 0 lex_infeas 0 tab_refuse 0 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 2342 cycle_carried 0 lp_none 7 lexcmp_dif
+ | sets identical: True
+DIFF masses4_N3.theta_1e3 | REJECT guard_singular_released=26 dep_tests_certified=(26, 0)
+ADDED added_rows 187 smallest_raw 1.131e-18 smallest_ratio_to_row_max 1.131e-18
+ADDEDSPLIT alpha_rows 187 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 2, 14, 39, 33, 37, 19, 37, 0, 0] scaled [0, 0, 0, 0, 0, 2, 2, 19, 8, 15, 10, 10, 55, 21, 28, 9, 8, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [137, 42, 4, 4]
+RESULT masses4_N3 theta:1e3 regions 3690 empty_exit 39 budget 0 cycle 25 probe_fail 9 probe_capped 0 facet_lp_fail 25 lemke_none 7 tab_refused 2 lex_infeas 0 tab_refuse 5 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 9527 cycle_carried 0 lp_none 28 lexcmp_
+ | REJECT guard_singular_released=26 dep_tests_certified=(26, 0)
+ADDED added_rows 176 smallest_raw 1.131e-18 smallest_ratio_to_row_max 1.131e-18
+ADDEDSPLIT alpha_rows 176 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 1, 11, 37, 33, 37, 17, 34, 0, 0] scaled [0, 0, 0, 0, 0, 1, 2, 18, 8, 13, 10, 9, 54, 20, 26, 7, 8, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [130, 39, 4, 3]
+RESULT masses4_N3 theta:1e3 regions 3690 empty_exit 39 budget 0 cycle 3 probe_fail 3 probe_capped 0 facet_lp_fail 3 lemke_none 1 tab_refused 2 lex_infeas 0 tab_refuse 4 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 9527 cycle_carried 0 lp_none 4 lexcmp_dif
+ | sets identical: True
+DIFF masses5_N3.base | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 9 smallest_raw 1.028e-15 smallest_ratio_to_row_max 1.028e-15
+ADDEDSPLIT alpha_rows 9 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 3, 1, 2, 1, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 5, 0, 3, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [3, 1, 5, 0]
+RESULT masses5_N3 base regions 5273 empty_exit 0 budget 0 cycle 30 probe_fail 37 probe_capped 0 facet_lp_fail 8 lemke_none 28 tab_refused 9 lex_infeas 0 tab_refuse 9 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 11423 cycle_carried 0 lp_none 38 lexcmp_diff
+ | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 3 smallest_raw 1.028e-15 smallest_ratio_to_row_max 1.028e-15
+ADDEDSPLIT alpha_rows 3 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [1, 0, 2, 0]
+RESULT masses5_N3 base regions 5273 empty_exit 0 budget 0 cycle 13 probe_fail 18 probe_capped 0 facet_lp_fail 3 lemke_none 15 tab_refused 3 lex_infeas 0 tab_refuse 3 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 11428 cycle_carried 0 lp_none 16 lexcmp_diff
+ | sets identical: True
+DIFF masses5_N3.budget1 | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 9 smallest_raw 1.028e-15 smallest_ratio_to_row_max 1.028e-15
+ADDEDSPLIT alpha_rows 9 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 3, 1, 2, 1, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 5, 0, 3, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [3, 1, 5, 0]
+RESULT masses5_N3 budget1 regions 5273 empty_exit 0 budget 142 cycle 8 probe_fail 113 probe_capped 0 facet_lp_fail 26 lemke_none 59 tab_refused 54 lex_infeas 0 tab_refuse 54 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 11398 cycle_carried 0 lp_none 26 lex
+ | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 3 smallest_raw 1.028e-15 smallest_ratio_to_row_max 1.028e-15
+ADDEDSPLIT alpha_rows 3 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [1, 0, 2, 0]
+RESULT masses5_N3 budget1 regions 5273 empty_exit 0 budget 121 cycle 3 probe_fail 81 probe_capped 0 facet_lp_fail 21 lemke_none 40 tab_refused 41 lex_infeas 0 tab_refuse 41 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 11403 cycle_carried 0 lp_none 9 lexcm
+ | sets identical: True
+DIFF masses5_N3.row_0.1_1e-6 | row 5 of 58 scaled by 1e-6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 17 smallest_raw 1.028e-15 smallest_ratio_to_row_max 1.028e-15
+ADDEDSPLIT alpha_rows 16 other_rows 1 other_smallest_scaled_ratio 8.122e-6
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 6, 3, 2, 2, 1, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 1, 0, 2, 1, 0, 9, 0, 4, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [4, 1, 9, 3]
+RESULT masses5_N3 row:0.1:1e-6 regions 5274 empty_exit 0 budget 0 cycle 32 probe_fail 35 probe_capped 0 facet_lp_fail 8 lemke_none 27 tab_refused 8 lex_infeas 0 tab_refuse 8 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 11442 cycle_carried 0 lp_none 40 lex
+ | row 5 of 58 scaled by 1e-6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 13 smallest_raw 1.028e-15 smallest_ratio_to_row_max 1.028e-15
+ADDEDSPLIT alpha_rows 12 other_rows 1 other_smallest_scaled_ratio 8.122e-6
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 5, 1, 3, 0, 1, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 1, 0, 2, 0, 0, 6, 0, 4, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [4, 0, 6, 3]
+RESULT masses5_N3 row:0.1:1e-6 regions 5274 empty_exit 0 budget 0 cycle 14 probe_fail 14 probe_capped 0 facet_lp_fail 3 lemke_none 10 tab_refused 4 lex_infeas 0 tab_refuse 4 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 11447 cycle_carried 0 lp_none 17 lex
+ | sets identical: True
+DIFF masses5_N3.row_0.1_1e6 | row 5 of 58 scaled by 1e6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 102719 smallest_raw 1.108e-18 smallest_ratio_to_row_max 1.661e-20
+ADDEDSPLIT alpha_rows 4290 other_rows 98429 other_smallest_scaled_ratio 1.001e-10
+ADDEDHIST raw [0, 0, 0, 0, 38, 49, 59, 114, 705, 10092, 24997, 29893, 16422, 10772, 6937, 2045, 360, 196, 32, 8] scaled [13457, 21628, 29628, 16260, 7709, 5041, 2281, 1673, 1135, 1023, 637, 1114, 808, 252, 73, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,nei
+RESULT masses5_N3 row:0.1:1e6 regions 5275 empty_exit 6435 budget 1141 cycle 31534 probe_fail 98023 probe_capped 57 facet_lp_fail 12 lemke_none 56013 tab_refused 42010 lex_infeas 0 tab_refuse 64943 tab_rescued 0 gap_entry 0 band_probe 870 vanish_gap 11543 cycl
+ | row 5 of 58 scaled by 1e6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 102642 smallest_raw 1.108e-18 smallest_ratio_to_row_max 1.661e-20
+ADDEDSPLIT alpha_rows 4278 other_rows 98364 other_smallest_scaled_ratio 1.001e-10
+ADDEDHIST raw [0, 0, 0, 0, 38, 49, 59, 114, 706, 10099, 24972, 29855, 16416, 10776, 6919, 2043, 360, 196, 32, 8] scaled [13463, 21608, 29573, 16279, 7715, 5035, 2275, 1664, 1131, 1023, 635, 1116, 808, 250, 67, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,nei
+RESULT masses5_N3 row:0.1:1e6 regions 5275 empty_exit 6428 budget 1142 cycle 31441 probe_fail 97874 probe_capped 57 facet_lp_fail 7 lemke_none 55917 tab_refused 41957 lex_infeas 0 tab_refuse 64896 tab_rescued 0 gap_entry 0 band_probe 870 vanish_gap 11544 cycle
+ | sets identical: True
+DIFF masses5_N3.row_0.4_1e-6 | row 23 of 58 scaled by 1e-6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 95 smallest_raw 1.759e-20 smallest_ratio_to_row_max 4.409e-22
+ADDEDSPLIT alpha_rows 21 other_rows 74 other_smallest_scaled_ratio 1.632e-4
+ADDEDHIST raw [0, 0, 3, 1, 15, 0, 0, 0, 0, 0, 2, 5, 1, 12, 1, 1, 11, 7, 11, 25] scaled [26, 18, 23, 7, 0, 0, 0, 0, 11, 0, 7, 0, 3, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [3, 66, 7, 19]
+RESULT masses5_N3 row:0.4:1e-6 regions 5273 empty_exit 0 budget 0 cycle 30 probe_fail 36 probe_capped 0 facet_lp_fail 8 lemke_none 26 tab_refused 10 lex_infeas 0 tab_refuse 10 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 11431 cycle_carried 0 lp_none 38 l
+ | row 23 of 58 scaled by 1e-6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 88 smallest_raw 1.759e-20 smallest_ratio_to_row_max 4.409e-22
+ADDEDSPLIT alpha_rows 15 other_rows 73 other_smallest_scaled_ratio 1.632e-4
+ADDEDHIST raw [0, 0, 2, 1, 15, 0, 0, 0, 0, 0, 1, 3, 0, 10, 1, 1, 11, 7, 11, 25] scaled [25, 18, 23, 7, 0, 0, 0, 0, 10, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [1, 65, 4, 18]
+RESULT masses5_N3 row:0.4:1e-6 regions 5273 empty_exit 0 budget 0 cycle 13 probe_fail 17 probe_capped 0 facet_lp_fail 3 lemke_none 14 tab_refused 3 lex_infeas 0 tab_refuse 3 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 11436 cycle_carried 0 lp_none 16 lex
+ | sets identical: True
+DIFF masses5_N3.row_0.4_1e6 | row 23 of 58 scaled by 1e6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 16 smallest_raw 1.028e-15 smallest_ratio_to_row_max 1.028e-15
+ADDEDSPLIT alpha_rows 16 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 2, 3, 0, 0, 0, 0, 2, 4, 1, 3, 1, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 5, 0, 1, 0, 6, 0, 4, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [4, 1, 6, 5]
+RESULT masses5_N3 row:0.4:1e6 regions 5274 empty_exit 0 budget 0 cycle 30 probe_fail 37 probe_capped 0 facet_lp_fail 8 lemke_none 26 tab_refused 11 lex_infeas 0 tab_refuse 11 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 11436 cycle_carried 0 lp_none 38 le
+ | row 23 of 58 scaled by 1e6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 9 smallest_raw 1.028e-15 smallest_ratio_to_row_max 1.028e-15
+ADDEDSPLIT alpha_rows 9 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 2, 3, 0, 0, 0, 0, 1, 2, 0, 0, 1, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 3, 0, 1, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [1, 0, 3, 5]
+RESULT masses5_N3 row:0.4:1e6 regions 5274 empty_exit 0 budget 0 cycle 12 probe_fail 15 probe_capped 0 facet_lp_fail 3 lemke_none 13 tab_refused 2 lex_infeas 0 tab_refuse 2 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 11438 cycle_carried 0 lp_none 15 lexc
+ | sets identical: True
+DIFF masses5_N3.row_0.7_1e-6 | row 40 of 58 scaled by 1e-6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 14 smallest_raw 1.028e-15 smallest_ratio_to_row_max 1.146e-17
+ADDEDSPLIT alpha_rows 14 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 5, 2, 3, 1, 0, 1, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 1, 2, 0, 6, 0, 4, 1, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [5, 2, 6, 1]
+RESULT masses5_N3 row:0.7:1e-6 regions 5273 empty_exit 0 budget 0 cycle 53 probe_fail 34 probe_capped 0 facet_lp_fail 8 lemke_none 17 tab_refused 17 lex_infeas 0 tab_refuse 17 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 11422 cycle_carried 0 lp_none 72 l
+ | row 40 of 58 scaled by 1e-6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 4 smallest_raw 1.028e-15 smallest_ratio_to_row_max 1.028e-15
+ADDEDSPLIT alpha_rows 4 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 1, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 1, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [1, 0, 3, 0]
+RESULT masses5_N3 row:0.7:1e-6 regions 5273 empty_exit 0 budget 0 cycle 27 probe_fail 12 probe_capped 0 facet_lp_fail 3 lemke_none 8 tab_refused 4 lex_infeas 0 tab_refuse 4 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 11423 cycle_carried 0 lp_none 41 lexc
+ | sets identical: True
+DIFF masses5_N3.row_0.7_1e6 | row 40 of 58 scaled by 1e6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 275 smallest_raw 1.493e-16 smallest_ratio_to_row_max 2.797e-17
+ADDEDSPLIT alpha_rows 132 other_rows 143 other_smallest_scaled_ratio 1.022e-10
+ADDEDHIST raw [0, 0, 0, 0, 0, 1, 0, 0, 11, 25, 58, 45, 61, 43, 28, 1, 2, 0, 0, 0] scaled [8, 7, 6, 7, 13, 45, 41, 26, 14, 19, 27, 24, 31, 3, 4, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [70, 76, 30, 110]
+RESULT masses5_N3 row:0.7:1e6 regions 5274 empty_exit 102 budget 5 cycle 304 probe_fail 780 probe_capped 0 facet_lp_fail 10 lemke_none 512 tab_refused 268 lex_infeas 0 tab_refuse 510 tab_rescued 0 gap_entry 0 band_probe 7 vanish_gap 11407 cycle_carried 0 lp_no
+ | row 40 of 58 scaled by 1e6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 268 smallest_raw 1.493e-16 smallest_ratio_to_row_max 2.797e-17
+ADDEDSPLIT alpha_rows 125 other_rows 143 other_smallest_scaled_ratio 1.022e-10
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 11, 25, 58, 42, 60, 41, 28, 1, 2, 0, 0, 0] scaled [8, 7, 6, 7, 13, 45, 41, 26, 13, 18, 23, 24, 29, 4, 4, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [68, 75, 27, 109]
+RESULT masses5_N3 row:0.7:1e6 regions 5274 empty_exit 102 budget 5 cycle 282 probe_fail 767 probe_capped 0 facet_lp_fail 3 lemke_none 498 tab_refused 269 lex_infeas 0 tab_refuse 511 tab_rescued 0 gap_entry 0 band_probe 7 vanish_gap 11408 cycle_carried 0 lp_non
+ | sets identical: True
+DIFF masses5_N3.theta_1e-3 | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 6 smallest_raw 4.980e-12 smallest_ratio_to_row_max 4.980e-12
+ADDEDSPLIT alpha_rows 6 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [0, 0, 2, 4]
+RESULT masses5_N3 theta:1e-3 regions 2105 empty_exit 0 budget 0 cycle 24 probe_fail 43 probe_capped 0 facet_lp_fail 3 lemke_none 34 tab_refused 9 lex_infeas 0 tab_refuse 9 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 3502 cycle_carried 0 lp_none 26 lexcmp
+ | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 6 smallest_raw 4.980e-12 smallest_ratio_to_row_max 4.980e-12
+ADDEDSPLIT alpha_rows 6 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [0, 0, 2, 4]
+RESULT masses5_N3 theta:1e-3 regions 2105 empty_exit 0 budget 0 cycle 17 probe_fail 32 probe_capped 0 facet_lp_fail 3 lemke_none 28 tab_refused 4 lex_infeas 0 tab_refuse 4 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 3502 cycle_carried 0 lp_none 19 lexcmp
+ | sets identical: True
+DIFF masses5_N3.theta_1e3 | REJECT guard_singular_released=695 dep_tests_certified=(695, 0)
+ADDED added_rows 796 smallest_raw 1.015e-18 smallest_ratio_to_row_max 1.015e-18
+ADDEDSPLIT alpha_rows 749 other_rows 47 other_smallest_scaled_ratio 3.061e-7
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 30, 70, 119, 100, 108, 139, 57, 81, 92, 0, 0] scaled [0, 0, 0, 1, 38, 59, 95, 66, 33, 24, 41, 102, 97, 150, 76, 9, 5, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [446, 136, 39, 180]
+RESULT masses5_N3 theta:1e3 regions 7801 empty_exit 428 budget 10 cycle 249 probe_fail 850 probe_capped 0 facet_lp_fail 86 lemke_none 682 tab_refused 168 lex_infeas 0 tab_refuse 430 tab_rescued 0 gap_entry 0 band_probe 62 vanish_gap 40148 cycle_carried 0 lp_no
+ | REJECT guard_singular_released=688 dep_tests_certified=(688, 0)
+ADDED added_rows 750 smallest_raw 1.015e-18 smallest_ratio_to_row_max 1.015e-18
+ADDEDSPLIT alpha_rows 707 other_rows 43 other_smallest_scaled_ratio 1.387e-6
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 30, 68, 106, 92, 99, 138, 53, 80, 84, 0, 0] scaled [0, 0, 0, 1, 38, 55, 82, 61, 30, 21, 40, 97, 94, 149, 71, 7, 4, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [429, 122, 38, 166]
+RESULT masses5_N3 theta:1e3 regions 7801 empty_exit 415 budget 8 cycle 145 probe_fail 713 probe_capped 0 facet_lp_fail 21 lemke_none 559 tab_refused 154 lex_infeas 0 tab_refuse 373 tab_rescued 0 gap_entry 0 band_probe 62 vanish_gap 40148 cycle_carried 0 lp_non
+ | sets identical: True
+DIFF pop_005.base | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 0 smallest_raw inf smallest_ratio_to_row_max inf
+ADDEDSPLIT alpha_rows 0 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [0, 0, 0, 0]
+RESULT pop_005 base regions 10289 empty_exit 0 budget 0 cycle 0 probe_fail 0 probe_capped 0 facet_lp_fail 0 lemke_none 0 tab_refused 0 lex_infeas 0 tab_refuse 0 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 1214 cycle_carried 0 lp_none 0 lexcmp_diff 0 reso
+ | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 0 smallest_raw inf smallest_ratio_to_row_max inf
+ADDEDSPLIT alpha_rows 0 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [0, 0, 0, 0]
+RESULT pop_005 base regions 10289 empty_exit 0 budget 0 cycle 0 probe_fail 0 probe_capped 0 facet_lp_fail 0 lemke_none 0 tab_refused 0 lex_infeas 0 tab_refuse 0 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 1218 cycle_carried 0 lp_none 0 lexcmp_diff 0 reso
+ | sets identical: True
+DIFF pop_005.budget1 | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 0 smallest_raw inf smallest_ratio_to_row_max inf
+ADDEDSPLIT alpha_rows 0 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [0, 0, 0, 0]
+RESULT pop_005 budget1 regions 10289 empty_exit 0 budget 0 cycle 0 probe_fail 0 probe_capped 0 facet_lp_fail 0 lemke_none 0 tab_refused 0 lex_infeas 0 tab_refuse 0 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 1214 cycle_carried 0 lp_none 0 lexcmp_diff 0 r
+ | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 0 smallest_raw inf smallest_ratio_to_row_max inf
+ADDEDSPLIT alpha_rows 0 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [0, 0, 0, 0]
+RESULT pop_005 budget1 regions 10289 empty_exit 0 budget 0 cycle 0 probe_fail 0 probe_capped 0 facet_lp_fail 0 lemke_none 0 tab_refused 0 lex_infeas 0 tab_refuse 0 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 1218 cycle_carried 0 lp_none 0 lexcmp_diff 0 r
+ | sets identical: True
+DIFF pop_005.row_0.1_1e-6 | row 4 of 48 scaled by 1e-6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 0 smallest_raw inf smallest_ratio_to_row_max inf
+ADDEDSPLIT alpha_rows 0 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [0, 0, 0, 0]
+RESULT pop_005 row:0.1:1e-6 regions 10289 empty_exit 0 budget 0 cycle 0 probe_fail 0 probe_capped 0 facet_lp_fail 0 lemke_none 0 tab_refused 0 lex_infeas 0 tab_refuse 0 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 1214 cycle_carried 0 lp_none 0 lexcmp_dif
+ | row 4 of 48 scaled by 1e-6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 0 smallest_raw inf smallest_ratio_to_row_max inf
+ADDEDSPLIT alpha_rows 0 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [0, 0, 0, 0]
+RESULT pop_005 row:0.1:1e-6 regions 10289 empty_exit 0 budget 0 cycle 0 probe_fail 0 probe_capped 0 facet_lp_fail 0 lemke_none 0 tab_refused 0 lex_infeas 0 tab_refuse 0 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 1218 cycle_carried 0 lp_none 0 lexcmp_dif
+ | sets identical: True
+DIFF pop_005.row_0.1_1e6 | row 4 of 48 scaled by 1e6
+REJECT guard_singular_released=0 dep_tests_certified=(14, 14)
+ADDED added_rows 10 smallest_raw 1.126e-11 smallest_ratio_to_row_max 4.753e-12
+ADDEDSPLIT alpha_rows 0 other_rows 10 other_smallest_scaled_ratio 6.225e-7
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 6, 0, 0, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 4, 1, 4, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [2, 0, 0, 10]
+RESULT pop_005 row:0.1:1e6 regions 10289 empty_exit 2108 budget 191 cycle 577 probe_fail 8188 probe_capped 0 facet_lp_fail 0 lemke_none 5326 tab_refused 2862 lex_infeas 0 tab_refuse 6549 tab_rescued 0 gap_entry 0 band_probe 729 vanish_gap 1199 cycle_carried 0 
+ | row 4 of 48 scaled by 1e6
+REJECT guard_singular_released=0 dep_tests_certified=(14, 14)
+ADDED added_rows 10 smallest_raw 1.126e-11 smallest_ratio_to_row_max 4.753e-12
+ADDEDSPLIT alpha_rows 0 other_rows 10 other_smallest_scaled_ratio 6.225e-7
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 6, 0, 0, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 4, 1, 4, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [2, 0, 0, 10]
+RESULT pop_005 row:0.1:1e6 regions 10289 empty_exit 2108 budget 191 cycle 577 probe_fail 8188 probe_capped 0 facet_lp_fail 0 lemke_none 5326 tab_refused 2862 lex_infeas 0 tab_refuse 6549 tab_rescued 0 gap_entry 0 band_probe 729 vanish_gap 1202 cycle_carried 0 
+ | sets identical: True
+DIFF pop_005.row_0.4_1e-6 | row 19 of 48 scaled by 1e-6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 0 smallest_raw inf smallest_ratio_to_row_max inf
+ADDEDSPLIT alpha_rows 0 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [0, 0, 0, 0]
+RESULT pop_005 row:0.4:1e-6 regions 10289 empty_exit 0 budget 0 cycle 0 probe_fail 0 probe_capped 0 facet_lp_fail 0 lemke_none 0 tab_refused 0 lex_infeas 0 tab_refuse 0 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 1208 cycle_carried 0 lp_none 0 lexcmp_dif
+ | row 19 of 48 scaled by 1e-6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 0 smallest_raw inf smallest_ratio_to_row_max inf
+ADDEDSPLIT alpha_rows 0 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [0, 0, 0, 0]
+RESULT pop_005 row:0.4:1e-6 regions 10289 empty_exit 0 budget 0 cycle 0 probe_fail 0 probe_capped 0 facet_lp_fail 0 lemke_none 0 tab_refused 0 lex_infeas 0 tab_refuse 0 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 1212 cycle_carried 0 lp_none 0 lexcmp_dif
+ | sets identical: True
+DIFF pop_005.row_0.4_1e6 | row 19 of 48 scaled by 1e6
+REJECT guard_singular_released=0 dep_tests_certified=(14, 14)
+ADDED added_rows 256 smallest_raw 2.605e-15 smallest_ratio_to_row_max 2.064e-17
+ADDEDSPLIT alpha_rows 0 other_rows 256 other_smallest_scaled_ratio 7.266e-10
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 11, 44, 8, 19, 67, 50, 6, 51, 0, 0, 0] scaled [0, 0, 9, 22, 96, 63, 20, 41, 4, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [23, 193, 0, 63]
+RESULT pop_005 row:0.4:1e6 regions 10289 empty_exit 2864 budget 171 cycle 1216 probe_fail 8239 probe_capped 0 facet_lp_fail 0 lemke_none 5910 tab_refused 2329 lex_infeas 0 tab_refuse 6788 tab_rescued 0 gap_entry 0 band_probe 500 vanish_gap 1227 cycle_carried 0
+ | row 19 of 48 scaled by 1e6
+REJECT guard_singular_released=0 dep_tests_certified=(14, 14)
+ADDED added_rows 256 smallest_raw 2.605e-15 smallest_ratio_to_row_max 2.064e-17
+ADDEDSPLIT alpha_rows 0 other_rows 256 other_smallest_scaled_ratio 7.266e-10
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 11, 44, 8, 19, 67, 50, 6, 51, 0, 0, 0] scaled [0, 0, 9, 22, 96, 63, 20, 41, 4, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [23, 193, 0, 63]
+RESULT pop_005 row:0.4:1e6 regions 10289 empty_exit 2867 budget 171 cycle 1216 probe_fail 8239 probe_capped 0 facet_lp_fail 0 lemke_none 5910 tab_refused 2329 lex_infeas 0 tab_refuse 6789 tab_rescued 0 gap_entry 0 band_probe 500 vanish_gap 1228 cycle_carried 0
+ | sets identical: True
+DIFF pop_005.row_0.7_1e-6 | row 33 of 48 scaled by 1e-6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 0 smallest_raw inf smallest_ratio_to_row_max inf
+ADDEDSPLIT alpha_rows 0 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [0, 0, 0, 0]
+RESULT pop_005 row:0.7:1e-6 regions 10289 empty_exit 0 budget 0 cycle 0 probe_fail 0 probe_capped 0 facet_lp_fail 0 lemke_none 0 tab_refused 0 lex_infeas 0 tab_refuse 0 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 1213 cycle_carried 0 lp_none 0 lexcmp_dif
+ | row 33 of 48 scaled by 1e-6
+REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 0 smallest_raw inf smallest_ratio_to_row_max inf
+ADDEDSPLIT alpha_rows 0 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [0, 0, 0, 0]
+RESULT pop_005 row:0.7:1e-6 regions 10289 empty_exit 0 budget 0 cycle 0 probe_fail 0 probe_capped 0 facet_lp_fail 0 lemke_none 0 tab_refused 0 lex_infeas 0 tab_refuse 0 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 1217 cycle_carried 0 lp_none 0 lexcmp_dif
+ | sets identical: True
+DIFF pop_005.row_0.7_1e6 | row 33 of 48 scaled by 1e6
+REJECT guard_singular_released=0 dep_tests_certified=(18, 18)
+ADDED added_rows 102 smallest_raw 1.220e-15 smallest_ratio_to_row_max 9.297e-15
+ADDEDSPLIT alpha_rows 0 other_rows 102 other_smallest_scaled_ratio 1.374e-8
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 2, 17, 57, 20, 3, 2, 1, 0, 0, 0, 0, 0] scaled [0, 4, 12, 41, 41, 1, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [80, 6, 0, 96]
+RESULT pop_005 row:0.7:1e6 regions 10289 empty_exit 3602 budget 583 cycle 991 probe_fail 14931 probe_capped 0 facet_lp_fail 0 lemke_none 9231 tab_refused 5700 lex_infeas 0 tab_refuse 14223 tab_rescued 0 gap_entry 0 band_probe 704 vanish_gap 1205 cycle_carried 
+ | row 33 of 48 scaled by 1e6
+REJECT guard_singular_released=0 dep_tests_certified=(18, 18)
+ADDED added_rows 102 smallest_raw 1.220e-15 smallest_ratio_to_row_max 9.297e-15
+ADDEDSPLIT alpha_rows 0 other_rows 102 other_smallest_scaled_ratio 1.374e-8
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 2, 17, 57, 20, 3, 2, 1, 0, 0, 0, 0, 0] scaled [0, 4, 12, 41, 41, 1, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [80, 6, 0, 96]
+RESULT pop_005 row:0.7:1e6 regions 10289 empty_exit 3601 budget 583 cycle 991 probe_fail 14931 probe_capped 0 facet_lp_fail 0 lemke_none 9231 tab_refused 5700 lex_infeas 0 tab_refuse 14224 tab_rescued 0 gap_entry 0 band_probe 704 vanish_gap 1205 cycle_carried 
+ | sets identical: True
+DIFF pop_005.theta_1e-3 | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 0 smallest_raw inf smallest_ratio_to_row_max inf
+ADDEDSPLIT alpha_rows 0 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [0, 0, 0, 0]
+RESULT pop_005 theta:1e-3 regions 10248 empty_exit 0 budget 0 cycle 0 probe_fail 0 probe_capped 0 facet_lp_fail 0 lemke_none 0 tab_refused 0 lex_infeas 0 tab_refuse 0 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 1005 cycle_carried 0 lp_none 0 lexcmp_diff 
+ | REJECT guard_singular_released=0 dep_tests_certified=(0, 0)
+ADDED added_rows 0 smallest_raw inf smallest_ratio_to_row_max inf
+ADDEDSPLIT alpha_rows 0 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [0, 0, 0, 0]
+RESULT pop_005 theta:1e-3 regions 10248 empty_exit 0 budget 0 cycle 0 probe_fail 0 probe_capped 0 facet_lp_fail 0 lemke_none 0 tab_refused 0 lex_infeas 0 tab_refuse 0 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 1008 cycle_carried 0 lp_none 0 lexcmp_diff 
+ | sets identical: True
+DIFF pop_005.theta_1e3 | REJECT guard_singular_released=0 dep_tests_certified=(1, 1)
+ADDED added_rows 0 smallest_raw inf smallest_ratio_to_row_max inf
+ADDEDSPLIT alpha_rows 0 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [0, 0, 0, 0]
+RESULT pop_005 theta:1e3 regions 10289 empty_exit 0 budget 0 cycle 0 probe_fail 0 probe_capped 0 facet_lp_fail 0 lemke_none 0 tab_refused 0 lex_infeas 0 tab_refuse 0 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 1233 cycle_carried 0 lp_none 0 lexcmp_diff 0
+ | REJECT guard_singular_released=0 dep_tests_certified=(1, 1)
+ADDED added_rows 0 smallest_raw inf smallest_ratio_to_row_max inf
+ADDEDSPLIT alpha_rows 0 other_rows 0 other_smallest_scaled_ratio inf
+ADDEDHIST raw [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] scaled [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] joint(both,raw_only,scaled_only,neither) [0, 0, 0, 0]
+RESULT pop_005 theta:1e3 regions 10289 empty_exit 0 budget 0 cycle 0 probe_fail 0 probe_capped 0 facet_lp_fail 0 lemke_none 0 tab_refused 0 lex_infeas 0 tab_refuse 0 tab_rescued 0 gap_entry 0 band_probe 0 vanish_gap 1231 cycle_carried 0 lp_none 0 lexcmp_diff 0
+ | sets identical: True
+identical 10  different 40  missing 0  of 50

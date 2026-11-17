@@ -1,0 +1,12 @@
+## timed_solve incl 25,950,766  callees sum 25,950,752  self 14
+    25,936,726 rpopt::algorithms::solve_mpqp_with
+        14,026 core::ptr::drop_in_place<rpopt::solution::Solution>
+## rpopt::algorithms::solve_mpqp_with incl 25,936,726  callees sum 25,934,863  self 1,863
+    25,459,607 rpopt::algorithms::geometric
+       469,197 rpopt::linalg::min_eigenvalue_sym
+         3,625 hashbrown::map::HashMap<K,V,S,A>::insert
+         1,203 free
+           566 __rustc::__rust_alloc
+           336 __rustc::__rust_alloc_zeroed
+           193 hashbrown::raw::RawTable<T,A>::reserve_rehash
+           136 __memcpy_avx_unaligned_erms

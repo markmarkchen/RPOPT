@@ -1,0 +1,80 @@
+--------------------------------------------------------------------------------
+Profile data file '/home/hsuhsing/rpopt/ss/out/cgw/parametric_daqp.pop_059.cg' (creator: callgrind-3.22.0)
+--------------------------------------------------------------------------------
+I1 cache: 
+D1 cache: 
+LL cache: 
+Timerange: Basic block 0 - 3943804
+Trigger: Program termination
+Profiled target:  /home/hsuhsing/rpopt/ss/bin/ss_warm parametric_daqp /home/hsuhsing/rpopt/ss/src/bench/problems_large/pop_059.json (PID 2766118, part 1)
+Events recorded:  Ir
+Events shown:     Ir
+Event sort order: Ir
+Thresholds:       100
+Include dirs:     
+User annotated:   
+Auto-annotation:  off
+
+--------------------------------------------------------------------------------
+Ir                  
+--------------------------------------------------------------------------------
+10,459,593 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir                   file:function
+--------------------------------------------------------------------------------
+20,919,186 (200.0%)  ???:(below main) [/usr/lib64/libc-2.28.so]
+10,459,593 (100.0%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ops/function.rs:std::rt::lang_start::{{closure}}
+10,459,593 (100.0%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ops/function.rs:std::rt::lang_start_internal
+10,459,593 (100.0%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ops/function.rs:std::sys::backtrace::__rust_begin_short_backtrace
+10,459,593 (100.0%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/rt.rs:std::rt::lang_start::{{closure}} [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+10,459,593 (100.0%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/rt.rs:std::rt::lang_start_internal [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+10,459,593 (100.0%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/sys/backtrace.rs:std::sys::backtrace::__rust_begin_short_backtrace [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+10,459,593 (100.0%)  /home/hsuhsing/rpopt/ss/src/examples/ss_warm.rs:ss_warm::main
+10,459,593 (100.0%)  ???:0x000000000001ef10 [/usr/lib64/ld-2.28.so]
+10,459,593 (100.0%)  ???:main [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+10,459,593 (100.0%)  src/examples/ss_warm.rs:ss_warm::main [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+10,459,593 (100.0%)  src/examples/ss_warm.rs:timed_solve [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+10,359,045 (99.04%)  /home/hsuhsing/rpopt/ss/src/src/algorithms/mod.rs:rpopt::algorithms::solve_mpqp_with
+10,314,269 (98.61%)  src/src/algorithms/mod.rs:rpopt::algorithms::solve_mpqp_with [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+10,310,227 (98.57%)  /home/hsuhsing/rpopt/ss/src/src/algorithms/pdaqp.rs:rpopt::algorithms::pdaqp::pdaqp
+ 9,440,211 (90.25%)  src/src/algorithms/pdaqp.rs:rpopt::algorithms::pdaqp::pdaqp [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+ 8,545,693 (81.70%)  /home/hsuhsing/rpopt/ss/src/src/mpqp_utils.rs:rpopt::mpqp_utils::gen_cr_from_kkt
+ 7,053,341 (67.43%)  src/src/mpqp_utils.rs:rpopt::mpqp_utils::gen_cr_from_kkt [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+ 5,330,309 (50.96%)  src/src/mpqp_utils.rs:rpopt::mpqp_utils::clip_flags [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+ 1,064,906 (10.18%)  src/src/mpqp_utils.rs:rpopt::mpqp_utils::propagate_box [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+   718,213 ( 6.87%)  /home/hsuhsing/rpopt/ss/src/src/solver/lp_rev.rs:rpopt::solver::lp_core::rev::solve
+   718,213 ( 6.87%)  src/src/solver/lp_rev.rs:rpopt::solver::lp_core::rev::solve [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+   716,200 ( 6.85%)  src/src/solver/lp_rev.rs:rpopt::solver::lp_core::rev::run [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+   707,663 ( 6.77%)  src/src/solver/lp.rs:rpopt::mpqp_utils::gen_cr_from_kkt
+   706,823 ( 6.76%)  /home/hsuhsing/rpopt/ss/src/src/solver/lp_core.rs:rpopt::solver::lp_core::solve_from
+   645,077 ( 6.17%)  src/src/solver/lp_rev.rs:rpopt::solver::lp_core::rev::iterate [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+   610,658 ( 5.84%)  src/src/algorithms/pdaqp.rs:rpopt::algorithms::pdaqp::daqp::Daqp::run [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+   510,130 ( 4.88%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:rpopt::mpqp_utils::clip_flags
+   462,098 ( 4.42%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:alloc::raw_vec::RawVecInner<A>::finish_grow [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+   446,049 ( 4.26%)  src/src/algorithms/pdaqp.rs:rpopt::algorithms::pdaqp::daqp::Daqp::resume [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+   428,096 ( 4.09%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/num/f64.rs:rpopt::mpqp_utils::clip_flags
+   419,404 ( 4.01%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/sys/alloc/unix.rs:alloc::raw_vec::RawVecInner<A>::finish_grow
+   401,276 ( 3.84%)  ???:_int_malloc [/usr/lib64/libc-2.28.so]
+   390,351 ( 3.73%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/slice/index.rs:rpopt::mpqp_utils::clip_flags
+   383,896 ( 3.67%)  ???:realloc [/usr/lib64/libc-2.28.so]
+   375,494 ( 3.59%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/cmp.rs:rpopt::mpqp_utils::clip_flags
+   343,347 ( 3.28%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:alloc::raw_vec::RawVec<T,A>::grow_one [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+   341,316 ( 3.26%)  ???:free [/usr/lib64/libc-2.28.so]
+   337,535 ( 3.23%)  ???:_int_free [/usr/lib64/libc-2.28.so]
+   314,378 ( 3.01%)  /builddir/build/BUILD/rustc-1.92.0-src/vendor/hashbrown-0.15.5/src/map.rs:hashbrown::map::HashMap<K,V,S,A>::insert [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+   303,073 ( 2.90%)  ???:_int_realloc [/usr/lib64/libc-2.28.so]
+   268,975 ( 2.57%)  ???:malloc [/usr/lib64/libc-2.28.so]
+   261,758 ( 2.50%)  /builddir/build/BUILD/rustc-1.92.0-src/library/core/src/ptr/non_null.rs:rpopt::mpqp_utils::clip_flags
+   252,475 ( 2.41%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:alloc::raw_vec::RawVecInner<A>::grow_amortized [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+   222,772 ( 2.13%)  src/src/mpqp_utils.rs:rpopt::algorithms::pdaqp::pdaqp
+   220,792 ( 2.11%)  /home/hsuhsing/rpopt/ss/src/src/program.rs:rpopt::program::MpProgram::region_rows
+   198,944 ( 1.90%)  src/src/algorithms/pdaqp.rs:rpopt::algorithms::pdaqp::daqp::Daqp::solve [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+   185,401 ( 1.77%)  /builddir/build/BUILD/rustc-1.92.0-src/library/std/src/sys/alloc/unix.rs:rpopt::mpqp_utils::gen_cr_from_kkt
+   184,596 ( 1.76%)  /builddir/build/BUILD/rustc-1.92.0-src/vendor/hashbrown-0.15.5/src/set.rs:rpopt::algorithms::pdaqp::pdaqp
+   175,460 ( 1.68%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/vec/mod.rs:rpopt::mpqp_utils::gen_cr_from_kkt
+   159,779 ( 1.53%)  /builddir/build/BUILD/rustc-1.92.0-src/library/alloc/src/raw_vec/mod.rs:alloc::raw_vec::RawVecInner<A>::reserve::do_reserve_and_handle [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+   153,491 ( 1.47%)  /home/hsuhsing/rpopt/ss/src/src/solver/lp.rs:rpopt::solver::lp::lp_feasible_point
+   148,033 ( 1.42%)  src/src/solver/lp.rs:rpopt::solver::lp::lp_feasible_point [/home/hsuhsing/rpopt/ss/bin/ss_warm]
+   145,813 ( 1.39%)  /home/hsuhsing/rpopt/ss/src/src/solver/lp_small.rs:rpopt::solver::lp_small::verdict
+   141,643 ( 1.35%)  src/src/solver/lp_small.rs:rpopt::solver::lp_small::verdict [/home/hsuhsing/rpopt/ss/bin/ss_warm]

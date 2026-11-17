@@ -745,8 +745,11 @@ pub fn pdaqp(program: &MpProgram) -> Vec<CriticalRegion> {
     let mut work = Work::new();
     let mut a: Vec<usize> = Vec::with_capacity(m);
     let push = |k: u128, queue: &mut VecDeque<u128>, explored: &mut HashSet<u128>| {
+        crate::census_bump!(PdGen, 1);
         if explored.insert(k) {
             queue.push_back(k);
+        } else {
+            crate::census_bump!(PdGenKnown, 1);
         }
     };
     while let Some(k) = queue.pop_front() {

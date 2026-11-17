@@ -1,0 +1,4 @@
+pop_059 slot0 mplcp ms 1.7938 cycles 2738287 instr 6650583 cpi 0.412
+pop_059 slot1 parametric_daqp ms 1.2926 cycles 1988251 instr 5180308 cpi 0.384
+pop_059 slot2 mplcp ms 1.7923 cycles 2729206 instr 6684634 cpi 0.408
+pop_059 slot3 combinatorial_graph ms 1.3987 cycles 2143818 instr 5407964 cpi 0.396
