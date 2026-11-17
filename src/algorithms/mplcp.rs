@@ -446,8 +446,8 @@ trait Basis: Sized {
     fn row_into(&self, i: usize, out: &mut [f64]);
     /// Column k of T into `out` (length nrows).
     fn col_into(&self, k: usize, out: &mut [f64]);
-    /// The law row of the variable basic in row i: borrowed from the basis when it is stored, otherwise formed.
-    fn law_row(&self, i: usize) -> std::borrow::Cow<'_, [f64]>;
+    /// The law row of the variable basic in row i: a slice of the basis when it stores the row, otherwise formed in `buf`.
+    fn law_row<'a>(&'a self, i: usize, buf: &'a mut Vec<f64>) -> &'a [f64];
     /// The pivot entry T[c, kk] of exchanging row c with column kk.
     fn pivot_entry(&self, c: usize, kk: usize) -> f64;
     /// `|T[c,kk]| / M_cc`, the O(1) part of the pivot measure.
@@ -556,11 +556,12 @@ impl Basis for Tab {
         }
     }
     #[inline(always)]
-    fn law_row(&self, i: usize) -> std::borrow::Cow<'_, [f64]> {
+    fn law_row<'a>(&'a self, i: usize, buf: &'a mut Vec<f64>) -> &'a [f64] {
         if self.pend.is_none() {
-            std::borrow::Cow::Borrowed(&self.rho[i * self.w..(i + 1) * self.w])
+            &self.rho[i * self.w..(i + 1) * self.w]
         } else {
-            std::borrow::Cow::Owned(self.law_row_pending(i))
+            *buf = self.law_row_pending(i);
+            buf
         }
     }
     #[inline]
@@ -2335,12 +2336,15 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     } else {
         None
     };
-    let law_row = |i: usize| -> std::borrow::Cow<'_, [f64]> {
-        match &kl {
-            Some(l) => std::borrow::Cow::Borrowed(&l[zrows_all.iter().position(|&r| r == i).unwrap()][..]),
-            None => tab.law_row(i),
-        }
-    };
+    let mut lbuf: Vec<f64> = Vec::new();
+    macro_rules! law_row {
+        ($i:expr) => {
+            match &kl {
+                Some(l) => &l[zrows_all.iter().position(|&r| r == $i).unwrap()][..],
+                None => tab.law_row($i, &mut lbuf),
+            }
+        };
+    }
     let law_gam = |i: usize, rr: &[f64]| -> f64 { if kl.is_some() { rr[1..].iter().zip(g).map(|(x, y)| x * y).sum::<f64>() } else { gam[i] } };
     if pm.is_empty() {
         crate::census_bump!(R1Handled, 1);
@@ -2410,8 +2414,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         null_basis_into(g, nbf);
         lam.clear();
         for &i in pm.iter() {
-            let lr = law_row(i);
-            let rr: &[f64] = &lr;
+            let rr: &[f64] = law_row!(i);
             lam.push(rr[0] - b * law_gam(i, rr));
             for vv in nbf.chunks_exact(nt) {
                 lam.push((0..nt).map(|k| rr[1 + k] * vv[k]).sum());
@@ -2453,8 +2456,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     let lam: Vec<Vec<f64>> = pm
         .iter()
         .map(|&i| {
-            let lr = law_row(i);
-            let rr: &[f64] = &lr;
+            let rr: &[f64] = law_row!(i);
             let mut v = vec![rr[0] - b * law_gam(i, rr)];
             for vv in nb.iter() {
                 v.push((0..nt).map(|k| rr[1 + k] * vv[k]).sum());
@@ -3234,8 +3236,8 @@ struct VanishRow {
 /// level (identically zero) is judged against `row_data_scale`. Rows within `VANISH_GAP_HI` of own are flagged `gap`.
 fn vanish_row(p: &Plcp, tab: &Tab, i: usize, g: &[f64], b: f64, gi: f64) -> VanishRow {
     let nt = p.nt;
-    let lr = tab.law_row(i);
-    let rr: &[f64] = &lr;
+    let mut lb = Vec::new();
+    let rr: &[f64] = tab.law_row(i, &mut lb);
     let gnorm = (0..nt).map(|k| rr[1 + k] * rr[1 + k]).sum::<f64>().sqrt();
     let own = rr[0].abs().max((b * gi).abs()).max(gnorm);
     let off_dev = (rr[0] - b * gi).abs();
@@ -3397,10 +3399,10 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     gn.resize(2 * n + 1, 0.0f64);
     // a row whose deviation from vanishing is in the gap between rounding (ZTOL of its scale) and VANISH_GAP_HI of it
     let mut vanish_gap = false;
+    let mut lbuf: Vec<f64> = Vec::new();
     let gfl = p.gfloor_vec();
     for i in 0..n {
-        let lr = tab.law_row(i);
-        let rr: &[f64] = &lr;
+        let rr: &[f64] = tab.law_row(i, &mut lbuf);
         let gi: f64 = (0..nt).map(|k| rr[1 + k] * g[k]).sum();
         gam[i] = gi;
         let vr = vanish_row(p, tab, i, g, b, gi);
@@ -4006,7 +4008,7 @@ fn rank1_census(p: &Plcp, tab: &Tab, work: &Tab, ef: &Mat, ff: &[f64], d1: usize
     let cvar = tab.rvar(c) as usize; // slack w_c: the constraint index is cvar
     let mut all_seen = true;
     // lambda_i(theta_f) = rho row i of the work tableau
-    let lam = |i: usize| -> std::borrow::Cow<'_, [f64]> { work.law_row(i) };
+    let lam = |i: usize| -> &[f64] { &work.rho[i * w..(i + 1) * w] };
     let mut tie = false;
     for a in 0..pm.len() {
         for b in a + 1..pm.len() {
@@ -4765,10 +4767,10 @@ impl Tab {
     fn fill_from<B: Basis>(&mut self, src: &B, gam: &[f64], b: f64, nb: &[Vec<f64>]) {
         let (n, nc, w) = (self.n, self.nc, self.w);
         let nt = src.width() - 1;
+        let mut lbuf: Vec<f64> = Vec::new();
         for i in 0..n {
             src.row_into(i, &mut self.t[i * nc..i * nc + n]);
-            let lr = src.law_row(i);
-            let rr: &[f64] = &lr;
+            let rr: &[f64] = src.law_row(i, &mut lbuf);
             self.t[i * nc + n] = gam[i];
             self.rho[i * w] = rr[0] - b * gam[i];
             for (c, v) in nb.iter().enumerate() {
