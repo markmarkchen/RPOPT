@@ -6755,6 +6755,11 @@ pub fn rowlp_counts() -> [u64; 10] {
     build::rowlp_counts()
 }
 
+/// Per-build gate (`MPLCP_ROWLP_MIN`, default 0 = none): a build with fewer than `k` live rows runs its row LPs as at setting 0.
+pub fn set_rowlp_min(k: usize) {
+    build::set_rowlp_min(k);
+}
+
 pub fn rowlp_reset() {
     build::rowlp_reset();
 }

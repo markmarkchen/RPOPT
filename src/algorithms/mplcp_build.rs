@@ -790,7 +790,7 @@ pub(super) fn chain_skip_t() -> f64 {
 
 // ------------------------------------------------------------------ per-row LP: reduced row set and box-point start (MPLCP_ROWLP)
 
-use std::sync::atomic::AtomicU8;
+use std::sync::atomic::{AtomicU8, AtomicUsize};
 
 const RL_UNSET: u8 = u8::MAX;
 static ROWLP: AtomicU8 = AtomicU8::new(RL_UNSET);
@@ -818,6 +818,23 @@ pub(super) fn rowlp_mode() -> u8 {
     let m = std::env::var("MPLCP_ROWLP").ok().and_then(|s| s.trim().parse::<u8>().ok()).filter(|m| *m < 16).unwrap_or(RL_DEFAULT);
     ROWLP.store(m, AO::Relaxed);
     m
+}
+
+const RM_UNSET: usize = usize::MAX;
+static ROWLP_MIN: AtomicUsize = AtomicUsize::new(RM_UNSET);
+/// Per-build gate of `MPLCP_ROWLP` (`MPLCP_ROWLP_MIN`, an integer, read once; default 0 = no gate): a build with fewer live rows than this runs its row LPs as at setting 0 (full rows,
+/// Chebyshev start, no bookkeeping). The row count is known before the build's first row LP, so the gate only chooses between two procedures with the same verdicts in exact arithmetic.
+pub(super) fn set_rowlp_min(k: usize) {
+    ROWLP_MIN.store(k, AO::Relaxed);
+}
+pub(super) fn rowlp_min() -> usize {
+    let v = ROWLP_MIN.load(AO::Relaxed);
+    if v != RM_UNSET {
+        return v;
+    }
+    let k = std::env::var("MPLCP_ROWLP_MIN").ok().and_then(|s| s.trim().parse::<usize>().ok()).unwrap_or(0);
+    ROWLP_MIN.store(k, AO::Relaxed);
+    k
 }
 
 /// Counters of the per-row LPs of `lp_path` (all threads): 0 row LPs, 1 LPs that ran on a reduced set, 2 rows given to LPs (retries included), 3 rows the full
@@ -860,6 +877,8 @@ struct RowSet {
     rpos: Vec<usize>,
     /// the rows the chain's box rejects have been removed (done at the build's first row LP)
     inited: bool,
+    /// the build's gate (`rowlp_min`) switched the setting off for its row LPs
+    off: bool,
     /// this build's share of `RL_CNT`, added to the process-wide counters when the build's row tests are done
     cnt: [u64; 10],
 }
@@ -877,12 +896,19 @@ impl Drop for RowSet {
                 c.fetch_add(v, AO::Relaxed);
             }
         }
+        if self.removed.capacity() == 0 {
+            return;
+        }
         let sp = (std::mem::take(&mut self.removed), std::mem::take(&mut self.pending), std::mem::take(&mut self.e.data), std::mem::take(&mut self.f), std::mem::take(&mut self.rpos));
         let _ = RS_SPARE.try_with(|c| *c.borrow_mut() = Some(sp));
     }
 }
 
 impl RowSet {
+    /// A set that owns nothing (setting 0 never touches it).
+    fn empty() -> RowSet {
+        RowSet { removed: vec![], nrem: 0, built: usize::MAX, pending: vec![], e: Mat { rows: 0, cols: 0, data: vec![] }, f: vec![], rpos: vec![], inited: false, off: false, cnt: [0; 10] }
+    }
     fn new() -> RowSet {
         let (mut removed, mut pending, mut data, mut f, mut rpos) = RS_SPARE.with(|c| c.borrow_mut().take()).unwrap_or_default();
         removed.clear();
@@ -890,7 +916,7 @@ impl RowSet {
         data.clear();
         f.clear();
         rpos.clear();
-        RowSet { removed, nrem: 0, built: usize::MAX, pending, e: Mat { rows: 0, cols: 0, data }, f, rpos, inited: false, cnt: [0; 10] }
+        RowSet { removed, nrem: 0, built: usize::MAX, pending, e: Mat { rows: 0, cols: 0, data }, f, rpos, inited: false, off: false, cnt: [0; 10] }
     }
     /// Sizes the set for `m` live rows (nothing removed).
     fn start(&mut self, m: usize) {
@@ -961,9 +987,24 @@ fn box_start<'a>(a: &[f64], pts: &'a [f64], nt: usize) -> Option<&'a [f64]> {
     best.map(|(v, _)| v)
 }
 
+/// Verify mode, a verdict that differs between two decided LPs: when `MPLCP_ROWLP_DUMP=<file>` is set, one JSON line with the full live rows (exact doubles), the
+/// row, the centre, the start point, the rows the reduced LP did not have, and both verdicts, for an exact recheck (`bench/rowlp_p1/exact_row.py`).
+#[allow(clippy::too_many_arguments)]
+fn dump_disagreement(el: &Mat, fl: &[f64], l: usize, center: &[f64], x0: &[f64], removed: &[bool], configured: bool, full: bool) {
+    use std::io::Write;
+    let Ok(path) = std::env::var("MPLCP_ROWLP_DUMP") else { return };
+    let rows: Vec<String> = (0..el.rows).map(|i| format!("{:?}", el.row(i))).collect();
+    let rem: Vec<usize> = removed.iter().enumerate().filter(|(_, r)| **r).map(|(i, _)| i).collect();
+    let line = format!("{{\"row\":{l},\"configured_binds\":{configured},\"full_binds\":{full},\"centre\":{center:?},\"start\":{x0:?},\"f\":{fl:?},\"removed\":{rem:?},\"e\":[{}]}}\n", rows.join(","));
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = f.write_all(line.as_bytes());
+    }
+}
+
 /// Verdict of the per-row LP of live row `l` (`lp_row_binds`), under the setting `mode`. `pts` are the chain's box points (flattened, nt each) when the chain ran.
 fn row_lp_verdict(mode: u8, rs: &mut RowSet, el: &Mat, fl: &[f64], l: usize, center: &[f64], pts: Option<&[f64]>) -> bool {
     use crate::solver::lp::{last_status, lp_row_binds, LpStatus};
+    let mode = if rs.off { 0 } else { mode };
     #[cfg(feature = "rowlp_census")]
     {
         let _ = mode;
@@ -996,6 +1037,9 @@ fn row_lp_verdict(mode: u8, rs: &mut RowSet, el: &Mat, fl: &[f64], l: usize, cen
             let rf = lp_row_binds(el, fl, l, center);
             let sf = last_status();
             rs.cnt[4] += 1;
+            if rf != r && sf != LpStatus::Undecided && st != LpStatus::Undecided {
+                dump_disagreement(el, fl, l, center, x0, &rs.removed, r, rf);
+            }
             if rf != r {
                 rs.cnt[if sf == LpStatus::Undecided { 6 } else if st == LpStatus::Undecided { 7 } else { 5 }] += 1;
             }
@@ -1259,7 +1303,9 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
         };
         // per-row LPs on the rows not yet shown tight nowhere on the region (`RowSet`, `MPLCP_ROWLP`): the rows the chain's box rejects start out removed
         let rl_mode = rowlp_mode();
-        let mut rs = RowSet::new();
+        // setting 0 (default): the row LPs run exactly as before, with no RowSet and no counters
+        let rl_on = rl_mode != 0 || cfg!(feature = "rowlp_census");
+        let mut rs = RowSet::empty();
         let mut test = |p: usize| -> bool {
             let lp_ = live_pos[p];
             if lp_ == usize::MAX {
@@ -1346,7 +1392,13 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             let mut _d_rl = crate::degprof::SubTimer::new(13);
             #[cfg(feature = "degen_profile")]
             let _d_rsp = crate::degprof::LpSpan::new(24);
-            if !rs.inited {
+            if rl_on && !rs.inited && el.rows < rowlp_min() {
+                // per-build gate (`rowlp_min`), decided from the live rows before anything is allocated or scanned: this build runs its row LPs as at setting 0
+                rs.inited = true;
+                rs.off = true;
+            }
+            if rl_on && !rs.inited {
+                rs = RowSet::new();
                 rs.start(el.rows);
                 if rl_mode & RL_REDUCED != 0 || cfg!(feature = "rowlp_census") {
                     if let Some((lo, hi, _)) = &bbox {
@@ -1358,7 +1410,7 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
                     }
                 }
             }
-            let _d_res = crate::dup_call!(RowLp, |k| { k.both_u(_dup_hel); k.both_u(lp_ as u64); k.strict_f(&center) }, row_lp_verdict(rl_mode, &mut rs, &el, &fl, lp_, &center, bbox.as_ref().map(|b| b.2.as_slice())));
+            let _d_res = crate::dup_call!(RowLp, |k| { k.both_u(_dup_hel); k.both_u(lp_ as u64); k.strict_f(&center) }, if rl_on && !rs.off { row_lp_verdict(rl_mode, &mut rs, &el, &fl, lp_, &center, bbox.as_ref().map(|b| b.2.as_slice())) } else { crate::solver::lp::lp_row_binds(&el, &fl, lp_, &center) });
             #[cfg(feature = "dup_census")]
             crate::dupcensus::row_lp_result(_d_res);
             #[cfg(feature = "degen_profile")]

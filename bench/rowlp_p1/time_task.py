@@ -17,12 +17,14 @@ times, regions = {}, {}
 for lab in order:
     b = lab.split("#")[0]
     env = dict(os.environ, RAYON_NUM_THREADS="1")
-    env.pop("MPLCP_ROWLP", None)
+    env.pop("MPLCP_ROWLP", None); env.pop("MPLCP_ROWLP_MIN", None)
     if b == "main":
         exe = f"{H}/bin/alg_time_main"
     else:
         exe = f"{H}/bin/alg_time_br"
-        env["MPLCP_ROWLP"] = b
+        bits, _, mn = b.partition("m"); env["MPLCP_ROWLP"] = bits
+        if mn:
+            env["MPLCP_ROWLP_MIN"] = mn
     out = subprocess.run([exe, "mplcp", reps, f], stdout=subprocess.PIPE, universal_newlines=True, env=env).stdout.split()
     times[lab] = float(out[3]); regions[lab] = out[2]
 od = f"{H}/out/time"

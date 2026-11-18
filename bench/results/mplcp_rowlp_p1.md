@@ -176,3 +176,82 @@ So the instruction saving on the heavy-row-LP problems is 7% to 14% (setting 1) 
 - L3 of the plan (drop rejected rows inside the chain) is not part of this branch.
 - The reduction only pays where the row LPs are a large share of the build: masses, pop_005/028/032/061/091/097 and the rand_t10 group; for the rest it is neutral within noise.
 - README upkeep: nothing merged, so no README change.
+
+## 6. Follow-up: classification of the gate differences, the verify-mode answer, the slow problems
+
+Scripts: `bench/rowlp_p1/` (`rowlp_classify` example, `mk_classify.py`, `classify.sbatch`, `classify_table.py`, `dump.sbatch`, `exact_row.py`, `exact.sbatch`, `hw_events.py`, `rows_per_lp.py`, `mk_time2.py`). Raw: `mplcp_rowlp_p1_raw/classify_dump.tar.gz`, `classify_setting1_3.md`, `hw_events_slow.md`, `time_table_r3_*` to `r6_*`, `time_r3_r6.tar.gz`.
+
+### 6.1 Classification against main 7e720e6e
+
+Facet-row-only differences (same sorted active sets, different facet rows): **0 at setting 1 and at setting 3** on the 163 programs (region_hash was identical for every program whose sets were identical). Set differences:
+
+| | 163 programs | 50 walk variants |
+|---|---|---|
+| setting 1 | masses3_N7 +1 set, masses4_N5 +1 set | masses4_N3.theta_1e3 (2 lost), masses5_N3.theta_1e3 (4 gained, 3 lost) |
+| setting 3 | masses3_N6 -1, masses3_N7 +1, masses4_N5 (+1, -1) | masses3_N6: base, budget1, row 0.1 1e-6, row 0.1 1e6, row 0.7 1e-6 each -1; theta_1e3 +1; masses4_N3.theta_1e3 (2 lost); masses5_N3.theta_1e3 (+9, -6) |
+
+`examples/rowlp_classify.rs` solves each case in one process at setting 0 and at the setting, and for every gained or lost active set takes the Chebyshev ball of the region (its own rows), the QP at the centre
+(`solve_theta`; agree = same active set or same x within 1e-6), and counts the regions that contain the centre (tolerance 1e-9) in the setting-0 solution, in the setting's solution, and in `graph` and `combinatorial`
+(`ROWLP_REF_ALGS`; `combinatorial` ran out of memory at 1.9 GB on masses3_N7 and masses4_N5, `graph` finished every case). A **lost** set is *covered* when the setting's solution has a region
+around its centre; it is a real loss when it is uncovered and the QP agrees (*QP-confirmed*).
+
+| class | setting 1 | setting 3 |
+|---|---:|---:|
+| gained, QP agrees, centre not covered by main (main lacks a genuine region) | 4 (masses3_N7 r 2.7e-8; masses4_N5 r 1.1e-8; masses5_N3.theta_1e3 r 6.7e-8 and 7.7e-7) | 6 |
+| gained, no full-dimensional region (radius none) | 2 | 2 |
+| gained, QP other or none | 0 | 4 |
+| lost, covered by a region of the setting's solution (sliver duplicates, radii 5e-9 to 4e-8) | 4 | 5 |
+| lost, uncovered, **QP agrees (QP-confirmed lost)** | **0** | **3** (masses4_N5 r 1.0e-8; masses5_N3.theta_1e3 r 4.4e-7 and 1.3e-7) |
+| lost, uncovered, QP finds no solution at the centre (unconfirmed) | 1 (masses5_N3.theta_1e3 r 1.2e-7; graph and combinatorial do not cover it either) | 6 (that one, and masses3_N6 r 2.7e-8 in 5 variants) |
+
+Setting 1 loses no QP-confirmed region and gains four that main lacks (graph also lacks the masses3_N7 and both masses5_N3 ones; graph covers the masses4_N5 one). Setting 3 loses three QP-confirmed regions, so the box start fails the standard.
+Explanation (both settings): all differences sit on regions of radius 5e-9 to 8e-7 whose row LPs are undecided in the full set; main keeps an undecided row as a facet and the reduced LP decides it (section 3), which changes which thin neighbours the search finds.
+
+### 6.2 Verify mode: which verdict is right (the 4 decided disagreements)
+
+`MPLCP_ROWLP_DUMP` writes the full live rows (exact doubles) of each decided disagreement; `exact_row.py` maximises `E_p x` over the full rows with CPLEX at tolerance 1e-9 and evaluates the answer in rational arithmetic
+(primal value, dual value, largest row violation, dual residual).
+
+- masses4_N3.theta_1e3 (row 10 of 62) and masses5_N3.theta_1e3 (row 19 of 82): the full LP said *binds*, the reduced LP *does not bind*. Exact margins: **12.37** and **20.63** (primal and dual agree to 4 digits, dual residual 1e-7 and 5e-9, row violation 1e-13; the row-test tolerance is 3e-6). The reduced verdict is right; main's "binds" is a false positive that the facet search later discards.
+- masses3_N6.theta_1e3 (two rows of 87): the full LP said *does not bind*, the reduced LP *binds*. CPLEX finds the **full system infeasible** at tolerance 1e-9 (the region is empty or thinner than the tolerance) and the reduced system feasible with the row at equality (margin 0, violation 3e-13). Both verdicts lie inside the tolerance band of an (almost) empty region; the premise of the removal argument (a non-empty region) is what fails there.
+
+So 2 of 4 favour the reduced LP clearly and 2 are tolerance-band cases of an (almost) empty region.
+
+### 6.3 The slow problems: cause and fix
+
+Cause (`hw_profile`, 7 solves per group, ratios to main, `hw_events_slow.md`): on pop_010, pop_030, pop_053, pop_069 and pop_098 the instructions fall 1% to 2.5% but **branch misses rise 4% to 8%** and cycles end 0% to +2% (L1d misses unchanged, so not cache): fewer and shorter row loops are predicted worse. Where a build has few row LPs (pop_069: 159 LPs in 2.9 ms; pop_010: 552 in 5 ms) the per-build bookkeeping adds to it.
+`rows_per_lp.py` shows the pattern: every problem that gets slower has at most 44 live rows per row LP (pop_011 21, pop_030 25, pop_080 27, pop_053 29, pop_069 33, pop_098 39, pop_010 44); every clear gain has 41 or more (pop_061 41, pop_091 50, pop_007 52, pop_028 57, pop_005 58, masses 47 to 81).
+
+Two findings from timing (11 alternations, A/A included, the 9 slow problems and 5 fast ones: masses4_N3, masses4_N4, pop_005, pop_061, pop_097):
+
+1. The default must be free. The earlier build still paid for the new code at setting 0. Now setting 0 calls the original row LP directly (no `RowSet`, no counters); paired against main its median over the 14 problems is 0.999 (extremes pop_046 0.991 and masses4_N3 1.007; A/A 1.000).
+2. A gate on the row count left after the chain's box rejections (evaluated after the scan; `3m28`, `3m36`) did **not** help (pop_010 1.036, pop_069 1.022, pop_098 1.015): the scan and allocations are what is paid. The gate that works is on the **live rows `el.rows`, before any allocation or scan**: `MPLCP_ROWLP_MIN=k` (read once; `mplcp::set_rowlp_min`), per build, and a build with fewer than k live rows runs its row LPs exactly as at setting 0. It chooses between two procedures with the same verdicts in exact arithmetic.
+
+Timings (paired 1-CPU tasks, 11 alternations, shuffled, nodes in the raw tables; median ratio to main with the Wilcoxon p in brackets; the smallest attainable p is 0.001). Setting 1 and setting 3 were timed in separate runs, each with its own A/A column:
+
+| problem | A/A | s1 no gate | s1 k=40 | s1 k=44 | s3 no gate | s3 k=40 | s3 k=48 |
+|---|---:|---|---|---|---|---|---|
+| pop_010 | 0.998 | 1.014 (0.001) | 1.015 (0.001) | 1.011 (0.001) | 1.028 (0.001) | 1.035 (0.001) | 0.997 (0.042) |
+| pop_030 | 0.999 | 1.005 (0.58) | 0.993 (0.014) | 0.996 (0.083) | 1.008 (0.007) | 0.998 (0.019) | 0.996 (0.032) |
+| pop_053 | 0.997 | 1.008 (0.52) | 0.995 (0.41) | 1.008 (0.64) | 0.998 (0.90) | 0.997 (0.24) | 0.997 (0.47) |
+| pop_069 | 0.999 | 1.016 (0.10) | 1.008 (0.18) | 1.007 (0.10) | 1.013 (0.28) | 1.006 (0.47) | 1.011 (0.18) |
+| pop_080 | 0.998 | 1.008 (0.032) | 0.998 (0.90) | 0.999 (0.52) | 1.010 (0.001) | 0.998 (0.37) | 0.999 (0.97) |
+| pop_098 | 0.998 | 1.007 (0.90) | 0.994 (0.41) | 1.006 (0.90) | 1.019 (0.003) | 1.014 (0.21) | 1.022 (0.005) |
+| pop_004 | 1.007 | 1.012 (0.64) | 0.995 (0.15) | 0.991 (0.032) | 1.002 (0.41) | 0.997 (0.083) | 0.994 (0.067) |
+| pop_085 | 0.998 | 1.001 (0.77) | 0.991 (0.002) | 0.992 (0.010) | 1.001 (0.77) | 0.991 (0.001) | 0.994 (0.002) |
+| pop_046 (control) | 0.998 | 1.002 (0.52) | 0.995 (0.47) | 0.991 (0.054) | 0.997 (0.64) | 0.984 (0.12) | 0.988 (0.10) |
+| masses4_N4 | 1.000 | 0.892 (0.001) | 0.889 (0.001) | 0.889 (0.001) | 0.871 (0.001) | 0.872 (0.001) | 0.869 (0.001) |
+| masses4_N3 | 1.003 | 0.933 (0.001) | 0.938 (0.001) | 0.936 (0.001) | 0.910 (0.001) | 0.912 (0.28) | 0.911 (0.002) |
+| pop_005 | 1.001 | 0.929 (0.001) | 0.931 (0.001) | 0.934 (0.001) | 0.944 (0.001) | 0.941 (0.001) | 0.942 (0.001) |
+| pop_097 | 1.000 | 0.940 (0.001) | 0.941 (0.001) | 0.943 (0.001) | 0.922 (0.002) | 0.918 (0.001) | 0.924 (0.002) |
+| pop_061 | 1.005 | 0.970 (0.001) | 0.972 (0.001) | 1.005 (0.52) | 0.957 (0.10) | 0.952 (0.001) | 1.008 (0.83) |
+| median over the 14 | 0.999 | 1.003 | **0.994** (sign test p = 0.013) | 0.994 (p = 0.42) | 1.000 | 0.994 (p = 0.057) | 0.995 (p = 0.057) |
+
+pop_010 is a 5 ms solve whose A/A spreads 0.76 to 1.43 in one run, so its row is the least reliable; pop_061 loses its gain at k = 44 and above (its builds have 41 rows). With k = 40 at setting 1 every gain stays (masses4_N4 0.889, pop_005 0.931, pop_097 0.941, pop_061 0.972, masses4_N3 0.938) and the slow problems are at 0.993 to 1.015 (pop_010 1.015 and pop_069 1.008 stay above 1, both within 1.5%).
+
+Tests after these changes: 14 of 14 targeted tests pass (`mplcp_rowlp` takes its baseline counters from setting 4 and also covers the closed gate).
+
+### 6.4 Recommendation
+
+Default **setting 1 with `MPLCP_ROWLP_MIN=40`**: no QP-confirmed region lost on the 213 gate cases, four genuine regions gained that main lacks, every difference explained by undecided rows (6.1), the verify disagreements favour the reduced verdict (6.2), no problem slower than 1.5%, gains of 3% to 11% where row LPs dominate. Setting 3 (box start) loses three QP-confirmed regions and stays off.
+I have **not** changed the default in the code; it is still 0. The gate with k = 40 has not been run through region_hash on the 213 cases (the classification was done at k = 0).

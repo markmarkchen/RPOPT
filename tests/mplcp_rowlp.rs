@@ -1,7 +1,7 @@
 //! The per-row LP setting of the LP-path builder (`mplcp::set_rowlp`, `MPLCP_ROWLP`): reduced rows (bit 0), box-point start (bit 1), verify mode (bit 2).
 //! The regions do not change, verify mode finds no verdict that differs between two decided LPs, and the reduced LPs get fewer rows. One test function,
 //! since the switch and the counters are process-wide.
-use rpopt::algorithms::mplcp::{box_chain_stats, rowlp_counts, rowlp_reset, set_rowlp};
+use rpopt::algorithms::mplcp::{box_chain_stats, rowlp_counts, rowlp_reset, set_rowlp, set_rowlp_min};
 use rpopt::algorithms::{solve_mpqp, MpqpAlgorithm};
 use rpopt::program::MpProgram;
 use std::sync::Arc;
@@ -28,9 +28,14 @@ fn rowlp_settings_keep_the_regions_and_the_verdicts() {
     let base = sets(&p);
     let (chain_regions, _, _, _) = box_chain_stats();
     assert!(chain_regions > 0, "the LP path with the chain builds regions");
+    assert_eq!(rowlp_counts()[0], 0, "setting 0 runs the row LPs as before, with no counters");
+    // setting 4 (verify only): the full LP decides, so the counters give the row LPs of the default
+    rowlp_reset();
+    set_rowlp(4);
+    assert_eq!(sets(&p), base, "setting 4: sorted active sets");
     let c0 = rowlp_counts();
     assert!(c0[0] > 0, "row LPs run");
-    assert_eq!((c0[1], c0[2]), (0, c0[3]), "setting 0: no reduced LP, every LP gets all live rows");
+    assert_eq!((c0[1], c0[2]), (0, c0[3]), "setting 4: no reduced LP, every LP gets all live rows");
     for mode in [1u8, 2, 3, 9, 11] {
         rowlp_reset();
         set_rowlp(mode);
@@ -52,5 +57,13 @@ fn rowlp_settings_keep_the_regions_and_the_verdicts() {
         assert_eq!(c[4], c[0], "setting {mode}: every row LP is compared");
         assert_eq!(c[5], 0, "setting {mode}: verdicts that differ between decided LPs");
     }
+    // the per-build gate: with a huge minimum every build keeps the full rows (no reduced LP, no counted LP), and the regions are the same
+    rowlp_reset();
+    set_rowlp(3);
+    set_rowlp_min(1_000_000);
+    assert_eq!(sets(&p), base, "gate closed: sorted active sets");
+    let c = rowlp_counts();
+    assert_eq!((c[0], c[1]), (0, 0), "gate closed: the builds run their row LPs as at setting 0");
+    set_rowlp_min(0);
     set_rowlp(0);
 }
