@@ -9,7 +9,6 @@ export RAYON_NUM_THREADS=1
 read -r P N < <(sed -n "$((SLURM_ARRAY_TASK_ID + 1))p" $1)
 n=$(basename $P .json); O=$H/out/prof_$T; mkdir -p $O
 [ -s $O/$n.tree.txt ] && exit 0
-$H/bin/prof_${T}_alloc_profile mplcp $P > $O/$n.alloc.json
 valgrind --tool=callgrind --callgrind-out-file=$O/$n.cg --dump-instr=no --cache-sim=no --toggle-collect=solve_cg::run_solve $H/bin/prof_${T}_solve_cg mplcp $N $P > $O/$n.stdout 2> $O/$n.valgrind.err
 callgrind_annotate --inclusive=yes --auto=no --threshold=100 $O/$n.cg > $O/$n.incl.txt
 callgrind_annotate --inclusive=no --auto=no --threshold=100 $O/$n.cg > $O/$n.self.txt
