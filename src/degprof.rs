@@ -220,8 +220,9 @@ static FES: [AtomicU64; NF * 2] = [Z; NF * 2];
 static RG: [AtomicU64; 6] = [Z; 6];
 // successful builds of radius below 1e-6 (events, cycles, instructions); a subset of build codes 0 and 1
 static BT: [AtomicU64; 3] = [Z; 3];
-// the same for the shared builder of the other two solvers (masses-thin-split): [events, cycles, instructions] of parametric_daqp (0..3) and combinatorial (3..6)
-static BT2: [AtomicU64; 6] = [Z; 6];
+// the same for the shared builder of the other two solvers (masses-thin-split): [events, cycles, instructions] of successful thin builds of parametric_daqp (0..3) and
+// combinatorial (3..6), then builds that returned no region of parametric_daqp (6..9) and combinatorial (9..12)
+static BT2: [AtomicU64; 12] = [Z; 12];
 // inside builds, by the final outcome code of the candidate: sub-phases 0 law and KKT rows, 1 start LP (no hint), 2 facet-pair certificate bound, 3 warm Chebyshev LP, 4 cold Chebyshev LP, 5 unused, 6 certificate fired (events only)
 // thin-build diagnosis: 5 candidate law (pivot), 7 tightness guard and QP verdict, 8 clip attempt (nt <= 5 only), 9 post-Chebyshev setup (primal law, slack, sort), 10 box propagation and live rows,
 // 11 box chain, 12 per-row tests (all), 13 lp_row_binds inside them (nested in 12), 14 assembly after the flags, 15 margin checks
@@ -675,7 +676,10 @@ pub fn solver_build(which: usize, aset: &[usize], d: (u64, u64), cr: Option<&cra
             }
             log_line(|| format!("K\t{}\t{}\t{}\t{}\t{:.3e}", which, fmt_set(aset), d.0, d.1, r));
         }
-        None => log_line(|| format!("G\t{}\t{}\t{}\t{}", which, fmt_set(aset), d.0, d.1)),
+        None => {
+            add3(&BT2, 2 + which, d);
+            log_line(|| format!("G\t{}\t{}\t{}\t{}", which, fmt_set(aset), d.0, d.1));
+        }
     }
 }
 
