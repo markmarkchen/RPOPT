@@ -2,7 +2,7 @@
 
 Question: can the neighbour search stack (`adjacent`, `rank1_inner`, `rank1_members_flat`, `pivot_measure`, `null_basis_into`, `Tab::flush`, the per-row `vanish_row_g` loop), 3% to 25% of an mplcp solve, be made cheaper with identical output?
 
-Answer: yes by 2.5% to 6.0% of the instructions and 1% to 3.6% of the time on the losers, bit-identical. Not enough alone to bring a loser to 1 (pop_010 needs 4.6%, pop_021 11.8%, pop_014 12.8%).
+Answer: yes by 2.5% to 6.0% of the instructions and 1% to 3.6% of the time on the losers, bit-identical. Not enough alone to bring a loser to 1: from the goal-status-7 ratios the cut needed is 3.8% on pop_010 (1.039), 11.2% on pop_021 (1.126) and 12.8% on pop_014 (1.145, with the clip lever).
 
 ## What the line data showed
 
@@ -17,12 +17,13 @@ Callgrind line data of main on pop_014, pop_021 and pop_010 (`loser-reprofile`, 
 | 2 | `rank1_inner` scans the z columns branch-free first and runs the original loop only when some z entry exceeds 1e-8 | the original loop has an effect (return, census count) only for such an entry |
 | 3 | `pivot_measure` loop without the data-dependent `if` (every row forms its candidate from a clamped diagonal, then a select) | the select keeps the old value for the rows the branch skipped; `max` is unchanged |
 
-Bits can be turned off with `MPLCP_NBR_FAST=0` (the old code paths). `Tab::flush` was left alone (it is 0.8% to 1.4% and already a tight pass).
+Bits can be turned off with `MPLCP_NBR_FAST=0` (the run-time-length paths: the same generic code with the length read at run time, not the literal old lines). `Tab::flush` was left alone (it is 0.8% to 1.4% and already a tight pass).
 
 ## Gate (all on the cluster, main 8a583f20 against the branch)
 
 - **Region hash:** 163 gate programs, sets identical 163 of 163, `region_hash` identical on all; 50 walk-scale variants, sorted active sets identical 50 of 50 (`bench/nbr_stack/gate_cmp.py`).
 - **Candidate emission:** the `lp_census` counters (feature `lp_census`, deterministic apart from clock readings) of 15 problems (the five losers, pop_017, pop_097, masses4_N3, rand_t8_x5_m20_s1 and 6 others), one solve each. Counters whose value differs between reruns of main are clock readings and are skipped (`census_cmp.py`, 1,063 to 1,103 stable counters per problem). Every stable counter equal on 15 of 15 problems, except one (index 247 on pop_017: main 50, 50, 50, 50 and the branch 60, 50, 40 over three runs, so a 10 ns clock step).
+- **Unit test** `nbr_fast_kernels_equal_runtime` (`mplcp_decide.rs`): for nt 1 to 14 on vectors with 0.0, -0.0, 1e-300 and NaN, `dotk` (unrolled and run-time length) against the old zip sum, `null_basis_k` unrolled against run-time length, and `pivot_measure` with mask 8 against mask 0 on every (row, column) of tableaux with slack and multiplier rows (bit equality; NaN payload ignored).
 - **Tests** (gate profile, one test per task): `mplcp_certificate`, `mplcp_tableau_law`, `mplcp_rows`, `mplcp_search_cut`, `mplcp_undecided`, `weakly_active`, `duplicate_rows`, `presolve`, `scale_tol`, plus `mplcp_chain_skip`, `mplcp_facet_pair`, `mplcp_guard_frac`, `box_cut`, `box_118`: 38 passed, 0 failed, 2 ignored. (There is no rank-1 or `adjacent` unit test in `tests/` or in the lib.)
 
 ## Instructions (callgrind, solves only, `profiling` profile)
@@ -51,7 +52,7 @@ All five are above the 2% bar, so the timing was run.
 | pop_097 | 1.001 (0.977..1.027) | 0.984 (0.968..1.008) |
 | rand_t8_x5_m20_s1 | 1.002 (0.988..1.015) | 0.988 (0.978..1.000) |
 
-Median over the five losers: A/A 0.997, branch 0.975. Median over the four controls: A/A 1.000, branch 0.986. The gains on pop_014, pop_059, pop_009 and pop_021 are outside the A/A range; pop_010 (0.988) and masses4_N3 are within it.
+Median over the five losers: A/A 0.997, branch 0.975. Median over the four controls: A/A 1.000, branch 0.986. The gains on pop_014, pop_059 and pop_021 are outside the A/A range; pop_009 (0.975, A/A 0.951..1.007) and pop_010 (0.988) are within it, as is masses4_N3.
 
 Effect on the standing: pop_014 1.145 to about 1.11, pop_021 1.126 to about 1.09, pop_059 1.095 to about 1.07, pop_009 1.069 to about 1.04, pop_010 1.039 to about 1.03. None crosses 1 on this lever alone; it adds to the clip lever.
 

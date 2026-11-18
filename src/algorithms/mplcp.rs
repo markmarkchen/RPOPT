@@ -2900,11 +2900,6 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     Ok(out)
 }
 
-/// The member loop of `rank1_inner` on flat buffers (r1cost bit 1), with the arithmetic of the loop it replaces: the facet polytope is built once into
-/// one matrix, a member's cuts are appended to it and removed again, the cut of a pair of members is computed once and used with its sign by the two
-/// members (`d(b, a) = -d(a, b)` exactly, so the normalised row and offset are the exact negatives), and a member's z rows are built when it is emitted.
-/// `cheap` (bit 2) adds a certified two-row emptiness test before DAQP, see `two_row_empty`.
-#[allow(clippy::too_many_arguments)]
 /// The rows of the region restricted to the facet hyperplane (unit-normalised, facet coordinates) and their offsets, into `e2` and `f2`.
 #[inline(always)]
 #[allow(clippy::too_many_arguments)]
@@ -2936,6 +2931,11 @@ fn facet_polytope_flat<const NT: usize>(nt: usize, e_all: &Mat, f_all: &[f64], g
     }
 }
 
+/// The member loop of `rank1_inner` on flat buffers (r1cost bit 1), with the arithmetic of the loop it replaces: the facet polytope is built once into
+/// one matrix, a member's cuts are appended to it and removed again, the cut of a pair of members is computed once and used with its sign by the two
+/// members (`d(b, a) = -d(a, b)` exactly, so the normalised row and offset are the exact negatives), and a member's z rows are built when it is emitted.
+/// `cheap` (bit 2) adds a certified two-row emptiness test before DAQP, see `two_row_empty`.
+#[allow(clippy::too_many_arguments)]
 fn rank1_members_flat(p: &Plcp, tab: &Tab, g: &[f64], b: f64, e_all: &Mat, f_all: &[f64], pm: &[usize], mu: &[f64], lam: &[f64], nbf: &[f64], e2: &mut Mat, f2: &mut Vec<f64>, pc: &mut Vec<f64>, pf: &mut Vec<[f64; 3]>, ps: &mut Vec<u8>, members: &[(usize, Vec<usize>)], region_centre: Option<&[f64]>, var: usize, cheap: bool) -> Result<Vec<Nbr>, u8> {
     let (n, nt) = (p.n, p.nt);
     let d1 = nt - 1;
