@@ -229,9 +229,9 @@ static BSUB: [AtomicU64; NB * NSUB * 3] = [Z; NB * NSUB * 3];
 // thin-build diagnosis: builds by final radius bucket (0 below 1e-6, 1 [1e-6,1e-4), 2 [1e-4,1e-2), 3 1e-2 and above, 4 failed builds, 5 built without a radius).
 // Per bucket: builds, cycles, instructions, then NSUB x (events, cycles, instructions) of the sub-phases, then the NC counters of the build.
 pub const NBK: usize = 6;
-pub const NC: usize = 78;
+pub const NC: usize = 85;
 pub const BK_STRIDE: usize = 3 + 3 * NSUB + NC;
-pub const C_NAMES: [&str; NC] = ["rows_in", "live_rows", "rej_outer", "rej_chain", "tight_pt", "proj", "lp_rows", "steps", "engine_lps", "fallbacks", "init_fail", "rebuilt", "skipped", "kept", "facets", "box_objs", "region_calls", "chain_skip", "lp_start", "it_start", "lp_warm", "it_warm", "lp_cold", "it_cold", "lp_row", "it_row", "lp_box", "it_box", "piv_start", "short9_start", "short12_start", "bland_sw_start", "bland_it_start", "degen_it_start", "piv_warm", "short9_warm", "short12_warm", "bland_sw_warm", "bland_it_warm", "degen_it_warm", "piv_cold", "short9_cold", "short12_cold", "bland_sw_cold", "bland_it_cold", "degen_it_cold", "piv_row", "short9_row", "short12_row", "bland_sw_row", "bland_it_row", "degen_it_row", "piv_box", "short9_box", "short12_box", "bland_sw_box", "bland_it_box", "degen_it_box", "fb_slack", "fb_gap", "fb_reb_sing", "fb_reb_inf", "fb_noblock", "fb_sing", "fb_guard", "cf_slack", "cf_gap", "if_few_s", "if_sing_s", "if_few_e", "if_sing_e", "if_def_s", "if_def_e", "start_rep", "gap_acc", "lt_3.667", "lt_4.5", "lt_6"];
+pub const C_NAMES: [&str; NC] = ["rows_in", "live_rows", "rej_outer", "rej_chain", "tight_pt", "proj", "lp_rows", "steps", "engine_lps", "fallbacks", "init_fail", "rebuilt", "skipped", "kept", "facets", "box_objs", "region_calls", "chain_skip", "lp_start", "it_start", "lp_warm", "it_warm", "lp_cold", "it_cold", "lp_row", "it_row", "lp_box", "it_box", "piv_start", "short9_start", "short12_start", "bland_sw_start", "bland_it_start", "degen_it_start", "piv_warm", "short9_warm", "short12_warm", "bland_sw_warm", "bland_it_warm", "degen_it_warm", "piv_cold", "short9_cold", "short12_cold", "bland_sw_cold", "bland_it_cold", "degen_it_cold", "piv_row", "short9_row", "short12_row", "bland_sw_row", "bland_it_row", "degen_it_row", "piv_box", "short9_box", "short12_box", "bland_sw_box", "bland_it_box", "degen_it_box", "fb_slack", "fb_gap", "fb_reb_sing", "fb_reb_inf", "fb_noblock", "fb_sing", "fb_guard", "cf_slack", "cf_gap", "if_few_s", "if_sing_s", "if_few_e", "if_sing_e", "if_def_s", "if_def_e", "start_rep", "gap_acc", "tight_proj", "aud_rej_keeps", "aud_tight_drops", "aud_lp_cyc", "aud_lp_ins", "aud_rej_undec", "aud_tight_dup", "lt_3.667", "lt_4.5", "lt_6"];
 static BKT: [AtomicU64; NBK * BK_STRIDE] = [Z; NBK * BK_STRIDE];
 
 thread_local! {
@@ -273,6 +273,8 @@ fn fmt_set(a: &[usize]) -> String {
 /// Per-region log (one extra solve, off in the timed repetitions): lines X (expand cost of a region), B (built region), F (failed build), P (parametric_daqp region iteration).
 pub fn log_start() {
     LOG.with(|l| *l.borrow_mut() = Some(vec![]));
+    REGCH.with(|r| r.borrow_mut().clear());
+    PARENTCH.with(|c| c.set((0, 0, 2)));
 }
 pub fn log_take() -> Vec<String> {
     LOG.with(|l| l.borrow_mut().take().unwrap_or_default())
@@ -283,6 +285,57 @@ fn log_line(f: impl FnOnce() -> String) {
             v.push(f());
         }
     });
+}
+// chain-pays measurement: per-build trace of the box chain (cost after each objective, rows decided after each objective), the chain outcome
+// of the parent region, and the number of rows the chain decided that the projection test would also decide. Only filled while the region log is on.
+thread_local! {
+    static TR0: Cell<Tk> = const { Cell::new(Tk { c: 0, i: 0 }) };
+    static TRACE: std::cell::RefCell<Vec<(usize, u64, u64)>> = const { std::cell::RefCell::new(Vec::new()) };
+    static TRC: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+    /// (rows the chain decided, live rows, chain ran) of the last committed build
+    static LASTCH: Cell<(u32, u32, u8)> = const { Cell::new((0, 0, 0)) };
+    static PARENTCH: Cell<(u32, u32, u8)> = const { Cell::new((0, 0, 2)) };
+    static REGCH: std::cell::RefCell<Vec<(u32, u32, u8)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+pub fn log_on() -> bool {
+    LOG.with(|l| l.borrow().is_some())
+}
+/// Start of a box chain call: the trace is cleared and the clock set.
+pub fn trace_begin() {
+    if log_on() {
+        TRACE.with(|t| t.borrow_mut().clear());
+        TR0.with(|c| c.set(tick()));
+    }
+}
+/// Objective `j` of the chain is done: cost since the start of the call.
+pub fn trace_step(j: usize) {
+    if log_on() {
+        let d = since(TR0.with(|c| c.get()));
+        TRACE.with(|t| t.borrow_mut().push((j, d.0, d.1)));
+    }
+}
+pub fn trace_take() -> Vec<(usize, u64, u64)> {
+    TRACE.with(|t| std::mem::take(&mut *t.borrow_mut()))
+}
+/// Prefix summary of this build's chain, "step:objective:cycles:instructions:decided;..."
+pub fn set_trc(s: String) {
+    TRC.with(|c| *c.borrow_mut() = s);
+}
+/// The chain outcome of the build just committed, stored for the region it created (see `note_region`).
+pub fn note_region(idx: usize) {
+    let v = LASTCH.with(|c| c.get());
+    REGCH.with(|r| {
+        let mut r = r.borrow_mut();
+        if r.len() <= idx {
+            r.resize(idx + 1, (0, 0, 2));
+        }
+        r[idx] = v;
+    });
+}
+/// The region `idx` is being expanded: its children's builds log its chain outcome as the parent's.
+pub fn set_parent(idx: usize) {
+    let v = REGCH.with(|r| r.borrow().get(idx).copied().unwrap_or((0, 0, 2)));
+    PARENTCH.with(|c| c.set(v));
 }
 pub fn pd_region_log(aset: &[usize], t0: Tk) {
     let d = since(t0);
@@ -593,10 +646,14 @@ pub fn build_commit(code: usize, t0: Tk, radius: Option<f64>, aset: &[usize]) {
         add3(&BT, 0, d);
     }
     let (gall, gexit) = (GAPALL.with(|g| std::mem::take(&mut *g.borrow_mut())), GAPEXIT.with(|g| std::mem::take(&mut *g.borrow_mut())));
+    LASTCH.with(|c| c.set(((cn[3] + cn[4]) as u32, cn[1] as u32, (cn[15] > 0) as u8)));
+    let trc = TRC.with(|c| std::mem::take(&mut *c.borrow_mut()));
+    let par = PARENTCH.with(|c| c.get());
     log_line(|| {
         let subs = sub.iter().map(|x| x.2.to_string()).collect::<Vec<_>>().join(",");
         let cns = cn.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",");
-        format!("{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", if ok { "B" } else { "F" }, fmt_set(aset), d.0, d.1, code, radius.map_or("nan".to_string(), |r| format!("{r:.3e}")), subs, cns, ratios_str(&gall), ratios_str(&gexit))
+        let subc = sub.iter().map(|x| x.1.to_string()).collect::<Vec<_>>().join(",");
+        format!("{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{},{},{}\t{}", if ok { "B" } else { "F" }, fmt_set(aset), d.0, d.1, code, radius.map_or("nan".to_string(), |r| format!("{r:.3e}")), subs, cns, ratios_str(&gall), ratios_str(&gexit), subc, par.0, par.1, par.2, if trc.is_empty() { "-" } else { &trc })
     });
 }
 /// parametric_daqp: region build alone (kkt_region_from_law and gen_cr_from_kkt) of a built region: line Q with cycles, instructions, LPs and simplex iterations.

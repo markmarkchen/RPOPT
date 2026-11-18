@@ -9,17 +9,17 @@ Lean 4 and Mathlib proofs of the mathematics behind two RPOPT solvers:
 
 The proofs are at the model level, in exact real arithmetic. They justify the steps the Rust code
 takes, not its floating point execution. Every result listed as proved has no `sorry`, and
-`Audit.lean` prints the axioms of all 464 main theorems: each uses at most `propext`,
-`Classical.choice` and `Quot.sound` (16 use none, 35 only `propext` and `Quot.sound`, 31 only
+`Audit.lean` prints the axioms of all 494 main theorems: each uses at most `propext`,
+`Classical.choice` and `Quot.sound` (16 use none, 35 only `propext` and `Quot.sound`, 32 only
 `propext`). Modelling assumptions are explicit hypotheses, never axioms.
 
 Rust line numbers refer to main at commit `1e32363`, except in findings 29 to 31 and their rows,
 which use `2b2412f`, in findings 32 to 35 and their rows, which use `05e7aee`, in findings 36 to 38
 and their rows, which use `6a44485`, in findings 39 to 41 and their rows, which use `5ab53dc`, in
 findings 42 to 44 and their rows, which use `d9d8382`, in findings 45 to 47 and their rows, which use
-`13aff10`, in findings 48 to 51 and their rows, which use `ad2c7248`, and in findings 52 to 56 and
+`13aff10`, in findings 48 to 51 and their rows, which use `ad2c7248`, in findings 52 to 56 and
 their rows, which use `a8b8a036` (the files cited are unchanged at `0dc28b94`; `mplcp_build.rs` is
-cited at `56bc3c9a`, unchanged since).
+cited at `56bc3c9a`, unchanged since), and in findings 57 to 59 and their rows, which use `507f59cc`.
 
 ## Build
 
@@ -81,6 +81,7 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | `Optimizations/LpStall.lean` | lp-stall: a revised run with the stall rule is a prefix of the run without it; the branch's answers are main's or the tableau's; at most three runs |
 | `Optimizations/DepRows.lean` | dep-rows: the implied-row certificate bounds the removed row on the box of the final kept polytope, for any LP output; the composition keeps it; exact certificates keep the feasible set, the optimizers, the tight-set partition and the label rule; the original's bases can refine the reduced output |
 | `Optimizations/Presolve.lean` | presolve phase 1: the two-stage pass removes the rows of the old pass when the polytope has a point, the empty polytope where it does not, why two stages; the label map, `to_labels` and `from_labels`, `relabel_regions` and its array size; the box-chain guard at `frac = +∞` |
+| `Optimizations/ChainThin.lean` | chain-thin: `certify`'s gap in the code's indexing for any point, the outer gap for both signs, the decision with bit 2; `engine_bound`; the returned box, `reject_by`, dropping strictly slack rows, the kept rows describe the region and are the rows that touch it; bit 1's start check |
 | `MplpLex/Certificate.lean` | LP weak duality and the basis certificate |
 | `MplpLex/Pivot.lean` | ratio tests, rank-1 basis update, dual and primal simplex steps |
 | `MplpLex/LexUnique.lean` | uniqueness of the lexico-optimal basis |
@@ -226,6 +227,14 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | Labels | `from_to`, `to_from`, `fromLabels_eq_none`, `toLabels_eq_none`, `toLabels_range`, `fromLabels_range` | `to_labels` and `from_labels` invert each other; `from_labels` refuses exactly the labels not kept, `to_labels` exactly the indices that are not rows; the identity branches agree with the identity map | proved (`binary_search` contract) |
 | Labels | `relabel_active_sortedLT`, `relabel_regular`, `gapsBelow_pos`, `relabel_in_bounds`, `relabel_size_indep`, `relabel_rows_before` | `relabel_regions` reads every set through `kept`, keeps the order, puts each regular row at its position among the inactive labels, stays in bounds, and gives the same output for every array size from `kept.last() + 1` up (review-2 F5) | proved |
 | Guard | `guard_inf_never`, `guard_nan_never`, `chainOn_inf`, `guard_zero_fires_iff`, `guard_neg_fires` | **(4)** at `frac = +∞` (or NaN) the guard test is false in IEEE arithmetic, so the box chain is never switched off; at `0.0` it fires on the first fallback; a negative value fires with none | proved |
+| Chain thin | `certGap_sound`, `certGap_nonneg`, `ext_nonneg` | **(1)** the gap of `certify`, summed over basis positions, bounds every point of the outer box that satisfies the basis rows, for any basis, multipliers and point (no vertex, feasibility or optimum assumed) | proved |
+| Chain thin | `outerGap_sound`, `outer_unclamped_sound`, `outerGap_nonneg` | `sg x'_k ≤ sg x_k + outer_g` on the outer box for `sg = ±1`; the bound holds before the clamp at 0, which only keeps the gap nonnegative | proved |
+| Chain thin | `certify_sound`, `certify_hi`, `certify_lo`, `accept_cases`, `accept_bound` | **(2)** every gap `certify` returns, bit 2 on or off, bounds the polytope in the outer box on the objective's side | proved |
+| Chain thin | `accept_old`, `accept_slack`, `accept_le_gap`, `accept_nonneg`, `accept_bit2` | bit 2 off is the old rule; the slack check is unchanged; the returned gap is at most `g` and nonnegative; with bit 2 only the slack check refuses | proved |
+| Chain thin | `engineL_le`, `engineGap_sound`, `engine_outer_sound`, `abs_sub_le_extE` | `engine_bound` modes 1 and 2 (the chain's fallbacks) are valid for any engine point and multipliers, given a finite outer box | proved |
+| Chain thin | `widened_contains`, `le_boxMax`, `reject_strict`, `drop_slack_rows`, `live_eq_region`, `screen_sound`, `chain_thin_screen` | **(3)** the returned box contains the region; `reject_by` rejects only strictly slack rows; such rows can all be dropped at once; the polytope the chain bounds is the region; the kept rows describe the region | proved (the per-row LP an oracle) |
+| Chain thin | `reject_not_touch`, `screenKeep_iff_touch` | the screen keeps exactly the rows that touch the region, for any valid boxes, so bit 2 changes no kept row in exact arithmetic | proved (the per-row LP an oracle) |
+| Chain thin | `start_check_feasible` | **(4)** bit 1's completed start passes only when every row holds within `1e-8 (1 + abs(b_j))` | proved |
 | B1 | `lp_certificate`, `basis_certificate`, `lp_weak_duality` | primal and dual feasibility (with complementarity) imply optimality | proved |
 | B2 | `rank1_inverse`, `rank1_tableau` | `Lex::pivot` keeps `β = A_B⁻¹` and `T = Aβ` | proved |
 | B2 | `dual_pivot` | phase 1: the ratio test keeps the multipliers dual feasible and drives the leaving one to 0 | proved |
@@ -337,7 +346,7 @@ rather than returns.
 | `branch_undec_eq`, `branch_main_or_tab`, `branch_ne_main_iff`, `branch_runs_le_three` | at `13aff10`: lp_core.rs `solve_from_inner` (961-1003; retry condition 995-999), `retry_without_stall` (1053-1076; `NO_STALL` guard 1057-1064, status restored 1072); `solve_shifted_inner` (1010-1036, retry unreachable, 1029) | an answer changes only toward a decided tableau answer, never to Undecided (finding 47) |
 | `box_gap_certified`, `box_lp_optimal`, `box_lp_gap` | boxlp.rs `box_chain_in` (436-489): primal simplex from the previous optimum (`optimise`, 288-409), an optimum accepted when the slacks at the vertex are at least `-1e-8 (1 + abs b)` and the certified gap `g` (`certify`, 240-283) is at most `1e-6 (1 + abs bound)`, after one rebuild on a failure (`rebuild_state`, 211-236); the returned box widened by `g` (484-485); a fallback objective goes to the engine, uncertified (474); called by mplcp_build.rs `lp_path` (283, 321) at 6 or more parameters with the propagated outer box | the widened box contains the region for any multipliers, residual and conditioning, given a valid outer box (finding 19) |
 | `Case1.shared_point`, `facet_eq` | boxlp.rs `shared_start` (414-429): a parent box point on the entry hyperplane that satisfies every child row; `init_state` (162-207) needs `n` independent tight rows; only for a Case-1 child (`entry`, mplcp_build.rs 314-317) | on the shared facet the parent's points are the child's, with the same tight rows; the code checks it anyway |
-| (exact screen, no theorem) | mplcp_build.rs `lp_path` screen (301-353): reject by a box (301), keep when tight at a box point or the projected centre (342-350), else the LP (352) | in exact arithmetic the kept rows are those that touch the polytope, for any valid outer box; grazing rows at degenerate vertices are a tolerance decision (finding 19) |
+| `screen_sound`, `screenKeep_iff_touch` (since round 35, lines in finding 58) | mplcp_build.rs `lp_path` screen (301-353): reject by a box (301), keep when tight at a box point or the projected centre (342-350), else the LP (352) | in exact arithmetic the kept rows are those that touch the polytope, for any valid outer box; grazing rows at degenerate vertices are a tolerance decision (finding 19) |
 | `chebyshev_radius_le`, `reach_of_claims` | cold retry in mplcp_build.rs `build_region` (67-81): a warm Chebyshev LP from the hint with radius at most `1e-8` or a failure is decided again by a cold `chebyshev_ball`; `seen_claim` before `build_cand` (mplcp.rs 4723) | a drop needs two LP runs to agree (no certificate); a claimed set is built or rejected as a non-region, up to the `1e-8` threshold (finding 21; replaced by the release rows below since v3) |
 | `LoopStep`, `LoopInv`, `release_complete`, `built_eq_reach_iff` | at `2b2412f`: `seen_claim` (3731-3744; claim as rejected without a build at `UNDECIDED_TRIES_A` 3695), `undecided_done` (3747-3769; release by `seen.remove`, seen_set.rs 172), serial loop (5448-5511; `release_margin_refuses` 5485-5491, `Built` slot 5537), parallel waves (claims 5648-5654, ends 5671-5685); `undecided_sets().3` is `UNDECIDED_LEFT` (5564, 5700) | the built set is the regions reachable without entering an undecided set; a zero count proves completeness only together with sound final refusals (finding 29) |
 | `no_new_arrival`, `release_retried`, `release_not_rescued` | the same loops: a parent's candidates are generated once, when it is popped | a release is used only by neighbours still queued, and can stay unused (finding 30) |
@@ -388,6 +397,10 @@ rather than returns.
 | `face_band`, `two_stage_eq` (hypotheses) | at `a8b8a036`: lp.rs `lp_feasible` (70-88; false on Undecided), the Infeasible verdicts of finding 39 | where floating point departs (finding 54) |
 | `InstallOK`, `identity_iff`, `from_to`, `to_from`, `fromLabels_eq_none`, `relabelWith`, `relabel_size_indep` | at `a8b8a036`: solution_io.rs `install_label_map` (56-63, check 58), program.rs `remove_implied_core` (1142, 1151), `relabel_regions` (1232-1258: size 1235, marks 1242-1245, count 1246-1252, regular pairs 1253-1256), `label_map` (1261-1266), `to_labels` (1275-1280), `from_labels` (1283-1285), `reduced_index` (1298-1303) | the label map is exact, and the array size of review-2 F5 changes no output (finding 55) |
 | `guard_inf_never`, `chainOn_inf`, `guard_neg_fires` | at `56bc3c9a`: mplcp_build.rs `GUARD_FRAC` (597-601), `ChainGuard::new` (629-631), `chain_on` (633-635), `note` (637-650, test 647) | the default never switches the box chain off; the comment on negative values (finding 56) |
+| `certGap_sound`, `certify_sound`, `accept`, `outerGap_sound` | at `507f59cc`: boxlp.rs `certify` (646-711: vertex 647-656, slack check 657-665, `D_q` 667-668, basis terms 669-679, residual 680-686, cap 687, bit 2 695-701 with `outer_g` at 696, `Some(g)` 710), called at the optimum of `optimise` (764); `chain_thin` (251-268, default 2 at 264) | every gap `certify` returns is valid, bit 2 on or off; bit 2 off is the old rule (finding 57) |
+| `engineL_le`, `engineGap_sound`, `engine_outer_sound` | at `507f59cc`: boxlp.rs `engine_bound_mode` (297-333: finite outer box 306, `outer_g` 307, mode 2 308-310, clamp `y⁺` 315, `r` and `y⁺ · f` 312-323, `L` 324-327 with `D'_q` at 326, `g` 331), called for every fallback objective of `box_chain_cut` (1004) | a fallback's bound is valid for any engine point and multipliers (finding 58) |
+| `widened_contains`, `live_eq_region`, `chain_thin_screen`, `reject_not_touch`, `screenKeep_iff_touch` | at `507f59cc`: boxlp.rs `box_chain_cut` (916-1039; returned box 1031-1035); mplcp_build.rs `lp_path` (from 741: outer box 753-759, `reject_by` 765, outer screen 768-775, chain 797, `test` 833-877 with the box rejection 842, box points 847, projected centre 853-856, per-row LP 869); mpqp_utils.rs `box_max` (551-561) | the kept rows describe the region and are the rows that touch it, for any valid boxes (finding 58) |
+| `start_check_feasible` | at `507f59cc`: boxlp.rs `init_state` (549-608: completion 561-564, vertex of the completed basis 583-591, check 592), `complete_basis` (526-547) | bit 1's start is feasible within the margin; no bound depends on it (finding 57) |
 | `cert_sound`, `clean_cert`, `composePass_spec`, `removal_sound`, `labelRule_tight` | program.rs (at `ad2c7248`) `implied_rows_cert` (764-866): clean-up 813-822, check 823-827 with `certificate_check` (142-146), composition pass 842-864, bound 861; label rule of `bench/dep_rows/compare_sets.py` | the reported bound of each removed row holds against the final kept rows inside the box; the rule maps tight sets (findings 48 to 51) |
 
 ## Modelling assumptions
@@ -446,8 +459,12 @@ All of these appear as explicit hypotheses of the theorems that need them.
   exact ones (`cert_sound_of_le`). Since the dep-rows follow-up the code adds an allowance `round` for
   this (`certificate_check`, program.rs 162-199 at `a8b8a036`, in the bound at 1080).
 - **LP oracle.** Where an argument uses an LP answer that no certificate checks (the screen's per-row LP,
-  the Chebyshev LPs, the `theta_bbox` LPs, the box chain's engine fallbacks), it assumes the LP engine returns
-  a true optimum or a true infeasibility verdict (finding 24).
+  the Chebyshev LPs, the `theta_bbox` LPs, the box chain's engine fallbacks without a finite outer box or
+  with `set_engine_cert(0)`), it assumes the LP engine returns a true optimum or a true infeasibility
+  verdict (finding 24). With a finite outer box the fallbacks are certified by `engine_bound`
+  (`engineGap_sound`, finding 58).
+- **The outer box** (findings 19, 57 and 58). `theta_bbox` intersected with the propagation of the region's
+  rows contains the region: the hypothesis `hB` of `chain_thin_screen` and `live_eq_region`.
 - **Presolve verdicts** (findings 52 to 54). The two-stage theorem leaves every LP verdict an arbitrary
   function of its LP's input and assumes three one-sided properties only: a stage-1 feasible verdict has a
   point (`hnec`), a feasible equality system gets a feasible verdict (`heq`), a sequential removal is a true
@@ -468,7 +485,8 @@ All of these appear as explicit hypotheses of the theorems that need them.
   Chebyshev center and the facet hint. The model treats a region as the set `CR`; its row list only matters
   through the facets that get searched. Only the box LPs of the redundancy screen at 6 or more parameters are
   covered: their acceptance certificate (`box_lp_optimal`) and the shared start (`Case1.shared_point`), see
-  finding 19; the facet-pair certificate before the Chebyshev LPs (`pair_fired_not_region`, finding 41); and the
+  finding 19; since round 35 also the gap of `certify` with bit 2, `engine_bound`, the returned box and the
+  screen's row decisions (`chain_thin_screen`, `screenKeep_iff_touch`, findings 57 and 58); the facet-pair certificate before the Chebyshev LPs (`pair_fired_not_region`, finding 41); and the
   cold LP's `Infeasible` at the band `1e-12` (`cheb_infeasible_not_region`, finding 43). The v3 policy around the builder (law retry, retry classes, margin test, memo) is
   floating-point policy and not modelled, except the retry of a class-3 refusal (`lawRetry`, finding
   41); the claim and release logic around it is (`Release.lean`, findings 29 and 30).
@@ -2609,6 +2627,106 @@ with one wrong comment.
       (`guard_neg_fires`: `frac · r · 2n < 0 ≤ f`). Reachable only through `set_guard_frac` (the examples
       `box_rows_diff` and `build_profile`, `RPOPT_GUARD_FRAC`). Suggested: "a negative value switches the chain
       off at region 100; 0.0 as soon as one objective fell back".
+
+### Round 35: chain-thin (lines at 507f59cc)
+
+One merged default, 30 new theorems in `Optimizations/ChainThin.lean`; 494 main theorems in `Audit.lean`,
+no `sorry`. The model of `certify` needed no generalisation: `box_gap_certified` never assumed a vertex, a
+feasible point or an optimum. The new acceptance (bit 2 of `MPLCP_CHAIN_THIN`, the default) is sound for
+both signs, and the author's argument holds, with one precision on which polytope the outer box contains
+(finding 57). The screen it feeds keeps exactly the rows that touch the region, for any valid boxes; this
+is now a theorem, and it covers `engine_bound`, the chain's fallback since task #118 (finding 58). So in
+exact arithmetic bit 2 changes no kept row. Finding 59 lists where floating point departs; no defect was
+found.
+
+57. **chain-thin bit 2: a gap above the cap, replaced by `min(g, outer_g)`, is valid (merged at 507f59cc;
+    `Optimizations/ChainThin.lean`).**
+    - *The model.* boxlp.rs `certify` (646-711): the vertex `x = W b_T` (647-656); the slacks recomputed at
+      it and checked against `-1e-8 (1 + |b_j|)` (657-665); `D_q` (667-668, `ext`); the gap over the basis
+      positions (669-679) with the residual `r_q = sg [q = k] - Σ_i y_i a_{T_i q}` recomputed from the rows
+      (680-686, `resid`); the cap (687); bit 2 (695-701, `outer_g` at 696, `outerGap`). `certGap` is the gap
+      summed over basis positions as the code sums it (`T i` is `sc.t[i]`, `y i` is `sc.y[i]`). `accept` is
+      the decision: `none` after a failed slack check, `some g` within the cap, `some (min g og)` above it
+      with bit 2, `none` above it without.
+    - *(1) The existing model needed no change.* `box_gap_certified` (finding 19) holds for any point `x`,
+      any multipliers `y` and any residual. The basis slacks enter as `|b_{T_i} - a_{T_i} · x|`, so `x` need
+      not be a vertex, and neither feasibility nor optimality is used. `certGap_sound` restates it in the
+      code's indexing (through `A.submatrix T id`) and asks less of `x'`: the basis rows and the outer box
+      only. A large `g` is a weak bound, never a wrong one.
+    - *(2) Proved.*
+      - `outerGap_sound`: every `x'` of the outer box has `sg x'_k ≤ sg x_k + outer_g`, for `sg = 1` and
+        `sg = -1`, wherever `x` lies. `outer_unclamped_sound`: the bound already holds before the clamp at 0,
+        so the clamp is not what makes it valid. It keeps the returned gap nonnegative (`outerGap_nonneg`,
+        `certGap_nonneg`, `accept_nonneg`), so each accepted point lies inside its own widened bound.
+      - `certify_sound`: every gap `certify` returns, bit 2 on or off, bounds every `x'` of the outer box
+        that satisfies the basis rows. `certify_hi` and `certify_lo` are the two ends `box_chain_cut` writes
+        (1033-1034).
+      - `accept_old`: without bit 2 the decision is the old rule. `accept_slack`: nothing is accepted after a
+        failed slack check, so bit 2 does not relax it. `accept_le_gap`: the returned gap never exceeds `g`.
+        `accept_bit2`: with bit 2 only the slack check refuses.
+    - *The author's argument.* Steps 1, 3 and 4 hold as stated (`certGap_sound`, `certify_sound`,
+      `accept_slack`). Step 2, "the outer box contains the polytope", needs one precision. The chain bounds
+      the polytope `{el x ≤ fl}` of the rows the outer box kept (mplcp_build.rs 768-775), while the outer box
+      was propagated from all the region's rows (753-759), and a polytope with fewer rows can be larger.
+      `live_eq_region` shows the two polytopes are equal whenever the region has a point: the dropped rows
+      are strictly slack on the box (`reject_strict`), and `drop_slack_rows` drops them without changing the
+      set. So step 2 holds for the polytope the chain bounds. The certificate does not even need it:
+      `certify_sound` asks only that `x'` lie in the outer box and satisfy the basis rows. The same holds
+      for the doc of `box_chain_in` (905-909), whose "interval propagation of its rows" is, in `lp_path`, a
+      propagation of the region's rows.
+    - *NaN and infinities (read, not modelled).* A NaN coordinate of `x` makes its `D_q` NaN, and
+      `|r_q| D_q` then makes `g` NaN (also when `r_q = 0`), so the `!g.is_nan()` test (695) refuses it,
+      although `outer_g` would read 0 there (`f64::max` drops a NaN). An infinite `g` with a finite `x_k`
+      returns `outer_g`. An infinite `x_k` is refused when `outer_g` is infinite, and otherwise returns a gap
+      of 0 with the bound `±∞` on its own side, which is trivially valid. So no IEEE input makes an accepted
+      bound tighter than the two bounds of the model, apart from the rounding of finding 59.
+    - *(4) Bit 1 (off by default).* `start_check_feasible`: the completed start (`init_state` 583-598) is
+      accepted only when its coordinates are finite and every row holds within `1e-8 (1 + |b_j|)` (592). No
+      bound depends on the start (`certGap_sound` and `engineGap_sound` hold for any point), so bit 1 has no
+      soundness role beyond this check, which keeps the simplex's start feasible.
+58. **The screen keeps exactly the rows that touch the region, for any valid bounds (mplcp_build.rs
+    `lp_path` from 741; boxlp.rs `box_chain_cut` 916-1039, `engine_bound` 288-333).**
+    - *(3) The returned box.* `widened_contains`: the box `box_chain_cut` returns (1031-1035: `p_k - g` for a
+      solved minimum, `p_k + g` for a solved maximum, the outer bound for an objective the box cut left out)
+      contains the region whenever the outer box does and every solved objective's bound is valid on it.
+      The chain's objectives are covered by `certify_hi` and `certify_lo` (finding 57). The fallbacks
+      (1004) are covered by `engine_bound`, modelled here for the first time:
+      - `engineL_le`, `engineGap_sound` (mode 1, the default): with `y⁺ = max(y, 0)` (315),
+        `r = c + Eᵀ y⁺` and `D'_q = max(x_q - lo_q, hi_q - x_q, 0)` (326), `L = -y⁺ · f + r · x -
+        Σ_q |r_q| D'_q` (324-327) is at most `-sg x'_k` for every `x'` of the polytope in the outer box, for
+        any engine point and any multipliers. So `min(max(-L - sg x_k, 0), outer_g)` (331) is valid.
+      - `engine_outer_sound`: mode 2 (308-310). Mode 0 (the old behaviour) and an outer box that is not
+        finite (306, gap 0) stay uncertified, as the code's comment says (LP oracle).
+    - *The screen.* `le_boxMax`, `reject_strict`: `reject_by` (765; `box_max`, mpqp_utils.rs 551-561)
+      rejects only rows that are strictly slack at every point of the box, for `tol = 1e-7 ru (1 + |f|) ≥ 0`
+      (tolerances are validated nonnegative since main 586556e). `drop_slack_rows`: rows strictly slack on a
+      nonempty polyhedron can all be dropped at once (through a point of the region and a point of the kept
+      rows outside it, the segment leaves the region where a violated row is tight, so that row was not
+      strictly slack). `screen_sound`, `chain_thin_screen`: a row leaves the description through the outer
+      box (768-775), the returned box (842) or the per-row LP (869, an oracle: strictly slack), so the kept
+      rows describe the region exactly. Keeping a row never needs an argument.
+    - *Kept iff touching.* `reject_not_touch` and `screenKeep_iff_touch` turn finding 19's prose into a
+      theorem. Each rejection implies that the row touches the region nowhere, each keep test (a box point
+      within tolerance, 847; the projected centre, 853-856) implies that it touches, and the LP decides the
+      rest. So in exact arithmetic the kept rows are the rows that touch the region, for any valid boxes.
+      Bit 2 therefore changes no kept row: a capped side is looser, so fewer rows are rejected by the box
+      and more go to the LP. The accepted points need not be optimal any more, but they still pass the
+      slack check (`accept_slack`), so the keep test at a box point keeps its meaning. Finding 19's sentence
+      "the chain's box is the exact box of the screened polytope" no longer holds under bit 2, and nothing
+      relies on it.
+59. **Low, floating point: where the code departs from the model (no change needed).**
+    - *The capped side is rebuilt with two roundings.* With `v = outer_g` the box end is
+      `fl(x_k + fl(hi_k - x_k))` (1034, `hi_k` the outer bound), which can fall below `hi_k`: at `x_k = -3`,
+      `hi_k = 2^-60` it is 0. The shortfall is at most about `2u (|x_k| + |hi_k|)`, `u = 2^-53`. It enters
+      `box_max` multiplied by `|a_k|`, so the screen's margin `1e-7 ru (1 + |f|)` absorbs it unless
+      `|a_k| (|x_k| + |hi_k|)` exceeds about `4e8 (1 + |f|)`. That is the scale condition the certificate's
+      own rounding already has (finding 19), and the same rounding occurs in `engine_bound`'s modes 1 and 2.
+      If an exact form is wanted: keep the uncapped `g` and write `hi_k = min(x_k + g, hi^out_k)` (and
+      `lo_k = max(x_k - g, lo^out_k)`). In exact arithmetic it equals `x_k + min(g, outer_g)` when `x_k` lies
+      in the outer box and is tighter but still valid when it does not, and the outer bound then enters
+      unrounded.
+    - *The pass branch is not capped.* Within the cap (710) the code returns `g`, not `min(g, outer_g)`.
+      Both are valid (`certify_sound`), and they differ by at most the cap.
 
 ## Extending the proofs
 

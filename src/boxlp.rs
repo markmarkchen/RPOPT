@@ -915,6 +915,8 @@ pub fn box_chain_in(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, o
 /// `entry` whether the child was reached across a shared facet. An objective left out has NaN coordinates and the outer bound.
 pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, outer: Option<(&[f64], &[f64])>, parent: Option<(&[f64], bool)>, stats: &mut Stats) -> Option<BoxPts> {
     let n = e.cols;
+    #[cfg(feature = "degen_profile")]
+    crate::degprof::trace_begin();
     let chain = outer.map_or(false, |(lo, hi)| lo.iter().chain(hi).all(|v| v.is_finite()));
     stats.no_outer += (!chain) as u64;
     let ob = outer.unwrap_or((&[], &[]));
@@ -1022,6 +1024,8 @@ pub fn box_chain_cut(e: &Mat, f: &[f64], center: &[f64], start: Option<&[f64]>, 
                     src[j] = 2;
                 }
             }
+            #[cfg(feature = "degen_profile")]
+            crate::degprof::trace_step(j);
         }
         #[cfg(feature = "box118_diag")]
         if chain {
