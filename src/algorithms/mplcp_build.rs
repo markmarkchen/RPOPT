@@ -800,6 +800,8 @@ pub(super) const RL_REDUCED: u8 = 1;
 pub(super) const RL_BOXSTART: u8 = 2;
 /// Bit 2: verify mode. The configured LP decides, and the full LP from the centre is run as well; verdicts that differ are counted.
 pub(super) const RL_VERIFY: u8 = 4;
+/// Bit 3: an LP on the reduced rows that is undecided is asked again on all the live rows from the centre, and that answer is used.
+pub(super) const RL_RETRY: u8 = 8;
 /// Default setting of `MPLCP_ROWLP` (bits above).
 pub(super) const RL_DEFAULT: u8 = 0;
 
@@ -813,16 +815,17 @@ pub(super) fn rowlp_mode() -> u8 {
     if v != RL_UNSET {
         return v;
     }
-    let m = std::env::var("MPLCP_ROWLP").ok().and_then(|s| s.trim().parse::<u8>().ok()).filter(|m| *m < 8).unwrap_or(RL_DEFAULT);
+    let m = std::env::var("MPLCP_ROWLP").ok().and_then(|s| s.trim().parse::<u8>().ok()).filter(|m| *m < 16).unwrap_or(RL_DEFAULT);
     ROWLP.store(m, AO::Relaxed);
     m
 }
 
-/// Counters of the per-row LPs of `lp_path` (all threads): 0 row LPs, 1 LPs that ran on a reduced set, 2 rows given to LPs (as run), 3 rows the full set
-/// would have given, 4 verify comparisons, 5 verdict disagreements between two decided LPs, 6 disagreements where one of the two LPs was undecided.
-static RL_CNT: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
-pub(super) fn rowlp_counts() -> [u64; 8] {
-    let mut o = [0u64; 8];
+/// Counters of the per-row LPs of `lp_path` (all threads): 0 row LPs, 1 LPs that ran on a reduced set, 2 rows given to LPs (retries included), 3 rows the full
+/// set would have given, 4 verify comparisons, 5 verdicts that differ from the full LP's with both decided, 6 differ with the full LP undecided, 7 differ with
+/// the configured LP undecided (and the full one decided), 8 retries on the full rows (bit 3).
+static RL_CNT: [AtomicU64; 10] = [const { AtomicU64::new(0) }; 10];
+pub(super) fn rowlp_counts() -> [u64; 10] {
+    let mut o = [0u64; 10];
     for (k, c) in RL_CNT.iter().enumerate() {
         o[k] = c.load(AO::Relaxed);
     }
@@ -855,11 +858,45 @@ struct RowSet {
     f: Vec<f64>,
     /// live position -> row of `e` (usize::MAX when removed)
     rpos: Vec<usize>,
+    /// the rows the chain's box rejects have been removed (done at the build's first row LP)
+    inited: bool,
+    /// this build's share of `RL_CNT`, added to the process-wide counters when the build's row tests are done
+    cnt: [u64; 10],
+}
+
+/// The buffers of the last `RowSet` of this thread, kept so that a build does not allocate them again.
+type Spare = (Vec<bool>, Vec<usize>, Vec<f64>, Vec<f64>, Vec<usize>);
+thread_local! {
+    static RS_SPARE: std::cell::RefCell<Option<Spare>> = const { std::cell::RefCell::new(None) };
+}
+
+impl Drop for RowSet {
+    fn drop(&mut self) {
+        for (c, v) in RL_CNT.iter().zip(self.cnt) {
+            if v != 0 {
+                c.fetch_add(v, AO::Relaxed);
+            }
+        }
+        let sp = (std::mem::take(&mut self.removed), std::mem::take(&mut self.pending), std::mem::take(&mut self.e.data), std::mem::take(&mut self.f), std::mem::take(&mut self.rpos));
+        let _ = RS_SPARE.try_with(|c| *c.borrow_mut() = Some(sp));
+    }
 }
 
 impl RowSet {
-    fn new(m: usize) -> RowSet {
-        RowSet { removed: vec![false; m], nrem: 0, built: usize::MAX, pending: vec![], e: Mat { rows: 0, cols: 0, data: vec![] }, f: vec![], rpos: vec![usize::MAX; m] }
+    fn new() -> RowSet {
+        let (mut removed, mut pending, mut data, mut f, mut rpos) = RS_SPARE.with(|c| c.borrow_mut().take()).unwrap_or_default();
+        removed.clear();
+        pending.clear();
+        data.clear();
+        f.clear();
+        rpos.clear();
+        RowSet { removed, nrem: 0, built: usize::MAX, pending, e: Mat { rows: 0, cols: 0, data }, f, rpos, inited: false, cnt: [0; 10] }
+    }
+    /// Sizes the set for `m` live rows (nothing removed).
+    fn start(&mut self, m: usize) {
+        self.removed.resize(m, false);
+        self.rpos.resize(m, usize::MAX);
+        self.inited = true;
     }
     fn remove(&mut self, l: usize) {
         if !self.removed[l] {
@@ -936,25 +973,31 @@ fn row_lp_verdict(mode: u8, rs: &mut RowSet, el: &Mat, fl: &[f64], l: usize, cen
     {
         let x0: &[f64] = if mode & RL_BOXSTART != 0 { pts.and_then(|p| box_start(el.row(l), p, el.cols)).unwrap_or(center) } else { center };
         let reduced = mode & RL_REDUCED != 0 && rs.nrem > 0;
-        let r = if reduced {
+        let mut r = if reduced {
             rs.sync(el, fl);
             lp_row_binds(&rs.e, &rs.f, rs.rpos[l], x0)
         } else {
             lp_row_binds(el, fl, l, x0)
         };
-        let st = last_status();
-        RL_CNT[0].fetch_add(1, AO::Relaxed);
-        RL_CNT[2].fetch_add(if reduced { rs.e.rows } else { el.rows } as u64, AO::Relaxed);
-        RL_CNT[3].fetch_add(el.rows as u64, AO::Relaxed);
-        if reduced {
-            RL_CNT[1].fetch_add(1, AO::Relaxed);
+        let mut st = last_status();
+        let mut given = if reduced { rs.e.rows } else { el.rows };
+        // an LP on the reduced rows that gave no verified answer is asked again on all the live rows from the centre, as without the setting
+        if reduced && st == LpStatus::Undecided && mode & RL_RETRY != 0 {
+            rs.cnt[8] += 1;
+            r = lp_row_binds(el, fl, l, center);
+            st = last_status();
+            given += el.rows;
         }
+        rs.cnt[0] += 1;
+        rs.cnt[2] += given as u64;
+        rs.cnt[3] += el.rows as u64;
+        rs.cnt[1] += reduced as u64;
         if mode & RL_VERIFY != 0 {
             let rf = lp_row_binds(el, fl, l, center);
             let sf = last_status();
-            RL_CNT[4].fetch_add(1, AO::Relaxed);
+            rs.cnt[4] += 1;
             if rf != r {
-                RL_CNT[if st == LpStatus::Undecided || sf == LpStatus::Undecided { 6 } else { 5 }].fetch_add(1, AO::Relaxed);
+                rs.cnt[if sf == LpStatus::Undecided { 6 } else if st == LpStatus::Undecided { 7 } else { 5 }] += 1;
             }
         }
         if mode & RL_REDUCED != 0 && !r && st != LpStatus::Undecided {
@@ -1216,16 +1259,7 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
         };
         // per-row LPs on the rows not yet shown tight nowhere on the region (`RowSet`, `MPLCP_ROWLP`): the rows the chain's box rejects start out removed
         let rl_mode = rowlp_mode();
-        let mut rs = RowSet::new(el.rows);
-        if rl_mode & RL_REDUCED != 0 || cfg!(feature = "rowlp_census") {
-            if let Some((lo, hi, _)) = &bbox {
-                for l in 0..el.rows {
-                    if reject_by(el.row(l), fl[l], lo, hi) {
-                        rs.remove(l);
-                    }
-                }
-            }
-        }
+        let mut rs = RowSet::new();
         let mut test = |p: usize| -> bool {
             let lp_ = live_pos[p];
             if lp_ == usize::MAX {
@@ -1312,6 +1346,18 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             let mut _d_rl = crate::degprof::SubTimer::new(13);
             #[cfg(feature = "degen_profile")]
             let _d_rsp = crate::degprof::LpSpan::new(24);
+            if !rs.inited {
+                rs.start(el.rows);
+                if rl_mode & RL_REDUCED != 0 || cfg!(feature = "rowlp_census") {
+                    if let Some((lo, hi, _)) = &bbox {
+                        for l in 0..el.rows {
+                            if reject_by(el.row(l), fl[l], lo, hi) {
+                                rs.remove(l);
+                            }
+                        }
+                    }
+                }
+            }
             let _d_res = crate::dup_call!(RowLp, |k| { k.both_u(_dup_hel); k.both_u(lp_ as u64); k.strict_f(&center) }, row_lp_verdict(rl_mode, &mut rs, &el, &fl, lp_, &center, bbox.as_ref().map(|b| b.2.as_slice())));
             #[cfg(feature = "dup_census")]
             crate::dupcensus::row_lp_result(_d_res);
@@ -1904,6 +1950,12 @@ mod clip_fast_tests {
         assert!(w0 > 8 && p0.len() > 3, "the cuts must run"); // the unit cube has 8 vertices; the cuts replace some of them
     }
 
+    fn rowset(m: usize) -> RowSet {
+        let mut rs = RowSet::new();
+        rs.start(m);
+        rs
+    }
+
     fn cube_with_extras() -> (Mat, Vec<f64>) {
         // the cube |x_i| <= 1 in 3 dimensions (rows 0..6), a row touching one corner only (6: x+y+z <= 3, binds at a vertex), a duplicate of row 0 (7, binds),
         // and rows tight nowhere (8: x <= 2, 9: x + y <= 5, 10: -x - y - z <= 4)
@@ -1932,7 +1984,7 @@ mod clip_fast_tests {
     #[test]
     fn rowset_removes_rows_and_maps_positions() {
         let (e, f) = cube_with_extras();
-        let mut rs = RowSet::new(e.rows);
+        let mut rs = rowset(e.rows);
         rs.sync(&e, &f);
         assert_eq!((rs.e.rows, rs.nrem), (11, 0));
         assert_eq!(rs.rpos[10], 10);
@@ -1952,7 +2004,7 @@ mod clip_fast_tests {
         rs.remove(2);
         rs.remove(0);
         rs.sync(&e, &f);
-        let mut fresh = RowSet::new(e.rows);
+        let mut fresh = rowset(e.rows);
         for l in [8, 9, 2, 0] {
             fresh.remove(l);
         }
@@ -1983,7 +2035,7 @@ mod clip_fast_tests {
         let full: Vec<bool> = (0..e.rows).map(|p| lp_row_binds(&e, &f, p, &centre)).collect();
         assert_eq!(full, vec![true, true, true, true, true, true, true, true, false, false, false]);
         let pts = [1.0, 1.0, 1.0, -1.0, -1.0, -1.0, 1.0, -1.0, 1.0];
-        let mut rs = RowSet::new(e.rows);
+        let mut rs = rowset(e.rows);
         let mut got = vec![];
         for p in 0..e.rows {
             let start = box_start(e.row(p), &pts, 3).unwrap();

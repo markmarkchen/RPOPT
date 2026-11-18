@@ -6744,14 +6744,14 @@ pub fn set_chain_skip_t(t: f64) {
 /// Setting of the per-row LPs of the LP-path region builder (`MPLCP_ROWLP` sets it from the environment, read once): bit 0 gives each per-row LP the live rows
 /// minus the rows already shown tight nowhere on the region (rejected by the chain's box, or an earlier decided "does not bind" of the same build), bit 1 starts
 /// it at the chain's box point with the largest `a_p v` instead of the Chebyshev centre, bit 2 is verify mode (also runs the full LP from the centre and counts
-/// verdicts that differ, see `rowlp_counts`). Same regions in exact arithmetic (see `RowSet` in `mplcp_build.rs`).
+/// verdicts that differ, see `rowlp_counts`), bit 3 asks an LP on the reduced rows that is undecided again on all live rows from the centre. Same regions in exact arithmetic (see `RowSet` in `mplcp_build.rs`).
 pub fn set_rowlp(mode: u8) {
     build::set_rowlp(mode);
 }
 
 /// Counters of the per-row LPs since `rowlp_reset`: row LPs, LPs run on a reduced set, rows given to the LPs, rows the full set would have given, verify
-/// comparisons, verdicts that differ between two decided LPs, verdicts that differ with an undecided LP on one side, (unused).
-pub fn rowlp_counts() -> [u64; 8] {
+/// comparisons, verdicts that differ from the full LP's (both decided; the full LP undecided; the configured LP undecided), retries on the full rows.
+pub fn rowlp_counts() -> [u64; 10] {
     build::rowlp_counts()
 }
 
