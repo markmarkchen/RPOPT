@@ -5,7 +5,7 @@ Measurement only. Question: on the 54 problems above 0.7 at goal status 8 (`mplc
 ## Result in five lines
 
 1. **Repeated work is essentially absent.** Over the 57 solves the strict-repeat share (a call with every input bit equal to an earlier call) is 0.00% of the solve for the row-redundancy LPs, the warm Chebyshev LP, `box_chain_cut`, the vertex clip, both laws, the rank-1 member tests (DAQP and LP) and the QP verdict; the largest single figure over all classes is 0.2% (cold Chebyshev on masses4_N4/masses5_N3, 6 and 4 repeats in 5,994 and 1,540 calls). Seen-key computation repeats on 80% of its calls (the key of a set is formed again by `contains_key` then `insert`), but costs 0.01% of the solve. **No cache over these calls would pay**: the solver's `Seen` table and the entry-skip already prevent them.
-2. **Discarded work, the one large class: the row LPs whose answer is "redundant".** In the LP-path builder (7 or more parameters; groups B, C, D) 83% of the row LPs (median; range 31% to 95%) end with the row proved redundant, and the answer is one flag. They cost a median 19% (B), 21% (C), 30% (D) of the solve, up to 37%; 47 of the 54 losers are above 2%. The LPs that find the row binding cost 2.9% (B), 14.9% (C), 2.4% (D).
+2. **Discarded work, the one large class: the row LPs whose answer is "redundant".** In the LP-path builder (6 or more parameters; groups B, C, D) 83% of the row LPs (median; range 31% to 95%) end with the row proved redundant, and the answer is one flag. They cost a median 19% (B), 21% (C), 30% (D) of the solve, up to 37%; 47 of the 54 losers are above 2%. The LPs that find the row binding cost 2.9% (B), 14.9% (C), 2.4% (D).
 3. **Refused builds are small except on the masses problems.** Builds that ended refused (empty, thin, undecided, singular) cost 11.3% of masses4_N4, 8.0% masses5_N3, 6.4% masses4_N3, 2.6% masses5_N2, 2.1% masses3_N3, 1.6% masses4_N2, and under 0.1% on the other 48 losers. Their stages are the warm and cold Chebyshev LPs (4.1% and 5.2% at most). They are the proofs that a candidate set is empty or thin, so they are not removable unless an exact predictor refuses the candidate earlier (the facet-pair certificate is one).
 4. **Small exact-waste classes are already at zero:** exact twin rows (0 on all 57 solves: the twin dedupe works), rows dropped by `remove_duplicate_rows` (0), multiplier work for zero rows (at most 0.1%), owned tableaux dropped unread (at most 4 per solve), facets whose candidates were all already seen (0.0% median, 1.3% at most), built-then-refused after the margin check (8 regions on masses4_N4).
 5. **Facets that return no candidate** cost 11 to 15% of the solve (median per group) and are an upper bound on waste, not waste: most prove that the neighbour is outside Theta or empty. Their split by class is in `mplcp_reprofile_gs7.md` (degen_profile).
@@ -69,8 +69,7 @@ Shares are of the counted solve's cycles, median over the group with the maximum
 | fac_allknown | 0.0% (0%) | 0.0% (0%) | 0.0% (0%) | 0.0% (1%) |
 | expand | 23.7% (33%) | 16.0% (32%) | 14.5% (19%) | 19.1% (31%) |
 
-row LPs: problems with any 47 redundant fraction of row-LP calls median 0.828 min 0.310 max 0.948
-refused > 2%: [('masses3_N3', 'B', 2.1), ('masses4_N3', 'B', 6.4), ('masses4_N4', 'D', 11.3), ('masses5_N2', 'B', 2.6), ('masses5_N3', 'D', 8.0)]
+Row LPs: 47 losers run any; the share of row-LP calls that end "redundant" has median 0.828 (min 0.310, max 0.948). Refused builds above 2% of the solve: masses4_N4 (D) 11.3%, masses5_N3 (D) 8.0%, masses4_N3 (B) 6.4%, masses5_N2 (B) 2.6%, masses3_N3 (B) 2.1%.
 
 
 Figure: `bench/redundancy_census/fig_redundancy.pdf` (per loser: loose-repeat cycles by class, and discarded work by class; vector PDF).

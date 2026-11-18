@@ -7151,7 +7151,6 @@ fn qp_verdict_inner(program: &MpProgram, cr: &CriticalRegion, centre: &[f64]) ->
     }
 }
 
-/// `build_region` with the tightness guard. `Err` carries the reason (see `build::Refusal`).
 /// `build_checked` with the census of the attempt (feature `dup_census`): the stages of the attempt are charged to its outcome. Without the feature the name
 /// is an alias of `build_checked` itself.
 #[cfg(feature = "dup_census")]
@@ -7170,6 +7169,7 @@ fn build_checked_att(program: &MpProgram, c: &Cand, law: Option<crate::program::
 #[cfg(not(feature = "dup_census"))]
 use self::build_checked as build_checked_att;
 
+/// `build_region` with the tightness guard. `Err` carries the reason (see `build::Refusal`).
 fn build_checked(program: &MpProgram, c: &Cand, law: Option<crate::program::ControlLaw>, want_verts: bool, parent_box: Option<&[f64]>, guard: &build::ChainGuard) -> Result<CheckedBuild, build::Refusal> {
     let tableau_law = law.is_some();
     #[cfg(feature = "radius_split")]
