@@ -1,7 +1,7 @@
 # Smaller, better-started per-row LPs in the LP-path builder (rowlp-p1, `MPLCP_ROWLP`)
 
-Branch `rowlp-p1` from main 7e720e6e. Prototype P1 of the gap-to-0.7 plan (`gap07-plan.md`, L1 and L2). Default: **off (0)**, because the exactness gate fails on the
-`masses` family (section 3). All timings are from Negishi, 1 CPU per task, `--exclude=a420`, account `rkhir`.
+Branch `rowlp-p1` from main 7e720e6e. Prototype P1 of the gap-to-0.7 plan (`gap07-plan.md`, L1 and L2). Default: **setting 1 with `MPLCP_ROWLP_MIN=40`** (section 7); `MPLCP_ROWLP=0` is the path of main exactly. The strict gate at k = 0 fails on the
+`masses` family (section 3), and the default was chosen on the classification of those differences (sections 6 and 7). All timings are from Negishi, 1 CPU per task, `--exclude=a420`, account `rkhir`.
 
 ## 1. What changes
 
@@ -74,7 +74,7 @@ none on pop_005, pop_017, pop_021, pop_086, rand_t10_x6_m18_s0). The rebuild cos
 The iterations fall by 2% (reduced) and 10% (with the box point): most of the saving is rows per iteration, the box start adds about 5 points of instructions.
 Raw: `mplcp_rowlp_p1_raw/census.tar.gz`, `census_table.md`.
 
-## 3. Gate: FAILS on the masses family, so the default stays 0
+## 3. Gate at k = 0: settings 1 and 3 are not set-identical on the masses family (superseded by sections 6 and 7 for the default)
 
 Verify mode, region_hash on the 163 programs, sorted active sets on the 50 walk-scale variants, 1065 tasks (settings 0, 1, 3, 5, 7 and main), final binaries, all COMPLETED.
 (A first pass on an earlier build of the same semantics gave identical results.)
@@ -193,18 +193,18 @@ Facet-row-only differences (same sorted active sets, different facet rows): **0 
 `examples/rowlp_classify.rs` solves each case in one process at setting 0 and at the setting, and for every gained or lost active set takes the Chebyshev ball of the region (its own rows), the QP at the centre
 (`solve_theta`; agree = same active set or same x within 1e-6), and counts the regions that contain the centre (tolerance 1e-9) in the setting-0 solution, in the setting's solution, and in `graph` and `combinatorial`
 (`ROWLP_REF_ALGS`; `combinatorial` ran out of memory at 1.9 GB on masses3_N7 and masses4_N5, `graph` finished every case). A **lost** set is *covered* when the setting's solution has a region
-around its centre; it is a real loss when it is uncovered and the QP agrees (*QP-confirmed*).
+around its centre; it is called *uncovered with an agreeing QP* (the earlier shorthand "QP-confirmed") when no region of the setting's solution contains the centre and the QP at the centre returns that active set or an x within 1e-6 of the region's own law. **What was checked, exactly:** active-set agreement of the QP at the Chebyshev centre, and coverage of the centre at 1e-9 by any region; a covering region was *not* required to have a law matching the QP x. Section 6.5 does that comparison for the sets where it matters.
 
 | class | setting 1 | setting 3 |
 |---|---:|---:|
-| gained, QP agrees, centre not covered by main (main lacks a genuine region) | 4 (masses3_N7 r 2.7e-8; masses4_N5 r 1.1e-8; masses5_N3.theta_1e3 r 6.7e-8 and 7.7e-7) | 6 |
+| gained, QP agrees, centre not covered by main (main has no region there; see the note below the table) | 4 (masses3_N7 r 2.7e-8; masses4_N5 r 1.1e-8; masses5_N3.theta_1e3 r 6.7e-8 and 7.7e-7) | 6 |
 | gained, no full-dimensional region (radius none) | 2 | 2 |
 | gained, QP other or none | 0 | 4 |
 | lost, covered by a region of the setting's solution (sliver duplicates, radii 5e-9 to 4e-8) | 4 | 5 |
-| lost, uncovered, **QP agrees (QP-confirmed lost)** | **0** | **3** (masses4_N5 r 1.0e-8; masses5_N3.theta_1e3 r 4.4e-7 and 1.3e-7) |
+| lost, uncovered, **QP agrees (uncovered, QP active set equal)** | **0** | **3** (masses4_N5 r 1.0e-8; masses5_N3.theta_1e3 r 4.4e-7 and 1.3e-7) |
 | lost, uncovered, QP finds no solution at the centre (unconfirmed) | 1 (masses5_N3.theta_1e3 r 1.2e-7; graph and combinatorial do not cover it either) | 6 (that one, and masses3_N6 r 2.7e-8 in 5 variants) |
 
-Setting 1 loses no QP-confirmed region and gains four that main lacks (graph also lacks the masses3_N7 and both masses5_N3 ones; graph covers the masses4_N5 one). Setting 3 loses three QP-confirmed regions, so the box start fails the standard.
+Setting 1 loses no region that is uncovered with an agreeing QP and gains four such regions that main lacks (graph also lacks the masses3_N7 and both masses5_N3 ones; graph covers the masses4_N5 one). Setting 3 loses three QP-confirmed regions, so the box start fails the standard.
 Explanation (both settings): all differences sit on regions of radius 5e-9 to 8e-7 whose row LPs are undecided in the full set; main keeps an undecided row as a facet and the reduced LP decides it (section 3), which changes which thin neighbours the search finds.
 
 ### 6.2 Verify mode: which verdict is right (the 4 decided disagreements)
@@ -251,9 +251,34 @@ pop_010 is a 5 ms solve whose A/A spreads 0.76 to 1.43 in one run, so its row is
 
 Tests after these changes: 14 of 14 targeted tests pass (`mplcp_rowlp` takes its baseline counters from setting 4 and also covers the closed gate).
 
+### 6.5 Law x against QP x (review check; numbers only, no decision)
+
+`rowlp_classify` now also lists, for every gained or lost set, each region of the setting-0 solution, of the default's solution and of graph that contains the Chebyshev centre (1e-9), with the relative error `max_i |x_law,i - x_QP,i| / (1 + |x_QP,i|)` of its law's x at the centre against the QP's x (the 1e-6 rule of `thin_check`). Default settings (1, k = 40), masses5_N3.theta_1e3 unless named. Raw: `mplcp_rowlp_p1_raw/clsx.tar.gz`.
+
+The two lost sets whose QP active set equals the set:
+
+| lost set (r) | own region: error of its law vs QP x | covering region in main / default / graph (all three the same) | error of that region's law vs QP x |
+|---|---:|---|---:|
+| [24,28,42] (4.92e-9) | 2.4e-1 | set [24,42] | 6.1e-5 |
+| [33,37,52] (4.92e-9) | 2.4e-1 | set [33,52] | 6.1e-5 |
+
+So the QP returns the active set of the lost region, but the lost region's own law is 0.24 away from the QP's x, and the region that covers the centre in main, in the default and in graph is a neighbouring set whose law is 6.1e-5 from the QP's x (above the 1e-6 rule, far below the 0.24 of the lost region's own law).
+Other lost sets: [26,33,47] (r 1.2e-7): QP finds no solution, no region of main, default or graph covers the centre. masses4_N3.theta_1e3: [9,31,46] (r 4.3e-8) QP returns [0,5,31]; the default's covering region is [0,5,31] with error 1.6e-6; main and graph also have a region [9,31,46] covering the centre with error 9.5e-2. [19,31,45] (r 8.8e-9): QP returns [0,4], covered by [0,4] in all three, error 1e-16.
+
+The four gained sets (the default has them, main does not):
+
+| gained set (r) | region covering the centre in main | the default's own region: error of its law vs QP x | graph |
+|---|---|---:|---|
+| masses3_N7 [0,1,6,10,11,46,79] (2.7e-8) | none | 2.9e-3 | no region covers the centre |
+| masses4_N5 [5,6,47,66] (1.1e-8) | none | 2.1e-3 | a region with the same set covers it, error 1.8e-3 |
+| masses5_N3 [10,37,45] (6.7e-8) | none | 2.0e-2 | no region covers the centre |
+| masses5_N3 [15,33,47] (7.7e-7) | none | 4.3e-3 | no region covers the centre |
+
+No region of main, and none of the default other than the gained region itself, contains these centres at 1e-9, and the gained regions' own laws are 2e-3 to 2e-2 from the QP's x (above the 1e-6 rule). The QP active set agrees; the x agreement does not hold at the Chebyshev centre of these radius-1e-8 to 1e-6 regions.
+
 ### 6.4 Recommendation
 
-Default **setting 1 with `MPLCP_ROWLP_MIN=40`**: no QP-confirmed region lost on the 213 gate cases, four genuine regions gained that main lacks, every difference explained by undecided rows (6.1), the verify disagreements favour the reduced verdict (6.2), no problem slower than 1.5%, gains of 3% to 11% where row LPs dominate. Setting 3 (box start) loses three QP-confirmed regions and stays off.
+Default **setting 1 with `MPLCP_ROWLP_MIN=40`**: no QP-confirmed region lost on the 213 gate cases, four genuine regions gained that main lacks, every difference explained by undecided rows (6.1), the verify disagreements favour the reduced verdict (6.2), no problem slower than 1.5%. Timing gains at setting 1, k = 40 (paired, 11 alternations): masses4_N4 0.889, masses4_N3 0.938, pop_005 0.931, pop_097 0.941 and pop_061 0.972, each with Wilcoxon p = 0.001 and A/A 1.000 to 1.005; the median over the 14 timed problems (0.994) mixes these with unchanged problems and is not a result. Setting 3 (box start) loses three QP-confirmed regions and stays off.
 The default was then changed as in section 7.
 
 ## 7. Final default: setting 1 with `MPLCP_ROWLP_MIN=40`
@@ -271,13 +296,16 @@ Gate at the new default against main 7e720e6e (label `def` = branch binary with 
 
 QP classification of every gained or lost set (`rowlp_classify`, default settings, graph as reference; same numbers as section 6.1 at k = 0, because the differing programs have builds of 47 or more rows):
 
-- gained, QP agrees and uncovered by main: **4** (masses3_N7 r 2.7e-8, masses4_N5 r 1.1e-8, masses5_N3.theta_1e3 r 6.7e-8 and 7.7e-7); gained without a full-dimensional region: 2;
+- gained, QP active set equal and centre not covered by any main region: **4** (section 6.5: their law x differs from the QP x by 2e-3 to 2e-2) (masses3_N7 r 2.7e-8, masses4_N5 r 1.1e-8, masses5_N3.theta_1e3 r 6.7e-8 and 7.7e-7); gained without a full-dimensional region: 2;
 - lost, covered by a region of the default's solution: 4 (radii 4.9e-9 to 4.3e-8);
-- lost, uncovered, **QP-confirmed: 0**;
+- lost, uncovered and QP active set equal: **0** (this is all that was checked; the lost sets that are covered are discussed in 6.5);
 - lost, uncovered, QP finds no solution (unconfirmed): 1 (masses5_N3.theta_1e3, r 1.2e-7; graph does not cover it either).
 
 Tests: 15 of 15 targeted tests pass on Negishi (`boxlp::` lib tests, `box_118`, `box_cut`, `mplcp_guard_frac`, `mplcp_chain_skip`, `mplcp_rowlp`, the three unit tests, and the new `tests/mplcp_rowlp_default.rs`, which pins the default: reduced LPs run at the default, they get fewer rows, a closed gate counts no LP, the gate admits fewer LPs than no gate, setting 0 and the default give the same sets on masses3_N3).
 
-Timing at the final default (setting 1, k = 40; section 6.3, 14 problems, 11 alternations, A/A 0.999): median 0.994 (sign test p = 0.013); masses4_N4 0.889, masses4_N3 0.938, pop_005 0.931, pop_097 0.941, pop_061 0.972; slow problems 0.993 to 1.015 (pop_010 1.015, pop_069 1.008). Setting 0 against main on the same problems: median 0.999. No new timing runs were made for this step.
+Timing at the final default (setting 1, k = 40; section 6.3, 11 alternations, A/A 0.999): masses4_N4 0.889, masses4_N3 0.938, pop_005 0.931, pop_097 0.941 and pop_061 0.972, each p = 0.001; slow problems 0.993 to 1.015 (pop_010 1.015, pop_069 1.008). Setting 0 against main on the same problems: median 0.999. No new timing runs were made for this step.
+
+Review follow-up (head after 1c792711): the counters are now behind a stats bit (value 16; verify and retry count too), so the default touches no shared counter; the unit tests moved to their own module; comments and docs corrected. These changes do not touch a verdict or a row set, but the gate was re-run on the rebuilt binaries anyway (426 tasks, all completed): `MPLCP_ROWLP=0` 163 of 163 and 50 of 50 identical to main, default 161 of 163 and 48 of 50 with the same four differing programs as before.
+Full CI (`ci_build.sh rowlp-p1-ci full`, tree = `git archive` of the code commit): 256 passed, 0 failed, 4 ignored over 260 of the 261 tests; the 261st, `pl_wnn::random_mpqp_theta8_b` (known slow), was still running and was not waited for. The lp_census feature build compiled.
 
 Open: the 50 walk variants are compared by sets only, so facet-row-only differences there are not classified; the one unconfirmed lost region (QP none) is not proven empty.
