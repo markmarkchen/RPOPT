@@ -1,0 +1,36 @@
+==2746466== Callgrind, a call-graph generating cache profiler
+==2746466== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==2746466== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==2746466== Command: /home/hsuhsing/rpopt/loser-reprofile/bin/solve_cg_prof combinatorial_graph 8 /home/hsuhsing/rpopt/loser-reprofile/probs/pop_010.json
+==2746466== 
+--2746466-- warning: L3 cache found, using its data for the LL simulation.
+==2746466== For interactive control, run 'callgrind_control -h'.
+DEPROWS removed 1 of 36 ms 35.990 undecided 0 uncertified 0 guarded 0 maxbound 6.00e-10 rows [35] boxR 1.000e4
+DUALCERT dual 1 fallback 0
+DEPSUPP 35:30,36,38,40
+DEPGUARD 
+LABELS original
+LOAD ms 160.768 presolve on
+==2746466== 
+==2746466== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==2746466== Collected : 331015064 77969725 15410423 500545 179413 195983 1805 122 4667 42737883 2777770 402498 21365
+==2746466== 
+==2746466== I   refs:      331,015,064
+==2746466== I1  misses:        500,545
+==2746466== LLi misses:          1,805
+==2746466== I1  miss rate:        0.15%
+==2746466== LLi miss rate:        0.00%
+==2746466== 
+==2746466== D   refs:       93,380,148  (77,969,725 rd + 15,410,423 wr)
+==2746466== D1  misses:        375,396  (   179,413 rd +    195,983 wr)
+==2746466== LLd misses:          4,789  (       122 rd +      4,667 wr)
+==2746466== D1  miss rate:         0.4% (       0.2%   +        1.3%  )
+==2746466== LLd miss rate:         0.0% (       0.0%   +        0.0%  )
+==2746466== 
+==2746466== LL refs:           875,941  (   679,958 rd +    195,983 wr)
+==2746466== LL misses:           6,594  (     1,927 rd +      4,667 wr)
+==2746466== LL miss rate:          0.0% (       0.0%   +        0.0%  )
+==2746466== 
+==2746466== Branches:       43,140,381  (42,737,883 cond +    402,498 ind)
+==2746466== Mispredicts:     2,799,135  ( 2,777,770 cond +     21,365 ind)
+==2746466== Mispred rate:          6.5% (       6.5%     +        5.3%   )

@@ -1,0 +1,251 @@
+## HW (median over 3 alternations; mplcp pooled with its A/A copy)
+pop_014 nodes ['a011', 'a011', 'a011', 'a005', 'a005'] load [56.33, 56.33, 56.33, 58.73, 58.73]
+  mplcp   regions   19 ms 0.4262 Mcyc 1.307 Mins 3.481 IPC 2.663 br/ki 170.5 brmiss/ki 3.586 L1d/ki 6.237 LLC/ki 1.8262 dtlb/ki 0.0119  us/region 22.43
+  pdaqp   regions   19 ms 0.3720 Mcyc 1.147 Mins 3.105 IPC 2.712 br/ki 176.4 brmiss/ki 3.531 L1d/ki 4.108 LLC/ki 0.2330 dtlb/ki 0.0031  us/region 19.58
+  ratios {"MP": {"cyc": 1.1468758800259138, "ins": 1.1209853591395724, "ms": 1.1520562770562772, "ipc": 0.9782816728758184}, "AA": {"cyc": 1.0049786267152856, "ins": 0.9997352785263067, "ms": 1.0077720207253886}}
+pop_021 nodes ['a014', 'a014', 'a014', 'a005', 'a005'] load [31.67, 31.67, 31.67, 58.73, 58.73]
+  mplcp   regions  679 ms 81.8904 Mcyc 249.402 Mins 716.769 IPC 2.874 br/ki 179.3 brmiss/ki 3.165 L1d/ki 2.839 LLC/ki 0.7724 dtlb/ki 0.0095  us/region 120.60
+  pdaqp   regions  678 ms 72.4903 Mcyc 221.680 Mins 585.046 IPC 2.639 br/ki 154.2 brmiss/ki 5.081 L1d/ki 1.685 LLC/ki 0.1736 dtlb/ki 0.0041  us/region 106.92
+  cgraph  regions  679 ms 71.9176 Mcyc 219.225 Mins 554.751 IPC 2.530 br/ki 149.3 brmiss/ki 5.498 L1d/ki 1.757 LLC/ki 0.1936 dtlb/ki 0.0054  us/region 105.92
+  ratios {"MP": {"cyc": 1.1191057102321411, "ins": 1.225158557790822, "ms": 1.1227099343577156, "ipc": 1.0947896401519637}, "MX": {"cyc": 1.1337893679972566, "ins": 1.2920487067747983, "ms": 1.1338876447925115, "ipc": 1.1395571198589183}, "AA": {"cyc": 0.9970952639282867, "ins": 1.000001273543829, "ms": 0.9955378404941583}}
+pop_059 nodes ['a011', 'a011', 'a014', 'a005', 'a005'] load [56.33, 56.33, 31.67, 58.73, 58.73]
+  mplcp   regions   52 ms 1.2186 Mcyc 3.727 Mins 9.588 IPC 2.572 br/ki 169.9 brmiss/ki 4.084 L1d/ki 6.350 LLC/ki 1.7502 dtlb/ki 0.0187  us/region 23.43
+  pdaqp   regions   52 ms 1.1160 Mcyc 3.414 Mins 8.721 IPC 2.554 br/ki 176.4 brmiss/ki 4.237 L1d/ki 4.072 LLC/ki 0.3219 dtlb/ki 0.0113  us/region 21.46
+  cgraph  regions   52 ms 1.1527 Mcyc 3.526 Mins 8.822 IPC 2.501 br/ki 175.8 brmiss/ki 4.413 L1d/ki 4.325 LLC/ki 0.5972 dtlb/ki 0.0104  us/region 22.17
+  ratios {"MP": {"cyc": 1.097059217736584, "ins": 1.0997376544153694, "ms": 1.0970445125247794, "ipc": 1.0026103703151557}, "MX": {"cyc": 1.0576742702962152, "ins": 1.0868863878145922, "ms": 1.0591654376680837, "ipc": 1.0280302589049641}, "AA": {"cyc": 1.0045975568651746, "ins": 1.0001456010462308, "ms": 1.0039370078740157}}
+pop_009 nodes ['a011', 'a011', 'a011', 'a005', 'a005'] load [56.33, 56.33, 56.33, 58.73, 58.73]
+  mplcp   regions   63 ms 1.7188 Mcyc 5.239 Mins 13.784 IPC 2.631 br/ki 170.2 brmiss/ki 3.935 L1d/ki 6.265 LLC/ki 1.7457 dtlb/ki 0.0174  us/region 27.28
+  pdaqp   regions   63 ms 1.6090 Mcyc 4.919 Mins 13.248 IPC 2.693 br/ki 174.7 brmiss/ki 3.725 L1d/ki 4.105 LLC/ki 0.3808 dtlb/ki 0.0109  us/region 25.54
+  ratios {"MP": {"cyc": 1.072220495936934, "ins": 1.0403441334769485, "ms": 1.0683654443753885, "ipc": 0.9707021126794309}, "AA": {"cyc": 1.0073468544532258, "ins": 0.9998556753611948, "ms": 1.0071680376028203}}
+pop_010 nodes ['a014', 'a014', 'a014', 'a005', 'a005'] load [31.67, 31.67, 31.67, 58.73, 58.73]
+  mplcp   regions   36 ms 5.5816 Mcyc 17.052 Mins 48.523 IPC 2.846 br/ki 176.0 brmiss/ki 3.487 L1d/ki 2.945 LLC/ki 0.9594 dtlb/ki 0.0042  us/region 155.04
+  pdaqp   regions   36 ms 5.3418 Mcyc 16.308 Mins 41.183 IPC 2.526 br/ki 135.7 brmiss/ki 5.237 L1d/ki 1.775 LLC/ki 0.2490 dtlb/ki 0.0035  us/region 148.38
+  cgraph  regions   36 ms 5.2953 Mcyc 16.179 Mins 40.984 IPC 2.534 br/ki 135.0 brmiss/ki 5.251 L1d/ki 1.756 LLC/ki 0.1882 dtlb/ki 0.0033  us/region 147.09
+  ratios {"MP": {"cyc": 1.048051042430982, "ins": 1.178126570104827, "ms": 1.0460859405426457, "ipc": 1.124584684480421}, "MX": {"cyc": 1.0505705667406005, "ins": 1.1840080496188883, "ms": 1.0529112535693348, "ipc": 1.1271301202539108}, "AA": {"cyc": 0.9963149213805459, "ins": 0.9999714656667836, "ms": 0.9974382859804377}}
+## callgrind totals Ir/solve
+pop_014 {'mplcp': 3492584, 'parametric_daqp': 3105388}
+pop_021 {'mplcp': 718904021, 'parametric_daqp': 587001832, 'combinatorial_graph': 556918064}
+pop_059 {'mplcp': 9594002, 'parametric_daqp': 8742764, 'combinatorial_graph': 8857272}
+pop_009 {'mplcp': 13825949, 'parametric_daqp': 13268050}
+pop_010 {'mplcp': 49511120, 'parametric_daqp': 41670558, 'combinatorial_graph': 41377022}
+## areas, per solve (cgc run), Ir in M, D1mr and Bcm in k; then owner split
+pop_014 ['mplcp', 'pdaqp']
+  build     Ir   1.738 D1mr    0.8k Bcm   14.3k  Ir   1.572 D1mr    0.5k Bcm   13.7k
+  search    Ir   0.776 D1mr    1.9k Bcm    9.3k  Ir   0.000 D1mr    0.0k Bcm    0.0k
+  alloc     Ir   0.388 D1mr    1.8k Bcm    5.2k  Ir   0.385 D1mr    1.3k Bcm    5.1k
+  lp        Ir   0.250 D1mr    0.2k Bcm    3.6k  Ir   0.255 D1mr    0.1k Bcm    3.5k
+  setup     Ir   0.158 D1mr    0.4k Bcm    2.0k  Ir   0.053 D1mr    0.9k Bcm    0.9k
+  copy      Ir   0.091 D1mr    0.6k Bcm    1.4k  Ir   0.050 D1mr    0.3k Bcm    1.1k
+  hash      Ir   0.046 D1mr    0.1k Bcm    0.2k  Ir   0.090 D1mr    0.2k Bcm    0.3k
+  daqp      Ir   0.017 D1mr    0.0k Bcm    0.3k  Ir   0.393 D1mr    0.5k Bcm    6.1k
+  boxchain  Ir   0.014 D1mr    0.0k Bcm    0.5k  Ir   0.302 D1mr    0.0k Bcm    9.4k
+  linalg    Ir   0.009 D1mr    0.0k Bcm    0.2k  Ir   0.002 D1mr    0.0k Bcm    0.1k
+  other     Ir   0.006 D1mr    0.1k Bcm    0.0k  Ir   0.004 D1mr    0.0k Bcm    0.0k
+  total     Ir   3.492 D1mr    5.9k Bcm   37.1k  Ir   3.104 D1mr    3.8k Bcm   40.3k
+  mplcp-only Ir   2.359 D1mr    2.4k Bcm   21.8k  Ir   0.000 D1mr    0.0k Bcm    0.0k
+  shared     Ir   1.133 D1mr    3.4k Bcm   15.3k  Ir   3.104 D1mr    3.8k Bcm   40.3k
+pop_021 ['mplcp', 'pdaqp', 'cgraph']
+  boxchain  Ir 255.277 D1mr    9.4k Bcm 1028.9k  Ir  22.795 D1mr    1.1k Bcm  351.7k  Ir  22.826 D1mr    0.9k Bcm  349.8k
+  lp        Ir 193.500 D1mr   25.3k Bcm 1837.5k  Ir 418.264 D1mr   14.0k Bcm 3565.1k  Ir 435.488 D1mr   15.2k Bcm 3733.5k
+  search    Ir 129.342 D1mr  238.9k Bcm  849.7k  Ir   0.000 D1mr    0.0k Bcm    0.0k  Ir   0.000 D1mr    0.0k Bcm    0.0k
+  build     Ir  42.238 D1mr   56.4k Bcm  457.5k  Ir  21.341 D1mr   28.0k Bcm  155.4k  Ir  18.512 D1mr   11.3k Bcm  134.5k
+  alloc     Ir  28.974 D1mr  169.4k Bcm  529.0k  Ir  28.216 D1mr  104.1k Bcm  408.4k  Ir  31.878 D1mr  118.3k Bcm  456.4k
+  setup     Ir  27.663 D1mr   27.1k Bcm  271.0k  Ir  25.356 D1mr   67.2k Bcm  353.6k  Ir  28.506 D1mr   82.5k Bcm  375.9k
+  daqp      Ir  18.355 D1mr    2.5k Bcm  269.9k  Ir  61.784 D1mr   38.4k Bcm  899.4k  Ir   0.000 D1mr    0.0k Bcm    0.0k
+  copy      Ir  11.162 D1mr   77.5k Bcm  105.3k  Ir   6.277 D1mr   41.4k Bcm   51.4k  Ir   5.516 D1mr   35.2k Bcm   38.1k
+  linalg    Ir  10.727 D1mr    1.4k Bcm  235.0k  Ir   0.009 D1mr    0.0k Bcm    0.2k  Ir   1.700 D1mr    2.2k Bcm   30.0k
+  other     Ir   1.197 D1mr   29.1k Bcm    8.1k  Ir   0.866 D1mr    1.4k Bcm    1.8k  Ir   0.936 D1mr    1.5k Bcm    2.5k
+  hash      Ir   0.488 D1mr    4.9k Bcm    6.1k  Ir   2.109 D1mr   29.2k Bcm    9.4k  Ir   0.518 D1mr    2.3k Bcm    0.8k
+  comb      Ir   0.000 D1mr    0.0k Bcm    0.0k  Ir   0.000 D1mr    0.0k Bcm    0.0k  Ir  11.049 D1mr   59.5k Bcm   75.3k
+  total     Ir 718.897 D1mr  641.8k Bcm 5598.1k  Ir 587.017 D1mr  324.8k Bcm 5796.5k  Ir 556.929 D1mr  328.8k Bcm 5196.8k
+  mplcp-only Ir 404.429 D1mr  292.5k Bcm 2010.2k  Ir  13.704 D1mr    0.8k Bcm  117.4k  Ir  13.724 D1mr    0.7k Bcm  116.1k
+  shared     Ir 314.493 D1mr  349.3k Bcm 3587.9k  Ir 573.314 D1mr  324.0k Bcm 5679.1k  Ir 543.205 D1mr  328.0k Bcm 5080.8k
+pop_059 ['mplcp', 'pdaqp', 'cgraph']
+  build     Ir   4.839 D1mr    2.5k Bcm   36.4k  Ir   4.583 D1mr    1.6k Bcm   36.2k  Ir   4.251 D1mr    0.6k Bcm   35.3k
+  search    Ir   2.048 D1mr    5.4k Bcm   19.2k  Ir   0.000 D1mr    0.0k Bcm    0.0k  Ir   0.000 D1mr    0.0k Bcm    0.0k
+  alloc     Ir   1.024 D1mr    5.7k Bcm   13.5k  Ir   1.026 D1mr    4.2k Bcm   13.8k  Ir   1.335 D1mr    4.7k Bcm   16.7k
+  lp        Ir   0.735 D1mr    0.6k Bcm   10.7k  Ir   0.718 D1mr    0.4k Bcm   10.0k  Ir   1.081 D1mr    0.5k Bcm   14.6k
+  setup     Ir   0.369 D1mr    1.0k Bcm    4.1k  Ir   0.134 D1mr    2.4k Bcm    2.4k  Ir   0.216 D1mr    2.9k Bcm    3.0k
+  copy      Ir   0.232 D1mr    1.6k Bcm    3.7k  Ir   0.127 D1mr    0.7k Bcm    2.7k  Ir   0.140 D1mr    1.1k Bcm    1.8k
+  daqp      Ir   0.175 D1mr    0.1k Bcm    2.9k  Ir   0.951 D1mr    1.3k Bcm   14.4k  Ir   0.000 D1mr    0.0k Bcm    0.0k
+  hash      Ir   0.125 D1mr    0.3k Bcm    0.5k  Ir   0.246 D1mr    0.8k Bcm    0.8k  Ir   0.152 D1mr    0.1k Bcm    0.3k
+  boxchain  Ir   0.021 D1mr    0.0k Bcm    0.6k  Ir   0.945 D1mr    0.0k Bcm   28.6k  Ir   0.938 D1mr    0.0k Bcm   28.8k
+  other     Ir   0.015 D1mr    0.1k Bcm    0.0k  Ir   0.011 D1mr    0.0k Bcm    0.1k  Ir   0.019 D1mr    0.1k Bcm    0.1k
+  linalg    Ir   0.013 D1mr    0.0k Bcm    0.3k  Ir   0.002 D1mr    0.0k Bcm    0.1k  Ir   0.097 D1mr    0.1k Bcm    1.7k
+  comb      Ir   0.000 D1mr    0.0k Bcm    0.0k  Ir   0.000 D1mr    0.0k Bcm    0.0k  Ir   0.626 D1mr    2.2k Bcm    4.9k
+  total     Ir   9.597 D1mr   17.3k Bcm   92.0k  Ir   8.743 D1mr   11.3k Bcm  108.9k  Ir   8.857 D1mr   12.3k Bcm  107.3k
+  mplcp-only Ir   6.512 D1mr    7.1k Bcm   51.7k  Ir   0.000 D1mr    0.0k Bcm    0.0k  Ir   0.000 D1mr    0.0k Bcm    0.0k
+  shared     Ir   3.085 D1mr   10.3k Bcm   40.3k  Ir   8.743 D1mr   11.3k Bcm  108.9k  Ir   8.857 D1mr   12.3k Bcm  107.3k
+pop_009 ['mplcp', 'pdaqp']
+  build     Ir   7.125 D1mr    3.5k Bcm   48.8k  Ir   7.082 D1mr    2.4k Bcm   48.7k
+  search    Ir   2.926 D1mr    8.6k Bcm   32.6k  Ir   0.000 D1mr    0.0k Bcm    0.0k
+  alloc     Ir   1.236 D1mr    7.9k Bcm   16.4k  Ir   1.277 D1mr    6.2k Bcm   17.8k
+  lp        Ir   1.134 D1mr    0.8k Bcm   12.7k  Ir   1.180 D1mr    0.5k Bcm   12.9k
+  setup     Ir   0.660 D1mr    1.3k Bcm    8.8k  Ir   0.236 D1mr    3.6k Bcm    3.3k
+  copy      Ir   0.346 D1mr    2.8k Bcm    4.5k  Ir   0.179 D1mr    1.0k Bcm    3.3k
+  hash      Ir   0.172 D1mr    0.4k Bcm    0.7k  Ir   0.379 D1mr    1.4k Bcm    1.1k
+  daqp      Ir   0.161 D1mr    0.1k Bcm    2.7k  Ir   1.373 D1mr    2.0k Bcm   20.5k
+  boxchain  Ir   0.031 D1mr    0.0k Bcm    0.9k  Ir   1.548 D1mr    0.0k Bcm   41.7k
+  other     Ir   0.018 D1mr    0.2k Bcm    0.1k  Ir   0.014 D1mr    0.0k Bcm    0.2k
+  linalg    Ir   0.015 D1mr    0.0k Bcm    0.3k  Ir   0.002 D1mr    0.0k Bcm    0.1k
+  total     Ir  13.823 D1mr   25.6k Bcm  128.5k  Ir  13.270 D1mr   17.2k Bcm  149.6k
+  mplcp-only Ir   9.574 D1mr   10.8k Bcm   76.6k  Ir   0.000 D1mr    0.0k Bcm    0.0k
+  shared     Ir   4.250 D1mr   14.8k Bcm   51.8k  Ir  13.270 D1mr   17.2k Bcm  149.6k
+pop_010 ['mplcp', 'pdaqp', 'cgraph']
+  lp        Ir  15.155 D1mr    1.2k Bcm  102.3k  Ir  31.993 D1mr    0.9k Bcm  222.0k  Ir  32.169 D1mr    0.9k Bcm  222.0k
+  boxchain  Ir  12.958 D1mr    0.5k Bcm   98.8k  Ir   2.371 D1mr    0.1k Bcm   54.6k  Ir   2.349 D1mr    0.1k Bcm   54.3k
+  search    Ir  11.442 D1mr   20.7k Bcm   57.5k  Ir   0.000 D1mr    0.0k Bcm    0.0k  Ir   0.000 D1mr    0.0k Bcm    0.0k
+  build     Ir   3.162 D1mr    3.5k Bcm   34.1k  Ir   1.656 D1mr    1.8k Bcm    9.9k  Ir   1.465 D1mr    1.2k Bcm    8.8k
+  setup     Ir   2.567 D1mr    1.8k Bcm   19.5k  Ir   2.014 D1mr    4.3k Bcm   27.3k  Ir   2.038 D1mr    4.8k Bcm   27.2k
+  alloc     Ir   1.606 D1mr    9.9k Bcm   28.4k  Ir   1.826 D1mr    6.8k Bcm   27.5k  Ir   1.993 D1mr    7.4k Bcm   29.2k
+  copy      Ir   1.571 D1mr    9.6k Bcm    6.5k  Ir   0.632 D1mr    3.7k Bcm    3.6k  Ir   0.549 D1mr    3.6k Bcm    2.9k
+  linalg    Ir   0.595 D1mr    0.1k Bcm   12.3k  Ir   0.002 D1mr    0.0k Bcm    0.0k  Ir   0.017 D1mr    0.1k Bcm    0.4k
+  daqp      Ir   0.367 D1mr    0.1k Bcm    4.0k  Ir   0.928 D1mr    2.7k Bcm   10.5k  Ir   0.000 D1mr    0.0k Bcm    0.0k
+  other     Ir   0.058 D1mr    1.3k Bcm    0.5k  Ir   0.055 D1mr    0.1k Bcm    0.3k  Ir   0.060 D1mr    0.2k Bcm    0.3k
+  hash      Ir   0.020 D1mr    0.2k Bcm    0.2k  Ir   0.192 D1mr    1.3k Bcm    0.4k  Ir   0.048 D1mr    0.2k Bcm    0.1k
+  comb      Ir   0.000 D1mr    0.0k Bcm    0.0k  Ir   0.000 D1mr    0.0k Bcm    0.0k  Ir   0.690 D1mr    3.9k Bcm    1.9k
+  total     Ir  49.500 D1mr   48.8k Bcm  364.1k  Ir  41.669 D1mr   21.8k Bcm  356.0k  Ir  41.377 D1mr   22.4k Bcm  347.2k
+  mplcp-only Ir  24.957 D1mr   24.0k Bcm  135.4k  Ir   0.808 D1mr    0.1k Bcm    5.8k  Ir   0.808 D1mr    0.1k Bcm    5.7k
+  shared     Ir  24.544 D1mr   24.8k Bcm  228.7k  Ir  40.860 D1mr   21.7k Bcm  350.3k  Ir  40.569 D1mr   22.4k Bcm  341.5k
+## top functions of mplcp (Ir/solve, D1mr, Bcm)
+pop_014
+     1421.8k Bcm   10.6k D1mr    0.1k  rpopt::algorithms::mplcp::build::clip_flags::{{closure}}
+      328.4k Bcm    4.2k D1mr    0.3k  rpopt::algorithms::mplcp::adjacent
+      219.2k Bcm    3.1k D1mr    0.0k  rpopt::solver::lp_core::rev::iterate
+      130.4k Bcm    1.2k D1mr    0.1k  rpopt::algorithms::mplcp::build::build_region
+      109.1k Bcm    1.3k D1mr    0.1k  rpopt::algorithms::mplcp::rank1_inner
+      109.0k Bcm    0.9k D1mr    0.3k  _int_free
+      108.3k Bcm    2.3k D1mr    0.4k  _int_malloc
+       78.8k Bcm    0.7k D1mr    0.0k  rpopt::utils::unique_hyperplane_flags
+       78.0k Bcm    0.7k D1mr    0.0k  rpopt::algorithms::mplcp::rank1_members_flat
+       73.3k Bcm    1.0k D1mr    0.6k  __memcpy_avx_unaligned_erms
+       56.3k Bcm    0.6k D1mr    0.0k  rpopt::mpqp_utils::clip_flags
+       50.2k Bcm    0.4k D1mr    0.3k  malloc
+       41.7k Bcm    0.5k D1mr    0.2k  <rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure
+       35.7k Bcm    0.1k D1mr    0.0k  hashbrown::map::HashMap<K,V,S,A>::insert
+ top D1mr
+  D1mr    0.6k Ir      73.3k  __memcpy_avx_unaligned_erms
+  D1mr    0.4k Ir     108.3k  _int_malloc
+  D1mr    0.3k Ir      15.0k  rpopt::algorithms::mplcp::pivot_solve
+  D1mr    0.3k Ir      50.2k  malloc
+  D1mr    0.3k Ir      30.8k  rpopt::program::MpProgram::region_rows
+  D1mr    0.3k Ir     109.0k  _int_free
+pop_021
+   227874.9k Bcm  640.9k D1mr    5.1k  rpopt::boxlp::box_chain_cut
+   167852.1k Bcm 1610.7k D1mr    4.6k  rpopt::solver::lp_core::rev::iterate
+    44280.4k Bcm  162.3k D1mr   24.1k  rpopt::algorithms::mplcp::rank1_members_flat
+    34824.8k Bcm  247.6k D1mr   48.8k  rpopt::algorithms::mplcp::adjacent
+    25154.3k Bcm  312.9k D1mr   21.6k  rpopt::algorithms::mplcp::build::build_region
+    16980.2k Bcm  211.7k D1mr   36.8k  rpopt::algorithms::mplcp::rank1_inner
+    16867.2k Bcm  186.7k D1mr   12.3k  rpopt::solver::lp_core::rev::run
+    16387.1k Bcm   75.0k D1mr    0.0k  rpopt::algorithms::mplcp::null_basis_into
+    12705.4k Bcm   65.0k D1mr    3.1k  rpopt::utils::unique_hyperplane_flags
+    11285.7k Bcm  158.5k D1mr    0.1k  rpopt::algorithms::pdaqp::daqp::Daqp::run
+    10310.8k Bcm   60.6k D1mr    2.9k  std::thread::local::LocalKey<T>::with
+     9460.2k Bcm   77.0k D1mr    0.0k  rpopt::boxlp::fill_r
+     9122.5k Bcm  237.0k D1mr    0.0k  rpopt::mpqp_utils::propagate_box
+     8702.7k Bcm  229.2k D1mr   41.5k  _int_malloc
+ top D1mr
+  D1mr   77.5k Ir    7145.5k  __memcpy_avx_unaligned_erms
+  D1mr   48.8k Ir   34824.8k  rpopt::algorithms::mplcp::adjacent
+  D1mr   46.8k Ir    4416.7k  <rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure
+  D1mr   41.5k Ir    8702.7k  _int_malloc
+  D1mr   36.8k Ir   16980.2k  rpopt::algorithms::mplcp::rank1_inner
+  D1mr   25.2k Ir     798.3k  unlink_chunk.isra.2
+pop_059
+     3974.3k Bcm   27.5k D1mr    0.4k  rpopt::algorithms::mplcp::build::clip_flags::{{closure}}
+      803.1k Bcm    6.6k D1mr    0.9k  rpopt::algorithms::mplcp::adjacent
+      649.3k Bcm    9.4k D1mr    0.1k  rpopt::solver::lp_core::rev::iterate
+      367.6k Bcm    3.2k D1mr    0.4k  rpopt::algorithms::mplcp::build::build_region
+      305.2k Bcm    6.2k D1mr    1.1k  _int_malloc
+      280.8k Bcm    3.2k D1mr    0.4k  rpopt::algorithms::mplcp::rank1_inner
+      280.5k Bcm    2.3k D1mr    0.9k  _int_free
+      233.4k Bcm    2.3k D1mr    0.1k  rpopt::algorithms::mplcp::rank1_members_flat
+      196.7k Bcm    1.3k D1mr    0.0k  rpopt::utils::unique_hyperplane_flags
+      182.8k Bcm    2.3k D1mr    1.6k  __memcpy_avx_unaligned_erms
+      162.6k Bcm    1.1k D1mr    0.0k  rpopt::mpqp_utils::clip_flags
+      133.5k Bcm    0.5k D1mr    0.1k  rpopt::algorithms::mplcp::Tab::flush
+      127.2k Bcm    1.1k D1mr    0.8k  malloc
+      105.3k Bcm    1.2k D1mr    0.8k  <rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure
+ top D1mr
+  D1mr    1.6k Ir     182.8k  __memcpy_avx_unaligned_erms
+  D1mr    1.1k Ir      42.2k  rpopt::algorithms::mplcp::pivot_solve
+  D1mr    1.1k Ir     305.2k  _int_malloc
+  D1mr    1.0k Ir      42.9k  malloc_consolidate
+  D1mr    1.0k Ir      84.6k  rpopt::program::MpProgram::region_rows
+  D1mr    0.9k Ir     280.5k  _int_free
+pop_009
+     5911.6k Bcm   38.0k D1mr    0.5k  rpopt::algorithms::mplcp::build::clip_flags::{{closure}}
+     1327.8k Bcm   17.2k D1mr    1.3k  rpopt::algorithms::mplcp::adjacent
+     1026.0k Bcm   11.2k D1mr    0.1k  rpopt::solver::lp_core::rev::iterate
+      601.5k Bcm    3.9k D1mr    0.6k  rpopt::algorithms::mplcp::build::build_region
+      402.4k Bcm    3.9k D1mr    0.8k  rpopt::algorithms::mplcp::rank1_inner
+      385.7k Bcm    2.3k D1mr    0.0k  rpopt::utils::unique_hyperplane_flags
+      357.8k Bcm    7.7k D1mr    1.6k  _int_malloc
+      341.3k Bcm    3.1k D1mr    1.1k  _int_free
+      278.2k Bcm    3.1k D1mr    2.8k  __memcpy_avx_unaligned_erms
+      268.9k Bcm    2.2k D1mr    0.1k  rpopt::algorithms::mplcp::rank1_members_flat
+      188.2k Bcm    1.7k D1mr    1.5k  <rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure
+      151.8k Bcm    1.2k D1mr    1.1k  malloc
+      144.1k Bcm    1.0k D1mr    0.3k  rpopt::algorithms::mplcp::Tab::flush
+      138.7k Bcm    0.3k D1mr    0.1k  hashbrown::map::HashMap<K,V,S,A>::insert
+ top D1mr
+  D1mr    2.8k Ir     278.2k  __memcpy_avx_unaligned_erms
+  D1mr    1.6k Ir     357.8k  _int_malloc
+  D1mr    1.5k Ir     188.2k  <rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure
+  D1mr    1.4k Ir     128.2k  rpopt::program::MpProgram::region_rows
+  D1mr    1.4k Ir      51.4k  rpopt::algorithms::mplcp::pivot_solve
+  D1mr    1.4k Ir      50.2k  malloc_consolidate
+pop_010
+    13080.6k Bcm   86.5k D1mr    0.2k  rpopt::solver::lp_core::rev::iterate
+    10424.1k Bcm   38.1k D1mr    0.3k  rpopt::boxlp::box_chain_cut
+     7298.7k Bcm   42.6k D1mr    4.5k  rpopt::algorithms::mplcp::adjacent
+     1947.0k Bcm   26.0k D1mr    1.8k  rpopt::algorithms::mplcp::build::build_region
+     1687.6k Bcm    6.2k D1mr    0.4k  rpopt::utils::unique_hyperplane_flags
+     1552.6k Bcm   48.7k D1mr    0.0k  rpopt::mpqp_utils::propagate_box
+     1336.6k Bcm    5.5k D1mr    3.0k  rpopt::algorithms::mplcp::rank1_inner
+     1316.6k Bcm   12.1k D1mr    0.5k  rpopt::solver::lp_core::rev::run
+     1021.8k Bcm    3.2k D1mr    5.8k  <rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure
+      873.3k Bcm    3.6k D1mr    9.6k  __memcpy_avx_unaligned_erms
+      768.5k Bcm    1.6k D1mr    0.8k  rpopt::algorithms::mplcp::rank1_members_flat
+      697.9k Bcm    2.9k D1mr    0.0k  __memset_avx2_unaligned_erms
+      641.8k Bcm    3.5k D1mr    0.0k  rpopt::utils::remove_duplicate_rows
+      493.7k Bcm    3.1k D1mr    0.1k  std::thread::local::LocalKey<T>::with
+ top D1mr
+  D1mr    9.6k Ir     873.3k  __memcpy_avx_unaligned_erms
+  D1mr    5.8k Ir    1021.8k  <rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure
+  D1mr    4.5k Ir    7298.7k  rpopt::algorithms::mplcp::adjacent
+  D1mr    3.0k Ir    1336.6k  rpopt::algorithms::mplcp::rank1_inner
+  D1mr    2.5k Ir     492.4k  _int_malloc
+  D1mr    1.8k Ir    1947.0k  rpopt::algorithms::mplcp::build::build_region
+## alloc
+pop_014 pdaqp {'regions': 19, 'allocs': 1036, 'reallocs': 296, 'bytes': 330077, 'peak_live_bytes': 47490, 'result_bytes_held': 27640}
+pop_014 mplcp {'regions': 19, 'allocs': 1272, 'reallocs': 155, 'bytes': 246120, 'peak_live_bytes': 85973, 'result_bytes_held': 27932}
+pop_021 mplcp {'regions': 679, 'allocs': 75490, 'reallocs': 16463, 'bytes': 23147801, 'peak_live_bytes': 4392921, 'result_bytes_held': 1809521}
+pop_021 cgraph {'regions': 679, 'allocs': 97359, 'reallocs': 12990, 'bytes': 20636947, 'peak_live_bytes': 2078560, 'result_bytes_held': 1795880}
+pop_021 pdaqp {'regions': 678, 'allocs': 80142, 'reallocs': 13642, 'bytes': 18291549, 'peak_live_bytes': 2054494, 'result_bytes_held': 1826408}
+pop_059 mplcp {'regions': 52, 'allocs': 3259, 'reallocs': 368, 'bytes': 565263, 'peak_live_bytes': 181215, 'result_bytes_held': 67416}
+pop_059 cgraph {'regions': 52, 'allocs': 4354, 'reallocs': 825, 'bytes': 997204, 'peak_live_bytes': 100008, 'result_bytes_held': 62752}
+pop_059 pdaqp {'regions': 52, 'allocs': 2687, 'reallocs': 779, 'bytes': 864389, 'peak_live_bytes': 90538, 'result_bytes_held': 62752}
+pop_009 mplcp {'regions': 63, 'allocs': 3890, 'reallocs': 495, 'bytes': 832169, 'peak_live_bytes': 234975, 'result_bytes_held': 78589}
+pop_009 pdaqp {'regions': 63, 'allocs': 3229, 'reallocs': 1038, 'bytes': 1301862, 'peak_live_bytes': 115848, 'result_bytes_held': 73400}
+pop_010 pdaqp {'regions': 36, 'allocs': 5265, 'reallocs': 827, 'bytes': 1562302, 'peak_live_bytes': 223742, 'result_bytes_held': 150616}
+pop_010 mplcp {'regions': 36, 'allocs': 4197, 'reallocs': 928, 'bytes': 1953496, 'peak_live_bytes': 681139, 'result_bytes_held': 151913}
+pop_010 cgraph {'regions': 36, 'allocs': 6212, 'reallocs': 813, 'bytes': 1683269, 'peak_live_bytes': 219848, 'result_bytes_held': 150616}
+## decomposition (M = mplcp; W = winner)
+pop_014 vs pdaqp: gap 0.160 Mcyc (14.0%): instruction excess 0.139 (87%), CPI excess 0.023 (15%) [brmiss est 0.024 (dBrmiss 1520), L1d est 0.072 (dL1 8958), resid -0.073] dLLC 5634  dIns 12.1%
+    dIr (k) by group: {'copy': 41, 'neighbour': 108, 'setup/other': 114, 'alloc': 3, 'build': 166, 'hash': -44}  dBcm (k): {'copy': 0.3, 'neighbour': -5.3, 'setup/other': 1.2, 'alloc': 0.1, 'build': 0.6, 'hash': -0.1}  dD1mr (k): {'copy': 0.3, 'neighbour': 1.5, 'setup/other': -0.4, 'alloc': 0.5, 'build': 0.3, 'hash': -0.1}
+pop_021 vs cgraph: gap 30.177 Mcyc (13.8%): instruction excess 64.028 (212%), CPI excess -33.858 (-112%) [brmiss est -12.496 (dBrmiss -781030), L1d est 8.482 (dL1 1060260), resid -29.844] dLLC 446213  dIns 29.2%
+    dIr (k) by group: {'copy': 5646, 'neighbour': 127111, 'setup/other': 8445, 'alloc': -2904, 'build': 23726, 'hash': -30}  dBcm (k): {'copy': 67.2, 'neighbour': -172.5, 'setup/other': 105.7, 'alloc': 72.6, 'build': 322.9, 'hash': 5.4}  dD1mr (k): {'copy': 42.3, 'neighbour': 200.4, 'setup/other': -28.7, 'alloc': 51.2, 'build': 45.1, 'hash': 2.7}
+pop_021 vs pdaqp: gap 27.722 Mcyc (12.5%): instruction excess 49.911 (180%), CPI excess -22.191 (-80%) [brmiss est -11.263 (dBrmiss -703952), L1d est 8.392 (dL1 1048978), resid -19.319] dLLC 452033  dIns 22.5%
+    dIr (k) by group: {'copy': 4885, 'neighbour': 93631, 'setup/other': 13355, 'alloc': 758, 'build': 20896, 'hash': -1621}  dBcm (k): {'copy': 53.8, 'neighbour': -830.2, 'setup/other': 158.5, 'alloc': 120.7, 'build': 302.0, 'hash': -3.3}  dD1mr (k): {'copy': 36.2, 'neighbour': 222.5, 'setup/other': -11.1, 'alloc': 65.4, 'build': 28.4, 'hash': -24.3}
+pop_059 vs pdaqp: gap 0.314 Mcyc (9.2%): instruction excess 0.339 (108%), CPI excess -0.026 (-8%) [brmiss est 0.035 (dBrmiss 2204), L1d est 0.203 (dL1 25370), resid -0.264] dLLC 13973  dIns 9.9%
+    dIr (k) by group: {'copy': 105, 'neighbour': 366, 'setup/other': 250, 'alloc': -2, 'build': 256, 'hash': -120}  dBcm (k): {'copy': 1.0, 'neighbour': -19.4, 'setup/other': 1.9, 'alloc': -0.2, 'build': 0.2, 'hash': -0.4}  dD1mr (k): {'copy': 0.9, 'neighbour': 4.4, 'setup/other': -1.3, 'alloc': 1.5, 'build': 1.0, 'hash': -0.5}
+pop_059 vs cgraph: gap 0.202 Mcyc (5.7%): instruction excess 0.306 (152%), CPI excess -0.106 (-52%) [brmiss est 0.004 (dBrmiss 223), L1d est 0.182 (dL1 22728), resid -0.291] dLLC 11512  dIns 8.7%
+    dIr (k) by group: {'copy': 92, 'neighbour': 334, 'setup/other': 65, 'alloc': -311, 'build': 588, 'hash': -27}  dBcm (k): {'copy': 1.8, 'neighbour': -14.7, 'setup/other': -0.5, 'alloc': -3.2, 'build': 1.1, 'hash': 0.2}  dD1mr (k): {'copy': 0.5, 'neighbour': 3.4, 'setup/other': -2.0, 'alloc': 1.0, 'build': 1.9, 'hash': 0.2}
+pop_009 vs pdaqp: gap 0.320 Mcyc (6.5%): instruction excess 0.199 (62%), CPI excess 0.121 (38%) [brmiss est 0.078 (dBrmiss 4889), L1d est 0.256 (dL1 31974), resid -0.213] dLLC 19018  dIns 4.0%
+    dIr (k) by group: {'copy': 167, 'neighbour': 151, 'setup/other': 441, 'alloc': -41, 'build': 43, 'hash': -207}  dBcm (k): {'copy': 1.2, 'neighbour': -26.3, 'setup/other': 5.6, 'alloc': -1.4, 'build': 0.2, 'hash': -0.5}  dD1mr (k): {'copy': 1.8, 'neighbour': 6.8, 'setup/other': -2.2, 'alloc': 1.8, 'build': 1.1, 'hash': -1.0}
+pop_010 vs pdaqp: gap 0.744 Mcyc (4.6%): instruction excess 2.906 (391%), CPI excess -2.160 (-290%) [brmiss est -0.744 (dBrmiss -46479), L1d est 0.559 (dL1 69833), resid -1.975] dLLC 36298  dIns 17.8%
+    dIr (k) by group: {'copy': 939, 'neighbour': 4629, 'setup/other': 1149, 'alloc': -220, 'build': 1506, 'hash': -171}  dBcm (k): {'copy': 2.9, 'neighbour': -24.4, 'setup/other': 4.7, 'alloc': 0.8, 'build': 24.2, 'hash': -0.2}  dD1mr (k): {'copy': 5.9, 'neighbour': 18.8, 'setup/other': -1.3, 'alloc': 3.1, 'build': 1.7, 'hash': -1.1}
+pop_010 vs cgraph: gap 0.873 Mcyc (5.4%): instruction excess 2.975 (341%), CPI excess -2.099 (-240%) [brmiss est -0.736 (dBrmiss -46031), L1d est 0.568 (dL1 70963), resid -1.930] dLLC 38842  dIns 18.4%
+    dIr (k) by group: {'copy': 1022, 'neighbour': 4713, 'setup/other': 1106, 'alloc': -387, 'build': 1697, 'hash': -28}  dBcm (k): {'copy': 3.6, 'neighbour': -15.7, 'setup/other': 4.4, 'alloc': -0.8, 'build': 25.3, 'hash': 0.0}  dD1mr (k): {'copy': 6.0, 'neighbour': 17.5, 'setup/other': -2.0, 'alloc': 2.5, 'build': 2.3, 'hash': -0.0}
