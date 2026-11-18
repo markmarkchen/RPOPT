@@ -1,0 +1,1 @@
+{"problem":"pop_010","alg":"parametric_daqp","regions":36,"allocs":5265,"reallocs":827,"frees":4873,"bytes":1562302,"peak_live_bytes":223742,"result_bytes_held":150616,"le64":3894,"le512":1139,"le4096":229,"gt4096":4,"vmhwm_kb_before":4444,"vmhwm_kb_after":4444,"solve_ms_counting":5.344,"regions_check":36}

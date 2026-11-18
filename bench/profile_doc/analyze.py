@@ -4,12 +4,13 @@ Reads the task outputs of hw.sbatch, alloc.sbatch and cg.sbatch (and the degener
   <results>/mplcp_profile_doc.json   all numbers
   <results>/mplcp_profile_doc_*.csv  flat tables
   <tex>/tab_*.tex                    tables for mplcp_profile.tex
-  <tex>/fig_areas.png                stacked bars by code area
+  <tex>/fig_areas_*.pdf            stacked bars by code area
 """
 import glob, json, os, re, statistics, sys
 from collections import Counter, defaultdict
 
-D, RES, TEX = sys.argv[1], sys.argv[2], sys.argv[3]
+FIGS_ONLY = len(sys.argv) == 4 and sys.argv[1] == "--figs"  # --figs <mplcp_profile_doc.json> <tex dir>: redraw the area figures from saved numbers
+D, RES, TEX = ("", "", sys.argv[3]) if FIGS_ONLY else (sys.argv[1], sys.argv[2], sys.argv[3])
 med = statistics.median
 POPS = ["pop_014", "pop_009", "pop_059", "pop_021", "pop_010", "pop_081"]
 MASSES = ["masses3_N2", "masses4_N2", "masses5_N2", "masses6_N2", "masses4_N3", "masses5_N3", "masses4_N4"]
@@ -210,12 +211,12 @@ LAB = dict(AREAS)
 
 
 def write_areas(cg):
-    """two figures, three panels per row, fonts sized for print at the text width: fig_areas_pop.png (the six POP instances) and fig_areas_big.png (masses and mid-band)"""
+    """two figures, three panels per row, fonts sized for print at the text width: fig_areas_pop.pdf (the six POP instances) and fig_areas_big.pdf (masses and mid-band)"""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib.patches import Patch
-    sets = [("fig_areas_pop.png", [p for p in POPS if p in cg]), ("fig_areas_big.png", [p for p in MASSES + MIDS if p in cg])]
+    sets = [("fig_areas_pop.pdf", [p for p in POPS if p in cg]), ("fig_areas_big.pdf", [p for p in MASSES + MIDS if p in cg])]
     for fn, insts in sets:
         ncol = 3
         nrow = (len(insts) + ncol - 1) // ncol
@@ -242,7 +243,7 @@ def write_areas(cg):
             ax.axis("off")
         fig.legend(handles=[Patch(color=COL[a], label=LAB[a]) for a in ORDER], loc="lower center", ncol=2, fontsize=8.5, frameon=False)
         fig.tight_layout(rect=(0, 1.45 / (2.35 * nrow + 1.5), 1, 1))
-        fig.savefig(f"{TEX}/{fn}", dpi=170)
+        fig.savefig(f"{TEX}/{fn}")
 
 
 def area_table(cg, insts, algs_of, name):
@@ -526,4 +527,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if FIGS_ONLY:
+        write_areas(json.load(open(sys.argv[2]))["cg"])
+    else:
+        main()

@@ -1,0 +1,9 @@
+/home/hsuhsing/rpopt/mplcp-build-speed/base/ppopt_rs/bench/problems_large/pop_014.json 20 0
+/home/hsuhsing/rpopt/mplcp-build-speed/base/ppopt_rs/bench/problems_large/pop_059.json 20 0
+/home/hsuhsing/rpopt/mplcp-build-speed/base/ppopt_rs/bench/problems_large/pop_009.json 20 0
+/home/hsuhsing/rpopt/mplcp-build-speed/base/ppopt_rs/bench/problems_large/pop_014.json 20 1
+/home/hsuhsing/rpopt/mplcp-build-speed/base/ppopt_rs/bench/problems_large/pop_059.json 20 1
+/home/hsuhsing/rpopt/mplcp-build-speed/base/ppopt_rs/bench/problems_large/pop_009.json 20 1
+/home/hsuhsing/rpopt/mplcp-build-speed/base/ppopt_rs/bench/problems_large/pop_014.json 20 2
+/home/hsuhsing/rpopt/mplcp-build-speed/base/ppopt_rs/bench/problems_large/pop_059.json 20 2
+/home/hsuhsing/rpopt/mplcp-build-speed/base/ppopt_rs/bench/problems_large/pop_009.json 20 2

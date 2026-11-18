@@ -1,0 +1,80 @@
+# job ctrcheck (46155729): perf missing on nodes
+a004
+ 23:14:39 up 1 day,  8:30,  0 users,  load average: 53.60, 58.59, 67.41
+Architecture:        x86_64
+CPU(s):              128
+Vendor ID:           AuthenticAMD
+Model name:          AMD EPYC 7763 64-Core Processor
+---PERFSTAT
+/var/spool/slurm/job46155729/slurm_script: line 15: perf: command not found
+---PERFLIST
+
+# job ctrcheck2 (46155752): calibration and malloc test
+node a002 load 46.63
+4.18.0-553.154.1.el8_10.x86_64
+Model name:          AMD EPYC 7763 64-Core Processor
+L1d cache:           32K
+L2 cache:            512K
+L3 cache:            32768K
+---CAL
+working set 16 KiB, 20000000 dependent loads (sink 32)
+  cache-misses(HW 3)               12  per load 0.0000
+  cache-refs(HW 2)               1123  per load 0.0001
+  L1D read miss                  1162  per load 0.0001
+  LL read miss           unavailable
+  LL read access         unavailable
+working set 256 KiB, 20000000 dependent loads (sink 27408)
+  cache-misses(HW 3)           415751  per load 0.0208
+  cache-refs(HW 2)           13238462  per load 0.6619
+  L1D read miss               6679459  per load 0.3340
+  LL read miss           unavailable
+  LL read access         unavailable
+working set 4096 KiB, 20000000 dependent loads (sink 31216)
+  cache-misses(HW 3)          6178755  per load 0.3089
+  cache-refs(HW 2)           12920792  per load 0.6460
+  L1D read miss               6688455  per load 0.3344
+  LL read miss           unavailable
+  LL read access         unavailable
+working set 262144 KiB, 20000000 dependent loads (sink 28604752)
+  cache-misses(HW 3)          6662675  per load 0.3331
+  cache-refs(HW 2)           13324688  per load 0.6662
+  L1D read miss               6672162  per load 0.3336
+  LL read miss           unavailable
+  LL read access         unavailable
+---MALLOC
+== plain
+DEPROWS removed 2 of 14 ms 0.304 undecided 0 uncertified 0 guarded 0 maxbound 8.00e-10 rows [12, 13] boxR 1.000e4
+DUALCERT dual 2 fallback 0
+DEPSUPP 12:10,16,17 13:8,14,16
+DEPGUARD 
+LABELS original
+LOAD ms 4.588 presolve on
+{"problem":"pop_014","alg":"mplcp","regions":19,"reps":301,"A":{"cycles":396486454,"instructions":1048153958,"branches":178534265,"branch_misses":3624746,"enabled_ns":130016748,"running_ns":130012251,"median_ms":0.4306},"B":{"cycles":396306526,"instructions":1048379835,"l1d_accesses":416152994,"l1d_misses":6470407,"enabled_ns":129980009,"running_ns":129977074,"median_ms":0.4299},"C":{"cycles":394589815,"instructions":1048568193,"cache_misses_hw":1788187,"dtlb_misses":14300,"enabled_ns":129206578,"running_ns":129203622,"median_ms":0.4276}}
+minflt=289 majflt=36 maxrss_kb=4752 wall=0.40
+== tuned
+DEPROWS removed 2 of 14 ms 0.026 undecided 0 uncertified 0 guarded 0 maxbound 8.00e-10 rows [12, 13] boxR 1.000e4
+DUALCERT dual 2 fallback 0
+DEPSUPP 12:10,16,17 13:8,14,16
+DEPGUARD 
+LABELS original
+LOAD ms 0.349 presolve on
+{"problem":"pop_014","alg":"mplcp","regions":19,"reps":301,"A":{"cycles":404124824,"instructions":1049174115,"branches":178752249,"branch_misses":3710264,"enabled_ns":132666597,"running_ns":132662550,"median_ms":0.4401},"B":{"cycles":401190345,"instructions":1048544087,"l1d_accesses":420810825,"l1d_misses":6490669,"enabled_ns":131467679,"running_ns":131464963,"median_ms":0.4351},"C":{"cycles":400540995,"instructions":1048152999,"cache_misses_hw":2435259,"dtlb_misses":12987,"enabled_ns":131248669,"running_ns":131230324,"median_ms":0.4345}}
+minflt=312 majflt=0 maxrss_kb=4728 wall=0.39
+== plain
+DEPROWS removed 2 of 14 ms 0.029 undecided 0 uncertified 0 guarded 0 maxbound 8.00e-10 rows [12, 13] boxR 1.000e4
+DUALCERT dual 2 fallback 0
+DEPSUPP 12:10,16,17 13:8,14,16
+DEPGUARD 
+LABELS original
+LOAD ms 0.327 presolve on
+{"problem":"pop_014","alg":"mplcp","regions":19,"reps":301,"A":{"cycles":394159360,"instructions":1048259603,"branches":178575894,"branch_misses":3630022,"enabled_ns":129386147,"running_ns":129382109,"median_ms":0.4275},"B":{"cycles":393657622,"instructions":1047970423,"l1d_accesses":415230632,"l1d_misses":6490345,"enabled_ns":129065554,"running_ns":129062637,"median_ms":0.4269},"C":{"cycles":395900757,"instructions":1048286776,"cache_misses_hw":1901605,"dtlb_misses":12354,"enabled_ns":129706313,"running_ns":129703539,"median_ms":0.4276}}
+minflt=315 majflt=0 maxrss_kb=4824 wall=0.39
+== tuned
+DEPROWS removed 2 of 14 ms 0.027 undecided 0 uncertified 0 guarded 0 maxbound 8.00e-10 rows [12, 13] boxR 1.000e4
+DUALCERT dual 2 fallback 0
+DEPSUPP 12:10,16,17 13:8,14,16
+DEPGUARD 
+LABELS original
+LOAD ms 0.337 presolve on
+{"problem":"pop_014","alg":"mplcp","regions":19,"reps":301,"A":{"cycles":397174383,"instructions":1048636401,"branches":178647941,"branch_misses":3680619,"enabled_ns":130332980,"running_ns":130329004,"median_ms":0.4310},"B":{"cycles":394460470,"instructions":1048558084,"l1d_accesses":416431403,"l1d_misses":6479359,"enabled_ns":129237225,"running_ns":129233628,"median_ms":0.4286},"C":{"cycles":394775372,"instructions":1048356165,"cache_misses_hw":1952741,"dtlb_misses":13147,"enabled_ns":129311494,"running_ns":129308219,"median_ms":0.4278}}
+minflt=317 majflt=0 maxrss_kb=4896 wall=0.39

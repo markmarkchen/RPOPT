@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stacked bars per instance, mplcp next to parametric_daqp: plot.py <degen_tables.json> <png time> <png instr>.
+"""Stacked bars per instance, mplcp next to parametric_daqp: plot.py <degen_tables.json> <pdf time> <pdf instr>.
 Run with a Python that has matplotlib (laptop, python3.10)."""
 import json, sys
 import matplotlib
@@ -65,7 +65,7 @@ def draw(path, field, unit, scale):
     handles = [plt.Rectangle((0, 0), 1, 1, color=c) for _, _, c in SEG]
     leg.legend(handles, [lab for _, lab, _ in SEG], loc="center left", fontsize=8, frameon=False, title="classes (mplcp) and phases (pd)", title_fontsize=9)
     fig.tight_layout()
-    fig.savefig(path, dpi=200)
+    fig.savefig(path)
 
 
 draw(sys.argv[2], "ms", "ms per solve", 1.0)

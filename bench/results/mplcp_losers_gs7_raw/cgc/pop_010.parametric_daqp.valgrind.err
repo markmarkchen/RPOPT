@@ -1,0 +1,36 @@
+==2746545== Callgrind, a call-graph generating cache profiler
+==2746545== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==2746545== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==2746545== Command: /home/hsuhsing/rpopt/loser-reprofile/bin/solve_cg_prof parametric_daqp 8 /home/hsuhsing/rpopt/loser-reprofile/probs/pop_010.json
+==2746545== 
+--2746545-- warning: L3 cache found, using its data for the LL simulation.
+==2746545== For interactive control, run 'callgrind_control -h'.
+DEPROWS removed 1 of 36 ms 36.005 undecided 0 uncertified 0 guarded 0 maxbound 6.00e-10 rows [35] boxR 1.000e4
+DUALCERT dual 1 fallback 0
+DEPSUPP 35:30,36,38,40
+DEPGUARD 
+LABELS original
+LOAD ms 160.107 presolve on
+==2746545== 
+==2746545== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==2746545== Collected : 333351242 78132592 15993649 525162 174245 192767 1696 68 4478 44013664 2848299 393592 17767
+==2746545== 
+==2746545== I   refs:      333,351,242
+==2746545== I1  misses:        525,162
+==2746545== LLi misses:          1,696
+==2746545== I1  miss rate:        0.16%
+==2746545== LLi miss rate:        0.00%
+==2746545== 
+==2746545== D   refs:       94,126,241  (78,132,592 rd + 15,993,649 wr)
+==2746545== D1  misses:        367,012  (   174,245 rd +    192,767 wr)
+==2746545== LLd misses:          4,546  (        68 rd +      4,478 wr)
+==2746545== D1  miss rate:         0.4% (       0.2%   +        1.2%  )
+==2746545== LLd miss rate:         0.0% (       0.0%   +        0.0%  )
+==2746545== 
+==2746545== LL refs:           892,174  (   699,407 rd +    192,767 wr)
+==2746545== LL misses:           6,242  (     1,764 rd +      4,478 wr)
+==2746545== LL miss rate:          0.0% (       0.0%   +        0.0%  )
+==2746545== 
+==2746545== Branches:       44,407,256  (44,013,664 cond +    393,592 ind)
+==2746545== Mispredicts:     2,866,066  ( 2,848,299 cond +     17,767 ind)
+==2746545== Mispred rate:          6.5% (       6.5%     +        4.5%   )

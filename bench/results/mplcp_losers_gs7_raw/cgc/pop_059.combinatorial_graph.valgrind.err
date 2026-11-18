@@ -1,0 +1,36 @@
+==2746436== Callgrind, a call-graph generating cache profiler
+==2746436== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==2746436== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==2746436== Command: /home/hsuhsing/rpopt/loser-reprofile/bin/solve_cg_prof combinatorial_graph 20 /home/hsuhsing/rpopt/loser-reprofile/probs/pop_059.json
+==2746436== 
+--2746436-- warning: L3 cache found, using its data for the LL simulation.
+==2746436== For interactive control, run 'callgrind_control -h'.
+DEPROWS removed 2 of 16 ms 37.100 undecided 0 uncertified 0 guarded 0 maxbound 1.10e-10 rows [14, 15] boxR 1.000e4
+DUALCERT dual 2 fallback 0
+DEPSUPP 14:2,9 15:4,9
+DEPGUARD 
+LABELS original
+LOAD ms 200.103 presolve on
+==2746436== 
+==2746436== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==2746436== Collected : 177130279 50674806 14878840 1305328 246838 192263 2003 103 3578 27421290 2146247 364519 33981
+==2746436== 
+==2746436== I   refs:      177,130,279
+==2746436== I1  misses:      1,305,328
+==2746436== LLi misses:          2,003
+==2746436== I1  miss rate:        0.74%
+==2746436== LLi miss rate:        0.00%
+==2746436== 
+==2746436== D   refs:       65,553,646  (50,674,806 rd + 14,878,840 wr)
+==2746436== D1  misses:        439,101  (   246,838 rd +    192,263 wr)
+==2746436== LLd misses:          3,681  (       103 rd +      3,578 wr)
+==2746436== D1  miss rate:         0.7% (       0.5%   +        1.3%  )
+==2746436== LLd miss rate:         0.0% (       0.0%   +        0.0%  )
+==2746436== 
+==2746436== LL refs:         1,744,429  ( 1,552,166 rd +    192,263 wr)
+==2746436== LL misses:           5,684  (     2,106 rd +      3,578 wr)
+==2746436== LL miss rate:          0.0% (       0.0%   +        0.0%  )
+==2746436== 
+==2746436== Branches:       27,785,809  (27,421,290 cond +    364,519 ind)
+==2746436== Mispredicts:     2,180,228  ( 2,146,247 cond +     33,981 ind)
+==2746436== Mispred rate:          7.8% (       7.8%     +        9.3%   )
