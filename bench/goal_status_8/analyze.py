@@ -182,8 +182,9 @@ for p in sorted(N):
 lim = [0.3, 1.25]
 ax.plot(lim, lim, color="0.5", lw=0.8, zorder=1)
 ax.axhline(0.7, color="k", lw=0.8, ls="--"); ax.axvline(0.7, color="k", lw=0.8, ls="--")
+LABEL_OFF = {"pop_014": (-6, 30), "pop_021": (-44, 14), "pop_010": (-44, 8), "pop_059": (14, -4), "pop_009": (-16, -20)}
 for p in ("pop_014", "pop_021", "pop_059", "pop_009", "pop_010"):
-    ax.annotate(p, (old[p], new[p]), textcoords="offset points", xytext=(4, -9 if p in ("pop_059", "pop_010") else 3), fontsize=6)
+    ax.annotate(p, (old[p], new[p]), textcoords="offset points", xytext=LABEL_OFF[p], fontsize=6.5, arrowprops=dict(arrowstyle="-", lw=0.5, color="0.3"))
 ax.set_xlim(lim); ax.set_ylim(lim)
 ax.set_xlabel("ratio at goal status 7"); ax.set_ylabel("ratio at goal status 8 (median of tasks)")
 from matplotlib.lines import Line2D
