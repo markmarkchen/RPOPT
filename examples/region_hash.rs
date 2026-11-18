@@ -188,6 +188,9 @@ fn main() {
             let (gn, gmed, g9, g7) = rpopt::boxlp::gap_summary();
             eprintln!("box_chain regions {creg} fallbacks_incl_init {cfb} engine_lps {ceng} init_failures {cinit} rebuild_resolved {creb} switched_off {coff} at_region {coff_at} no_outer_box {cno} gap_objectives {gn} gap_median<={gmed:.0e} gap_above_1e-9 {g9:.4} gap_above_1e-7 {g7:.4}");
         }
+        if std::env::var("MPLCP_SATFAST").is_ok() {
+            eprintln!("satfast offered/elided/refused_own/refused_mult/refused_b/audit_checks {:?}", rpopt::algorithms::mplcp::satfast_stats());
+        }
         if std::env::var("RPOPT_INDEX_FIRST").is_ok() {
             eprintln!("index_first facets_skipped/audit_checks/audit_violations/regions_skipped/regions_would_skip/path_differs {:?}", rpopt::algorithms::mplcp::index_first_stats());
         }

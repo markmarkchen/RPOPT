@@ -172,6 +172,8 @@ Clip fast in the mplcp vertex clip (`mplcp_build.rs`, `clip_n` / `clip_body`): t
 
 Neighbour search stack (`MPLCP_NBR_FAST`, bitmask, default 15): exact speedups of mplcp's neighbour search (compile-time parameter count for nt 2 to 12 in the `adjacent` row loop and the rank-1 dot products, a branch-free z-column pre-scan, a branch-free `pivot_measure`); `region_hash` identical on 163/163 and 50/50; instructions down 2.5% to 6.0% and time 0.964 to 0.988 on the five losers (median 0.975, A/A 0.997; pop_009 and pop_010 within A/A); see `bench/results/mplcp_nbr_stack.md`.
 
+Scan elision for single facets of saturated regions (`MPLCP_SATFAST`, bitmask, default 1; 2 audits): `adjacent` tests only the facet's own row and the multiplier rows when the builder says no other row lies on the hyperplane and |offset| <= 1e2; otherwise the full scan. `region_hash` and sets identical on 163/163 and 50/50, audit clean over 8.3 M + 2.3 M elided facets; time median 0.994 over 26 problems (A/A 1.000, sign test p = 0.0002), pop_010 0.940, instructions 0.907x on pop_010 and 0.980x on pop_014; see `bench/results/mplcp_sat_fast_on.md`.
+
 chain-colmajor: the box chain stores R column-major (contiguous ratio-test and slack scans, packed column updates with a select that keeps zero-multiplier rows); bit-identical on 163 + 50; median 0.961 over 13 problems (A/A 1.002), pop_021 0.950, pop_010 0.984, rand_t12 and rand_t16 flat. Note: `bench/results/mplcp_chain_colmajor.md`.
 
 ### Approximate and supporting methods

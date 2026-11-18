@@ -1,0 +1,1 @@
+{"name": "rand_t6_x6_m24_s0", "alt": 6, "labels": "main,main#2,br", "reps": 1, "order": ["main", "main#2", "br"], "times": {"main": 1862.639, "main#2": 1873.154, "br": 1803.784}, "regions": {"main": "17134", "main#2": "17134", "br": "17134"}, "node": "a005", "load0": 41.79, "load1": 41.82}

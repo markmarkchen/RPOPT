@@ -132,6 +132,7 @@ fn main() {
         println!("R1CENSUS reason3 {} reason4 {} reason4_forced {} forced_zcol_over_1e-8 {}", g(48 + 3), g(48 + 4), g(88), g(80));
         println!("R1REASONS {:?}", (1..=10).map(|k| g(48 + k)).collect::<Vec<u64>>());
     }
+    eprintln!("satfast offered/elided/refused_own/refused_mult/refused_b/audit_checks {:?}", rpopt::algorithms::mplcp::satfast_stats());
     {
         let fp = rpopt::algorithms::mplcp::facet_pair_stats();
         eprintln!("facet_pair calls {} fired {} fired_and_built {} fired_warm_above_thin {} fired_lp_refused {} fired_lp_undecided {}", fp[0], fp[2], fp[5], fp[8], fp[6], fp[7]);
