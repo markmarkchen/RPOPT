@@ -9,7 +9,7 @@ d=$H/out/gate/${kind}_$lab; mkdir -p $d
 tag=$name${var:+.$(echo $var | tr ': =/' '____')}
 [ -s $d/$tag.out ] && exit 0
 export RAYON_NUM_THREADS=1
-S=$lab   # label main = binary of main (0b766a61), br = branch binary
+S=$lab   # label main = binary of main (b9bb8f9d), br = branch binary
 echo "node $(hostname -s) load $(cut -d' ' -f1 /proc/loadavg)" > $d/$tag.node
 if [ $kind = hash ]; then
   RPOPT_SETS_OUT=$d/$tag.sets $H/bin/region_hash_$S mplcp $arg > $d/$tag.out.tmp 2> $d/$tag.err
