@@ -938,7 +938,7 @@ pub fn gen_cr_from_law_hinted(program: &MpProgram, active_set: &[usize], law: cr
     let cheb_radius = Some(s.x[nt]);
     let center: Vec<f64> = s.x[..nt].to_vec();
 
-    let dropped_zero = (0..e_all.rows).any(|r| pos[r] == usize::MAX && f_all[r].abs() <= 1e-8 * zr.unit(r));
+    let dropped_zero = (0..e_all.rows).any(|r| pos[r] == usize::MAX && f_all[r].abs() <= 1e-8 * zr.unit(r)) || crate::utils::has_tiny_row(&e_all, &pos, &f_all, &|r| zr.unit(r));
     gen_cr_from_prepared(program, active_set, true, Prepared { law, n_lambda, inactive, pos, e, f, kept_rows_len: kept_rows.len(), center, cheb_radius, dropped_zero })
 }
 

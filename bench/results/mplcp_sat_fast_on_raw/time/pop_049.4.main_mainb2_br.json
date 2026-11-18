@@ -1,1 +1,1 @@
-{"name": "pop_049", "alt": 4, "labels": "main,main#2,br", "reps": 1, "order": ["br", "main", "main#2"], "times": {"br": 1076.261, "main": 1076.962, "main#2": 1083.789}, "regions": {"br": "9341", "main": "9341", "main#2": "9341"}, "node": "a008", "load0": 58.55, "load1": 59.39}
+{"name": "pop_049", "alt": 4, "labels": "main,main#2,br", "reps": 1, "order": ["br", "main", "main#2"], "times": {"br": 1043.131063, "main": 1055.962082, "main#2": 1054.152963}, "regions": {"br": "9341", "main": "9341", "main#2": "9341"}, "node": "a002", "load0": 58.8, "load1": 58.65}

@@ -1,0 +1,1 @@
+{"name": "dinv_N8", "alt": 18, "labels": "main,main#2,br", "reps": 750, "order": ["main", "main#2", "br"], "times": {"main": 0.14381, "main#2": 0.142448, "br": 0.144351}, "regions": {"main": "11", "main#2": "11", "br": "11"}, "node": "a025", "load0": 33.77, "load1": 33.77}

@@ -1,0 +1,13 @@
+hash T aud: 163 main tasks, sets identical 163, differ [], missing 0 [], identical sets but region_hash differs []
+hash T br: 163 main tasks, sets identical 163, differ [], missing 0 [], identical sets but region_hash differs []
+ws T aud: 50 main tasks, sets identical 50, differ [], missing 0 [], identical sets but region_hash differs []
+ws T br: 50 main tasks, sets identical 50, differ [], missing 0 [], identical sets but region_hash differs []
+hash_aud 163
+163 7954029 7924557 28860 608 0 7924557
+ws_aud 50
+50 2240481 1905371 20490 763 313857 1905371
+     43 rc=0
+41 0 2
+tests/out/12.txt:1
+tests/out/13.txt:1
+tests/out/14.txt:1

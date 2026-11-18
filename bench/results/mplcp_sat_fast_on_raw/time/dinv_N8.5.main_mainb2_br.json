@@ -1,1 +1,1 @@
-{"name": "dinv_N8", "alt": 5, "labels": "main,main#2,br", "reps": 750, "order": ["main", "br", "main#2"], "times": {"main": 0.141, "br": 0.144, "main#2": 0.141}, "regions": {"main": "11", "br": "11", "main#2": "11"}, "node": "a013", "load0": 57.33, "load1": 57.33}
+{"name": "dinv_N8", "alt": 5, "labels": "main,main#2,br", "reps": 750, "order": ["main", "br", "main#2"], "times": {"main": 0.200688, "br": 0.18025, "main#2": 0.169239}, "regions": {"main": "11", "br": "11", "main#2": "11"}, "node": "a033", "load0": 90.85, "load1": 91.34}

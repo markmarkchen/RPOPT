@@ -2111,7 +2111,7 @@ fn nbr_fast() -> u32 {
 /// `MPLCP_SATFAST` (bench/results/mplcp_sat_fast_on.md): scan elision for single facets of saturated regions, a bitmask read once (default `SATFAST_DEFAULT`).
 /// Bit 0: `adjacent` tests the facet's own row and the multiplier rows instead of all n rows (the others cannot vanish, `facet_single`); bit 1: audit, on every
 /// elided facet the full scan runs too and the prelude is asserted to reproduce it bit for bit (vanishing rows, `gam` of the facet row and the multiplier rows, `gn`, `rowsc`);
-/// the run then continues on the full scan, as main does. 0 disables.
+/// the run then continues on the full scan, as main does; bit 2: count the stats (`satfast_stats`; bit 1 counts too). 0 disables.
 pub const SATFAST_DEFAULT: u32 = 1;
 /// The elision applies only to facets with offset |b| (unit normal) up to this: the builder flag `facet_single` (tolerance 1e-6 (1 + |f|)) and the tableau
 /// test (ZTOL max(1, |b|)) agree on which rows lie on a hyperplane only in this range.
@@ -2134,7 +2134,7 @@ fn satfast() -> u32 {
     if v != u32::MAX {
         return v;
     }
-    let m = std::env::var("MPLCP_SATFAST").ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(SATFAST_DEFAULT) & 3;
+    let m = std::env::var("MPLCP_SATFAST").ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(SATFAST_DEFAULT) & 7;
     SATFAST.store(m, std::sync::atomic::Ordering::Relaxed);
     m
 }
@@ -3745,6 +3745,44 @@ fn adj_rows<const NT: usize>(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &mut [
     vanish_gap
 }
 
+/// The full scan of `adjacent` (one copy, not inlined at its up to four call sites): the vanishing test of every tableau row on the facet, filling `gam`, `gn`, `rowsc`, `zrows`.
+#[allow(clippy::too_many_arguments)]
+#[inline(never)]
+fn adj_scan(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &mut [f64], gn: &mut [f64], rowsc: &mut [f64], zrows: &mut Vec<usize>, gcache: &mut Vec<f64>, gcache_epoch: &mut u64, gfl: &[f64], lbuf: &mut Vec<f64>) {
+    let (n, nt) = (p.n, p.nt);
+    zrows.clear();
+    // a row whose deviation from vanishing is in the gap between rounding (ZTOL of its scale) and VANISH_GAP_HI of it
+    let vanish_gap;
+    // the gradient norm of a law row depends on the region only: the first facet of a region fills `gcache`, the others read it
+    let epoch = REGION_EPOCH.with(|c| c.get());
+    let gc_use = epoch != 0;
+    if gc_use && !(*gcache_epoch == epoch && gcache.len() == n) {
+        gcache.clear();
+        for i in 0..n {
+            let rr: &[f64] = tab.law_row(i, lbuf);
+            gcache.push(row_gnorm(nt, rr));
+        }
+        *gcache_epoch = epoch;
+    }
+    // the cache is keyed on the thread epoch alone (see `ACache::ensure`): debug builds check it against the tableau in use
+    #[cfg(debug_assertions)]
+    if gc_use {
+        for i in 0..n {
+            let rr: &[f64] = tab.law_row(i, lbuf);
+            debug_assert!(gcache[i].to_bits() == row_gnorm(nt, rr).to_bits(), "gcache hit does not match the tableau in use (stale per-region cache)");
+        }
+    }
+    let gcs: &[f64] = &gcache[..];
+    if nbr_fast() & 1 != 0 {
+        vanish_gap = with_nt!(nt, K, adj_rows::<K>(p, tab, g, b, gam, gcs, gc_use, gn, rowsc, zrows, gfl, lbuf));
+    } else {
+        vanish_gap = adj_rows::<0>(p, tab, g, b, gam, gcs, gc_use, gn, rowsc, zrows, gfl, lbuf);
+    }
+    if vanish_gap {
+        walk_stat_bump(WALK_VANISH_GAP);
+    }
+}
+
 /// Neighbouring z-row sets across the facet {e_k θ = f_k} of the region with tableau `tab`.
 ///
 /// `cert` is asked only when the fast path has failed, that is, when the slow path (Case 2) would
@@ -3827,44 +3865,20 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     // established that no other row of the system lies on the facet's hyperplane (`facet_single`), so the prelude below tests the facet's own row and the
     // multiplier rows only and the scan of the others is deferred until the walk needs it (the rank-1 path and the Case-1 path read only these rows).
     macro_rules! full_scan {
-        () => {{
-            zrows.clear();
-            // a row whose deviation from vanishing is in the gap between rounding (ZTOL of its scale) and VANISH_GAP_HI of it
-            let vanish_gap;
-            // the gradient norm of a law row depends on the region only: the first facet of a region fills `gcache`, the others read it
-            let epoch = REGION_EPOCH.with(|c| c.get());
-            let gc_use = epoch != 0;
-            if gc_use && !(*gcache_epoch == epoch && gcache.len() == n) {
-                gcache.clear();
-                for i in 0..n {
-                    let rr: &[f64] = tab.law_row(i, &mut lbuf);
-                    gcache.push(row_gnorm(nt, rr));
-                }
-                *gcache_epoch = epoch;
-            }
-            // the cache is keyed on the thread epoch alone (see `ACache::ensure`): debug builds check it against the tableau in use
-            #[cfg(debug_assertions)]
-            if gc_use {
-                for i in 0..n {
-                    let rr: &[f64] = tab.law_row(i, &mut lbuf);
-                    debug_assert!(gcache[i].to_bits() == row_gnorm(nt, rr).to_bits(), "gcache hit does not match the tableau in use (stale per-region cache)");
-                }
-            }
-            let gcs: &[f64] = &gcache[..];
-            if nbr_fast() & 1 != 0 {
-                vanish_gap = with_nt!(nt, K, adj_rows::<K>(p, tab, g, b, gam, gcs, gc_use, gn, rowsc, zrows, gfl, &mut lbuf));
-            } else {
-                vanish_gap = adj_rows::<0>(p, tab, g, b, gam, gcs, gc_use, gn, rowsc, zrows, gfl, &mut lbuf);
-            }
-            if vanish_gap {
-                walk_stat_bump(WALK_VANISH_GAP);
-            }
-        }};
+        () => {
+            adj_scan(p, tab, g, b, gam, gn, rowsc, zrows, gcache, gcache_epoch, gfl, &mut lbuf)
+        };
     }
     let mut done = false;
     if elide {
         // elision needs the facet's own row in the tableau, a bounded offset (the builder's flag and the tableau test have different tolerance shapes for |b| above ~1e3) and no census build
-        let stat = |i: usize| SATFAST_STATS[i].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        // counters only when asked for (bit 2: counts, bit 1: audit), so the default path pays one load, not an atomic add per facet
+        let counting = satfast() & 6 != 0;
+        let stat = |i: usize| {
+            if counting {
+                SATFAST_STATS[i].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+        };
         stat(0);
         if b.abs() > SATFAST_BMAX {
             stat(4);
@@ -6326,7 +6340,7 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
     let mut cens: Vec<(u32, bool)> = vec![];
     // saturated region (|A| = nx): the facets of its inactive constraints that are alone on their hyperplane take the scan elision of `adjacent`
     let sf_mode = satfast();
-    let sat_region = sf_mode != 0 && plcp.arows.rows > 0 && cur.active_set.len() == plcp.arows.cols;
+    let sat_region = sf_mode & 3 != 0 && plcp.arows.rows > 0 && cur.active_set.len() == plcp.arows.cols;
     let idx_mode = INDEX_FIRST.load(std::sync::atomic::Ordering::Relaxed);
     let idx_ctx_v = if idx_mode != 0 { seen.and_then(|sn| idx_ctx(plcp, cur, sn)) } else { None };
     #[cfg(feature = "radius_split")]

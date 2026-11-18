@@ -262,7 +262,7 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     for (p, &r) in kept_rows.iter().enumerate() {
         pos[r] = p;
     }
-    let dropped_zero = (0..e_all.rows).any(|r| pos[r] == usize::MAX && f_all[r].abs() <= 1e-8 * zr.unit(r));
+    let dropped_zero = (0..e_all.rows).any(|r| pos[r] == usize::MAX && f_all[r].abs() <= 1e-8 * zr.unit(r)) || crate::utils::has_tiny_row(&e_all, &pos, &f_all, &|r| zr.unit(r));
     let mut e = e_all.select_rows(&kept_rows);
     let mut f: Vec<f64> = kept_rows.iter().map(|&r| f_all[r]).collect();
     for i in 0..e.rows {

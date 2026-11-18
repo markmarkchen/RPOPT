@@ -136,6 +136,14 @@ fn canonical_bits(v: f64) -> u64 {
     if v == 0.0 { 0 } else { v.to_bits() }
 }
 
+/// True when the unreduced, unnormalised system `e_all` has a row whose gradient norm is below 1e-6 and that the tableau test `vanish_row_gk` can take as vanishing on any
+/// facet (its "identically zero" branch is no proportionality test): a kept row (the builder cuts at an absolute 1e-8, `pos[r] != usize::MAX`), or a dropped one whose offset
+/// is also small, `|f| <= 1e-6 unit` (a dropped zero row with a large offset has a law far from zero and cannot vanish). The scan elision of `adjacent` (`MPLCP_SATFAST`) needs
+/// every single-facet flag of such a region cleared, so that the region takes the full scan.
+pub fn has_tiny_row(e_all: &Mat, pos: &[usize], f_all: &[f64], unit: &dyn Fn(usize) -> f64) -> bool {
+    (0..e_all.rows).any(|r| e_all.row(r).iter().map(|v| v * v).sum::<f64>() < 1e-12 && (pos[r] != usize::MAX || f_all[r].abs() <= 1e-6 * unit(r)))
+}
+
 /// For the kept rows `rows` of the unit-norm system `e x <= f`: true when no other row of the whole system lies on the same
 /// hyperplane (either orientation) within 1e-6. A tableau row can vanish identically on the facet of row p only if its affine
 /// function is proportional to row p's, that is, only if such a row exists. `dropped_zero`: some row of the unreduced system was

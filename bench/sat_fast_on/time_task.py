@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # time_task.py <problem path> <reps> <alt> <labels>
-# labels: comma list of "<main|br>[#k]": alg_time_main (8a583f20) or alg_time_br; "#k" marks a second copy of the same binary (the A/A partner).
+# labels: comma list of "<main|br>[#k]": alg_time_main (the baseline main, 1198c246 plus the %.6f print of alg_time) or alg_time_br; "#k" marks a second copy of the same binary (the A/A partner).
 # One task = one problem, one alternation, one set of labels; each label runs alg_time once (reps solves, in-process) in shuffled order
 # (reversed on odd alternations for a pair), so the binaries share a node and a moment. Writes out/time/<name>.<alt>.<labels>.json.
 import json, os, random, socket, subprocess, sys, zlib

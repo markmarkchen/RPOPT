@@ -1,6 +1,6 @@
 import glob, json, os, collections, statistics as st
 d = collections.defaultdict(lambda: collections.defaultdict(list))
-for f in glob.glob('/tmp/sf_raw/hw/*.txt'):
+for f in glob.glob('bench/results/mplcp_sat_fast_on_raw/hw/*.txt'):
     n = os.path.basename(f).split('.')[0]
     for l in open(f):
         p = l.rstrip('\n').split('\t')

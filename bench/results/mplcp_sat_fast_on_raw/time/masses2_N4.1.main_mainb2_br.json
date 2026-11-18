@@ -1,1 +1,1 @@
-{"name": "masses2_N4", "alt": 1, "labels": "main,main#2,br", "reps": 125, "order": ["main#2", "main", "br"], "times": {"main#2": 10.939, "main": 10.717, "br": 10.656}, "regions": {"main#2": "307", "main": "307", "br": "307"}, "node": "a069", "load0": 75.51, "load1": 77.31}
+{"name": "masses2_N4", "alt": 1, "labels": "main,main#2,br", "reps": 125, "order": ["main#2", "main", "br"], "times": {"main#2": 10.606135, "main": 10.74137, "br": 10.437708}, "regions": {"main#2": "307", "main": "307", "br": "307"}, "node": "a050", "load0": 89.05, "load1": 89.37}

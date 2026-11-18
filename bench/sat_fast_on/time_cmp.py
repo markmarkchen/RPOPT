@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """time_cmp.py <raw time dir> <gs7_groups.csv>: per problem the median ratio br/main and the A/A ratio main#2/main over the alternations, with min..max, the exact
 two-sided Wilcoxon signed-rank p over the alternations (ratio against 1) for both, then the sign test over the problems (br/main < 1 against not) and the
-A/A sign test, as markdown. Exact Wilcoxon by enumerating the sign assignments of the (tie-averaged) ranks of |log ratio|; zero differences are dropped."""
+A/A sign test, as markdown. Exact Wilcoxon by enumerating the sign assignments of the (tie-averaged) ranks of |log ratio|; ties among the |differences| get midranks, zero differences are dropped."""
 import csv, glob, itertools, json, math, statistics as st, sys, collections
 
 d, groups = sys.argv[1], sys.argv[2]
@@ -84,4 +84,6 @@ for g in ("loser", "A", "B", "C"):
     sel = [n for n in med["sat-fast / main"] if (n in LOSERS if g == "loser" else grp.get(n) == g and n not in LOSERS)]
     if sel:
         print("group %s (%d problems): median ratio %.4f, A/A %.4f" % (g, len(sel), st.median(med["sat-fast / main"][n] for n in sel), st.median(med["A/A"].get(n, 1.0) for n in sel)))
-print("nodes:", sorted({x for s in nodes.values() for x in s}))
+print("nodes per problem:")
+for n in names:
+    print("  %s: %s" % (n, " ".join(sorted(nodes[n]))))
