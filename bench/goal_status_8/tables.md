@@ -16,106 +16,115 @@ Crossed above 0.7: none
 Above 1 now: pop_014 1.018, pop_021 1.016, pop_010 1.002
 
 ## Per-problem change against goal status 7
-Sign test over the 64 problems above 0.7 at goal status 7: lower now 61, higher 3, two-sided p = 4.7e-15; median now / before 0.938, range 0.773 to 1.024.
+Sign test over the 54 problems above 0.7 whose goal-status-7 ratio was measured there (the other 10 carry goal-status-4 baselines): lower now 51, higher 3, two-sided p = 2.9e-12; median now / before 0.949, range 0.822 to 1.024. Higher: pop_011 0.788 to 0.807, pop_076 0.793 to 0.802, pop_081 0.824 to 0.840.
+The p-value treats the two runs as independent samples with different nodes and loads; it shows direction, not a significance level for the three changes. A real p-value needs old and new binaries paired in the same task.
+All 64 (ten with goal-status-4 baselines): lower 61, median now / before 0.938.
 guard band: median now / before 0.926, lower 11 of 11.
 controls: median now / before 0.991, lower 4 of 5.
-Distribution test (Mann-Whitney U, per-task ratios against goal status 7's best other, 57 problems with goal-status-7 raw data and 3 or more tasks each side): 37 differ at p < 0.05 (expect about 2.9 by chance); of those 37 are lower now, 0 higher.
-Higher with p < 0.05: none
+Raw data in both runs: 61 problems. Competitor times now / goal status 7 (140 competitor-problem pairs): median 1.001, p10 to p90 0.980 to 1.019. mplcp time now / before: median 0.946, fell on 52 of 61.
+Floor from the 7 re-timed goal-status-7 non-losers (pop_056, rand_t10_x5_m15_s0, rand_t8_x5_m15_s0, rand_t12_x5_m15_s0, pop_046, rand_t16_x5_m15_s0, rand_t14_x5_m15_s0): now / before 0.923 to 1.004, median 0.991.
+Winner returns a different region count than mplcp on 29 of 80 re-timed problems; fewer on 29, more on 0 ().
+Competitors returning more regions than mplcp (not necessarily the winner): [('rand_t10_x6_m18_s0', 'graph', 15313, 15312)]
+Strict standing (the reference must return mplcp's region count; where no competitor does, the winner's ratio is kept, 17 problems: masses4_N2, masses3_N6, masses4_N3, masses5_N2, masses3_N4, masses4_N4, pop_049, pop_018, masses5_N3, pop_032, pop_083, pop_076, pop_028, masses6_N2, pop_091, masses7_N2, masses3_N5): at or below 0.7: 59, at or below 1: 108, geometric mean 0.580. Movers across 0.7 against the plain count: pop_005 0.722 to 0.413, rand_t10_x6_m18_s0 0.722 to 0.697.
+Noise band: at or below 0.68: 53; 0.683 to 0.698: 4; 0.705 to 0.722: 5; at or below 0.73: 62.
+Carried rows: 31, highest 0.640. Re-timed rows that had goal-status-4 baselines: 19, now / before median 0.888, range 0.686 to 0.987. Geometric mean and median if the carried rows fell like that median: 0.566 and 0.698.
+Crossings with goal-status-4 baselines: dinv_N8, masses2_N4, masses3_N5, masses6_N2, pop_008, pop_018, pop_043; measured baseline: masses3_N4, pop_073, rand_t10_x5_m20_s0.
+Single-competitor rows among the crossings: dinv_N8 (geometric), pop_008 (graph), pop_018 (parametric_daqp), pop_043 (graph).
 
 ## The 64 problems above 0.7 at goal status 7
 
-| group | params | problem | GS7 ratio | GS8 median | min | max | A/A | tasks | cut to 0.7 | winner | status |
-|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---|---|
-| A | 4 | pop_014 | 1.145 | 1.018 | 1.008 | 1.023 | 1.008 | 5 | 31.3% | parametric_daqp | above 0.7 |
-| B | 7 | pop_021 | 1.126 | 1.016 | 1.009 | 1.045 | 0.976 | 5 | 31.1% | combinatorial_graph | above 0.7 |
-| B | 8 | pop_010 | 1.039 | 1.002 | 0.990 | 1.011 | 1.001 | 5 | 30.2% | combinatorial_graph | above 0.7 |
-| A | 4 | pop_059 | 1.095 | 0.996 | 0.989 | 1.000 | 1.005 | 5 | 29.7% | parametric_daqp | above 0.7 |
-| A | 4 | pop_009 | 1.069 | 0.968 | 0.959 | 0.972 | 1.003 | 5 | 27.7% | parametric_daqp | above 0.7 |
-| B | 7 | pop_086 | 1.014 | 0.906 | 0.898 | 0.931 | 1.001 | 5 | 22.7% | parametric_daqp | above 0.7 |
-| D | 10 | masses5_N3 | 0.928 | 0.895 | 0.894 | 0.898 | 0.998 | 3 | 21.8% | combinatorial (see note) | above 0.7 |
-| D | 7 | pop_097 | 0.964 | 0.883 | 0.881 | 0.890 | 0.999 | 4 | 20.8% | parametric_daqp | above 0.7 |
-| D | 10 | rand_t10_x5_m20_s1 | 0.954 | 0.878 | 0.872 | 0.885 | 1.002 | 4 | 20.3% | combinatorial_graph | above 0.7 |
-| B | 8 | pop_090 | 0.911 | 0.866 | 0.851 | 0.881 | 0.996 | 5 | 19.1% | combinatorial_graph | above 0.7 |
-| B | 8 | pop_098 | 0.897 | 0.864 | 0.862 | 0.875 | 0.997 | 5 | 19.0% | parametric_daqp | above 0.7 |
-| D | 8 | pop_007 | 0.891 | 0.860 | 0.856 | 0.867 | 1.003 | 4 | 18.6% | parametric_daqp | above 0.7 |
-| B | 6 | pop_017 | 0.917 | 0.854 | 0.847 | 0.873 | 0.997 | 5 | 18.1% | parametric_daqp | above 0.7 |
-| B | 7 | pop_080 | 0.860 | 0.854 | 0.649 | 0.874 | 0.826 | 5 | 18.0% | graph | above 0.7 |
-| B | 7 | pop_065 | 0.917 | 0.849 | 0.844 | 0.851 | 0.998 | 5 | 17.5% | combinatorial_graph | above 0.7 |
-| B | 8 | pop_016 | 0.889 | 0.847 | 0.844 | 0.875 | 0.992 | 5 | 17.3% | combinatorial_graph | above 0.7 |
-| B | 8 | pop_027 | 0.891 | 0.844 | 0.839 | 0.871 | 1.001 | 5 | 17.1% | parametric_daqp | above 0.7 |
-| C | 6 | pop_081 | 0.824 | 0.840 | 0.734 | 0.968 | 1.026 | 5 | 16.7% | parametric_daqp | above 0.7 |
-| B | 8 | rand_t8_x5_m20_s1 | 0.911 | 0.840 | 0.825 | 0.896 | 1.002 | 4 | 16.7% | combinatorial_graph | above 0.7 |
-| B | 8 | masses4_N3 | 0.887 | 0.839 | 0.831 | 0.846 | 1.004 | 4 | 16.6% | combinatorial (see note) | above 0.7 |
-| D | 8 | rand_t8_x6_m24_s0 | 0.850 | 0.837 | 0.834 | 0.856 | 1.004 | 3 | 16.3% | combinatorial_graph | above 0.7 |
-| B | 8 | pop_069 | 0.870 | 0.832 | 0.830 | 0.835 | 1.000 | 5 | 15.8% | combinatorial_graph | above 0.7 |
-| B | 8 | rand_t8_x6_m18_s0 | 0.872 | 0.825 | 0.820 | 0.827 | 0.998 | 4 | 15.2% | combinatorial_graph | above 0.7 |
-| D | 8 | pop_028 | 0.844 | 0.820 | 0.815 | 0.859 | 0.995 | 3 | 14.6% | parametric_daqp | above 0.7 |
-| B | 6 | pop_053 | 0.855 | 0.819 | 0.814 | 0.832 | 0.997 | 5 | 14.5% | graph | above 0.7 |
-| B | 6 | masses3_N2 | 0.866 | 0.813 | 0.812 | 0.835 | 1.001 | 5 | 13.9% | graph | above 0.7 |
-| B | 7 | pop_037 | 0.912 | 0.813 | 0.809 | 0.829 | 0.999 | 4 | 13.9% | parametric_daqp | above 0.7 |
-| B | 6 | pop_025 | 0.865 | 0.809 | 0.805 | 0.813 | 1.002 | 5 | 13.5% | parametric_daqp | above 0.7 |
-| B | 6 | pop_011 | 0.788 | 0.807 | 0.786 | 0.822 | 0.999 | 5 | 13.2% | graph | above 0.7 |
-| B | 8 | masses4_N2 | 0.832 | 0.804 | 0.799 | 0.832 | 1.001 | 5 | 13.0% | combinatorial | above 0.7 |
-| B | 8 | pop_076 | 0.793 | 0.802 | 0.759 | 0.890 | 0.961 | 4 | 12.7% | combinatorial | above 0.7 |
-| C | 7 | pop_085 | 0.814 | 0.798 | 0.797 | 0.805 | 1.000 | 5 | 12.3% | combinatorial_graph | above 0.7 |
-| B | 6 | pop_049 | 0.863 | 0.797 | 0.793 | 0.800 | 1.001 | 4 | 12.2% | graph | above 0.7 |
-| D | 8 | pop_061 | 0.803 | 0.796 | 0.774 | 0.807 | 1.004 | 3 | 12.0% | parametric_daqp | above 0.7 |
-| B | 6 | pop_084 | 0.814 | 0.795 | 0.782 | 0.814 | 1.001 | 5 | 11.9% | parametric_daqp | above 0.7 |
-| B | 6 | rand_t6_x5_m20_s1 | 0.848 | 0.787 | 0.785 | 0.798 | 0.997 | 5 | 11.1% | combinatorial_graph | above 0.7 |
-| C | 7 | pop_004 | 0.782 | 0.782 | 0.773 | 0.790 | 1.003 | 5 | 10.5% | parametric_daqp | above 0.7 |
-| B | 6 | rand_t6_x6_m24_s0 | 0.832 | 0.779 | 0.768 | 0.781 | 0.999 | 4 | 10.2% | parametric_daqp | above 0.7 |
-| B | 6 | rand_t6_x5_m20_s0 | 0.836 | 0.777 | 0.455 | 0.788 | 1.011 | 5 | 9.9% | graph | above 0.7 |
-| D | 10 | rand_t10_x6_m24_s0 | 0.833 | 0.771 | 0.764 | 0.779 | 0.998 | 3 | 9.2% | parametric_daqp | above 0.7 |
-| C | 7 | pop_068 | 0.770 | 0.759 | 0.756 | 0.762 | 1.004 | 5 | 7.8% | parametric_daqp | above 0.7 |
-| B | 10 | masses5_N2 | 0.771 | 0.752 | 0.749 | 0.753 | 1.001 | 5 | 6.9% | combinatorial | above 0.7 |
-| A | 5 | pop_012 | 0.860 | 0.751 | 0.750 | 0.752 | 0.994 | 5 | 6.8% | graph | above 0.7 |
-| A | 5 | pop_075 | 0.847 | 0.751 | 0.741 | 0.755 | 1.000 | 5 | 6.7% | graph | above 0.7 |
-| B | 6 | masses3_N3 | 0.794 | 0.748 | 0.742 | 0.757 | 1.001 | 5 | 6.4% | graph | above 0.7 |
-| D | 8 | masses4_N4 | 0.764 | 0.742 | 0.742 | 0.756 | 0.995 | 3 | 5.6% | combinatorial (see note) | above 0.7 |
-| D | 8 | pop_032 | 0.850 | 0.741 | 0.735 | 0.742 | 1.008 | 3 | 5.6% | parametric_daqp | above 0.7 |
-| B | 7 | pop_030 | 0.759 | 0.741 | 0.737 | 0.748 | 0.999 | 5 | 5.5% | graph | above 0.7 |
-| A | 5 | pop_083 | 0.891 | 0.733 | 0.701 | 0.788 | 1.003 | 5 | 4.5% | parametric_daqp | above 0.7 |
-| B | 7 | pop_005 | 0.784 | 0.722 | 0.717 | 0.733 | 1.000 | 4 | 3.0% | graph | within noise of 0.7 |
-| D | 10 | rand_t10_x6_m18_s0 | 0.740 | 0.722 | 0.715 | 0.742 | 1.005 | 4 | 3.0% | parametric_daqp | within noise of 0.7 |
-| D | 7 | pop_091 | 0.771 | 0.720 | 0.717 | 0.725 | 0.995 | 3 | 2.8% | parametric_daqp | within noise of 0.7 |
-| C | 7 | pop_054 | 0.743 | 0.715 | 0.714 | 0.722 | 1.000 | 5 | 2.2% | combinatorial_graph | within noise of 0.7 |
-| B | 8 | rand_t8_x5_m20_s0 | 0.876 | 0.705 | 0.703 | 0.710 | 1.004 | 5 | 0.7% | parametric_daqp | within noise of 0.7 |
-| B | 6 | masses3_N4 | 0.730 | 0.698 | 0.694 | 0.703 | 1.005 | 5 | 0.0% | graph | at or below 0.7 |
-| C | 7 | pop_073 | 0.718 | 0.698 | 0.697 | 0.701 | 1.001 | 5 | 0.0% | parametric_daqp | at or below 0.7 |
-| B | 12 | masses6_N2 | 0.758 | 0.687 | 0.683 | 0.699 | 0.996 | 5 | 0.0% | combinatorial | at or below 0.7 |
-| B | 10 | rand_t10_x5_m20_s0 | 0.754 | 0.683 | 0.681 | 0.689 | 0.999 | 4 | 0.0% | parametric_daqp | at or below 0.7 |
-| A | 5 | pop_008 | 0.716 | 0.659 | 0.655 | 0.663 | 0.994 | 4 | 0.0% | graph | at or below 0.7 |
-| C | 2 | dinv_N8 | 0.710 | 0.658 | 0.651 | 0.670 | 0.993 | 5 | 0.0% | geometric | at or below 0.7 |
-| A | 4 | masses2_N4 | 0.773 | 0.624 | 0.619 | 0.633 | 0.999 | 5 | 0.0% | graph | at or below 0.7 |
-| D | 6 | masses3_N5 | 0.794 | 0.614 | 0.605 | 0.624 | 0.995 | 4 | 0.0% | graph | at or below 0.7 |
-| B | 6 | pop_018 | 0.707 | 0.601 | 0.598 | 0.602 | 1.002 | 4 | 0.0% | parametric_daqp | at or below 0.7 |
-| A | 4 | pop_043 | 0.708 | 0.595 | 0.581 | 0.686 | 0.997 | 5 | 0.0% | graph | at or below 0.7 |
+| group | params | problem | GS7 ratio | GS8 median | min | max | A/A | tasks | cut to 0.7 | winner | winner regions missing | status |
+|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---|---:|---|
+| A | 4 | pop_014 | 1.145 | 1.018 | 1.008 | 1.023 | 1.008 | 5 | 31.3% | parametric_daqp |  | above 0.7 |
+| B | 7 | pop_021 | 1.126 | 1.016 | 1.009 | 1.045 | 0.976 | 5 | 31.1% | combinatorial_graph |  | above 0.7 |
+| B | 8 | pop_010 | 1.039 | 1.002 | 0.990 | 1.011 | 1.001 | 5 | 30.2% | combinatorial_graph |  | above 0.7 |
+| A | 4 | pop_059 | 1.095 | 0.996 | 0.989 | 1.000 | 1.005 | 5 | 29.7% | parametric_daqp |  | above 0.7 |
+| A | 4 | pop_009 | 1.069 | 0.968 | 0.959 | 0.972 | 1.003 | 5 | 27.7% | parametric_daqp |  | above 0.7 |
+| B | 7 | pop_086 | 1.014 | 0.906 | 0.898 | 0.931 | 1.001 | 5 | 22.7% | parametric_daqp |  | above 0.7 |
+| D | 10 | masses5_N3 | 0.928 | 0.895 | 0.894 | 0.898 | 0.998 | 3 | 21.8% | combinatorial (see note) | 196 | above 0.7 |
+| D | 7 | pop_097 | 0.964 | 0.883 | 0.881 | 0.890 | 0.999 | 4 | 20.8% | parametric_daqp | 98 | above 0.7 |
+| D | 10 | rand_t10_x5_m20_s1 | 0.954 | 0.878 | 0.872 | 0.885 | 1.002 | 4 | 20.3% | combinatorial_graph |  | above 0.7 |
+| B | 8 | pop_090 | 0.911 | 0.866 | 0.851 | 0.881 | 0.996 | 5 | 19.1% | combinatorial_graph |  | above 0.7 |
+| B | 8 | pop_098 | 0.897 | 0.864 | 0.862 | 0.875 | 0.997 | 5 | 19.0% | parametric_daqp |  | above 0.7 |
+| D | 8 | pop_007 | 0.891 | 0.860 | 0.856 | 0.867 | 1.003 | 4 | 18.6% | parametric_daqp | 555 | above 0.7 |
+| B | 6 | pop_017 | 0.917 | 0.854 | 0.847 | 0.873 | 0.997 | 5 | 18.1% | parametric_daqp | 36 | above 0.7 |
+| B | 7 | pop_080 | 0.860 | 0.854 | 0.649 | 0.874 | 0.826 | 5 | 18.0% | graph |  | above 0.7 |
+| B | 7 | pop_065 | 0.917 | 0.849 | 0.844 | 0.851 | 0.998 | 5 | 17.5% | combinatorial_graph |  | above 0.7 |
+| B | 8 | pop_016 | 0.889 | 0.847 | 0.844 | 0.875 | 0.992 | 5 | 17.3% | combinatorial_graph |  | above 0.7 |
+| B | 8 | pop_027 | 0.891 | 0.844 | 0.839 | 0.871 | 1.001 | 5 | 17.1% | parametric_daqp |  | above 0.7 |
+| C | 6 | pop_081 | 0.824 | 0.840 | 0.734 | 0.968 | 1.026 | 5 | 16.7% | parametric_daqp |  | above 0.7 |
+| B | 8 | rand_t8_x5_m20_s1 | 0.911 | 0.840 | 0.825 | 0.896 | 1.002 | 4 | 16.7% | combinatorial_graph |  | above 0.7 |
+| B | 8 | masses4_N3 | 0.887 | 0.839 | 0.831 | 0.846 | 1.004 | 4 | 16.6% | combinatorial (see note) | 63 | above 0.7 |
+| D | 8 | rand_t8_x6_m24_s0 | 0.850 | 0.837 | 0.834 | 0.856 | 1.004 | 3 | 16.3% | combinatorial_graph |  | above 0.7 |
+| B | 8 | pop_069 | 0.870 | 0.832 | 0.830 | 0.835 | 1.000 | 5 | 15.8% | combinatorial_graph |  | above 0.7 |
+| B | 8 | rand_t8_x6_m18_s0 | 0.872 | 0.825 | 0.820 | 0.827 | 0.998 | 4 | 15.2% | combinatorial_graph |  | above 0.7 |
+| D | 8 | pop_028 | 0.844 | 0.820 | 0.815 | 0.859 | 0.995 | 3 | 14.6% | parametric_daqp | 863 | above 0.7 |
+| B | 6 | pop_053 | 0.855 | 0.819 | 0.814 | 0.832 | 0.997 | 5 | 14.5% | graph |  | above 0.7 |
+| B | 6 | masses3_N2 | 0.866 | 0.813 | 0.812 | 0.835 | 1.001 | 5 | 13.9% | graph |  | above 0.7 |
+| B | 7 | pop_037 | 0.912 | 0.813 | 0.809 | 0.829 | 0.999 | 4 | 13.9% | parametric_daqp | 17 | above 0.7 |
+| B | 6 | pop_025 | 0.865 | 0.809 | 0.805 | 0.813 | 1.002 | 5 | 13.5% | parametric_daqp | 7 | above 0.7 |
+| B | 6 | pop_011 | 0.788 | 0.807 | 0.786 | 0.822 | 0.999 | 5 | 13.2% | graph |  | above 0.7 |
+| B | 8 | masses4_N2 | 0.832 | 0.804 | 0.799 | 0.832 | 1.001 | 5 | 13.0% | combinatorial | 2 | above 0.7 |
+| B | 8 | pop_076 | 0.793 | 0.802 | 0.759 | 0.890 | 0.961 | 4 | 12.7% | combinatorial | 1 | above 0.7 |
+| C | 7 | pop_085 | 0.814 | 0.798 | 0.797 | 0.805 | 1.000 | 5 | 12.3% | combinatorial_graph |  | above 0.7 |
+| B | 6 | pop_049 | 0.863 | 0.797 | 0.793 | 0.800 | 1.001 | 4 | 12.2% | graph | 1 | above 0.7 |
+| D | 8 | pop_061 | 0.803 | 0.796 | 0.774 | 0.807 | 1.004 | 3 | 12.0% | parametric_daqp | 184 | above 0.7 |
+| B | 6 | pop_084 | 0.814 | 0.795 | 0.782 | 0.814 | 1.001 | 5 | 11.9% | parametric_daqp | 3 | above 0.7 |
+| B | 6 | rand_t6_x5_m20_s1 | 0.848 | 0.787 | 0.785 | 0.798 | 0.997 | 5 | 11.1% | combinatorial_graph |  | above 0.7 |
+| C | 7 | pop_004 | 0.782 | 0.782 | 0.773 | 0.790 | 1.003 | 5 | 10.5% | parametric_daqp |  | above 0.7 |
+| B | 6 | rand_t6_x6_m24_s0 | 0.832 | 0.779 | 0.768 | 0.781 | 0.999 | 4 | 10.2% | parametric_daqp | 73 | above 0.7 |
+| B | 6 | rand_t6_x5_m20_s0 | 0.836 | 0.777 | 0.455 | 0.788 | 1.011 | 5 | 9.9% | graph |  | above 0.7 |
+| D | 10 | rand_t10_x6_m24_s0 | 0.833 | 0.771 | 0.764 | 0.779 | 0.998 | 3 | 9.2% | parametric_daqp | 923 | above 0.7 |
+| C | 7 | pop_068 | 0.770 | 0.759 | 0.756 | 0.762 | 1.004 | 5 | 7.8% | parametric_daqp |  | above 0.7 |
+| B | 10 | masses5_N2 | 0.771 | 0.752 | 0.749 | 0.753 | 1.001 | 5 | 6.9% | combinatorial | 4 | above 0.7 |
+| A | 5 | pop_012 | 0.860 | 0.751 | 0.750 | 0.752 | 0.994 | 5 | 6.8% | graph |  | above 0.7 |
+| A | 5 | pop_075 | 0.847 | 0.751 | 0.741 | 0.755 | 1.000 | 5 | 6.7% | graph |  | above 0.7 |
+| B | 6 | masses3_N3 | 0.794 | 0.748 | 0.742 | 0.757 | 1.001 | 5 | 6.4% | graph |  | above 0.7 |
+| D | 8 | masses4_N4 | 0.764 | 0.742 | 0.742 | 0.756 | 0.995 | 3 | 5.6% | combinatorial (see note) | 264 | above 0.7 |
+| D | 8 | pop_032 | 0.850 | 0.741 | 0.735 | 0.742 | 1.008 | 3 | 5.6% | parametric_daqp | 558 | above 0.7 |
+| B | 7 | pop_030 | 0.759 | 0.741 | 0.737 | 0.748 | 0.999 | 5 | 5.5% | graph |  | above 0.7 |
+| A | 5 | pop_083 | 0.891 | 0.733 | 0.701 | 0.788 | 1.003 | 5 | 4.5% | parametric_daqp | 6 | above 0.7 |
+| B | 7 | pop_005 | 0.784 | 0.722 | 0.717 | 0.733 | 1.000 | 4 | 3.0% | graph | 2 | within noise of 0.7 |
+| D | 10 | rand_t10_x6_m18_s0 | 0.740 | 0.722 | 0.715 | 0.742 | 1.005 | 4 | 3.0% | parametric_daqp | 185 | within noise of 0.7 |
+| D | 7 | pop_091 | 0.771 | 0.720 | 0.717 | 0.725 | 0.995 | 3 | 2.8% | parametric_daqp | 538 | within noise of 0.7 |
+| C | 7 | pop_054 | 0.743 | 0.715 | 0.714 | 0.722 | 1.000 | 5 | 2.2% | combinatorial_graph |  | within noise of 0.7 |
+| B | 8 | rand_t8_x5_m20_s0 | 0.876 | 0.705 | 0.703 | 0.710 | 1.004 | 5 | 0.7% | parametric_daqp | 6 | within noise of 0.7 |
+| B | 6 | masses3_N4 | 0.730 | 0.698 | 0.694 | 0.703 | 1.005 | 5 | 0.0% | graph | 1 | at or below 0.7 |
+| C | 7 | pop_073 | 0.718 | 0.698 | 0.697 | 0.701 | 1.001 | 5 | 0.0% | parametric_daqp |  | at or below 0.7 |
+| B | 12 | masses6_N2 | 0.758 | 0.687 | 0.683 | 0.699 | 0.996 | 5 | 0.0% | combinatorial | 4 | at or below 0.7 |
+| B | 10 | rand_t10_x5_m20_s0 | 0.754 | 0.683 | 0.681 | 0.689 | 0.999 | 4 | 0.0% | parametric_daqp |  | at or below 0.7 |
+| A | 5 | pop_008 | 0.716 | 0.659 | 0.655 | 0.663 | 0.994 | 4 | 0.0% | graph |  | at or below 0.7 |
+| C | 2 | dinv_N8 | 0.710 | 0.658 | 0.651 | 0.670 | 0.993 | 5 | 0.0% | geometric |  | at or below 0.7 |
+| A | 4 | masses2_N4 | 0.773 | 0.624 | 0.619 | 0.633 | 0.999 | 5 | 0.0% | graph |  | at or below 0.7 |
+| D | 6 | masses3_N5 | 0.794 | 0.614 | 0.605 | 0.624 | 0.995 | 4 | 0.0% | graph | 3 | at or below 0.7 |
+| B | 6 | pop_018 | 0.707 | 0.601 | 0.598 | 0.602 | 1.002 | 4 | 0.0% | parametric_daqp | 71 | at or below 0.7 |
+| A | 4 | pop_043 | 0.708 | 0.595 | 0.581 | 0.686 | 0.997 | 5 | 0.0% | graph |  | at or below 0.7 |
 
 ## Guard band (0.65 to 0.7 at goal status 7)
 
-| group | params | problem | GS7 ratio | GS8 median | min | max | A/A | tasks | cut to 0.7 | winner | status |
-|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---|---|
-| guard | 7 | pop_056 | 0.684 | 0.671 | 0.664 | 0.675 | 1.000 | 5 | 0.0% | parametric_daqp | at or below 0.7 |
-| guard | 2 | di_doc_N3 | 0.682 | 0.664 | 0.646 | 0.667 | 1.000 | 5 | 0.0% | geometric | at or below 0.7 |
-| guard | 4 | pop_077 | 0.666 | 0.657 | 0.595 | 0.966 | 1.017 | 5 | 0.0% | graph | at or below 0.7 |
-| guard | 10 | rand_t10_x5_m15_s0 | 0.661 | 0.656 | 0.653 | 0.662 | 1.000 | 5 | 0.0% | parametric_daqp | at or below 0.7 |
-| guard | 8 | rand_t8_x5_m15_s0 | 0.688 | 0.635 | 0.625 | 0.653 | 1.001 | 5 | 0.0% | parametric_daqp | at or below 0.7 |
-| guard | 4 | pop_023 | 0.651 | 0.632 | 0.611 | 0.674 | 1.004 | 5 | 0.0% | graph | at or below 0.7 |
-| guard | 2 | di_N4 | 0.677 | 0.627 | 0.611 | 0.637 | 0.975 | 5 | 0.0% | geometric | at or below 0.7 |
-| guard | 14 | masses7_N2 | 0.694 | 0.624 | 0.615 | 0.630 | 1.000 | 5 | 0.0% | combinatorial | at or below 0.7 |
-| guard | 2 | di_N12 | 0.697 | 0.619 | 0.617 | 0.636 | 0.990 | 5 | 0.0% | geometric | at or below 0.7 |
-| guard | 2 | di_N10 | 0.674 | 0.612 | 0.607 | 0.617 | 1.000 | 5 | 0.0% | geometric | at or below 0.7 |
-| guard | 6 | masses3_N6 | 0.657 | 0.479 | 0.477 | 0.480 | 1.004 | 3 | 0.0% | graph | at or below 0.7 |
+| group | params | problem | GS7 ratio | GS8 median | min | max | A/A | tasks | cut to 0.7 | winner | winner regions missing | status |
+|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---|---:|---|
+| guard | 7 | pop_056 | 0.684 | 0.671 | 0.664 | 0.675 | 1.000 | 5 | 0.0% | parametric_daqp |  | at or below 0.7 |
+| guard | 2 | di_doc_N3 | 0.682 | 0.664 | 0.646 | 0.667 | 1.000 | 5 | 0.0% | geometric |  | at or below 0.7 |
+| guard | 4 | pop_077 | 0.666 | 0.657 | 0.595 | 0.966 | 1.017 | 5 | 0.0% | graph |  | at or below 0.7 |
+| guard | 10 | rand_t10_x5_m15_s0 | 0.661 | 0.656 | 0.653 | 0.662 | 1.000 | 5 | 0.0% | parametric_daqp |  | at or below 0.7 |
+| guard | 8 | rand_t8_x5_m15_s0 | 0.688 | 0.635 | 0.625 | 0.653 | 1.001 | 5 | 0.0% | parametric_daqp |  | at or below 0.7 |
+| guard | 4 | pop_023 | 0.651 | 0.632 | 0.611 | 0.674 | 1.004 | 5 | 0.0% | graph |  | at or below 0.7 |
+| guard | 2 | di_N4 | 0.677 | 0.627 | 0.611 | 0.637 | 0.975 | 5 | 0.0% | geometric |  | at or below 0.7 |
+| guard | 14 | masses7_N2 | 0.694 | 0.624 | 0.615 | 0.630 | 1.000 | 5 | 0.0% | combinatorial | 4 | at or below 0.7 |
+| guard | 2 | di_N12 | 0.697 | 0.619 | 0.617 | 0.636 | 0.990 | 5 | 0.0% | geometric |  | at or below 0.7 |
+| guard | 2 | di_N10 | 0.674 | 0.612 | 0.607 | 0.617 | 1.000 | 5 | 0.0% | geometric |  | at or below 0.7 |
+| guard | 6 | masses3_N6 | 0.657 | 0.479 | 0.477 | 0.480 | 1.004 | 3 | 0.0% | graph | 6 | at or below 0.7 |
 
 ## Controls
 
-| group | params | problem | GS7 ratio | GS8 median | min | max | A/A | tasks | cut to 0.7 | winner | status |
-|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---|---|
-| control | 6 | pop_046 | 0.555 | 0.558 | 0.553 | 0.560 | 1.006 | 5 | 0.0% | graph | at or below 0.7 |
-| control | 12 | rand_t12_x5_m15_s0 | 0.488 | 0.483 | 0.476 | 0.489 | 0.998 | 5 | 0.0% | graph | at or below 0.7 |
-| control | 14 | rand_t14_x5_m15_s0 | 0.403 | 0.400 | 0.396 | 0.407 | 0.999 | 5 | 0.0% | graph | at or below 0.7 |
-| control | 3 | sys3x2_N6 | 0.576 | 0.395 | 0.386 | 0.449 | 0.999 | 5 | 0.0% | geometric | at or below 0.7 |
-| control | 16 | rand_t16_x5_m15_s0 | 0.362 | 0.362 | 0.360 | 0.364 | 0.994 | 5 | 0.0% | graph | at or below 0.7 |
+| group | params | problem | GS7 ratio | GS8 median | min | max | A/A | tasks | cut to 0.7 | winner | winner regions missing | status |
+|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---|---:|---|
+| control | 6 | pop_046 | 0.555 | 0.558 | 0.553 | 0.560 | 1.006 | 5 | 0.0% | graph |  | at or below 0.7 |
+| control | 12 | rand_t12_x5_m15_s0 | 0.488 | 0.483 | 0.476 | 0.489 | 0.998 | 5 | 0.0% | graph |  | at or below 0.7 |
+| control | 14 | rand_t14_x5_m15_s0 | 0.403 | 0.400 | 0.396 | 0.407 | 0.999 | 5 | 0.0% | graph |  | at or below 0.7 |
+| control | 3 | sys3x2_N6 | 0.576 | 0.395 | 0.386 | 0.449 | 0.999 | 5 | 0.0% | geometric |  | at or below 0.7 |
+| control | 16 | rand_t16_x5_m15_s0 | 0.362 | 0.362 | 0.360 | 0.364 | 0.994 | 5 | 0.0% | graph |  | at or below 0.7 |
 
 ## Per group (the 64)
 

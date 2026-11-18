@@ -1,0 +1,16 @@
+# Review of gs8 2c1077ea (Fable, gs8-review), read only
+
+Verdict: arithmetic right; do not merge until attribution and significance wording are fixed. The "47 to 57" gain is mostly a stale-baseline effect, not this round's three changes.
+
+Recomputed headline (raw tasks plus carried rows): 57 at or below 0.7, 108 at or below 1, geomean 0.5852, median 0.6982, against 47 / 105 / 0.6167 / 0.7543. All ten crossings, none upward; group counts match.
+
+## Findings (paths under ppopt_rs/bench/)
+1. Stale baselines inflate the gain (results/mplcp_goal_status_8.md:20,28,164, README row). Ten of the 64 "above 0.7 at gs7" rows carry gs4 ratios (gs7_base.csv, source column). Seven of the ten crossings are among them: dinv_N8, masses2_N4, masses3_N5, masses6_N2, pop_008, pop_018, pop_043. Only three crossings have a measured gs7 baseline, all narrow: masses3_N4 0.698, pop_073 0.698, rand_t10_x5_m20_s0 0.683. Fix: "57 (47 at gs7, of which 7 crossings have gs4 baselines; 3 crossings attributable to this round, all within noise of 0.7)", as gs7 line 126 did for its geomean.
+2. Significance (:33,36,165; goal_status_8/analyze.py:74,92). Restrict the sign test to the 54 rows measured in gs7: 51 lower, 3 higher, median now/before 0.949. Drop Mann-Whitney (tasks are pseudo-replicates; 29 of 80 problems ran on one node; the 8 problems with 3v3 or 3v4 tasks cannot reach p < 0.05). State instead: across the 61 problems with raw data in both runs, competitor times are unchanged (median 1.003, p10-p90 0.98 to 1.02) while mplcp time fell on 52, median 0.946; the seven re-timed gs7 non-losers give a floor of 0.92 to 1.004, median 0.991. A real p-value needs old and new binaries paired in one task.
+3. Completeness inconsistent (:7; analyze.py:104). Only three rows footnoted, but 29 re-timed winners return fewer regions than mplcp. parametric_daqp wins pop_007 while missing 555 of 12,235, and is the only competitor timed on pop_028, pop_032, pop_091, pop_083, pop_018. Unmarked small deficits (1 to 4 regions): masses4_N2, masses5_N2, masses6_N2, masses3_N4, masses3_N5, pop_005, pop_049, pop_076. Requiring the winner to match mplcp's count gives 59 (pop_005 0.722 to 0.413, rand_t10_x6_m18_s0 to 0.697). Fix: add a "winner regions missing" column and state the tolerance. Separately, graph returns 15,313 regions on rand_t10_x6_m18_s0 against mplcp's 15,312; needs a note.
+4. Single-competitor rows (mk_manifest.py): pop_008 and dinv_N8 crossed against only their gs4 best other; the claim assumes that solver is still the fastest; say so.
+5. README row consistent, no em dashes, figure vector. Apply fixes 1 and 2 to "(goal status 7: 47)" and "sign test p 5e-15".
+
+Noise band: carry one. Within-run spread about +-0.005, cross-run noise 0.01 median and up to 0.07-0.10. masses3_N4 (max 0.703) and pop_073 (max 0.701) straddle 0.7 within the run; rand_t8_x5_m20_s0 (min 0.703) sits just above. State "57, with 5 at 0.683-0.698 and 5 at 0.705-0.722; 53 at or below 0.68, 62 at or below 0.73". All A/A for these ten 0.995 to 1.005.
+
+Carried rows: no risk to the count. 29 of the 31 are gs4 ratios; highest di_N6 0.640, next 0.611. All 19 re-timed gs4 rows fell (now/before 0.69 to 0.99, median 0.90). Flag that geomean and median are biased high (roughly 0.57 if the carried rows fell alike).

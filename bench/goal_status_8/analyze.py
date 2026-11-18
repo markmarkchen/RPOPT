@@ -69,32 +69,58 @@ P("Crossed to at or below 0.7:", ", ".join(f"{p} {old[p]:.3f} to {new[p]:.3f}" f
 P("Crossed above 0.7:", ", ".join(f"{p} {old[p]:.3f} to {new[p]:.3f}" for p in sorted(B) if old[p] <= 0.7 < new[p]) or "none")
 P("Above 1 now:", ", ".join(f"{p} {new[p]:.3f}" for p in sorted(B, key=lambda p: -new[p]) if new[p] > 1) or "none")
 
-# ---- sign test and distributions
+# ---- sign test (rows measured at goal status 7 only) and paired-by-run comparisons
 P(); P("## Per-problem change against goal status 7")
-dr = {p: new[p] / old[p] for p in ABOVE}
+MEAS = [p for p in ABOVE if B[p]["source"] == "gs7"]
+dr = {p: new[p] / old[p] for p in MEAS}
 lower = sum(x < 1 for x in dr.values()); n = len(dr)
-P(f"Sign test over the {n} problems above 0.7 at goal status 7: lower now {lower}, higher {n - lower - sum(x == 1 for x in dr.values())}, two-sided p = {pbin(lower, n):.2g}; median now / before {med(dr.values()):.3f}, range {min(dr.values()):.3f} to {max(dr.values()):.3f}.")
+P(f"Sign test over the {n} problems above 0.7 whose goal-status-7 ratio was measured there (the other {len(ABOVE) - n} carry goal-status-4 baselines): lower now {lower}, higher {n - lower}, two-sided p = {pbin(lower, n):.2g}; median now / before {med(dr.values()):.3f}, range {min(dr.values()):.3f} to {max(dr.values()):.3f}. Higher: " + ", ".join(f"{p} {old[p]:.3f} to {new[p]:.3f}" for p in MEAS if dr[p] >= 1) + ".")
+P("The p-value treats the two runs as independent samples with different nodes and loads; it shows direction, not a significance level for the three changes. A real p-value needs old and new binaries paired in the same task.")
+dr_all = {p: new[p] / old[p] for p in ABOVE}
+P(f"All 64 (ten with goal-status-4 baselines): lower {sum(x < 1 for x in dr_all.values())}, median now / before {med(dr_all.values()):.3f}.")
 for nm, ps in (("guard band", GUARD), ("controls", CTRL)):
     d2 = [new[p] / old[p] for p in ps]
     P(f"{nm}: median now / before {med(d2):.3f}, lower {sum(x < 1 for x in d2)} of {len(d2)}.")
-# distribution test against gs7 raw tasks (same competitor)
-try:
-    from scipy.stats import mannwhitneyu
-    have = True
-except Exception:
-    have = False
-drows = []
-for p in ABOVE + GUARD:
-    if B[p]["task_ratios"] and have:
-        b7 = B[p]["best2"]; a7 = [float(x) for x in B[p]["task_ratios"].split(";")]
-        a8 = N[p]["comp"].get(b7)
-        if a8 and len(a7) >= 3 and len(a8) >= 3:
-            u = mannwhitneyu(a8, a7, alternative="two-sided")
-            drows.append((p, b7, med(a7), med(a8), u.pvalue))
-if drows:
-    sig = [x for x in drows if x[4] < 0.05]
-    P(f"Distribution test (Mann-Whitney U, per-task ratios against goal status 7's best other, {len(drows)} problems with goal-status-7 raw data and 3 or more tasks each side): {len(sig)} differ at p < 0.05 (expect about {0.05 * len(drows):.1f} by chance); of those {sum(x[3] < x[2] for x in sig)} are lower now, {sum(x[3] > x[2] for x in sig)} higher.")
-    P("Higher with p < 0.05:", ", ".join(f"{x[0]} ({x[2]:.3f} to {x[3]:.3f}, p {x[4]:.3f})" for x in sig if x[3] > x[2]) or "none")
+# competitor-unchanged versus mplcp-fell, from the raw tasks of both runs
+if t7:
+    R7 = load(t7)
+    both = [p for p in N if p in R7]
+    cr, mr = [], []
+    for p in both:
+        m8, m7 = med([r["times"]["mplcp"] for r in R[p]]), med([r["times"]["mplcp"] for r in R7[p]])
+        mr.append((m8 / m7, p))
+        for k in N[p]["comp"]:
+            t8c = [r["times"][k] for r in R[p] if k in r["times"]]; t7c = [r["times"][k] for r in R7[p] if k in r["times"]]
+            if t8c and t7c: cr.append(med(t8c) / med(t7c))
+    q = sorted(cr)
+    P(f"Raw data in both runs: {len(both)} problems. Competitor times now / goal status 7 ({len(cr)} competitor-problem pairs): median {med(cr):.3f}, p10 to p90 {q[len(q) // 10]:.3f} to {q[-1 - len(q) // 10]:.3f}. mplcp time now / before: median {med([x[0] for x in mr]):.3f}, fell on {sum(x[0] < 1 for x in mr)} of {len(mr)}.")
+    flo = [p for p in GUARD + CTRL if B[p]["source"] == "gs7"]
+    fr = [new[p] / old[p] for p in flo]
+    P(f"Floor from the {len(flo)} re-timed goal-status-7 non-losers ({', '.join(flo)}): now / before {min(fr):.3f} to {max(fr):.3f}, median {med(fr):.3f}.")
+# completeness: regions of the winner against mplcp's
+def cmp_(p):
+    return str(p) + " " + str(N[p]["regs"][N[p]["b"]][0]) + " vs " + str(N[p]["regs"]["mplcp"][0])
+def miss(p):
+    w = N[p]["b"]; return N[p]["regs"]["mplcp"][0] - N[p]["regs"][w][0]
+nm_all = [p for p in N if miss(p) != 0]
+P(f"Winner returns a different region count than mplcp on {len(nm_all)} of {len(N)} re-timed problems; fewer on {sum(miss(p) > 0 for p in N)}, more on {sum(miss(p) < 0 for p in N)} ({', '.join(cmp_(p) for p in N if miss(p) < 0)}).")
+more = [(p, k, v[0], N[p]["regs"]["mplcp"][0]) for p in N for k, v in N[p]["regs"].items() if k != "mplcp" and v[0] > N[p]["regs"]["mplcp"][0]]
+P("Competitors returning more regions than mplcp (not necessarily the winner):", more or "none")
+# strict: the winner must return mplcp's count; else the best of the competitors that does
+def strict(p):
+    ok = {k: v for k, v in N[p]["cm"].items() if N[p]["regs"][k][0] == N[p]["regs"]["mplcp"][0] and not (p.startswith("masses") and k == "parametric_daqp")}
+    return max(ok.values()) if ok else None
+srt = {p: (strict(p) if strict(p) is not None else new[p]) for p in N}
+none_ok = [p for p in N if strict(p) is None]
+newS = {p: (srt[p] if p in N else old[p]) for p in B}
+P(f"Strict standing (the reference must return mplcp's region count; where no competitor does, the winner's ratio is kept, {len(none_ok)} problems: {', '.join(none_ok)}): at or below 0.7: {sum(newS[p] <= 0.7 for p in B)}, at or below 1: {sum(newS[p] <= 1 for p in B)}, geometric mean {gm(list(newS.values())):.3f}. Movers across 0.7 against the plain count: " + ", ".join(f"{p} {new[p]:.3f} to {newS[p]:.3f}" for p in N if (new[p] <= 0.7) != (newS[p] <= 0.7)) + ".")
+P("Noise band: " + f"at or below 0.68: {sum(new[p] <= 0.68 for p in B)}; 0.683 to 0.698: {sum(0.68 < new[p] <= 0.7 for p in B)}; 0.705 to 0.722: {sum(0.7 < new[p] <= 0.73 for p in B)}; at or below 0.73: {sum(new[p] <= 0.73 for p in B)}.")
+car = [p for p in B if p not in N]
+ret4 = [p for p in N if B[p]["source"] == "gs4"]
+P(f"Carried rows: {len(car)}, highest {max(old[p] for p in car):.3f}. Re-timed rows that had goal-status-4 baselines: {len(ret4)}, now / before median {med([new[p] / old[p] for p in ret4]):.3f}, range {min(new[p] / old[p] for p in ret4):.3f} to {max(new[p] / old[p] for p in ret4):.3f}. Geometric mean and median if the carried rows fell like that median: {gm([new[p] if p in N else old[p] * med([new[q] / old[q] for q in ret4]) for p in B]):.3f} and {med([new[p] if p in N else old[p] * med([new[q] / old[q] for q in ret4]) for p in B]):.3f}.")
+cross = [p for p in B if old[p] > 0.7 >= new[p]]
+P("Crossings with goal-status-4 baselines: " + ", ".join(p for p in cross if B[p]["source"] == "gs4") + "; measured baseline: " + ", ".join(p for p in cross if B[p]["source"] == "gs7") + ".")
+P("Single-competitor rows among the crossings: " + ", ".join(f"{p} ({', '.join(N[p]['cm'])})" for p in cross if len(N[p]["cm"]) == 1) + ".")
 
 # ---- main table
 def status(p):
@@ -102,9 +128,9 @@ def status(p):
 def row(p):
     n = N[p]; w = n["b"]
     foot = " (see note)" if p in ("masses4_N3", "masses5_N3", "masses4_N4") and w == "combinatorial" else ""
-    return [G.get(p, "guard" if p in GUARD else "control"), B[p]["params"], p, f"{old[p]:.3f}", f"{n['r']:.3f}", f"{n['lo']:.3f}", f"{n['hi']:.3f}", f"{n['aa']:.3f}", n["n"], f"{cut(n['r']) * 100:.1f}%", w + foot, status(p)]
-H = ["group", "params", "problem", "GS7 ratio", "GS8 median", "min", "max", "A/A", "tasks", "cut to 0.7", "winner", "status"]
-AL = "lrlrrrrrrrll"
+    return [G.get(p, "guard" if p in GUARD else "control"), B[p]["params"], p, f"{old[p]:.3f}", f"{n['r']:.3f}", f"{n['lo']:.3f}", f"{n['hi']:.3f}", f"{n['aa']:.3f}", n["n"], f"{cut(n['r']) * 100:.1f}%", w + foot, miss(p) if miss(p) else "", status(p)]
+H = ["group", "params", "problem", "GS7 ratio", "GS8 median", "min", "max", "A/A", "tasks", "cut to 0.7", "winner", "winner regions missing", "status"]
+AL = "lrlrrrrrrrlrl"
 P(); P("## The 64 problems above 0.7 at goal status 7"); tab(H, [row(p) for p in sorted(ABOVE, key=lambda p: -new[p])], AL)
 P(); P("## Guard band (0.65 to 0.7 at goal status 7)"); tab(H, [row(p) for p in sorted(GUARD, key=lambda p: -new[p])], AL)
 P(); P("## Controls"); tab(H, [row(p) for p in sorted(CTRL, key=lambda p: -new[p])], AL)
