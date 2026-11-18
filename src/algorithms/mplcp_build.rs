@@ -224,9 +224,11 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let _bp_law = crate::bprof::now();
     #[cfg(feature = "degen_profile")]
     let mut _d_sub = crate::degprof::SubTimer::new(0);
+    #[cfg(feature = "dup_census")]
+    let (_dup_kkt, _dup_kkt0) = (crate::dupcensus::stage(crate::dupcensus::S_KKT), crate::dupcensus::rdtsc());
     let law = match law {
         Some(l) => l,
-        None => match program.optimal_control_law_dual(active_set) {
+        None => match crate::dup_call!(LawActive, |k| k.both_idx(active_set), program.optimal_control_law_dual(active_set)) {
             Some(l) => l,
             None => {
                 #[cfg(feature = "mplcp_trace")]
@@ -243,6 +245,8 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let crate::mpqp_utils::KktRegion { mut law, e: e_all, f: f_all, n_lambda, inactive, point: _ } = kkt_region_from_law(program, active_set, law);
     let n_inactive = inactive.len();
     let n_omega = program.a_t.rows;
+    #[cfg(feature = "dup_census")]
+    drop(_dup_kkt);
 
     // zero-row and rhs cuts relative to the unit of the row's class (B1; see `tolerances::ZeroRows`); at the defaults the absolute 1e-8, -1e-8, -1e-6
     let zr = crate::tolerances::ZeroRows::new(&program.tolerances().zero, &e_all, &f_all, n_lambda, n_inactive, program.tol_theta());
@@ -252,6 +256,8 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
         super::trace::clear_rstar();
         super::trace::count_dropped(&e_all, &f_all, &kept_rows, program.theta_bbox().map(|(l, h)| (l, h)));
     }
+    #[cfg(feature = "dup_census")]
+    crate::dupcensus::zero_rows(e_all.rows, e_all.rows - kept_rows.len(), crate::dupcensus::rdtsc().wrapping_sub(_dup_kkt0));
     let mut pos = vec![usize::MAX; e_all.rows];
     for (p, &r) in kept_rows.iter().enumerate() {
         pos[r] = p;
@@ -310,7 +316,7 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
         None => match {
             #[cfg(feature = "radius_split")]
             crate::bprof::cnt(crate::bprof::C_NO_START, 1);
-            crate::solver::lp::lp_feasible_point(&e, &f, &[], None)
+            crate::dup_time!(S_START, crate::dup_call!(StartLp, |k| { k.both_mat(&e); k.both_f(&f) }, crate::solver::lp::lp_feasible_point(&e, &f, &[], None)))
         } {
             Some(p) => p,
             None => {
@@ -346,6 +352,8 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     // Facet-pair certificate: two rows of the candidate that are the parent facet and its opposite bound the Chebyshev radius from above (`pair_bound`). A bound at or
     // below THIN_RADIUS proves the refusal the LPs below would give, so they are skipped (mode 1) or only observed (modes 2 and 3).
     let fp_mode = FACET_PAIR.load(std::sync::atomic::Ordering::Relaxed);
+    #[cfg(feature = "dup_census")]
+    let _dup_cert = crate::dupcensus::stage(crate::dupcensus::S_CERT);
     #[cfg(feature = "degen_profile")]
     let mut _d_cert = crate::degprof::SubTimer::new(2);
     let mut fp_bound = f64::INFINITY;
@@ -364,6 +372,8 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
             fp_bound = pair_bound(&e, &f, Some(a), program.theta_bbox(), ru);
         }
     }
+    #[cfg(feature = "dup_census")]
+    drop(_dup_cert);
     let fp_fired = fp_bound <= thin * f64::from_bits(FP_FRAC.load(std::sync::atomic::Ordering::Relaxed));
     #[cfg(feature = "degen_profile")]
     {
@@ -393,7 +403,7 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let mut _d_warm = crate::degprof::SubTimer::new(3);
     #[cfg(feature = "degen_profile")]
     let _d_wsp = crate::degprof::LpSpan::new(20);
-    let warm_raw = cheb_from(&e, &f, &start_r);
+    let warm_raw = crate::dup_time!(S_WARM, crate::dup_call!(ChebWarm, |k| { k.both_mat(&e); k.both_f(&f); k.strict_f(&start_r) }, cheb_from(&e, &f, &start_r)));
     #[cfg(feature = "degen_profile")]
     {
         _d_warm.end();
@@ -416,7 +426,7 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
             let mut _d_cold = crate::degprof::SubTimer::new(4);
             #[cfg(feature = "degen_profile")]
             let _d_csp = crate::degprof::LpSpan::new(22);
-            let cold = crate::utils::chebyshev_ball(&e, &f, &[]);
+            let cold = crate::dup_time!(S_COLD, crate::dup_call!(ChebCold, |k| { k.both_mat(&e); k.both_f(&f) }, crate::utils::chebyshev_ball(&e, &f, &[])));
             #[cfg(feature = "degen_profile")]
             {
                 _d_cold.end();
@@ -494,7 +504,7 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     #[cfg(feature = "degen_profile")]
     let mut _d_pc = crate::degprof::SubTimer::new(9);
     // after the radius test: only the output fields need the primal law
-    program.complete_primal_law(active_set, &mut law);
+    crate::dup_time!(S_PRIMAL, program.complete_primal_law(active_set, &mut law));
     crate::stats::lp(kept_rows.len() as u64);
     // The parameter box is the starting polytope: the running bounding box of the clipped vertices
     // makes a separate interval propagation unnecessary (it measured slower than it saved).
@@ -525,7 +535,7 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     _d_pc.end();
     #[cfg(feature = "degen_profile")]
     let mut _d_clip = crate::degprof::SubTimer::new(8);
-    let clip_res = clip_flags(&e, &f, &order, blo, bhi, want_verts, ru);
+    let clip_res = crate::dup_time!(S_CLIP, clip_flags(&e, &f, &order, blo, bhi, want_verts, ru));
     BUILD_BUFS.with(|c| c.set(BuildBufs { order, slack }));
     #[cfg(feature = "degen_profile")]
     _d_clip.end();
@@ -540,7 +550,19 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let flags: Vec<bool> = match clip_res {
         Some((fl, vt)) => {
             verts = if want_verts { Some(vt) } else { None };
-            let _bp_flags: Vec<bool> = fl.iter().enumerate().map(|(p, &v)| if v >= 0 { v == 1 } else { crate::solver::lp::lp_row_binds(&e, &f, p, &center) }).collect();
+            #[cfg(feature = "dup_census")]
+            let _dup_hel = crate::dupcensus::hash_rows(&e, &f, blo, bhi);
+            let _bp_flags: Vec<bool> = fl
+                .iter()
+                .enumerate()
+                .map(|(p, &v)| {
+                    if v >= 0 {
+                        v == 1
+                    } else {
+                        crate::dup_time!(S_ROWS, crate::dup_call!(RowLp, |k| { k.both_u(_dup_hel); k.both_u(p as u64); k.strict_f(&center) }, crate::solver::lp::lp_row_binds(&e, &f, p, &center)))
+                    }
+                })
+                .collect();
             #[cfg(feature = "radius_split")]
             {
                 crate::bprof::add(crate::bprof::CLIP, _bp_cl);
@@ -563,7 +585,7 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
             let prep = crate::mpqp_utils::Prepared { law, n_lambda, inactive, pos, e, f, kept_rows_len: kept_rows.len(), center, cheb_radius, dropped_zero };
             #[cfg(feature = "radius_split")]
             let (_bp_sh, _bp_shlp, _bp_boxp) = (crate::bprof::now(), crate::bprof::lp_mark(), nt >= 6 && guard.chain_on());
-            let r = if nt >= 6 && guard.chain_on() { lp_path(program, active_set, prep, parent_box, entry, guard) } else { crate::mpqp_utils::gen_cr_from_prepared(program, active_set, false, prep).map(|(cr, c)| (cr, c, None, None)) };
+            let r = if nt >= 6 && guard.chain_on() { lp_path(program, active_set, prep, parent_box, entry, guard) } else { crate::dup_time!(S_ROWS, crate::mpqp_utils::gen_cr_from_prepared(program, active_set, false, prep).map(|(cr, c)| (cr, c, None, None))) };
             #[cfg(feature = "radius_split")]
             if _bp_boxp {
                 crate::bprof::cnt(crate::bprof::C_BOXPATH, 1);
@@ -811,6 +833,8 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
         }
         let el = e.select_rows(&live);
         let fl: Vec<f64> = live.iter().map(|&p| f[p]).collect();
+        #[cfg(feature = "dup_census")]
+        let _dup_hel = crate::dupcensus::hash_rows(&el, &fl, &blo, &bhi);
         #[cfg(feature = "degen_profile")]
         {
             _d_bp.end();
@@ -839,10 +863,14 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             None
         } else {
             crate::census_purpose!(Bbox);
+            #[cfg(feature = "dup_census")]
+            let _dup_bx = crate::dupcensus::stage(crate::dupcensus::S_BOX);
             let start = match (parent_box, entry) {
                 (Some(pb), Some((ea, ef))) => crate::boxlp::shared_start(&el, &fl, pb, ea, *ef),
                 _ => None,
             };
+            #[cfg(feature = "dup_census")]
+            crate::dupcensus::shared_start(start.is_some());
             let mut st = crate::boxlp::Stats::default();
             #[cfg(feature = "lp_census")]
             let _tbox = crate::census_diag::t0();
@@ -852,7 +880,30 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             let mut _d_bc = crate::degprof::SubTimer::new(11);
             #[cfg(feature = "degen_profile")]
             let _d_bsp = crate::degprof::LpSpan::new(26);
-            let r = crate::boxlp::box_chain_cut(&el, &fl, &center, start.as_deref(), Some((&blo, &bhi)), parent_box.map(|pb| (pb, entry.is_some())), &mut st);
+            let r = crate::dup_call!(
+                BoxChain,
+                |k| {
+                    k.both_mat(&el);
+                    k.both_f(&fl);
+                    k.both_f(&blo);
+                    k.both_f(&bhi);
+                    k.strict_f(&center);
+                    k.strict_f(start.as_deref().unwrap_or(&[]));
+                    k.strict_u(start.is_some() as u64);
+                    match parent_box {
+                        Some(pb) => {
+                            k.strict_u(1 + entry.is_some() as u64);
+                            k.strict_f(pb)
+                        }
+                        None => k.strict_u(0),
+                    }
+                },
+                crate::boxlp::box_chain_cut(&el, &fl, &center, start.as_deref(), Some((&blo, &bhi)), parent_box.map(|pb| (pb, entry.is_some())), &mut st)
+            );
+            #[cfg(feature = "dup_census")]
+            if r.is_some() {
+                crate::dupcensus::chain_region();
+            }
             #[cfg(feature = "degen_profile")]
             {
                 _d_bc.end();
@@ -1008,7 +1059,9 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             let mut _d_rl = crate::degprof::SubTimer::new(13);
             #[cfg(feature = "degen_profile")]
             let _d_rsp = crate::degprof::LpSpan::new(24);
-            let _d_res = crate::solver::lp::lp_row_binds(&el, &fl, lp_, &center);
+            let _d_res = crate::dup_call!(RowLp, |k| { k.both_u(_dup_hel); k.both_u(lp_ as u64); k.strict_f(&center) }, crate::solver::lp::lp_row_binds(&el, &fl, lp_, &center));
+            #[cfg(feature = "dup_census")]
+            crate::dupcensus::row_lp_result(_d_res);
             #[cfg(feature = "degen_profile")]
             {
                 _d_rl.end();
@@ -1021,7 +1074,23 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
         let _trow = crate::census_diag::t0();
         #[cfg(feature = "degen_profile")]
         let mut _d_rt = crate::degprof::SubTimer::new(12);
+        #[cfg(feature = "dup_census")]
+        crate::dupcensus::rows_begin(e.rows);
+        #[cfg(feature = "dup_census")]
+        let _dup_rows = crate::dupcensus::stage(crate::dupcensus::S_ROWS);
+        #[cfg(not(feature = "dup_census"))]
         let fl_out: Vec<bool> = (0..e.rows).map(test).collect();
+        #[cfg(feature = "dup_census")]
+        let fl_out: Vec<bool> = (0..e.rows)
+            .map(|p| {
+                let t0 = crate::dupcensus::rdtsc();
+                let r = test(p);
+                crate::dupcensus::row_cost(p, crate::dupcensus::rdtsc().wrapping_sub(t0));
+                r
+            })
+            .collect();
+        #[cfg(feature = "dup_census")]
+        drop(_dup_rows);
         #[cfg(feature = "degen_profile")]
         _d_rt.end();
         #[cfg(feature = "lp_census")]
@@ -1072,6 +1141,8 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
     let facet_single = crate::utils::unique_hyperplane_flags(&e, &f, &non_redundant, dropped_zero);
     let e_red = e.select_rows(&non_redundant);
     let f_red: Vec<f64> = non_redundant.iter().map(|&p| f[p]).collect();
+    #[cfg(feature = "dup_census")]
+    crate::dupcensus::rows_end(&e, &f, &non_redundant);
     let (e_red, f_red) = remove_duplicate_rows(&e_red, &f_red);
     crate::stats::region_built(active_set);
     crate::census_bump!(RedRowsKept, non_redundant.len());
@@ -1135,6 +1206,17 @@ fn cheb_from(a: &Mat, b: &[f64], x0: &[f64]) -> Option<crate::solver::lp::LpSolu
 }
 
 fn clip_flags(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &[f64], want: bool, ru: f64) -> Option<(Vec<i8>, Vec<f64>)> {
+    // dup_census: the clip is a function of the rows, the box, the order (from the centre), `want`, `ru` and the global clip budget, which is constant in a solve
+    #[cfg(feature = "dup_census")]
+    let _dup_clip = crate::dupcensus::enter(crate::dupcensus::C::Clip, |k| {
+        k.both_mat(e);
+        k.both_f(f);
+        k.both_f(lo);
+        k.both_f(hi);
+        k.strict_idx(order);
+        k.strict_u(want as u64);
+        k.strict_u(ru.to_bits());
+    });
     crate::census_bump!(ClipCalls, 1);
     if lo.iter().chain(hi).any(|v| !v.is_finite()) {
         crate::census_bump!(ClipInfBox, 1);

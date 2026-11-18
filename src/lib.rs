@@ -19,6 +19,40 @@ pub mod algorithms;
 pub mod bprof;
 #[cfg(feature = "degen_profile")]
 pub mod degprof;
+#[cfg(feature = "dup_census")]
+pub mod dupcensus;
+/// `dup_time!(STAGE, expr)`: evaluates `expr`, charging its cycles to a build stage (feature `dup_census`); otherwise just `expr`.
+#[cfg(feature = "dup_census")]
+#[macro_export]
+macro_rules! dup_time {
+    ($s:ident, $e:expr) => {{
+        let _dup_stage = $crate::dupcensus::stage($crate::dupcensus::$s);
+        $e
+    }};
+}
+#[cfg(not(feature = "dup_census"))]
+#[macro_export]
+macro_rules! dup_time {
+    ($s:ident, $e:expr) => {
+        $e
+    };
+}
+/// `dup_call!(Class, |k| { keys }, expr)`: evaluates `expr` under a repeat-census guard of the class (feature `dup_census`); otherwise just `expr`.
+#[cfg(feature = "dup_census")]
+#[macro_export]
+macro_rules! dup_call {
+    ($c:ident, $f:expr, $e:expr) => {{
+        let _dup_call = $crate::dupcensus::enter($crate::dupcensus::C::$c, $f);
+        $e
+    }};
+}
+#[cfg(not(feature = "dup_census"))]
+#[macro_export]
+macro_rules! dup_call {
+    ($c:ident, $f:expr, $e:expr) => {
+        $e
+    };
+}
 #[cfg(feature = "radius_split")]
 pub mod boxdiag;
 pub mod census;
