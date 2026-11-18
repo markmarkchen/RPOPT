@@ -301,7 +301,12 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     #[cfg(feature = "degen_profile")]
     let _d_stsp = crate::degprof::LpSpan::new(18);
     let start = match hint {
-        Some(h) => h.to_vec(),
+        // one slot spare for the radius pushed below, so the push does not reallocate
+        Some(h) => {
+            let mut v = Vec::with_capacity(h.len() + 1);
+            v.extend_from_slice(h);
+            v
+        }
         None => match {
             #[cfg(feature = "radius_split")]
             crate::bprof::cnt(crate::bprof::C_NO_START, 1);
@@ -493,12 +498,21 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     crate::stats::lp(kept_rows.len() as u64);
     // The parameter box is the starting polytope: the running bounding box of the clipped vertices
     // makes a separate interval propagation unnecessary (it measured slower than it saved).
-    let (blo, bhi) = match program.theta_bbox() {
-        Some((l, h)) => (l.clone(), h.clone()),
-        None => (vec![f64::NEG_INFINITY; nt], vec![f64::INFINITY; nt]),
+    let (blo_inf, bhi_inf);
+    let (blo, bhi): (&[f64], &[f64]) = match program.theta_bbox() {
+        Some((l, h)) => (l, h),
+        None => {
+            blo_inf = vec![f64::NEG_INFINITY; nt];
+            bhi_inf = vec![f64::INFINITY; nt];
+            (&blo_inf, &bhi_inf)
+        }
     };
-    let mut order: Vec<usize> = (0..e.rows).collect();
-    let slack: Vec<f64> = (0..e.rows).map(|i| f[i] - crate::linalg::dot(e.row(i), &center)).collect();
+    // `order` and `slack` live in the scratch of this thread until the clip has run (no early return between)
+    let BuildBufs { mut order, mut slack } = BUILD_BUFS.with(|c| c.take());
+    order.clear();
+    order.extend(0..e.rows);
+    slack.clear();
+    slack.extend((0..e.rows).map(|i| f[i] - crate::linalg::dot(e.row(i), &center)));
     // ties broken by the row index: the order of the stable sort
     order.sort_unstable_by(|&x, &y| slack[x].partial_cmp(&slack[y]).unwrap_or_else(|| slack[x].total_cmp(&slack[y])).then(x.cmp(&y)));
     let verts: Option<Vec<f64>>;
@@ -506,12 +520,13 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     let _tclip = crate::census_diag::t0();
     #[cfg(feature = "radius_split")]
     let (_bp_cl, _bp_cllp) = (crate::bprof::now(), crate::bprof::lp_mark());
-    let _rbox = crate::solver::lp::row_box(&blo, &bhi);
+    let _rbox = crate::solver::lp::row_box(blo, bhi);
     #[cfg(feature = "degen_profile")]
     _d_pc.end();
     #[cfg(feature = "degen_profile")]
     let mut _d_clip = crate::degprof::SubTimer::new(8);
-    let clip_res = clip_flags(&e, &f, &order, &blo, &bhi, want_verts, ru);
+    let clip_res = clip_flags(&e, &f, &order, blo, bhi, want_verts, ru);
+    BUILD_BUFS.with(|c| c.set(BuildBufs { order, slack }));
     #[cfg(feature = "degen_profile")]
     _d_clip.end();
     #[cfg(feature = "lp_census")]
@@ -567,10 +582,11 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
     };
     #[cfg(feature = "radius_split")]
     let _bp_fc = crate::bprof::now();
-    let mut kept_lambda = vec![];
-    let mut kept_ineq = vec![];
-    let mut kept_omega = vec![];
-    let mut non_redundant = vec![];
+    // sized once: at most one entry per row of each kind (the pushes below never reallocate)
+    let mut kept_lambda = Vec::with_capacity(n_lambda);
+    let mut kept_ineq = Vec::with_capacity(n_inactive);
+    let mut kept_omega = Vec::with_capacity(n_omega);
+    let mut non_redundant = Vec::with_capacity(n_lambda + n_inactive + n_omega);
     for idx in 0..n_lambda {
         let p = pos[idx];
         if p != usize::MAX && flags[p] {
@@ -592,7 +608,7 @@ pub(super) fn build_region(program: &MpProgram, active_set: &[usize], hint: Opti
             non_redundant.push(p);
         }
     }
-    let active: Vec<usize> = active_set[neq..].to_vec();
+    let active = &active_set[neq..];
     let relevant_lambda: Vec<usize> = kept_lambda.iter().map(|&i| active[i]).collect();
     let real_regular: Vec<usize> = kept_ineq.iter().map(|&i| inactive[i]).collect();
     let facet_single = crate::utils::unique_hyperplane_flags(&e, &f, &non_redundant, dropped_zero);
@@ -1050,7 +1066,7 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             non_redundant.push(p);
         }
     }
-    let active: Vec<usize> = active_set[neq..].to_vec();
+    let active = &active_set[neq..];
     let relevant_lambda: Vec<usize> = kept_lambda.iter().map(|&i| active[i]).collect();
     let real_regular: Vec<usize> = kept_ineq.iter().map(|&i| inactive[i]).collect();
     let facet_single = crate::utils::unique_hyperplane_flags(&e, &f, &non_redundant, dropped_zero);
@@ -1130,19 +1146,24 @@ fn clip_flags(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &[f64], want:
     }
     let budget = CLIP_BUDGET.load(AO::Relaxed);
     let mut work = 0u64;
-    let r = match e.cols {
-        2 => clip_n::<2>(e, f, order, lo, hi, want, budget, &mut work, ru),
-        3 => clip_n::<3>(e, f, order, lo, hi, want, budget, &mut work, ru),
-        4 => clip_n::<4>(e, f, order, lo, hi, want, budget, &mut work, ru),
-        5 => clip_n::<5>(e, f, order, lo, hi, want, budget, &mut work, ru),
-        // 6 parameters and more take the LP path: on 6 parameters the clip needs hundreds of vertices
-        // (up to 40 ms per region on masses3_N4, and as much again when it hits the 600-vertex guard
-        // and fails), while the LP path takes about 0.1 ms; at 5 parameters the clip is still faster.
-        _ => {
-            crate::census_bump!(ClipNtOut, 1);
-            None
+    // the scratch of this thread: the buffers of `clip_n` are cleared and refilled, never reallocated once grown (`clip_n` does not re-enter)
+    let r = CLIP_BUFS.with(|c| {
+        let mut g = c.borrow_mut();
+        let ClipBufs { cm, p2, p3, p4, p5 } = &mut *g;
+        match e.cols {
+            2 => clip_n::<2>(e, f, order, lo, hi, want, budget, &mut work, ru, cm, p2),
+            3 => clip_n::<3>(e, f, order, lo, hi, want, budget, &mut work, ru, cm, p3),
+            4 => clip_n::<4>(e, f, order, lo, hi, want, budget, &mut work, ru, cm, p4),
+            5 => clip_n::<5>(e, f, order, lo, hi, want, budget, &mut work, ru, cm, p5),
+            // 6 parameters and more take the LP path: on 6 parameters the clip needs hundreds of vertices
+            // (up to 40 ms per region on masses3_N4, and as much again when it hits the 600-vertex guard
+            // and fails), while the LP path takes about 0.1 ms; at 5 parameters the clip is still faster.
+            _ => {
+                crate::census_bump!(ClipNtOut, 1);
+                None
+            }
         }
-    };
+    });
     if r.is_some() {
         crate::census_bump!(ClipOk, 1);
     }
@@ -1176,12 +1197,89 @@ fn dotn<const N: usize>(a: &[f64], x: &[f64; N]) -> f64 {
     s
 }
 
+/// Buffers of `clip_n` that do not depend on the number of parameters.
+#[derive(Default)]
+struct ClipCommon {
+    tight: Vec<u128>,
+    ntight: Vec<u128>,
+    val: Vec<f64>,
+    ins: Vec<usize>,
+    outs: Vec<usize>,
+    bit: Vec<usize>,
+    seen: crate::fxhash::FxHashMap<[i64; 7], usize>,
+}
+
+/// Scratch of `clip_flags` for one thread: the common buffers, and the vertex lists (current and next) for 2 to 5 parameters.
+#[derive(Default)]
+struct ClipBufs {
+    cm: ClipCommon,
+    p2: [Vec<[f64; 2]>; 2],
+    p3: [Vec<[f64; 3]>; 2],
+    p4: [Vec<[f64; 4]>; 2],
+    p5: [Vec<[f64; 5]>; 2],
+}
+
+/// Scratch of `build_region`: the row order and the slacks at the centre, needed until the clip has run.
+#[derive(Default)]
+struct BuildBufs {
+    order: Vec<usize>,
+    slack: Vec<f64>,
+}
+
+thread_local! {
+    static BUILD_BUFS: std::cell::Cell<BuildBufs> = std::cell::Cell::new(BuildBufs::default());
+    static CLIP_BUFS: std::cell::RefCell<ClipBufs> = std::cell::RefCell::new(ClipBufs::default());
+}
+
 /// Vertex clipping of the box by the rows: per row 1 when it is tight at a vertex of box ∩ region,
 /// 0 when it clears every vertex by 1e-7 (relative), -1 when undecided.
-fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &[f64], want: bool, budget: u64, work: &mut u64, ru: f64) -> Option<(Vec<i8>, Vec<f64>)> {
+fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &[f64], want: bool, budget: u64, work: &mut u64, ru: f64, cm: &mut ClipCommon, pp: &mut [Vec<[f64; N]>; 2]) -> Option<(Vec<i8>, Vec<f64>)> {
+    // the buffers move into locals for the clip (the body is inlined, so they stay in registers as the owned Vecs of the original did) and back afterwards
+    let [p0, p1] = pp;
+    let mut b = ClipOwned::<N> {
+        pts: std::mem::take(p0),
+        npts: std::mem::take(p1),
+        tight: std::mem::take(&mut cm.tight),
+        ntight: std::mem::take(&mut cm.ntight),
+        val: std::mem::take(&mut cm.val),
+        ins: std::mem::take(&mut cm.ins),
+        outs: std::mem::take(&mut cm.outs),
+        bit: std::mem::take(&mut cm.bit),
+        seen: std::mem::take(&mut cm.seen),
+    };
+    let r = clip_body::<N>(e, f, order, lo, hi, want, budget, work, ru, &mut b);
+    *p0 = b.pts;
+    *p1 = b.npts;
+    cm.tight = b.tight;
+    cm.ntight = b.ntight;
+    cm.val = b.val;
+    cm.ins = b.ins;
+    cm.outs = b.outs;
+    cm.bit = b.bit;
+    cm.seen = b.seen;
+    r
+}
+
+struct ClipOwned<const N: usize> {
+    pts: Vec<[f64; N]>,
+    npts: Vec<[f64; N]>,
+    tight: Vec<u128>,
+    ntight: Vec<u128>,
+    val: Vec<f64>,
+    ins: Vec<usize>,
+    outs: Vec<usize>,
+    bit: Vec<usize>,
+    seen: crate::fxhash::FxHashMap<[i64; 7], usize>,
+}
+
+#[inline(always)]
+fn clip_body<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &[f64], want: bool, budget: u64, work: &mut u64, ru: f64, b: &mut ClipOwned<N>) -> Option<(Vec<i8>, Vec<f64>)> {
     let m = e.rows;
-    let mut pts: Vec<[f64; N]> = Vec::with_capacity(64);
-    let mut tight: Vec<u128> = Vec::with_capacity(64);
+    let ClipOwned { pts, npts, tight, ntight, val, ins, outs, bit, seen } = b;
+    pts.clear();
+    npts.clear();
+    tight.clear();
+    ntight.clear();
     for mask in 0..(1usize << N) {
         let mut t = 0u128;
         let mut x = [0.0; N];
@@ -1195,7 +1293,8 @@ fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &
     }
     // one bit per distinct hyperplane: rows equal to a box face or to an earlier processed row
     // share its bit (looked up only for the rows that reach the cutting stage)
-    let mut bit: Vec<usize> = (0..m).collect();
+    bit.clear();
+    bit.extend(0..m);
     // the offset is hashed in theta units; `ru` is the radius-group factor, 1.0 at the defaults
     let hkey = |a: &[f64], fr: f64| -> [i64; 7] {
         let mut k = [0i64; 7];
@@ -1205,7 +1304,7 @@ fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &
         k[6] = (fr / ru * 1e8).round() as i64;
         k
     };
-    let mut seen: crate::fxhash::FxHashMap<[i64; 7], usize> = crate::fxhash::FxHashMap::with_capacity_and_hasher(2 * N + 16, Default::default());
+    seen.clear();
     {
         let mut unit = [0.0; N];
         for k in 0..N {
@@ -1220,11 +1319,6 @@ fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &
     let mut cur_hi = [0.0; N];
     cur_lo.copy_from_slice(&lo[..N]);
     cur_hi.copy_from_slice(&hi[..N]);
-    let mut npts: Vec<[f64; N]> = Vec::with_capacity(64);
-    let mut ntight: Vec<u128> = Vec::with_capacity(64);
-    let mut val: Vec<f64> = Vec::with_capacity(64);
-    let mut ins: Vec<usize> = vec![];
-    let mut outs: Vec<usize> = vec![];
     for &r in order {
         let a = e.row(r);
         let fr = f[r];
@@ -1276,13 +1370,13 @@ fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &
             }
         }
         let kept = npts.len();
-        for &u in &ins {
+        for &u in ins.iter() {
             if *work > budget {
                 #[cfg(feature = "lp_census")]
                 crate::census_diag::add(crate::census_diag::s::PF_CLIP_BUDGET_ABORTS, 1);
                 return None;
             }
-            for &w in &outs {
+            for &w in outs.iter() {
                 let common = tight[u] & tight[w];
                 if (common.count_ones() as usize) < N - 1 {
                     continue;
@@ -1328,11 +1422,11 @@ fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &
             crate::census_bump!(ClipFewVerts, 1);
             return None;
         }
-        std::mem::swap(&mut pts, &mut npts);
-        std::mem::swap(&mut tight, &mut ntight);
+        std::mem::swap(pts, npts);
+        std::mem::swap(tight, ntight);
         cur_lo = [f64::INFINITY; N];
         cur_hi = [f64::NEG_INFINITY; N];
-        for x in &pts {
+        for x in pts.iter() {
             for k in 0..N {
                 cur_lo[k] = cur_lo[k].min(x[k]);
                 cur_hi[k] = cur_hi[k].max(x[k]);
@@ -1353,7 +1447,7 @@ fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &
             continue;
         }
         let mut smin = f64::INFINITY;
-        for x in &pts {
+        for x in pts.iter() {
             smin = smin.min(fp - dotn::<N>(a, x));
         }
         if smin < -1e-7 * sc {
@@ -1372,7 +1466,7 @@ fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &
     // so these are the vertices of the region itself)
     let mut flat = Vec::with_capacity(if want { pts.len() * N } else { 0 });
     if want {
-        for x in &pts {
+        for x in pts.iter() {
             flat.extend_from_slice(x);
         }
     }

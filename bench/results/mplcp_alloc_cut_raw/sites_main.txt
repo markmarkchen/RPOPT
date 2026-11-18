@@ -1,0 +1,135 @@
+== pop_014: 20 solves, 3,556,636 Ir/solve; allocator (malloc, calloc, realloc, free, inclusive) 501,582 Ir/solve = 14.10% (14.10% before pass-through)
+  mplcp-only: 361,124 Ir/solve = 10.15% of the solve
+     3.37%     119,790 Ir     910.6 calls  rpopt::algorithms::mplcp::build::build_region
+     2.36%      84,051 Ir     434.8 calls  rpopt::algorithms::mplcp::build::clip_flags
+     0.56%      19,772 Ir     140.1 calls  rpopt::algorithms::mplcp::pivot_solve
+     0.50%      17,728 Ir     108.0 calls  rpopt::algorithms::mplcp::build_cand
+     0.46%      16,534 Ir      62.3 calls  rpopt::algorithms::mplcp::solve_with_dedupe
+     0.41%      14,473 Ir     161.2 calls  rpopt::algorithms::mplcp::expand_candidates
+     0.33%      11,737 Ir      60.0 calls  rpopt::algorithms::mplcp::Tab::pivoted
+     0.32%      11,339 Ir      36.0 calls  rpopt::algorithms::mplcp::tableau_for_gram::{{closure}}
+     0.31%      11,092 Ir      36.0 calls  rpopt::algorithms::mplcp::idx_ctx
+     0.25%       8,980 Ir      92.9 calls  rpopt::algorithms::mplcp::rank1_members_flat
+     0.22%       7,664 Ir      22.0 calls  rpopt::algorithms::mplcp::Tab::defer_pivot
+     0.19%       6,683 Ir      60.0 calls  core::ptr::drop_in_place<rpopt::algorithms::mplcp::Tab>
+  shared: 140,457 Ir/solve = 3.95% of the solve
+     1.06%      37,536 Ir     223.0 calls  solve_cg::run_solve
+     0.78%      27,736 Ir     133.4 calls  rpopt::program::MpProgram::region_rows
+     0.38%      13,411 Ir      57.4 calls  rpopt::tolerances::ZeroRows::new
+     0.29%      10,268 Ir      54.5 calls  rpopt::utils::chebyshev_ball
+     0.18%       6,317 Ir      45.0 calls  rpopt::algorithms::solve_mpqp_with
+     0.17%       5,961 Ir      49.1 calls  rpopt::mpqp_utils::gen_cr_from_kkt
+     0.14%       5,067 Ir      57.0 calls  rpopt::utils::remove_duplicate_rows
+     0.13%       4,557 Ir      23.1 calls  rpopt::mpqp_utils::clip_flags
+     0.09%       3,367 Ir      38.0 calls  <rpopt::solver::lp::RowBox as core::ops::drop::Drop>::drop
+     0.09%       3,037 Ir      38.0 calls  rpopt::solver::lp::row_box
+     0.08%       2,869 Ir       2.0 calls  hashbrown::raw::RawTableInner::fallible_with_capacity
+     0.08%       2,830 Ir      57.4 calls  rpopt::linalg::Mat::select_rows
+== pop_059: 20 solves, 9,784,563 Ir/solve; allocator (malloc, calloc, realloc, free, inclusive) 1,342,944 Ir/solve = 13.73% (13.73% before pass-through)
+  mplcp-only: 1,024,968 Ir/solve = 10.48% of the solve
+     3.53%     345,557 Ir   2,557.4 calls  rpopt::algorithms::mplcp::build::build_region
+     2.41%     235,921 Ir   1,227.4 calls  rpopt::algorithms::mplcp::build::clip_flags
+     0.56%      54,314 Ir     120.0 calls  rpopt::algorithms::mplcp::tableau_for_gram::{{closure}}
+     0.52%      50,973 Ir     359.0 calls  rpopt::algorithms::mplcp::pivot_solve
+     0.52%      50,668 Ir     304.1 calls  rpopt::algorithms::mplcp::build_cand
+     0.50%      49,018 Ir      15.0 calls  rpopt::algorithms::mplcp::Plcp::new
+     0.40%      39,005 Ir     450.2 calls  rpopt::algorithms::mplcp::expand_candidates
+     0.38%      37,114 Ir      98.0 calls  rpopt::algorithms::mplcp::idx_ctx
+     0.33%      32,195 Ir     298.2 calls  rpopt::algorithms::mplcp::rank1_members_flat
+     0.23%      22,168 Ir      69.0 calls  rpopt::algorithms::mplcp::Tab::defer_pivot
+     0.21%      20,823 Ir      90.0 calls  rpopt::algorithms::mplcp::Tab::pivoted
+     0.20%      19,178 Ir     156.0 calls  core::ptr::drop_in_place<rpopt::algorithms::mplcp::Tab>
+  shared: 317,976 Ir/solve = 3.25% of the solve
+     0.73%      71,328 Ir     364.6 calls  rpopt::program::MpProgram::region_rows
+     0.68%      66,749 Ir     600.0 calls  solve_cg::run_solve
+     0.41%      39,925 Ir     216.6 calls  rpopt::utils::chebyshev_ball
+     0.38%      37,178 Ir     156.6 calls  rpopt::tolerances::ZeroRows::new
+     0.17%      16,295 Ir     109.0 calls  rpopt::algorithms::solve_mpqp_with
+     0.12%      12,128 Ir     156.0 calls  rpopt::utils::remove_duplicate_rows
+     0.10%       9,363 Ir     104.0 calls  <rpopt::solver::lp::RowBox as core::ops::drop::Drop>::drop
+     0.09%       9,115 Ir     104.0 calls  rpopt::solver::lp::row_box
+     0.09%       8,414 Ir      51.0 calls  rpopt::utils::unique_hyperplane_flags
+     0.08%       7,878 Ir     156.3 calls  rpopt::linalg::Mat::select_rows
+     0.06%       6,232 Ir      50.1 calls  rpopt::mpqp_utils::gen_cr_from_kkt
+     0.05%       5,169 Ir      24.1 calls  rpopt::mpqp_utils::clip_flags
+== pop_009: 20 solves, 13,975,892 Ir/solve; allocator (malloc, calloc, realloc, free, inclusive) 1,638,704 Ir/solve = 11.73% (11.73% before pass-through)
+  mplcp-only: 1,192,595 Ir/solve = 8.53% of the solve
+     2.95%     412,321 Ir   3,101.0 calls  rpopt::algorithms::mplcp::build::build_region
+     2.13%     297,517 Ir   1,515.3 calls  rpopt::algorithms::mplcp::build::clip_flags
+     0.44%      61,534 Ir     441.0 calls  rpopt::algorithms::mplcp::pivot_solve
+     0.43%      60,570 Ir     370.0 calls  rpopt::algorithms::mplcp::build_cand
+     0.38%      52,909 Ir     144.0 calls  rpopt::algorithms::mplcp::tableau_for_gram::{{closure}}
+     0.36%      50,927 Ir     562.2 calls  rpopt::algorithms::mplcp::expand_candidates
+     0.31%      42,694 Ir     123.0 calls  rpopt::algorithms::mplcp::idx_ctx
+     0.26%      36,628 Ir     328.0 calls  rpopt::algorithms::mplcp::rank1_members_flat
+     0.20%      28,132 Ir      82.0 calls  rpopt::algorithms::mplcp::Tab::defer_pivot
+     0.18%      24,760 Ir      83.1 calls  rpopt::algorithms::mplcp::solve_with_dedupe
+     0.18%      24,693 Ir     184.0 calls  core::ptr::drop_in_place<rpopt::algorithms::mplcp::Tab>
+     0.15%      21,049 Ir      16.0 calls  rpopt::algorithms::mplcp::Plcp::new
+  shared: 446,109 Ir/solve = 3.19% of the solve
+     0.81%     113,423 Ir     718.0 calls  solve_cg::run_solve
+     0.66%      92,612 Ir     442.4 calls  rpopt::program::MpProgram::region_rows
+     0.51%      71,339 Ir     252.6 calls  rpopt::tolerances::ZeroRows::new
+     0.27%      38,329 Ir     207.6 calls  rpopt::utils::chebyshev_ball
+     0.14%      20,235 Ir     131.0 calls  rpopt::algorithms::solve_mpqp_with
+     0.12%      16,368 Ir     189.0 calls  rpopt::utils::remove_duplicate_rows
+     0.08%      11,595 Ir     189.3 calls  rpopt::linalg::Mat::select_rows
+     0.08%      11,348 Ir       5.0 calls  alloc::collections::vec_deque::VecDeque<T,A>::grow
+     0.08%      11,316 Ir     126.0 calls  <rpopt::solver::lp::RowBox as core::ops::drop::Drop>::drop
+     0.07%       9,792 Ir      62.0 calls  rpopt::utils::unique_hyperplane_flags
+     0.07%       9,501 Ir     126.0 calls  rpopt::solver::lp::row_box
+     0.04%       6,048 Ir     126.0 calls  rpopt::program::MpProgram::complete_primal_law
+== pop_021: 20 solves, 719,832,952 Ir/solve; allocator (malloc, calloc, realloc, free, inclusive) 30,270,158 Ir/solve = 4.21% (4.21% before pass-through)
+  mplcp-only: 18,172,922 Ir/solve = 2.52% of the solve
+     1.30%   9,355,335 Ir  56,036.9 calls  rpopt::algorithms::mplcp::build::build_region
+     0.27%   1,924,236 Ir  14,794.5 calls  rpopt::algorithms::mplcp::rank1_members_flat
+     0.20%   1,452,794 Ir   2,156.0 calls  rpopt::algorithms::mplcp::tableau_for_gram::{{closure}}
+     0.10%     705,636 Ir   5,094.0 calls  rpopt::algorithms::mplcp::pivot_solve
+     0.10%     691,033 Ir   4,068.0 calls  rpopt::algorithms::mplcp::build_cand
+     0.08%     611,479 Ir   1,645.0 calls  rpopt::algorithms::mplcp::Tab::defer_pivot
+     0.07%     525,568 Ir   6,100.1 calls  rpopt::algorithms::mplcp::expand_candidates
+     0.07%     482,948 Ir   5,094.7 calls  rpopt::algorithms::mplcp::rank1_inner
+     0.07%     471,820 Ir   3,538.5 calls  rpopt::boxlp::box_chain_cut
+     0.05%     358,638 Ir   1,288.0 calls  rpopt::algorithms::mplcp::idx_ctx
+     0.05%     357,267 Ir   3,064.0 calls  rpopt::boxlp::engine_bound_mode
+     0.04%     314,150 Ir   2,377.0 calls  core::ptr::drop_in_place<rpopt::algorithms::mplcp::Tab>
+  shared: 12,097,236 Ir/solve = 1.68% of the solve
+     0.51%   3,703,837 Ir  15,166.3 calls  rpopt::utils::chebyshev_ball
+     0.22%   1,559,329 Ir   5,432.3 calls  rpopt::program::MpProgram::region_rows
+     0.20%   1,434,468 Ir   8,067.0 calls  solve_cg::run_solve
+     0.19%   1,351,639 Ir   2,716.2 calls  rpopt::linalg::Mat::select_rows
+     0.14%   1,023,559 Ir   3,395.4 calls  rpopt::tolerances::ZeroRows::new
+     0.11%     756,788 Ir   7,676.5 calls  rpopt::solver::lp_core::rev::run
+     0.05%     331,015 Ir   3,761.0 calls  <rpopt::solver::lp_core::FarkasBox as core::ops::drop::Drop>::drop
+     0.04%     290,507 Ir   2,716.0 calls  rpopt::solver::lp::row_box
+     0.04%     288,757 Ir   2,716.0 calls  <rpopt::solver::lp::RowBox as core::ops::drop::Drop>::drop
+     0.04%     267,506 Ir   1,361.0 calls  rpopt::algorithms::solve_mpqp_with
+     0.04%     260,586 Ir   1,358.0 calls  rpopt::program::MpProgram::complete_primal_law
+     0.03%     250,931 Ir   2,037.0 calls  rpopt::utils::remove_duplicate_rows
+== pop_010: 20 solves, 49,512,183 Ir/solve; allocator (malloc, calloc, realloc, free, inclusive) 1,998,579 Ir/solve = 4.04% (4.04% before pass-through)
+  mplcp-only: 1,244,077 Ir/solve = 2.51% of the solve
+     1.35%     666,496 Ir   3,742.2 calls  rpopt::algorithms::mplcp::build::build_region
+     0.30%     146,781 Ir     120.0 calls  rpopt::algorithms::mplcp::tableau_for_gram::{{closure}}
+     0.12%      60,901 Ir     270.1 calls  rpopt::algorithms::mplcp::pivot_solve
+     0.09%      45,890 Ir     156.6 calls  rpopt::algorithms::mplcp::solve_with_dedupe
+     0.09%      44,942 Ir     280.0 calls  rpopt::boxlp::engine_bound_mode
+     0.08%      39,279 Ir     267.8 calls  rpopt::algorithms::mplcp::rank1_members_flat
+     0.07%      33,243 Ir     316.2 calls  rpopt::algorithms::mplcp::expand_candidates
+     0.06%      31,593 Ir     213.5 calls  rpopt::boxlp::box_chain_cut
+     0.06%      30,780 Ir     208.0 calls  rpopt::algorithms::mplcp::build_cand
+     0.05%      23,250 Ir      17.0 calls  rpopt::algorithms::mplcp::Plcp::new
+     0.04%      20,534 Ir      70.0 calls  rpopt::algorithms::mplcp::idx_ctx
+     0.04%      18,566 Ir     136.0 calls  core::ptr::drop_in_place<rpopt::algorithms::mplcp::Tab>
+  shared: 754,502 Ir/solve = 1.52% of the solve
+     0.42%     205,620 Ir     324.7 calls  rpopt::program::MpProgram::region_rows
+     0.19%      93,560 Ir     171.7 calls  rpopt::utils::chebyshev_ball
+     0.18%      88,317 Ir     144.4 calls  rpopt::linalg::Mat::select_rows
+     0.14%      69,610 Ir     427.0 calls  solve_cg::run_solve
+     0.12%      57,996 Ir     180.7 calls  rpopt::tolerances::ZeroRows::new
+     0.10%      51,274 Ir     567.0 calls  <rpopt::solver::lp_core::FarkasBox as core::ops::drop::Drop>::drop
+     0.09%      43,720 Ir     567.0 calls  rpopt::solver::lp::lp_row_binds
+     0.07%      35,823 Ir     197.1 calls  rpopt::solver::lp_core::rev::run
+     0.03%      15,916 Ir     144.0 calls  rpopt::solver::lp::row_box
+     0.03%      14,649 Ir     144.0 calls  <rpopt::solver::lp::RowBox as core::ops::drop::Drop>::drop
+     0.02%      12,053 Ir      77.0 calls  rpopt::algorithms::solve_mpqp_with
+     0.02%      11,419 Ir       5.1 calls  alloc::collections::vec_deque::VecDeque<T,A>::grow
