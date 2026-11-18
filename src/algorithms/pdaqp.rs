@@ -837,8 +837,10 @@ pub fn pdaqp(program: &MpProgram) -> Vec<CriticalRegion> {
                 crate::census::bump(crate::census::Counter::PdBuildNanos, t_build.elapsed().as_nanos() as u64);
                 #[cfg(feature = "degen_profile")]
                 {
-                    crate::degprof::pd_build_log(&a, crate::degprof::since(_d_b), crate::degprof::lp_now() - _d_lp0, crate::degprof::iter_now() - _d_it0);
+                    let _d_bd = crate::degprof::since(_d_b);
+                    crate::degprof::pd_build_log(&a, _d_bd, crate::degprof::lp_now() - _d_lp0, crate::degprof::iter_now() - _d_it0);
                     crate::degprof::slot(crate::degprof::P_BUILD, _d_b);
+                    crate::degprof::solver_build(0, &a, _d_bd, if _d_built { regions.last() } else { None });
                 }
                 (true, true)
             }

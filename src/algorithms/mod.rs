@@ -551,7 +551,11 @@ impl<'a> GroupCtx<'a> {
             crate::mpqp_utils::gen_cr_from_active_set_lambda_first(program, c, true)
         };
         #[cfg(feature = "degen_profile")]
-        crate::degprof::slot(if built.is_some() { crate::degprof::C_BUILD } else { crate::degprof::C_BUILDNONE }, _d_b);
+        {
+            let _d_bd = crate::degprof::since(_d_b);
+            crate::degprof::slot(if built.is_some() { crate::degprof::C_BUILD } else { crate::degprof::C_BUILDNONE }, _d_b);
+            crate::degprof::solver_build(1, c, _d_bd, built.as_ref());
+        }
         Some(built)
     }
 

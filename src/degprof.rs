@@ -220,6 +220,8 @@ static FES: [AtomicU64; NF * 2] = [Z; NF * 2];
 static RG: [AtomicU64; 6] = [Z; 6];
 // successful builds of radius below 1e-6 (events, cycles, instructions); a subset of build codes 0 and 1
 static BT: [AtomicU64; 3] = [Z; 3];
+// the same for the shared builder of the other two solvers (masses-thin-split): [events, cycles, instructions] of parametric_daqp (0..3) and combinatorial (3..6)
+static BT2: [AtomicU64; 6] = [Z; 6];
 // inside builds, by the final outcome code of the candidate: sub-phases 0 law and KKT rows, 1 start LP (no hint), 2 facet-pair certificate bound, 3 warm Chebyshev LP, 4 cold Chebyshev LP, 5 unused, 6 certificate fired (events only)
 // thin-build diagnosis: 5 candidate law (pivot), 7 tightness guard and QP verdict, 8 clip attempt (nt <= 5 only), 9 post-Chebyshev setup (primal law, slack, sort), 10 box propagation and live rows,
 // 11 box chain, 12 per-row tests (all), 13 lp_row_binds inside them (nested in 12), 14 assembly after the flags, 15 margin checks
@@ -661,6 +663,22 @@ pub fn pd_build_log(aset: &[usize], d: (u64, u64), lps: u64, iters: u64) {
     log_line(|| format!("Q\t{}\t{}\t{}\t{}\t{}", fmt_set(aset), d.0, d.1, lps, iters));
 }
 
+/// parametric_daqp (which 0) and combinatorial (which 1): one region build (`d` = cycles and instructions of the build alone, taken by the caller).
+/// A built region's Chebyshev radius is computed here, after the timed span, so the build slot does not contain it; builds of radius below 1e-6 are
+/// added to BT2. Region log: line K (built: set, cycles, instructions, radius) or G (build returned nothing: set, cycles, instructions).
+pub fn solver_build(which: usize, aset: &[usize], d: (u64, u64), cr: Option<&crate::critical_region::CriticalRegion>) {
+    match cr {
+        Some(cr) => {
+            let r = cr.chebyshev().map_or(f64::NAN, |x| x.1);
+            if r < 1e-6 {
+                add3(&BT2, which, d);
+            }
+            log_line(|| format!("K\t{}\t{}\t{}\t{}\t{:.3e}", which, fmt_set(aset), d.0, d.1, r));
+        }
+        None => log_line(|| format!("G\t{}\t{}\t{}\t{}", which, fmt_set(aset), d.0, d.1)),
+    }
+}
+
 /// marks: 0 call, 1 solver entry, 2 loop start, 3 loop end, 4 return
 pub fn mark(k: usize) {
     let t = tick();
@@ -681,8 +699,8 @@ pub fn end_rep() {
     slot_d(S_TOTAL, d(0, 4));
 }
 
-fn all() -> [&'static [AtomicU64]; 15] {
-    [&FT, &FL, &FX, &FE, &SL, &BC, &PDR, &FTS, &FLS, &FXS, &FES, &RG, &BT, &BSUB, &BKT]
+fn all() -> [&'static [AtomicU64]; 16] {
+    [&FT, &FL, &FX, &FE, &SL, &BC, &PDR, &FTS, &FLS, &FXS, &FES, &RG, &BT, &BSUB, &BKT, &BT2]
 }
 
 pub fn reset() {
@@ -734,7 +752,7 @@ pub fn dump() -> String {
     let g = |a: &[AtomicU64]| a.iter().map(|x| x.load(Relaxed).to_string()).collect::<Vec<_>>().join(",");
     let names = |n: &[&str]| n.iter().map(|s| format!("\"{s}\"")).collect::<Vec<_>>().join(",");
     format!(
-        "{{\"tsc_per_ns\":{:.6},\"f_names\":[{}],\"f_total\":[{}],\"f_look\":[{}],\"f_test\":[{}],\"f_emit\":[{}],\"s_names\":[{}],\"slots\":[{}],\"builds\":[{}],\"pd_results\":[{}],\"f_total_sat\":[{}],\"f_look_sat\":[{}],\"f_test_sat\":[{}],\"f_emit_sat\":[{}],\"regions_sat\":[{}],\"built_thin\":[{}],\"sub_names\":[{}],\"build_sub\":[{}],\"bk_stride\":{},\"c_names\":[{}],\"bk\":[{}]}}",
+        "{{\"tsc_per_ns\":{:.6},\"f_names\":[{}],\"f_total\":[{}],\"f_look\":[{}],\"f_test\":[{}],\"f_emit\":[{}],\"s_names\":[{}],\"slots\":[{}],\"builds\":[{}],\"pd_results\":[{}],\"f_total_sat\":[{}],\"f_look_sat\":[{}],\"f_test_sat\":[{}],\"f_emit_sat\":[{}],\"regions_sat\":[{}],\"built_thin\":[{}],\"built_thin_ext\":[{}],\"sub_names\":[{}],\"build_sub\":[{}],\"bk_stride\":{},\"c_names\":[{}],\"bk\":[{}]}}",
         tsc_per_ns(),
         names(&F_NAMES),
         g(&FT),
@@ -751,6 +769,7 @@ pub fn dump() -> String {
         g(&FES),
         g(&RG),
         g(&BT),
+        g(&BT2),
         names(&SUB_NAMES),
         g(&BSUB),
         BK_STRIDE,
