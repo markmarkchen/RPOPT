@@ -1060,6 +1060,70 @@ mod tests {
         }
     }
 
+    /// Bit-equality up to the payload of a NaN (the operation order is the same, the compiler may swap the operands of a commutative add).
+    fn same(a: f64, b: f64) -> bool {
+        a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan())
+    }
+
+    /// The constant-size kernels of `MPLCP_NBR_FAST` (bits 0, 1 and 3) against the run-time-length ones and the old zip sum, for every parameter count
+    /// 1 to 14 (2 to 12 take an unrolled instance, the rest the run-time length) on vectors with signed zeros, a denormal-scale value and NaN.
+    #[test]
+    fn nbr_fast_kernels_equal_runtime() {
+        use super::super::{dotk, null_basis_k, set_nbr_fast, NBR_DEFAULT};
+        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let pool = [0.0, -0.0, 1e-300, f64::NAN, 1.0, -2.5, 3.0e10, 0.1, -7.0e-9];
+        let mut seed = 0x9e3779b97f4a7c15u64;
+        let mut next = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let mut val = |special: bool| -> f64 {
+            let r = next();
+            if special && r % 3 == 0 {
+                pool[(r >> 8) as usize % pool.len()]
+            } else {
+                ((r >> 11) as f64 / (1u64 << 53) as f64 - 0.5) * 4.0
+            }
+        };
+        for nt in 1..=14usize {
+            for trial in 0..60 {
+                let special = trial % 2 == 1;
+                let a: Vec<f64> = (0..nt + 1).map(|_| val(special)).collect();
+                let b: Vec<f64> = (0..nt).map(|_| val(special)).collect();
+                let old: f64 = a[1..1 + nt].iter().zip(&b).map(|(x, y)| x * y).sum();
+                let rt = dotk::<0>(nt, &a[1..], &b);
+                let k = with_nt!(nt, K, dotk::<K>(nt, &a[1..], &b));
+                assert!(same(old, rt) && same(old, k), "dot nt {nt} trial {trial}: {old:e} {rt:e} {k:e}");
+                // the null basis of a vector (nonzero entries for the plain trials, the specials otherwise)
+                let g: Vec<f64> = (0..nt).map(|_| val(special)).collect();
+                let (mut o0, mut ok) = (vec![], vec![]);
+                null_basis_k::<0>(&g, &mut o0);
+                with_nt!(nt, K, null_basis_k::<K>(&g, &mut ok));
+                assert_eq!(o0.len(), ok.len());
+                assert!(o0.iter().zip(&ok).all(|(x, y)| same(*x, *y)), "null basis nt {nt} trial {trial}");
+            }
+        }
+        // pivot_measure with the branch-free loop (bit 3) against the branch, on tableaux with slack and multiplier rows, every (row, column)
+        let prog = program();
+        let p = Plcp::new(&prog).unwrap();
+        for z in all_sets(&p) {
+            let tab = tableau_for(&p, &z).unwrap();
+            for c in (0..p.n).filter(|&c| tab.row_var[c] < p.n) {
+                // (the callers pass a slack row: `pivot_part` reads the diagonal of its constraint)
+                for kk in 0..tab.nc {
+                    set_nbr_fast(0);
+                    let off = pivot_measure(&p, &tab, c, kk);
+                    set_nbr_fast(8);
+                    let on = pivot_measure(&p, &tab, c, kk);
+                    assert_eq!(off.to_bits(), on.to_bits(), "z {z:?} c {c} kk {kk}");
+                }
+            }
+        }
+        set_nbr_fast(NBR_DEFAULT);
+    }
+
     fn all_sets(p: &Plcp) -> Vec<Vec<usize>> {
         let (e1, e2, e3) = (find(p, [1., 0., 0.]), find(p, [0., 1., 0.]), find(p, [0., 0., 1.]));
         vec![vec![], vec![e1], vec![e1, e2], vec![e2, e3], vec![e1, e2, e3]]

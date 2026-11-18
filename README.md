@@ -170,6 +170,10 @@ Allocation cut in the `mplcp` region builder (`mplcp_build.rs`: scratch buffers 
 
 Clip fast in the mplcp vertex clip (`mplcp_build.rs`, `clip_n` / `clip_body`): the duplicate scan visits only the vertices on the new plane (`MPLCP_CLIP_FAST` bit 0, default on; value 3 runs both scans and asserts bitwise equality), hash key built once, row sliced once. Bit-identical on the 163 gate programs and 50 walk variants; instructions 0.917x to 0.928x on pop_014, pop_059 and pop_009; solve time median 0.924x on the nine clip problems (A/A 1.000), controls 0.997x and 0.999x. Note: `bench/results/mplcp_clip_fast.md`.
 
+Neighbour search stack (`MPLCP_NBR_FAST`, bitmask, default 15): exact speedups of mplcp's neighbour search (compile-time parameter count for nt 2 to 12 in the `adjacent` row loop and the rank-1 dot products, a branch-free z-column pre-scan, a branch-free `pivot_measure`); `region_hash` identical on 163/163 and 50/50; instructions down 2.5% to 6.0% and time 0.964 to 0.988 on the five losers (median 0.975, A/A 0.997; pop_009 and pop_010 within A/A); see `bench/results/mplcp_nbr_stack.md`.
+
+chain-colmajor: the box chain stores R column-major (contiguous ratio-test and slack scans, packed column updates with a select that keeps zero-multiplier rows); bit-identical on 163 + 50; median 0.961 over 13 problems (A/A 1.002), pop_021 0.950, pop_010 0.984, rand_t12 and rand_t16 flat. Note: `bench/results/mplcp_chain_colmajor.md`.
+
 ### Approximate and supporting methods
 
 | function | method | notes |
