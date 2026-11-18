@@ -25,6 +25,27 @@ use rand::SeedableRng;
 use std::cmp::Ordering;
 use std::collections::VecDeque;
 
+/// Runs `$body` with the const `$k` bound to `$nt` for the parameter counts 2 to 12 (unrolled), and to 0 (runtime length) otherwise.
+macro_rules! with_nt {
+    ($nt:expr, $k:ident, $body:expr) => {
+        match $nt {
+            2 => { const $k: usize = 2; $body }
+            3 => { const $k: usize = 3; $body }
+            4 => { const $k: usize = 4; $body }
+            5 => { const $k: usize = 5; $body }
+            6 => { const $k: usize = 6; $body }
+            7 => { const $k: usize = 7; $body }
+            8 => { const $k: usize = 8; $body }
+            9 => { const $k: usize = 9; $body }
+            10 => { const $k: usize = 10; $body }
+            11 => { const $k: usize = 11; $body }
+            12 => { const $k: usize = 12; $body }
+            _ => { const $k: usize = 0; $body }
+        }
+    };
+}
+
+
 #[path = "mplcp_probe.rs"]
 mod probe;
 #[doc(hidden)]
@@ -628,6 +649,17 @@ impl Basis for Tab {
         let vc = self.row_var[c];
         let mcc = p.m[vc * n + vc].max(1e-300);
         let mut m = self.pivot_part(p, c, kk);
+        if nbr_fast() & 8 != 0 {
+            // branch-free: every row forms its candidate (a multiplier row reads a clamped diagonal), the select keeps the old value for the rows the branch skipped
+            let mut m = m;
+            for i in 0..n {
+                let vi = self.row_var[i];
+                let vc = vi.min(n - 1);
+                let cand = self.t[i * self.nc + kk].abs() / (p.m[vc * n + vc].max(1e-300) * mcc).sqrt();
+                m = if (i != c) & (vi < n) { m.max(cand) } else { m };
+            }
+            return m;
+        }
         for i in 0..n {
             let vi = self.row_var[i];
             if i != c && vi < n {
@@ -1937,7 +1969,14 @@ fn z_rows(tab: &Tab, n: usize) -> Vec<usize> {
 
 /// `null_basis` into a flat buffer (nt-1 consecutive vectors of length nt), with the same arithmetic.
 fn null_basis_into(g: &[f64], out: &mut Vec<f64>) {
-    let nt = g.len();
+    with_nt!(if nbr_fast() & 2 != 0 { g.len() } else { 0 }, K, null_basis_k::<K>(g, out))
+}
+
+/// `null_basis_into` with the length of `g` a compile-time constant `NT` (0: run time); same operations, same order.
+#[inline(always)]
+fn null_basis_k<const NT: usize>(g: &[f64], out: &mut Vec<f64>) {
+    let nt = if NT == 0 { g.len() } else { NT };
+    let g = &g[..nt];
     out.clear();
     let skip = (0..nt).max_by(|&a, &b| g[a].abs().partial_cmp(&g[b].abs()).unwrap_or_else(|| g[a].abs().total_cmp(&g[b].abs()))).unwrap();
     for k in 0..nt {
@@ -1948,12 +1987,12 @@ fn null_basis_into(g: &[f64], out: &mut Vec<f64>) {
         out.resize(start + nt, 0.0);
         let (prev, v) = out.split_at_mut(start);
         v[k] = 1.0;
-        let dp: f64 = v.iter().zip(g).map(|(a, b)| a * b).sum();
+        let dp: f64 = dotk::<NT>(nt, v, g);
         for (x, y) in v.iter_mut().zip(g) {
             *x -= dp * y;
         }
         for u in prev.chunks_exact(nt) {
-            let dp: f64 = v.iter().zip(u).map(|(a, b)| a * b).sum();
+            let dp: f64 = dotk::<NT>(nt, v, u);
             for (x, y) in v.iter_mut().zip(u) {
                 *x -= dp * y;
             }
@@ -2044,6 +2083,36 @@ fn r1cost() -> u32 {
     let m = std::env::var("MPLCP_R1COST").ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(R1C_DEFAULT) & 15;
     R1COST.store(m, std::sync::atomic::Ordering::Relaxed);
     m
+}
+
+/// `MPLCP_NBR_FAST` (bench/results/mplcp_nbr_stack.md): exact speed-ups of the neighbour search stack, a bitmask read once (default `NBR_DEFAULT`).
+/// Bit 0: the row loop of `adjacent` with the parameter count `nt` a compile-time constant (fully unrolled sums, no bounds checks); bit 1: the same
+/// for the dot products and the null basis of the rank-1 members; bit 2: `rank1_inner` visits only the z columns of the tableau; bit 3: the loop of
+/// `pivot_measure` without a data-dependent branch. Every sum keeps its order and every operation its operands, so all four are bit-identical.
+pub const NBR_DEFAULT: u32 = 15;
+static NBR_FAST: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
+
+pub fn set_nbr_fast(mask: u32) {
+    NBR_FAST.store(mask, std::sync::atomic::Ordering::Relaxed);
+}
+
+#[inline]
+fn nbr_fast() -> u32 {
+    let v = NBR_FAST.load(std::sync::atomic::Ordering::Relaxed);
+    if v != u32::MAX {
+        return v;
+    }
+    let m = std::env::var("MPLCP_NBR_FAST").ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(NBR_DEFAULT) & 15;
+    NBR_FAST.store(m, std::sync::atomic::Ordering::Relaxed);
+    m
+}
+
+/// `a[..nt] . b[..nt]` summed in index order (the iterator `sum` of the products); `NT` = 0 takes `nt` at run time, otherwise `nt == NT`.
+#[inline(always)]
+fn dotk<const NT: usize>(nt: usize, a: &[f64], b: &[f64]) -> f64 {
+    let nt = if NT == 0 { nt } else { NT };
+    let (a, b) = (&a[..nt], &b[..nt]);
+    (0..nt).map(|k| a[k] * b[k]).sum()
 }
 
 // Per-region caches of the neighbour search (bench/results/mplcp_search_cut.md): the row gradient norms of the region tableau, the Seen key, size, bit set and
@@ -2298,7 +2367,9 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
     // (decided from the QR factors, the measure that main reads for this bound is formed only when an entry of row c is above the tight bound: the same value as
     // main's `forced`, which is true exactly when the measure is above MEASURE_ZERO)
     let mut zrelax: Option<bool> = match &l1_dep { Some(d) => Some(d.measure > MEASURE_ZERO), None => if qr_decided { None } else { Some(forced) } };
-    for (col, &cv) in tab.cvars().iter().enumerate().take(n) {
+    // (bit 2 of MPLCP_NBR_FAST: the loop below does something only when a z column has an entry above 1e-8, which a branch-free pass finds first)
+    let zscan = (l1_dep.is_none() || decide::part(3)) && (nbr_fast() & 4 == 0 || tab.cvars().iter().take(n).enumerate().fold(false, |a, (col, &cv)| a | ((cv.wrapping_sub(n) < n) & (tab.entry_settled(c, col).abs() > 1e-8))));
+    for (col, &cv) in tab.cvars().iter().enumerate().take(if zscan { n } else { 0 }) {
         if (l1_dep.is_none() || decide::part(3)) && cv >= n && cv < 2 * n {
             // after a structural zero was decided from the original rows the entries of row c on the z columns are rounding of the tableau (up to
             // 1e-6 on masses4_N5), not a different structure
@@ -2602,9 +2673,11 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         for &i in pm.iter() {
             let rr: &[f64] = law_row!(i);
             lam.push(rr[0] - b * law_gam(i, rr));
-            for vv in nbf.chunks_exact(nt) {
-                lam.push((0..nt).map(|k| rr[1 + k] * vv[k]).sum());
-            }
+            with_nt!(if nbr_fast() & 2 != 0 { nt } else { 0 }, K, {
+                for vv in nbf.chunks_exact(nt) {
+                    lam.push(dotk::<K>(nt, &rr[1..], vv));
+                }
+            });
         }
         for a in 0..pm.len() {
             for bb in a + 1..pm.len() {
@@ -2832,12 +2905,12 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
 /// members (`d(b, a) = -d(a, b)` exactly, so the normalised row and offset are the exact negatives), and a member's z rows are built when it is emitted.
 /// `cheap` (bit 2) adds a certified two-row emptiness test before DAQP, see `two_row_empty`.
 #[allow(clippy::too_many_arguments)]
-fn rank1_members_flat(p: &Plcp, tab: &Tab, g: &[f64], b: f64, e_all: &Mat, f_all: &[f64], pm: &[usize], mu: &[f64], lam: &[f64], nbf: &[f64], e2: &mut Mat, f2: &mut Vec<f64>, pc: &mut Vec<f64>, pf: &mut Vec<[f64; 3]>, ps: &mut Vec<u8>, members: &[(usize, Vec<usize>)], region_centre: Option<&[f64]>, var: usize, cheap: bool) -> Result<Vec<Nbr>, u8> {
-    let (n, nt) = (p.n, p.nt);
+/// The rows of the region restricted to the facet hyperplane (unit-normalised, facet coordinates) and their offsets, into `e2` and `f2`.
+#[inline(always)]
+#[allow(clippy::too_many_arguments)]
+fn facet_polytope_flat<const NT: usize>(nt: usize, e_all: &Mat, f_all: &[f64], g: &[f64], b: f64, nbf: &[f64], e2: &mut Mat, f2: &mut Vec<f64>) {
+    let nt = if NT == 0 { nt } else { NT };
     let d1 = nt - 1;
-    let w = 1 + d1;
-    let m = pm.len();
-    // the facet polytope: the rows of the region restricted to the hyperplane, in the coordinates theta = N theta_f - g b
     e2.rows = 0;
     e2.cols = d1;
     e2.data.clear();
@@ -2847,20 +2920,29 @@ fn rank1_members_flat(p: &Plcp, tab: &Tab, g: &[f64], b: f64, e_all: &Mat, f_all
         let base = e2.data.len();
         e2.data.resize(base + d1, 0.0);
         for q in 0..d1 {
-            e2.data[base + q] = r.iter().zip(&nbf[q * nt..(q + 1) * nt]).map(|(a, b)| a * b).sum();
+            e2.data[base + q] = dotk::<NT>(nt, r, &nbf[q * nt..]);
         }
         let nr = e2.data[base..].iter().map(|v| v * v).sum::<f64>().sqrt();
         if nr < 1e-12 {
             e2.data.truncate(base);
             continue;
         }
-        let eg: f64 = r.iter().zip(g).map(|(a, b)| a * b).sum();
+        let eg: f64 = dotk::<NT>(nt, r, g);
         for v in e2.data[base..].iter_mut() {
             *v /= nr;
         }
         e2.rows += 1;
         f2.push((f_all[i] + b * eg) / nr);
     }
+}
+
+fn rank1_members_flat(p: &Plcp, tab: &Tab, g: &[f64], b: f64, e_all: &Mat, f_all: &[f64], pm: &[usize], mu: &[f64], lam: &[f64], nbf: &[f64], e2: &mut Mat, f2: &mut Vec<f64>, pc: &mut Vec<f64>, pf: &mut Vec<[f64; 3]>, ps: &mut Vec<u8>, members: &[(usize, Vec<usize>)], region_centre: Option<&[f64]>, var: usize, cheap: bool) -> Result<Vec<Nbr>, u8> {
+    let (n, nt) = (p.n, p.nt);
+    let d1 = nt - 1;
+    let w = 1 + d1;
+    let m = pm.len();
+    // the facet polytope: the rows of the region restricted to the hyperplane, in the coordinates theta = N theta_f - g b
+    with_nt!(if nbr_fast() & 2 != 0 { nt } else { 0 }, K, facet_polytope_flat::<K>(nt, e_all, f_all, g, b, nbf, e2, f2));
     let base_rows = e2.rows;
     let to_theta = |cf: &[f64]| -> Vec<f64> { (0..nt).map(|k| (0..d1).map(|q| nbf[q * nt + k] * cf[q]).sum::<f64>() - g[k] * b).collect() };
     // witnesses in facet coordinates, flat (stride d1): the region centre projected onto the facet first
@@ -3459,7 +3541,14 @@ fn row_gnorm(nt: usize, rr: &[f64]) -> f64 {
 #[allow(clippy::too_many_arguments)]
 #[inline(always)]
 fn vanish_row_g(p: &Plcp, tab: &Tab, i: usize, rr: &[f64], g: &[f64], b: f64, gi: f64, gnorm: f64) -> VanishRow {
-    let nt = p.nt;
+    vanish_row_gk::<0>(p, tab, i, rr, g, b, gi, gnorm)
+}
+
+/// `vanish_row_g` with the parameter count `NT` a compile-time constant (0: `p.nt` at run time).
+#[allow(clippy::too_many_arguments)]
+#[inline(always)]
+fn vanish_row_gk<const NT: usize>(p: &Plcp, tab: &Tab, i: usize, rr: &[f64], g: &[f64], b: f64, gi: f64, gnorm: f64) -> VanishRow {
+    let nt = if NT == 0 { p.nt } else { NT };
     let own = rr[0].abs().max((b * gi).abs()).max(gnorm);
     let off_dev = (rr[0] - b * gi).abs();
     let sc_old = 1.0f64.max(own);
@@ -3468,7 +3557,8 @@ fn vanish_row_g(p: &Plcp, tab: &Tab, i: usize, rr: &[f64], g: &[f64], b: f64, gi
     if off_dev > VANISH_GAP_HI * own && off_dev > ZTOL * sc_old {
         return VanishRow { gnorm, vanishes: false, sc: if fix_off(FIX_VANISH) { sc_old } else { own.max(1e-300) }, gap: false };
     }
-    let dev = off_dev.max((0..nt).map(|k| (rr[1 + k] - gi * g[k]).powi(2)).sum::<f64>().sqrt());
+    let (rg, gg) = (&rr[1..1 + nt], &g[..nt]);
+    let dev = off_dev.max((0..nt).map(|k| (rg[k] - gi * gg[k]).powi(2)).sum::<f64>().sqrt());
     let mut sc = own;
     let mut gnorm = gnorm;
     let mut vanishes = false;
@@ -3594,6 +3684,35 @@ struct R1Bufs {
     ps: Vec<u8>,
 }
 
+/// The row loop of `adjacent`: for every row of the region tableau the alpha entry `gam[i]` = (gradient of the law) . g, the vanishing test on the facet
+/// (`vanish_row_g`), the row's gradient norm and scale; returns whether a row is in the gap band. `NT` as in `dotk`.
+#[allow(clippy::too_many_arguments)]
+#[inline(always)]
+fn adj_rows<const NT: usize>(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &mut [f64], gcs: &[f64], gc_use: bool, gn: &mut [f64], rowsc: &mut [f64], zrows: &mut Vec<usize>, gfl: &[f64], lbuf: &mut Vec<f64>) -> bool {
+    let n = p.n;
+    let nt = if NT == 0 { p.nt } else { NT };
+    let mut vanish_gap = false;
+    for i in 0..n {
+        let rr: &[f64] = tab.law_row(i, lbuf);
+        let gi: f64 = dotk::<NT>(nt, &rr[1..], g);
+        gam[i] = gi;
+        let vr = vanish_row_gk::<NT>(p, tab, i, rr, g, b, gi, if gc_use { gcs[i] } else { row_gnorm(nt, rr) });
+        // a gradient at the rounding level of its constraint's gradient data is no direction to measure the alpha column against (the dump on
+        // masses3_N7: slack rows with gradient 1e-15, gam 1e-15, ratio 1, counted as decreasing)
+        // (the gate `gnorm < 1e-6` is an absolute constant: it only skips the floor for ordinary gradients, since a multiplier row's gradient
+        // data floor can be huge and would override a real gradient; below 1e-6 the floor is the larger of the two)
+        let rv = tab.rvar(i);
+        gn[rv] = if vr.gnorm < 1e-6 { vr.gnorm.max(ZTOL * gfl[rv]) } else { vr.gnorm };
+        rowsc[rv] = vr.sc;
+        if vr.vanishes {
+            zrows.push(i);
+        } else if vr.gap {
+            vanish_gap = true;
+        }
+    }
+    vanish_gap
+}
+
 /// Neighbouring z-row sets across the facet {e_k θ = f_k} of the region with tableau `tab`.
 ///
 /// `cert` is asked only when the fast path has failed, that is, when the slow path (Case 2) would
@@ -3670,7 +3789,7 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
     gn.clear();
     gn.resize(2 * n + 1, 0.0f64);
     // a row whose deviation from vanishing is in the gap between rounding (ZTOL of its scale) and VANISH_GAP_HI of it
-    let mut vanish_gap = false;
+    let vanish_gap;
     let mut lbuf: Vec<f64> = Vec::new();
     let gfl = p.gfloor_vec();
     // the gradient norm of a law row depends on the region only: the first facet of a region fills `gcache`, the others read it
@@ -3693,22 +3812,10 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
         }
     }
     let gcs: &[f64] = &gcache[..];
-    for i in 0..n {
-        let rr: &[f64] = tab.law_row(i, &mut lbuf);
-        let gi: f64 = (0..nt).map(|k| rr[1 + k] * g[k]).sum();
-        gam[i] = gi;
-        let vr = vanish_row_g(p, tab, i, rr, g, b, gi, if gc_use { gcs[i] } else { row_gnorm(nt, rr) });
-        // a gradient at the rounding level of its constraint's gradient data is no direction to measure the alpha column against (the dump on
-        // masses3_N7: slack rows with gradient 1e-15, gam 1e-15, ratio 1, counted as decreasing)
-        // (the gate `gnorm < 1e-6` is an absolute constant: it only skips the floor for ordinary gradients, since a multiplier row's gradient
-        // data floor can be huge and would override a real gradient; below 1e-6 the floor is the larger of the two)
-        gn[tab.rvar(i)] = if vr.gnorm < 1e-6 { vr.gnorm.max(ZTOL * gfl[tab.rvar(i)]) } else { vr.gnorm };
-        rowsc[tab.rvar(i)] = vr.sc;
-        if vr.vanishes {
-            zrows.push(i);
-        } else if vr.gap {
-            vanish_gap = true;
-        }
+    if nbr_fast() & 1 != 0 {
+        vanish_gap = with_nt!(nt, K, adj_rows::<K>(p, tab, g, b, gam, gcs, gc_use, gn, rowsc, zrows, gfl, &mut lbuf));
+    } else {
+        vanish_gap = adj_rows::<0>(p, tab, g, b, gam, gcs, gc_use, gn, rowsc, zrows, gfl, &mut lbuf);
     }
     if vanish_gap {
         walk_stat_bump(WALK_VANISH_GAP);
