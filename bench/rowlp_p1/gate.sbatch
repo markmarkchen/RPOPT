@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --account=rkhir --partition=cpu --ntasks=1 --cpus-per-task=1 --mem=1900M --time=00:10:00 --exclude=a420 -J rl_gate -o /home/hsuhsing/rpopt/rowlp-p1/logs/%x_%A_%a.out -e /home/hsuhsing/rpopt/rowlp-p1/logs/%x_%A_%a.err
 # usage: [CHUNK_OFF=k] sbatch --array=0-N gate.sbatch <manifest>
-# manifest line: "<hash|ws> <label> <name> <path or problem file> [variant]"; label = main (binary of main 507f59cc) or the MPLCP_ROWLP value (branch binary)
+# manifest line: "<hash|ws> <label> <name> <path or problem file> [variant]"; label = main (binary of main 7e720e6e) or the MPLCP_ROWLP value (branch binary)
 # writes out/gate/<kind>_<label>/<name>[.variant].{sets,out,err,node}
 set -euo pipefail
 H=~/rpopt/rowlp-p1

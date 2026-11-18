@@ -37,7 +37,7 @@ fn rowlp_settings_keep_the_regions_and_the_verdicts() {
     let c0 = rowlp_counts();
     assert!(c0[0] > 0, "row LPs run");
     assert_eq!((c0[1], c0[2]), (0, c0[3]), "setting 4: no reduced LP, every LP gets all live rows");
-    for mode in [1u8, 2, 3, 9, 11] {
+    for mode in [17u8, 18, 19, 25, 27] {
         rowlp_reset();
         set_rowlp(mode);
         assert_eq!(sets(&p), base, "setting {mode}: sorted active sets");
@@ -60,7 +60,7 @@ fn rowlp_settings_keep_the_regions_and_the_verdicts() {
     }
     // the per-build gate: with a huge minimum every build keeps the full rows (no reduced LP, no counted LP), and the regions are the same
     rowlp_reset();
-    set_rowlp(3);
+    set_rowlp(19);
     set_rowlp_min(1_000_000);
     assert_eq!(sets(&p), base, "gate closed: sorted active sets");
     let c = rowlp_counts();

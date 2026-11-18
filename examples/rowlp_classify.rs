@@ -113,6 +113,23 @@ fn main() {
                     for (name, regs) in &refs {
                         v[format!("covered_by_{name}")] = json!(cov(regs));
                     }
+                    // every region of every solution that contains the centre: its law's x at the centre against the QP's x (relative error, the 1e-6 rule)
+                    let mut covering = vec![];
+                    if let Some(o) = q.solve_theta(&centre) {
+                        let mut all: Vec<(String, &[CriticalRegion])> = vec![("setting0".into(), &s0.critical_regions[..]), ("setting".into(), &s1.critical_regions[..])];
+                        for (name, regs) in &refs {
+                            all.push((name.clone(), &regs[..]));
+                        }
+                        for (name, regs) in all {
+                            for r in regs.iter().filter(|r| r.is_inside(&centre, 1e-9)) {
+                                let xr = r.evaluate(&centre);
+                                let nx = o.sol.len().min(xr.len());
+                                let d = (0..nx).map(|i| (xr[i] - o.sol[i]).abs() / (1.0 + o.sol[i].abs())).fold(0.0f64, f64::max);
+                                covering.push(json!({"solver": name, "set": sorted(&r.active_set), "xdiff": d, "same_set_as_region": sorted(&r.active_set) == *set}));
+                            }
+                        }
+                    }
+                    v["covering"] = json!(covering);
                     match q.solve_theta(&centre) {
                         None => v["qp"] = json!({"verdict": "none"}),
                         Some(o) => {

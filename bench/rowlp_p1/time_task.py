@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # time_task.py <problem path> <reps> <alt> <labels>
-# labels: comma list of "<main|bits>[#k]": main = alg_time of main (507f59cc), bits = alg_time of the branch with MPLCP_ROWLP=bits;
+# labels: comma list of "<main|bits>[#k]": main = alg_time of main (7e720e6e), bits = alg_time of the branch with MPLCP_ROWLP=bits;
 # "#k" marks a second copy (the A/A partner). One task = one problem, one alternation, one set of labels (a pair, or a triple for short problems);
 # each label runs alg_time once (reps solves) in shuffled order (reversed on odd alternations for a pair), so the binaries share a node and a moment.
 import json, os, random, socket, subprocess, sys, zlib

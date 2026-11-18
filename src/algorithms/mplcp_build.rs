@@ -802,11 +802,13 @@ pub(super) const RL_BOXSTART: u8 = 2;
 pub(super) const RL_VERIFY: u8 = 4;
 /// Bit 3: an LP on the reduced rows that is undecided is asked again on all the live rows from the centre, and that answer is used.
 pub(super) const RL_RETRY: u8 = 8;
+/// Bit 4: count the row LPs (`rowlp_counts`). Verify mode and the retry also count; the default does not, so a build touches no shared counter.
+pub(super) const RL_STATS: u8 = 16;
 /// Default setting of `MPLCP_ROWLP` (bits above): reduced rows with the Chebyshev start, for builds with at least `RL_MIN_DEFAULT` live rows. `MPLCP_ROWLP=0` restores the previous path exactly.
 pub(super) const RL_MIN_DEFAULT: usize = 40;
 pub(super) const RL_DEFAULT: u8 = 1;
 
-/// Overrides `MPLCP_ROWLP` (bits 0 to 2, see `RL_REDUCED`, `RL_BOXSTART`, `RL_VERIFY`).
+/// Overrides `MPLCP_ROWLP` (bits 0 to 4, see `RL_REDUCED`, `RL_BOXSTART`, `RL_VERIFY`, `RL_RETRY`, `RL_STATS`).
 pub(super) fn set_rowlp(m: u8) {
     ROWLP.store(m, AO::Relaxed);
 }
@@ -816,7 +818,7 @@ pub(super) fn rowlp_mode() -> u8 {
     if v != RL_UNSET {
         return v;
     }
-    let m = std::env::var("MPLCP_ROWLP").ok().and_then(|s| s.trim().parse::<u8>().ok()).filter(|m| *m < 16).unwrap_or(RL_DEFAULT);
+    let m = std::env::var("MPLCP_ROWLP").ok().and_then(|s| s.trim().parse::<u8>().ok()).filter(|m| *m < 32).unwrap_or(RL_DEFAULT);
     ROWLP.store(m, AO::Relaxed);
     m
 }
@@ -880,6 +882,8 @@ struct RowSet {
     inited: bool,
     /// the build's gate (`rowlp_min`) switched the setting off for its row LPs
     off: bool,
+    /// the counters are kept (`RL_STATS`, verify or retry mode)
+    stats: bool,
     /// this build's share of `RL_CNT`, added to the process-wide counters when the build's row tests are done
     cnt: [u64; 10],
 }
@@ -892,9 +896,11 @@ thread_local! {
 
 impl Drop for RowSet {
     fn drop(&mut self) {
-        for (c, v) in RL_CNT.iter().zip(self.cnt) {
-            if v != 0 {
-                c.fetch_add(v, AO::Relaxed);
+        if self.stats {
+            for (c, v) in RL_CNT.iter().zip(self.cnt) {
+                if v != 0 {
+                    c.fetch_add(v, AO::Relaxed);
+                }
             }
         }
         if self.removed.capacity() == 0 {
@@ -908,7 +914,7 @@ impl Drop for RowSet {
 impl RowSet {
     /// A set that owns nothing (setting 0 never touches it).
     fn empty() -> RowSet {
-        RowSet { removed: vec![], nrem: 0, built: usize::MAX, pending: vec![], e: Mat { rows: 0, cols: 0, data: vec![] }, f: vec![], rpos: vec![], inited: false, off: false, cnt: [0; 10] }
+        RowSet { removed: vec![], nrem: 0, built: usize::MAX, pending: vec![], e: Mat { rows: 0, cols: 0, data: vec![] }, f: vec![], rpos: vec![], inited: false, off: false, stats: false, cnt: [0; 10] }
     }
     fn new() -> RowSet {
         let (mut removed, mut pending, mut data, mut f, mut rpos) = RS_SPARE.with(|c| c.borrow_mut().take()).unwrap_or_default();
@@ -917,7 +923,7 @@ impl RowSet {
         data.clear();
         f.clear();
         rpos.clear();
-        RowSet { removed, nrem: 0, built: usize::MAX, pending, e: Mat { rows: 0, cols: 0, data }, f, rpos, inited: false, off: false, cnt: [0; 10] }
+        RowSet { removed, nrem: 0, built: usize::MAX, pending, e: Mat { rows: 0, cols: 0, data }, f, rpos, inited: false, off: false, stats: false, cnt: [0; 10] }
     }
     /// Sizes the set for `m` live rows (nothing removed).
     fn start(&mut self, m: usize) {
@@ -1022,18 +1028,22 @@ fn row_lp_verdict(mode: u8, rs: &mut RowSet, el: &Mat, fl: &[f64], l: usize, cen
             lp_row_binds(el, fl, l, x0)
         };
         let mut st = last_status();
+        let stats = mode & (RL_STATS | RL_VERIFY | RL_RETRY) != 0;
+        rs.stats = stats;
         let mut given = if reduced { rs.e.rows } else { el.rows };
         // an LP on the reduced rows that gave no verified answer is asked again on all the live rows from the centre, as without the setting
         if reduced && st == LpStatus::Undecided && mode & RL_RETRY != 0 {
-            rs.cnt[8] += 1;
+            rs.cnt[8] += 1; // (counted whatever the stats bit: the retry mode implies it)
             r = lp_row_binds(el, fl, l, center);
             st = last_status();
             given += el.rows;
         }
-        rs.cnt[0] += 1;
-        rs.cnt[2] += given as u64;
-        rs.cnt[3] += el.rows as u64;
-        rs.cnt[1] += reduced as u64;
+        if stats {
+            rs.cnt[0] += 1;
+            rs.cnt[2] += given as u64;
+            rs.cnt[3] += el.rows as u64;
+            rs.cnt[1] += reduced as u64;
+        }
         if mode & RL_VERIFY != 0 {
             let rf = lp_row_binds(el, fl, l, center);
             let sf = last_status();
@@ -1304,7 +1314,7 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
         };
         // per-row LPs on the rows not yet shown tight nowhere on the region (`RowSet`, `MPLCP_ROWLP`): the rows the chain's box rejects start out removed
         let rl_mode = rowlp_mode();
-        // setting 0 (default): the row LPs run exactly as before, with no RowSet and no counters
+        // setting 0 (`MPLCP_ROWLP=0`): the row LPs run exactly as before, with no RowSet and no counters
         let rl_on = rl_mode != 0 || cfg!(feature = "rowlp_census");
         let mut rs = RowSet::empty();
         let mut test = |p: usize| -> bool {
@@ -2002,6 +2012,12 @@ mod clip_fast_tests {
         assert_eq!(t0, t1);
         assert!(w0 > 8 && p0.len() > 3, "the cuts must run"); // the unit cube has 8 vertices; the cuts replace some of them
     }
+}
+
+#[cfg(test)]
+mod rowlp_tests {
+    //! Unit tests of the per-row LP bookkeeping (`RowSet`, `box_start`) and of the exactness of dropping rows tight nowhere.
+    use super::*;
 
     fn rowset(m: usize) -> RowSet {
         let mut rs = RowSet::new();
