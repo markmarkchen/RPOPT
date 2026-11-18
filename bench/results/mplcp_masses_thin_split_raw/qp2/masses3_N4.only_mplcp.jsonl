@@ -1,0 +1,1 @@
+{"centre":[-3.789051235085284,-1.0851784173889367,-2.719829080653806,-2.0931143989159104,2.3981316254307146,-3.9999999108398803],"covered_b_loose":0,"covered_b_strict":0,"n_regions_a":1,"problem":"masses3_N4","qp":{"active_set_equal":true,"qp_active_set":[16,35,37,51],"verdict":"agree","xdiff":9.258323174062077e-7},"radius":8.916011893361527e-8,"set":[16,35,37,51]}

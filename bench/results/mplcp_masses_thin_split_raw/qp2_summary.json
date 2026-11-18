@@ -1,0 +1,221 @@
+{
+ "masses3_N2": {
+  "only_mplcp": {
+   "n": 0,
+   "classes": {},
+   "qp_agree": 0,
+   "thin": 0,
+   "radius_min": null,
+   "radius_max": null,
+   "unconfirmed_qp": {}
+  },
+  "only_comb": {
+   "n": 1,
+   "classes": {
+    "covered_qp_agree": 1
+   },
+   "qp_agree": 1,
+   "thin": 0,
+   "radius_min": 1.93400178331129,
+   "radius_max": 1.93400178331129,
+   "unconfirmed_qp": {}
+  }
+ },
+ "masses4_N2": {
+  "only_mplcp": {
+   "n": 2,
+   "classes": {
+    "unconfirmed": 2
+   },
+   "qp_agree": 0,
+   "thin": 2,
+   "radius_min": 5.756202775704672e-08,
+   "radius_max": 5.756212212166953e-08,
+   "unconfirmed_qp": {
+    "other": 2
+   }
+  },
+  "only_comb": {
+   "n": 1,
+   "classes": {
+    "covered_qp_agree": 1
+   },
+   "qp_agree": 1,
+   "thin": 0,
+   "radius_min": 1.9840005022167357,
+   "radius_max": 1.9840005022167357,
+   "unconfirmed_qp": {}
+  }
+ },
+ "masses5_N2": {
+  "only_mplcp": {
+   "n": 4,
+   "classes": {
+    "genuine": 3,
+    "unconfirmed": 1
+   },
+   "qp_agree": 3,
+   "thin": 4,
+   "radius_min": 5.154678941285554e-08,
+   "radius_max": 5.1546865143371356e-08,
+   "unconfirmed_qp": {
+    "other": 1
+   }
+  },
+  "only_comb": {
+   "n": 1,
+   "classes": {
+    "covered_qp_agree": 1
+   },
+   "qp_agree": 1,
+   "thin": 0,
+   "radius_min": 0.26060694477479257,
+   "radius_max": 0.26060694477479257,
+   "unconfirmed_qp": {}
+  }
+ },
+ "masses6_N2": {
+  "only_mplcp": {
+   "n": 4,
+   "classes": {
+    "genuine": 3,
+    "unconfirmed": 1
+   },
+   "qp_agree": 3,
+   "thin": 4,
+   "radius_min": 5.148237060640446e-08,
+   "radius_max": 5.148261847756165e-08,
+   "unconfirmed_qp": {
+    "none": 1
+   }
+  },
+  "only_comb": {
+   "n": 1,
+   "classes": {
+    "covered_qp_agree": 1
+   },
+   "qp_agree": 1,
+   "thin": 0,
+   "radius_min": 0.23575111243094554,
+   "radius_max": 0.23575111243094554,
+   "unconfirmed_qp": {}
+  }
+ },
+ "masses3_N4": {
+  "only_mplcp": {
+   "n": 1,
+   "classes": {
+    "genuine": 1
+   },
+   "qp_agree": 1,
+   "thin": 1,
+   "radius_min": 8.916011893361527e-08,
+   "radius_max": 8.916011893361527e-08,
+   "unconfirmed_qp": {}
+  },
+  "only_comb": {
+   "n": 1,
+   "classes": {
+    "covered_qp_agree": 1
+   },
+   "qp_agree": 1,
+   "thin": 0,
+   "radius_min": 0.6364320225927299,
+   "radius_max": 0.6364320225927299,
+   "unconfirmed_qp": {}
+  }
+ },
+ "masses4_N3": {
+  "only_mplcp": {
+   "n": 63,
+   "classes": {
+    "genuine": 35,
+    "unconfirmed": 26,
+    "covered_qp_agree": 1,
+    "covered": 1
+   },
+   "qp_agree": 36,
+   "thin": 63,
+   "radius_min": 9.817383267083162e-09,
+   "radius_max": 5.8498357841508906e-08,
+   "unconfirmed_qp": {
+    "none": 8,
+    "other": 18
+   }
+  },
+  "only_comb": {
+   "n": 1,
+   "classes": {
+    "covered_qp_agree": 1
+   },
+   "qp_agree": 1,
+   "thin": 0,
+   "radius_min": 0.25131119559596077,
+   "radius_max": 0.25131119559596077,
+   "unconfirmed_qp": {}
+  }
+ },
+ "masses5_N3": {
+  "only_mplcp": {
+   "n": 196,
+   "classes": {
+    "genuine": 131,
+    "unconfirmed": 63,
+    "covered": 2
+   },
+   "qp_agree": 131,
+   "thin": 194,
+   "radius_min": 1.0526687783640722e-08,
+   "radius_max": 2.1755433021298074e-07,
+   "unconfirmed_qp": {
+    "none": 40,
+    "no_qp": 2,
+    "other": 21
+   }
+  },
+  "only_comb": {
+   "n": 1,
+   "classes": {
+    "covered_qp_agree": 1
+   },
+   "qp_agree": 1,
+   "thin": 0,
+   "radius_min": 0.9467700274159457,
+   "radius_max": 0.9467700274159457,
+   "unconfirmed_qp": {}
+  }
+ },
+ "masses4_N4": {
+  "only_mplcp": {
+   "n": 272,
+   "classes": {
+    "unconfirmed": 149,
+    "genuine": 120,
+    "covered": 3
+   },
+   "qp_agree": 120,
+   "thin": 272,
+   "radius_min": 8.715625459130874e-09,
+   "radius_max": 3.8257480805625086e-07,
+   "unconfirmed_qp": {
+    "none": 96,
+    "other": 53
+   }
+  },
+  "only_comb": {
+   "n": 9,
+   "classes": {
+    "unconfirmed": 7,
+    "genuine": 1,
+    "covered_qp_agree": 1
+   },
+   "qp_agree": 2,
+   "thin": 8,
+   "radius_min": 1.0307086728482946e-08,
+   "radius_max": 1.7614387128061295,
+   "unconfirmed_qp": {
+    "none": 7
+   }
+  }
+ }
+}

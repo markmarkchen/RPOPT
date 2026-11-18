@@ -9,7 +9,7 @@ cycles are not inflated. The ms of the figure are the ms of the old table (bench
 time of the same masses profile), split in the ratio measured here: ms(thin) = ms(class) * cycles(thin) / cycles(class). No rescale of a logged solve is needed.
 The region logs (K/G lines, radius per region) give the region sets for the completeness check and a second, logged-solve estimate of the same split.
 """
-import json, os, statistics, sys
+import gzip, json, os, statistics, sys
 
 RAW, OLD, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 PROBS = ["masses3_N2", "masses4_N2", "masses5_N2", "masses6_N2", "masses3_N4", "masses4_N3", "masses5_N3", "masses4_N4"]
@@ -40,7 +40,7 @@ def parse_log(p, s):
     """sets with radius: mplcp B lines (set, cycles, instr, code, radius); pd / comb K lines (which, set, cycles, instr, radius); failed: mplcp F, pd / comb G."""
     ok, fail = {}, {}
     f = f"{RAW}/log/{p}.{SOL[s]}.log"
-    for line in open(f):
+    for line in gzip.open(f + ".gz", "rt"):
         t = line.rstrip("\n").split("\t")
         if not t or not t[0]:
             continue
