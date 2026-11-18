@@ -33,11 +33,18 @@ for p, t in T.items():
     other_tot = mr["7"]["ms"] + mr["8"]["ms"]
     pd_tot = sum(pr[k]["ms"] for k in ("p2", "p3", "p4", "p5", "p6"))
     pd_other = pr["p1"]["ms"] + pr["p7"]["ms"]
+    pd_gen = pr["p1"]["ms"] + pr["p2"]["ms"] + pr["p7"]["ms"]  # generation: construction, count/LICQ/Gram tests, candidate generation
+    pd_rej = pr["p3"]["ms"] + pr["p4"]["ms"] + pr["p5"]["ms"]  # rejection: multiplier law, DAQP feasibility, LP verification
     tsc = d["mex"]["tsc"]
-    fb = build_tot / (sum(v[0] for v in B.values()) / tsc / 1e6)
+    # two build factors: the unlogged profile has thin (6a, radius < 1e-6) and other (6b) builds apart, so each band is rescaled to its own class total
+    cyc = lambda ss: sum(B[s][0] for s in ss) / tsc / 1e6
+    thin_s = [s for s in B if B[s][2] < A.THIN]
+    oth_s = [s for s in B if B[s][2] >= A.THIN]
+    fbt, fbo = mr["6a"]["ms"] / cyc(thin_s), mr["6b"]["ms"] / cyc(oth_s)
+    fb = build_tot / cyc(list(B))  # the uniform factor of the first version, kept for comparison
     fx = exp_tot / (sum(v[0] for v in X.values()) / tsc / 1e6)
-    fp = pd_tot / (sum(v[0] for v in Pd.values()) / tsc / 1e6)
-    b_ms = lambda s: B[s][0] / tsc / 1e6 * fb
+    fp = pr["p6"]["ms"] / (sum(v[0] for v in Pd.values()) / tsc / 1e6)  # parametric_daqp log scaled to p6 only (p2 to p5 are not per-region builds)
+    b_ms = lambda s: B[s][0] / tsc / 1e6 * (fbt if B[s][2] < A.THIN else fbo)
     x_ms = lambda s: X.get(s, (0, 0))[0] / tsc / 1e6 * fx
     p_ms = lambda s: Pd[s][0] / tsc / 1e6 * fp
     only = [s for s in B if s not in Pd]
@@ -51,7 +58,8 @@ for p, t in T.items():
     # bounds: by region count (every region costs the average) and by build cost only
     cnt_cost = len(only) / len(B) * (build_tot + exp_tot)
     r = {"full": d["full"], "gs7": GS7[p], "old": OLD[p], "l4l": l4l, "l4l_with_failed_share": l4l_f, "l4l_by_count": (M - cnt_cost) / P,
-         "only_cost_ms": only_cost, "only_share_of_regions_cost": only_cost / (only_cost + both_cost), "inflation": {"build": 1 / fb * 1, "fb": fb, "fx": fx, "fp": fp},
+         "only_cost_ms": only_cost, "only_share_of_regions_cost": only_cost / (only_cost + both_cost), "inflation": {"fb_uniform": fb, "fb_thin": fbt, "fb_other": fbo, "fx": fx, "fp_p6": fp},
+         "l4l_uniform_factor": (M - sum(B[s][0] / tsc / 1e6 * fb + x_ms(s) for s in only)) / P, "pd_gen_ms": pd_gen, "pd_rej_ms": pd_rej,
          "M": M, "P": P, "n_only": len(only), "n_both": len(both), "common_mplcp_ms": both_cost, "common_pd_ms": sum(p_ms(s) for s in both), "pd_total_regions_ms": pd_tot,
          "mplcp_classes_ms": {"builds": build_tot, "search": exp_tot, "failed": fail_tot, "other": other_tot}, "pd_classes_ms": {"p2_p6": pd_tot, "p1_p7": pd_other}}
     bins = []
@@ -69,8 +77,8 @@ for p, t in T.items():
     r["buckets"] = BKT[p]["M"]
     res[p] = r
     print(f"\n== {p}  M {M:.0f} ms  P {P:.0f} ms  full {d['full']:.3f} (gs7 {GS7[p]})")
-    print(f"scale factors (unlogged / logged): builds {fb:.3f} expansion {fx:.3f} pd {fp:.3f}")
-    print(f"only-mplcp regions {len(only)} cost {only_cost:.0f} ms ({100 * only_cost / M:.1f}% of the solve); common {len(both)} regions mplcp {both_cost:.0f} ms (build+expand) vs pd {r['common_pd_ms']:.0f} ms (pd p2-p6 total {pd_tot:.0f})")
+    print(f"scale factors (unlogged / logged): builds thin {fbt:.3f} other {fbo:.3f} (uniform {fb:.3f}) expansion {fx:.3f} pd p6 {fp:.3f}; uniform-factor like-for-like {r['l4l_uniform_factor']:.3f}")
+    print(f"only-mplcp regions {len(only)} cost {only_cost:.0f} ms ({100 * only_cost / M:.1f}% of the solve); common {len(both)} regions mplcp {both_cost:.0f} ms (build+expand) vs pd {r['common_pd_ms']:.0f} ms (pd p6 {pr['p6']['ms']:.0f})")
     print(f"like-for-like {l4l:.3f}; with pro rata failed share ({fail_share_only:.0f} ms) {l4l_f:.3f}; by region count (upper) {r['l4l_by_count']:.3f}; old {OLD[p]}")
     print(f"mplcp classes ms: builds {build_tot:.0f} search {exp_tot:.0f} failed {fail_tot:.0f} other {other_tot:.0f}; pd p1+p7 {pd_other:.0f}")
     for b in bins:

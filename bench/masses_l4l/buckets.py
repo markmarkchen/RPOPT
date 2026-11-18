@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Per-radius-bucket build cost and LP engine counters of mplcp and parametric_daqp (hooks of the thin-build diagnosis, feature degen_profile).
-Usage: buckets.py <data dir>   Median over alternations of (sum over kept reps / reps_kept); time = bucket share of instrumented cycles x plain median."""
+Usage: buckets.py <data dir> <out dir>   Median over alternations of (sum over kept reps / reps_kept); time = bucket share of instrumented cycles x plain median."""
 import json, os, statistics, sys
 
 here = os.path.dirname(os.path.abspath(__file__))
-D = sys.argv[1]
-sys.argv = [sys.argv[0], D, "/tmp"]
+D, OUTD = sys.argv[1], sys.argv[2]
+sys.argv = [sys.argv[0], D, OUTD]
 sys.path.insert(0, os.path.join(here, "..", "masses_profile"))
 import analyze as A  # noqa: E402
 
@@ -44,4 +44,4 @@ for p in ["masses4_N3", "masses5_N3", "masses4_N4"]:
             its = x["it_start"] + x["it_warm"] + x["it_cold"] + x["it_row"] + x["it_box"]
             lps = x["lp_start"] + x["lp_warm"] + x["lp_cold"] + x["lp_row"] + x["lp_box"]
             print(f"  {BN[b]:12s} n {x['n']:8.0f} ms {x['ms']:8.1f} us/build {1000 * x['ms'] / x['n']:7.1f} kins {x['ins'] / 1e3:10.0f} LPs {lps:8.0f} iters {its:9.0f} iters/build {its / x['n']:6.1f} engine_lps {x['engine_lps']:8.0f} steps {x['steps']:8.0f}")
-json.dump(out, open("/tmp/l4l_out/buckets.json", "w"), indent=1)
+json.dump(out, open(f"{OUTD}/buckets.json", "w"), indent=1)
