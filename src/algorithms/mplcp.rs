@@ -6457,6 +6457,12 @@ pub fn set_guard_frac(x: f64) {
     build::set_guard_frac(x);
 }
 
+/// Threshold T of the box-chain skip (default 0 = off; `MPLCP_CHAIN_SKIP_T` sets it from the environment, read once): a build of the LP-path region
+/// builder with fewer than T * nt live rows does not run the box chain and sends every live row to the projection test and the row LPs. Same regions.
+pub fn set_chain_skip_t(t: f64) {
+    build::set_chain_skip_t(t);
+}
+
 /// Switches the chained bounding-box LPs of the LP-path region builder (6 or more parameters; default on).
 /// Off sends every region to the shared builder, the previous behaviour; for comparisons.
 pub fn set_box_chain(on: bool) {

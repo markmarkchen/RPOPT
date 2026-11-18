@@ -733,6 +733,23 @@ pub(super) fn chain_stats() -> (u64, u64, u64, bool) {
     (LAST[0].load(AO::Relaxed), LAST[1].load(AO::Relaxed), LAST[2].load(AO::Relaxed), LAST[3].load(AO::Relaxed) != 0)
 }
 
+const CS_UNSET: u64 = u64::MAX;
+static CHAIN_SKIP_T: AtomicU64 = AtomicU64::new(CS_UNSET);
+/// Threshold T of the box-chain skip (`MPLCP_CHAIN_SKIP_T`, a float, read once; 0 = off): a build with fewer than T * nt live rows (rows
+/// the outer box did not reject) does not start the box chain. `set_chain_skip_t` overrides the environment.
+pub(super) fn set_chain_skip_t(t: f64) {
+    CHAIN_SKIP_T.store(t.to_bits(), AO::Relaxed);
+}
+pub(super) fn chain_skip_t() -> f64 {
+    let v = CHAIN_SKIP_T.load(AO::Relaxed);
+    if v != CS_UNSET {
+        return f64::from_bits(v);
+    }
+    let t = std::env::var("MPLCP_CHAIN_SKIP_T").ok().and_then(|s| s.trim().parse::<f64>().ok()).filter(|t| t.is_finite() && *t > 0.0).unwrap_or(0.0);
+    CHAIN_SKIP_T.store(t.to_bits(), AO::Relaxed);
+    t
+}
+
 /// The redundancy step of `mpqp_utils::gen_cr_from_prepared` for 6 or more parameters, with the 2n
 /// bounding-box LPs of the screening done by `boxlp::box_chain` (started at a vertex of the
 /// parent's box on the shared facet when there is one). Same rows, same flags up to ties at the
@@ -779,7 +796,27 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             crate::degprof::cnt(1, live.len() as u64);
             crate::degprof::cnt(2, (e.rows - live.len()) as u64);
         }
-        let bbox = {
+        // Skip the box chain when few rows enter it (`MPLCP_CHAIN_SKIP_T`, see `chain_skip_t`): the no-box branch below is the one the box
+        // cut already takes on some builds, so every live row goes to the projection test and then `lp_row_binds`, which are exact.
+        let skip_box = {
+            let t = chain_skip_t();
+            t > 0.0 && (live.len() as f64) < t * nt as f64
+        };
+        // builds with fewer than T * nt live rows for the three thresholds of the sweep (counted whether or not the skip is on), and the builds skipped
+        #[cfg(feature = "degen_profile")]
+        {
+            for (k, t) in [3.667, 4.5, 6.0].iter().enumerate() {
+                if (live.len() as f64) < t * nt as f64 {
+                    crate::degprof::cnt(75 + k, 1);
+                }
+            }
+            if skip_box {
+                crate::degprof::cnt(17, 1);
+            }
+        }
+        let bbox = if skip_box {
+            None
+        } else {
             crate::census_purpose!(Bbox);
             let start = match (parent_box, entry) {
                 (Some(pb), Some((ea, ef))) => crate::boxlp::shared_start(&el, &fl, pb, ea, *ef),
