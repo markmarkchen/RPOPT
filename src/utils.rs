@@ -136,12 +136,27 @@ fn canonical_bits(v: f64) -> u64 {
     if v == 0.0 { 0 } else { v.to_bits() }
 }
 
-/// True when the unreduced, unnormalised system `e_all` has a row whose gradient norm is below 1e-6 and that the tableau test `vanish_row_gk` can take as vanishing on any
-/// facet (its "identically zero" branch is no proportionality test): a kept row (the builder cuts at an absolute 1e-8, `pos[r] != usize::MAX`), or a dropped one whose offset
-/// is also small, `|f| <= 1e-6 unit` (a dropped zero row with a large offset has a law far from zero and cannot vanish). The scan elision of `adjacent` (`MPLCP_SATFAST`) needs
-/// every single-facet flag of such a region cleared, so that the region takes the full scan.
+/// The elision applies only to facets with offset |b| (unit normal) up to this: the builder flag `facet_single` (tolerance 1e-6 (1 + |f|)) and the tableau
+/// test (ZTOL max(1, |b|)) agree on which rows lie on a hyperplane only in this range.
+pub const SATFAST_BMAX: f64 = 1e2;
+
+/// True when the unreduced, unnormalised system `e_all` has a row that the tableau test `vanish_row_gk` can take as vanishing on a facet the builder's single-facet flag
+/// cannot tell it from (its "identically zero" branch is no proportionality test):
+/// - a kept row (the builder cuts at an absolute 1e-8, `pos[r] != usize::MAX`) with gradient norm below 2e-3 (squared norm below 4e-6). The branch accepts only
+///   `dev <= 1e-9` (absolute) with `max(|c|, ||r||) <= 1e-9 rds`, and the flag (coordinates within 1e-6) catches such a row from `||r|| >= 2e-3` on (finding 61);
+/// - a dropped row (gradient norm below 1e-6) whose offset is `|f| <= SATFAST_BMAX ||e|| + 2e-9 unit` (a facet with |b| <= SATFAST_BMAX can be the row's scaled copy, finding 62), or at least `|f| <= 1e-6 unit`; a dropped zero row with a larger offset has a law far from zero and cannot vanish.
+///
+/// The scan elision of `adjacent` (`MPLCP_SATFAST`) needs every single-facet flag of such a region cleared, so that the region takes the full scan.
 pub fn has_tiny_row(e_all: &Mat, pos: &[usize], f_all: &[f64], unit: &dyn Fn(usize) -> f64) -> bool {
-    (0..e_all.rows).any(|r| e_all.row(r).iter().map(|v| v * v).sum::<f64>() < 1e-12 && (pos[r] != usize::MAX || f_all[r].abs() <= 1e-6 * unit(r)))
+    (0..e_all.rows).any(|r| {
+        let n2 = e_all.row(r).iter().map(|v| v * v).sum::<f64>();
+        if pos[r] != usize::MAX {
+            n2 < 4e-6
+        } else {
+            let u = unit(r);
+            n2 < 1e-12 && f_all[r].abs() <= (1e-6 * u).max(SATFAST_BMAX * n2.sqrt() + 2e-9 * u)
+        }
+    })
 }
 
 /// For the kept rows `rows` of the unit-norm system `e x <= f`: true when no other row of the whole system lies on the same

@@ -2115,7 +2115,7 @@ fn nbr_fast() -> u32 {
 pub const SATFAST_DEFAULT: u32 = 1;
 /// The elision applies only to facets with offset |b| (unit normal) up to this: the builder flag `facet_single` (tolerance 1e-6 (1 + |f|)) and the tableau
 /// test (ZTOL max(1, |b|)) agree on which rows lie on a hyperplane only in this range.
-const SATFAST_BMAX: f64 = 1e2;
+const SATFAST_BMAX: f64 = crate::utils::SATFAST_BMAX;
 static SATFAST: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
 /// facets offered for elision, elided, refused for the own row, refused for a multiplier row, refused for |b|, audit comparisons (elided facets checked against the full scan)
 static SATFAST_STATS: [std::sync::atomic::AtomicU64; 6] = [const { std::sync::atomic::AtomicU64::new(0) }; 6];
@@ -3880,7 +3880,8 @@ fn adjacent(p: &Plcp, tab: &Tab, erow: &[f64], frhs: f64, e_all: &Mat, f_all: &[
             }
         };
         stat(0);
-        if b.abs() > SATFAST_BMAX {
+        // (a NaN offset is refused too)
+        if b.is_nan() || b.abs() > SATFAST_BMAX {
             stat(4);
         } else if let Some(ci) = if let Prov::Var(var) = prov { if var < n { tab.row_of(var) } else { None } } else { None } {
             // audit: the full scan runs first and its state is kept; the prelude below must reproduce it on every entry the elided path reads

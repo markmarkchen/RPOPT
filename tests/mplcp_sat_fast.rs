@@ -108,3 +108,41 @@ fn sat_fast_tiny_gradient_rows_clear_the_flags_and_keep_the_regions() {
     assert_eq!(off, audited, "row 0 scaled by 1e-9: off against audit");
     set_satfast(1);
 }
+
+/// Lean round 36, findings 61 and 62: the two windows the first guards left open now clear the flags (the region takes the full scan).
+#[test]
+fn sat_fast_guard_windows_of_findings_61_and_62() {
+    let unit = |_r: usize| 1.0;
+    // finding 61, `kept_zero_gap`: a kept row r = (-1e-5, 5e-10), norm 1e-5 (squared 1e-10, above the old 1e-12 cut)
+    let e = Mat::from_vec(2, 2, vec![-1e-5, 5e-10, 1.0, 0.0]);
+    assert!(rpopt::utils::has_tiny_row(&e, &[0, 1], &[0.0, 0.5], &unit), "kept_zero_gap: a kept row of norm 1e-5 clears the flags");
+    let e = Mat::from_vec(2, 2, vec![3e-3, 0.0, 1.0, 0.0]);
+    assert!(!rpopt::utils::has_tiny_row(&e, &[0, 1], &[0.0, 0.5], &unit), "a kept row of norm 3e-3 does not");
+    // finding 62, `dropped_gap`: a dropped row (-7.5e-9, -1e-8) with offset 1.25e-6 (above the old 1e-6 cut)
+    let e = Mat::from_vec(2, 2, vec![-7.5e-9, -1e-8, 1.0, 0.0]);
+    assert!(rpopt::utils::has_tiny_row(&e, &[usize::MAX, 1], &[1.25e-6, 0.5], &unit), "dropped_gap: the dropped row with offset 1.25e-6 clears the flags");
+    assert!(!rpopt::utils::has_tiny_row(&e, &[usize::MAX, 1], &[1.0, 0.5], &unit), "a dropped row with offset 1 cannot vanish");
+    // a program with a constraint row scaled to norm 1e-5: off, on and audit agree
+    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let p0 = MpProgram::from_json_file(std::path::Path::new("bench/problems_large/pop_014.json")).unwrap();
+    let mut a = p0.a.clone();
+    let mut f = p0.f.clone();
+    let mut b = p0.b.clone();
+    for j in 0..a.cols {
+        a.data[j] *= 1e-5;
+    }
+    for j in 0..f.cols {
+        f.data[j] *= 1e-5;
+    }
+    b[0] *= 1e-5;
+    let p = Arc::new(MpProgram::from_raw_parts(a, b, p0.c.clone(), p0.h.clone(), p0.q.clone(), p0.a_t.clone(), p0.b_t.clone(), f, p0.c_c, p0.c_t.clone(), p0.q_t.clone(), p0.equality_indices.clone()));
+    set_satfast(0);
+    let off = sets(&p);
+    set_satfast(1);
+    let on = sets(&p);
+    set_satfast(2);
+    let audited = sets(&p);
+    assert_eq!(off, on, "row 0 scaled by 1e-5: off against on");
+    assert_eq!(off, audited, "row 0 scaled by 1e-5: off against audit");
+    set_satfast(1);
+}
