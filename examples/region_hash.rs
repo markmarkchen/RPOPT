@@ -13,6 +13,9 @@ mod tol_env;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    // feature dup_census: the gate runs with the redundancy counters on (the results must not change)
+    #[cfg(feature = "dup_census")]
+    rpopt::dupcensus::set_on(true);
     // RPOPT_GUARD_FRAC=<x>: fallback fraction at which the box chain's guard switches it off (default inf: never; 0.2 before the default change): bench/results/mplcp_masses_build.md
     if let Some(x) = std::env::var("RPOPT_GUARD_FRAC").ok().and_then(|v| v.parse::<f64>().ok()) {
         rpopt::algorithms::mplcp::set_guard_frac(x);

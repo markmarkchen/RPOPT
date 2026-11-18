@@ -32,6 +32,8 @@ box118_diag = []
 lemke_trace = []
 # Degeneracy profile: time and retired instructions by facet class, build outcome and parametric_daqp phase (examples/degen_profile.rs). Standalone: does not switch on radius_split.
 degen_profile = []
+# Redundancy census of mplcp: repeated calls (hashed inputs) and discarded work (examples/dup_census.rs, bench/results/mplcp_redundancy_census.md). Standalone.
+dup_census = []
 # Allocation counts of one solve (examples/alloc_profile.rs: a counting wrapper of the system allocator, inside the example only). Off by default.
 alloc_count = []
 
@@ -101,6 +103,10 @@ required-features = ["radius_split"]
 [[example]]
 name = "degen_profile"
 required-features = ["degen_profile"]
+
+[[example]]
+name = "dup_census"
+required-features = ["dup_census"]
 
 [[example]]
 name = "alloc_profile"

@@ -95,6 +95,8 @@ impl SeenSet {
 
     #[inline]
     pub(crate) fn key_of(&self, set: &[usize]) -> u128 {
+        #[cfg(feature = "dup_census")]
+        let _dup_key = crate::dupcensus::enter(crate::dupcensus::C::SeenKey, |k| k.both_idx(set));
         set.iter().fold(0u128, |k, &i| k ^ self.zob[i])
     }
 

@@ -1429,7 +1429,7 @@ fn walk_one(p: &Plcp, tab: &mut Tab, e: usize, fpoly: Facet, depth: usize, centr
                     let lp_t = std::time::Instant::now();
                     let (ball, ball_status) = {
                         crate::census_purpose!(Neighbour);
-                        crate::utils::chebyshev_ball_status(&ef, &ff, &[])
+                        crate::dup_call!(MemberLp, |k| { k.both_mat(&ef); k.both_f(&ff) }, crate::utils::chebyshev_ball_status(&ef, &ff, &[]))
                     };
                     crate::census_lap!(cm, Lp);
                     #[cfg(feature = "lp_census")]
@@ -2844,7 +2844,7 @@ fn rank1_inner(p: &Plcp, tab: &Tab, g: &[f64], b: f64, gam: &[f64], zrows: &[usi
         crate::census_bump!(PfCheb, 1);
         let (ball, lp_status) = {
             crate::census_purpose!(Neighbour);
-            crate::utils::chebyshev_ball_status(&e2, &f2, &[])
+            crate::dup_call!(MemberLp, |k| { k.both_mat(&e2); k.both_f(&f2) }, crate::utils::chebyshev_ball_status(&e2, &f2, &[]))
         };
         crate::census_lap!(cm, Lp);
         #[cfg(feature = "radius_split")]
@@ -3071,7 +3071,7 @@ fn rank1_members_flat(p: &Plcp, tab: &Tab, g: &[f64], b: f64, e_all: &Mat, f_all
         crate::census_bump!(PfCheb, 1);
         let (ball, lp_status) = {
             crate::census_purpose!(Neighbour);
-            crate::utils::chebyshev_ball_status(e2, f2, &[])
+            crate::dup_call!(MemberLp, |k| { k.both_mat(e2); k.both_f(f2) }, crate::utils::chebyshev_ball_status(e2, f2, &[]))
         };
         // a non-finite radius is undecided, never empty (C9 of the numerics audit)
         if (ball.is_none() && lp_status != crate::solver::lp::LpStatus::Infeasible) || ball.as_ref().map_or(false, |s| !s.x[d1].is_finite()) {
@@ -4768,6 +4768,14 @@ fn daqp_certainly_empty(e: &Mat, f: &[f64], d1: usize, bound: f64) -> bool {
     }
     #[cfg(feature = "lp_census")]
     let t0 = std::time::Instant::now();
+    // dup_census: pure of (rows, offsets, d1, bound) while the adaptive pause (`DqState`) is off; a paused call answers `false` without solving
+    #[cfg(feature = "dup_census")]
+    let _dup_dq = crate::dupcensus::enter(crate::dupcensus::C::MemberDaqp, |k| {
+        k.both_mat(e);
+        k.both_f(f);
+        k.both_u(d1 as u64);
+        k.both_u(bound.to_bits());
+    });
     let n = e.rows;
     crate::census_bump!(DqTests, 1);
     let empty = DQ_WS.with(|ws| {
@@ -4974,6 +4982,10 @@ impl TabSrc {
     /// Drops the tableau source of a region that is not expanded; a lazy source that was the last holder of its parent
     /// releases the parent in the live count, as `resolve` does.
     fn discard(self, live_parents: &std::sync::atomic::AtomicUsize) {
+        #[cfg(feature = "dup_census")]
+        if matches!(self, TabSrc::Ready(_)) {
+            crate::dupcensus::own_dropped(1);
+        }
         if let TabSrc::Lazy(a, _, _) = self {
             if std::sync::Arc::try_unwrap(a).is_ok() {
                 live_parents.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
@@ -5673,6 +5685,8 @@ fn margin_check(program: &MpProgram, second: Result<CheckedBuild, build::Refusal
     let (out, undecided) = outside_centre(program, &built.0, &built.1);
     match out {
         Some((c, t)) => {
+            #[cfg(feature = "dup_census")]
+            crate::dupcensus::late_reject();
             MARGIN_REFUSED[class].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             match t {
                 None => {
@@ -6155,6 +6169,20 @@ fn trace_probe(plcp: &Plcp, program: &MpProgram, ti: usize, center: Option<&Vec<
     trace::log(format!("PROBE build of target {} from the hint of parent {} row {k}: {} ; notes: {}", trace::fmt_set(&aset), trace::fmt_set(&cur.active_set), if r.is_some() { "built" } else { "REJECTED" }, trace::note_take()));
 }
 
+/// Cycles of one facet of `expand_candidates` and the candidates it added (feature `dup_census`); reported on drop.
+#[cfg(feature = "dup_census")]
+struct DupFacet {
+    t0: u64,
+    c0: usize,
+    end: usize,
+}
+#[cfg(feature = "dup_census")]
+impl Drop for DupFacet {
+    fn drop(&mut self) {
+        crate::dupcensus::facet(crate::dupcensus::rdtsc().wrapping_sub(self.t0), self.c0, self.end);
+    }
+}
+
 fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>>, tab: &Tab, depth: usize, entry: Option<&(Vec<f64>, f64)>, cert: Option<&CertCtx>, seen: Option<&Seen>, program: &MpProgram, ws: &mut Option<Tab>) -> Vec<Cand> {
     #[cfg(feature = "radius_split")]
     let _ov_setup = std::time::Instant::now();
@@ -6193,7 +6221,11 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
     let _ov_loop = std::time::Instant::now();
     #[cfg(feature = "degen_profile")]
     crate::degprof::slot(crate::degprof::S_EXPSETUP, _d_setup);
+    #[cfg(feature = "dup_census")]
+    crate::dupcensus::facets_begin();
     for k in 0..cur.e.rows {
+        #[cfg(feature = "dup_census")]
+        let mut _dup_f = DupFacet { t0: crate::dupcensus::rdtsc(), c0: cands.len(), end: cands.len() };
         #[cfg(feature = "degen_profile")]
         let _d_t0 = crate::degprof::tick();
         #[cfg(feature = "mplcp_trace")]
@@ -6457,6 +6489,10 @@ fn expand_candidates(plcp: &Plcp, cur: &CriticalRegion, center: Option<&Vec<f64>
             };
             cands.push(Cand { aset: plcp.active_set(z.into_iter()), hint, piv, entry, facet: facet_row(cur, k), cert: certified, kind: if is_toggle { 1 } else if facet_single { 2 } else { 3 } });
         }
+        #[cfg(feature = "dup_census")]
+        {
+            _dup_f.end = cands.len();
+        }
         if prov_path == 2 {
             PROV_STATS[0].fetch_add(_prov_t0.map_or(0, |t| t.elapsed().as_nanos() as u64), std::sync::atomic::Ordering::Relaxed);
             PROV_STATS[3].fetch_add((cands.len() - c0) as u64, std::sync::atomic::Ordering::Relaxed);
@@ -6646,6 +6682,31 @@ fn tableau_law(plcp: &Plcp, aset: &[usize], mut row: impl FnMut(usize, &mut [f64
 /// tableau (returned so the caller can reuse it as the region's own tableau).
 fn candidate_law(plcp: &Plcp, parent: &Tab, c: &Cand) -> Option<(crate::program::ControlLaw, Option<Tab>)> {
     let n = plcp.n;
+    // dup_census: the law is a function of the active set and, for a pivot of the parent, of the parent's law rows of the pivot row and of every basic z of the
+    // set, and of the parent's entries in the pivot column (what `child_law` and `pivot_law_row` read)
+    #[cfg(feature = "dup_census")]
+    let _dup_law = crate::dupcensus::enter(crate::dupcensus::C::LawTableau, |k| {
+        k.both_idx(&c.aset);
+        k.both_u(c.piv.map_or(0, |(r, col)| 1 + ((r as u64) << 20) + col as u64));
+        if let Some((r, col)) = c.piv {
+            let neq = plcp.eq.len();
+            let mut buf: Vec<f64> = vec![];
+            let mut one = |i: usize, k: &mut crate::dupcensus::K| {
+                k.strict_f(parent.law_row(i, &mut buf));
+                k.strict_u(parent.entry(i, col).to_bits());
+            };
+            one(r, k);
+            for &o in &c.aset[neq..] {
+                if let Some(&pos) = plcp.pos.get(o) {
+                    if pos != usize::MAX {
+                        if let Some(i) = parent.row_of(n + pos) {
+                            one(i, k);
+                        }
+                    }
+                }
+            }
+        }
+    });
     match c.piv {
         Some((r, col)) => {
             let p = parent.entry(r, col);
@@ -6685,10 +6746,14 @@ fn candidate_law(plcp: &Plcp, parent: &Tab, c: &Cand) -> Option<(crate::program:
         None => {
             let neq = plcp.eq.len();
             let z: Vec<usize> = c.aset[neq..].iter().map(|&o| plcp.pos[o]).collect();
+            #[cfg(feature = "dup_census")]
+            let _dup_t0 = crate::dupcensus::rdtsc();
             let Some(tab) = tableau_for(plcp, &z) else {
                 crate::census_bump!(CandLawNoTab, 1);
                 return None;
             };
+            #[cfg(feature = "dup_census")]
+            crate::dupcensus::own_made(crate::dupcensus::rdtsc().wrapping_sub(_dup_t0));
             let law = tableau_law(plcp, &c.aset, |k, out| {
                 let Some(i) = tab.row_of(n + k) else { return false };
                 for (j, o) in out.iter_mut().enumerate() {
@@ -6816,6 +6881,8 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
         let _bp_law = crate::bprof::now();
         #[cfg(feature = "degen_profile")]
         let mut _d_cl = crate::degprof::SubTimer::new(5);
+        #[cfg(feature = "dup_census")]
+        let _dup_l0 = crate::dupcensus::rdtsc();
         let (law, own) = if TABLEAU_LAW.load(std::sync::atomic::Ordering::Relaxed) {
             match candidate_law(plcp, parent, c) {
                 Some((l, t)) => (Some(l), t),
@@ -6828,6 +6895,8 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
         } else {
             (None, None)
         };
+        #[cfg(feature = "dup_census")]
+        crate::dupcensus::pend_law(crate::dupcensus::rdtsc().wrapping_sub(_dup_l0));
         #[cfg(feature = "degen_profile")]
         _d_cl.end();
         #[cfg(feature = "radius_split")]
@@ -6851,7 +6920,7 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
         let own_ratio = trace::own_pivot();
         #[cfg(feature = "radius_split")]
         let (mut _rs_retried, mut _rs_retry_ns, mut _rs_memo, mut _rs_margin) = (false, 0u64, false, false);
-        let first = build_checked(program, c, law, want_verts, parent_box, guard);
+        let first = build_checked_att(program, c, law, want_verts, parent_box, guard);
         let retry_class = build::take_class() as usize;
         let cold_radius = build::take_cold_radius();
         #[cfg(feature = "mplcp_trace")]
@@ -6887,7 +6956,7 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
                 #[cfg(feature = "degen_profile")]
                 let _d_rt = crate::degprof::tick();
                 let t_retry = std::time::Instant::now();
-                let second = build_checked(program, c, None, want_verts, parent_box, guard);
+                let second = build_checked_att(program, c, None, want_verts, parent_box, guard);
                 let cold_und = build::take_cold_undecided();
                 if cold_und && matches!(second, Err(build::Refusal::Undecided)) {
                     guard.memo.record(&c.aset);
@@ -6927,6 +6996,8 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
                 crate::degprof::slot(crate::degprof::S_RETRY, _d_rt);
                 CLASS_NS[retry_class].fetch_add(t_retry.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
                 if second.is_ok() {
+                    #[cfg(feature = "dup_census")]
+                    crate::dupcensus::rescue();
                     rescued = true;
                     CLASS_RESCUES[retry_class].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     let mut s = c.aset.clone();
@@ -6988,6 +7059,10 @@ fn build_cand(program: &MpProgram, plcp: &Plcp, parent: &Tab, c: &Cand, want_ver
             Ok((cr, ce, verts, boxpts)) => {
                 #[cfg(feature = "mplcp_trace")]
                 trace::set_chain(&c.aset, if c.piv.is_some() { trace::parent_chain().min(own_ratio.unwrap_or(f64::INFINITY)) } else { f64::INFINITY });
+                #[cfg(feature = "dup_census")]
+                if rescued && own.is_some() {
+                    crate::dupcensus::own_dropped(1);
+                }
                 Ok((cr, Some(ce), if rescued { None } else { own }, verts, boxpts, rescued))
             }
             Err(r) => {
@@ -7059,7 +7134,7 @@ fn qp_verdict(program: &MpProgram, cr: &CriticalRegion, centre: &[f64]) -> Qp {
 }
 
 fn qp_verdict_inner(program: &MpProgram, cr: &CriticalRegion, centre: &[f64]) -> Qp {
-    let Some(out) = program.solve_theta(centre) else { return Qp::Failed };
+    let Some(out) = crate::dup_call!(QpVerdict, |k| k.both_f(centre), program.solve_theta(centre)) else { return Qp::Failed };
     let mut qa = out.active_set.clone();
     qa.sort_unstable();
     let mut ca = cr.active_set.clone();
@@ -7075,6 +7150,24 @@ fn qp_verdict_inner(program: &MpProgram, cr: &CriticalRegion, centre: &[f64]) ->
         Qp::Disagree
     }
 }
+
+/// `build_checked` with the census of the attempt (feature `dup_census`): the stages of the attempt are charged to its outcome. Without the feature the name
+/// is an alias of `build_checked` itself.
+#[cfg(feature = "dup_census")]
+fn build_checked_att(program: &MpProgram, c: &Cand, law: Option<crate::program::ControlLaw>, want_verts: bool, parent_box: Option<&[f64]>, guard: &build::ChainGuard) -> Result<CheckedBuild, build::Refusal> {
+    crate::dupcensus::att_begin(law.is_some());
+    let r = build_checked(program, c, law, want_verts, parent_box, guard);
+    crate::dupcensus::att_end(match &r {
+        Ok(_) => 0,
+        Err(build::Refusal::Empty) => 1,
+        Err(build::Refusal::Thin) => 2,
+        Err(build::Refusal::Undecided) => 3,
+        Err(build::Refusal::Singular) => 4,
+    });
+    r
+}
+#[cfg(not(feature = "dup_census"))]
+use self::build_checked as build_checked_att;
 
 /// `build_region` with the tightness guard. `Err` carries the reason (see `build::Refusal`).
 fn build_checked(program: &MpProgram, c: &Cand, law: Option<crate::program::ControlLaw>, want_verts: bool, parent_box: Option<&[f64]>, guard: &build::ChainGuard) -> Result<CheckedBuild, build::Refusal> {
@@ -7096,6 +7189,8 @@ fn build_checked(program: &MpProgram, c: &Cand, law: Option<crate::program::Cont
     // candidate is undecided and not rejected.
     #[cfg(feature = "degen_profile")]
     let _d_tq = crate::degprof::SubTimer::new(7);
+    #[cfg(feature = "dup_census")]
+    let _dup_tq = crate::dupcensus::stage(crate::dupcensus::S_TIGHT);
     if TIGHT_ON.load(std::sync::atomic::Ordering::Relaxed) && tight_residual(program, &cr, &ce) > TIGHT_TOL {
         crate::census_bump!(TightFlagged, 1);
         #[cfg(feature = "mplcp_trace")]
@@ -7229,7 +7324,11 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
                 let (_snap0, _tnb) = (crate::census_diag::reg_snap(), std::time::Instant::now());
                 #[cfg(feature = "radius_split")]
                 let _rs_t = std::time::Instant::now();
+                #[cfg(feature = "dup_census")]
+                let _dup_e0 = crate::dupcensus::rdtsc();
                 let cands = crate::census_timed!(MplcpNbrNanos, expand_candidates(plcp, cur, center.as_ref(), &tab, depth, entry.as_ref(), cx.as_ref(), seen_arg(&seen), program, &mut ws));
+                #[cfg(feature = "dup_census")]
+                crate::dupcensus::expand(crate::dupcensus::rdtsc().wrapping_sub(_dup_e0));
                 #[cfg(feature = "radius_split")]
                 {
                     radius_split::add(0, cur.cheb_radius, _rs_t.elapsed().as_nanos() as u64);
@@ -7270,12 +7369,16 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
         let conn_recs: Vec<(u8, Vec<usize>)> = if crate::census_diag::conn_on() { cands.iter().filter(|c| c.kind >= 1).map(|c| (c.kind, c.aset.clone())).collect() } else { vec![] };
         #[cfg(feature = "mplcp_trace")]
         trace::set_parent(&cur.active_set);
+        #[cfg(feature = "dup_census")]
+        let mut _dup_fresh: Vec<bool> = Vec::with_capacity(cands.len());
         for c in cands {
             #[cfg(feature = "radius_split")]
             let _ov_cl = std::time::Instant::now();
             #[cfg(feature = "degen_profile")]
             let _d_c = crate::degprof::tick();
             let fresh = seen_claim(&mut seen, &mut undecided, &c.aset);
+            #[cfg(feature = "dup_census")]
+            _dup_fresh.push(fresh);
             #[cfg(feature = "degen_profile")]
             crate::degprof::slot(crate::degprof::S_CLAIM, _d_c);
             #[cfg(feature = "radius_split")]
@@ -7339,6 +7442,8 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
             if was_undecided {
                 if let Ok((cr, Some(ce), _, _, _, _)) = &built {
                     if release_margin_refuses(program, cr, ce) {
+                        #[cfg(feature = "dup_census")]
+                        crate::dupcensus::late_reject();
                         built = Err(false);
                         #[cfg(feature = "radius_split")]
                         {
@@ -7387,6 +7492,8 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
                 pending.push((cr, ce, if rescued { None } else { c.piv }, own, c.entry, vt, bp));
             }
         }
+        #[cfg(feature = "dup_census")]
+        crate::dupcensus::facets_done(&_dup_fresh);
         // the neighbours' tableaux are one pivot away (rebuilt from scratch every REFACTOR levels);
         // each pivot is done when its region is popped, and the last one popped takes over this tableau
         #[cfg(feature = "radius_split")]
