@@ -254,4 +254,30 @@ Tests after these changes: 14 of 14 targeted tests pass (`mplcp_rowlp` takes its
 ### 6.4 Recommendation
 
 Default **setting 1 with `MPLCP_ROWLP_MIN=40`**: no QP-confirmed region lost on the 213 gate cases, four genuine regions gained that main lacks, every difference explained by undecided rows (6.1), the verify disagreements favour the reduced verdict (6.2), no problem slower than 1.5%, gains of 3% to 11% where row LPs dominate. Setting 3 (box start) loses three QP-confirmed regions and stays off.
-I have **not** changed the default in the code; it is still 0. The gate with k = 40 has not been run through region_hash on the 213 cases (the classification was done at k = 0).
+The default was then changed as in section 7.
+
+## 7. Final default: setting 1 with `MPLCP_ROWLP_MIN=40`
+
+Code: `RL_DEFAULT = 1`, `RL_MIN_DEFAULT = 40` in `mplcp_build.rs`. `MPLCP_ROWLP=0` restores main's path exactly (no `RowSet`, no counters, the original call). Setting 3 stays off. README: section "Smaller per-row LPs in the LP-path builder".
+Title line of this document: the default in section 1's header is superseded by this section.
+
+Gate at the new default against main 7e720e6e (label `def` = branch binary with no `MPLCP_ROWLP*` variable; label `0` = `MPLCP_ROWLP=0`; 426 tasks, all COMPLETED, gate.sbatch, mkgate.py, gate_cmp.py):
+
+| | 163 programs (region_hash and sorted sets) | 50 walk variants (sorted sets) |
+|---|---|---|
+| `MPLCP_ROWLP=0` vs main | **163 identical** (sets and region_hash byte-identical) | **50 identical** |
+| default (1, k = 40) vs main | 161 identical; 2 differ: masses3_N7 (+1 set), masses4_N5 (+1 set) | 48 identical; 2 differ: masses4_N3.theta_1e3 (2 lost), masses5_N3.theta_1e3 (4 gained, 3 lost) |
+| facet-row-only differences (same sets, different rows) | 0 | not measured (sets only) |
+
+QP classification of every gained or lost set (`rowlp_classify`, default settings, graph as reference; same numbers as section 6.1 at k = 0, because the differing programs have builds of 47 or more rows):
+
+- gained, QP agrees and uncovered by main: **4** (masses3_N7 r 2.7e-8, masses4_N5 r 1.1e-8, masses5_N3.theta_1e3 r 6.7e-8 and 7.7e-7); gained without a full-dimensional region: 2;
+- lost, covered by a region of the default's solution: 4 (radii 4.9e-9 to 4.3e-8);
+- lost, uncovered, **QP-confirmed: 0**;
+- lost, uncovered, QP finds no solution (unconfirmed): 1 (masses5_N3.theta_1e3, r 1.2e-7; graph does not cover it either).
+
+Tests: 15 of 15 targeted tests pass on Negishi (`boxlp::` lib tests, `box_118`, `box_cut`, `mplcp_guard_frac`, `mplcp_chain_skip`, `mplcp_rowlp`, the three unit tests, and the new `tests/mplcp_rowlp_default.rs`, which pins the default: reduced LPs run at the default, they get fewer rows, a closed gate counts no LP, the gate admits fewer LPs than no gate, setting 0 and the default give the same sets on masses3_N3).
+
+Timing at the final default (setting 1, k = 40; section 6.3, 14 problems, 11 alternations, A/A 0.999): median 0.994 (sign test p = 0.013); masses4_N4 0.889, masses4_N3 0.938, pop_005 0.931, pop_097 0.941, pop_061 0.972; slow problems 0.993 to 1.015 (pop_010 1.015, pop_069 1.008). Setting 0 against main on the same problems: median 0.999. No new timing runs were made for this step.
+
+Open: the 50 walk variants are compared by sets only, so facet-row-only differences there are not classified; the one unconfirmed lost region (QP none) is not proven empty.

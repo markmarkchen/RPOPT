@@ -802,8 +802,9 @@ pub(super) const RL_BOXSTART: u8 = 2;
 pub(super) const RL_VERIFY: u8 = 4;
 /// Bit 3: an LP on the reduced rows that is undecided is asked again on all the live rows from the centre, and that answer is used.
 pub(super) const RL_RETRY: u8 = 8;
-/// Default setting of `MPLCP_ROWLP` (bits above).
-pub(super) const RL_DEFAULT: u8 = 0;
+/// Default setting of `MPLCP_ROWLP` (bits above): reduced rows with the Chebyshev start, for builds with at least `RL_MIN_DEFAULT` live rows. `MPLCP_ROWLP=0` restores the previous path exactly.
+pub(super) const RL_MIN_DEFAULT: usize = 40;
+pub(super) const RL_DEFAULT: u8 = 1;
 
 /// Overrides `MPLCP_ROWLP` (bits 0 to 2, see `RL_REDUCED`, `RL_BOXSTART`, `RL_VERIFY`).
 pub(super) fn set_rowlp(m: u8) {
@@ -822,7 +823,7 @@ pub(super) fn rowlp_mode() -> u8 {
 
 const RM_UNSET: usize = usize::MAX;
 static ROWLP_MIN: AtomicUsize = AtomicUsize::new(RM_UNSET);
-/// Per-build gate of `MPLCP_ROWLP` (`MPLCP_ROWLP_MIN`, an integer, read once; default 0 = no gate): a build with fewer live rows than this runs its row LPs as at setting 0 (full rows,
+/// Per-build gate of `MPLCP_ROWLP` (`MPLCP_ROWLP_MIN`, an integer, read once; default 40, 0 = no gate): a build with fewer live rows than this runs its row LPs as at setting 0 (full rows,
 /// Chebyshev start, no bookkeeping). The row count is known before the build's first row LP, so the gate only chooses between two procedures with the same verdicts in exact arithmetic.
 pub(super) fn set_rowlp_min(k: usize) {
     ROWLP_MIN.store(k, AO::Relaxed);
@@ -832,7 +833,7 @@ pub(super) fn rowlp_min() -> usize {
     if v != RM_UNSET {
         return v;
     }
-    let k = std::env::var("MPLCP_ROWLP_MIN").ok().and_then(|s| s.trim().parse::<usize>().ok()).unwrap_or(0);
+    let k = std::env::var("MPLCP_ROWLP_MIN").ok().and_then(|s| s.trim().parse::<usize>().ok()).unwrap_or(RL_MIN_DEFAULT);
     ROWLP_MIN.store(k, AO::Relaxed);
     k
 }

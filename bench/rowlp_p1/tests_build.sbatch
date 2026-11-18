@@ -10,7 +10,7 @@ H=~/rpopt/rowlp-p1
 W=$H/tests; rm -rf $W; mkdir -p $W/bin $W/out
 cd $H/src-br
 test -f .cargo/config.toml
-timeout 30m cargo test --profile gate --lib --test box_118 --test box_cut --test mplcp_guard_frac --test mplcp_chain_skip --test mplcp_rowlp --no-run --message-format=json 2> $W/build.err \
+timeout 30m cargo test --profile gate --lib --test box_118 --test box_cut --test mplcp_guard_frac --test mplcp_chain_skip --test mplcp_rowlp --test mplcp_rowlp_default --no-run --message-format=json 2> $W/build.err \
   | grep '"test":true' | grep '"executable":"' | sed 's/.*"executable":"\([^"]*\)".*/\1/' | sort -u > $W/executables.txt
 : > $W/manifest.txt
 while read -r exe; do

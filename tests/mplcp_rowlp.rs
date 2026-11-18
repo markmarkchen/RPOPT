@@ -23,6 +23,7 @@ fn sets(p: &Arc<MpProgram>) -> Vec<Vec<usize>> {
 #[test]
 fn rowlp_settings_keep_the_regions_and_the_verdicts() {
     let p = Arc::new(MpProgram::from_json_file(std::path::Path::new("bench/problems_large/masses3_N2.json")).unwrap());
+    set_rowlp_min(0); // the settings are tested without the per-build gate
     set_rowlp(0);
     rowlp_reset();
     let base = sets(&p);
@@ -64,6 +65,6 @@ fn rowlp_settings_keep_the_regions_and_the_verdicts() {
     assert_eq!(sets(&p), base, "gate closed: sorted active sets");
     let c = rowlp_counts();
     assert_eq!((c[0], c[1]), (0, 0), "gate closed: the builds run their row LPs as at setting 0");
-    set_rowlp_min(0);
-    set_rowlp(0);
+    set_rowlp_min(40);
+    set_rowlp(1);
 }
