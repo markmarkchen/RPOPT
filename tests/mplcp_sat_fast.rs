@@ -66,7 +66,10 @@ fn sat_fast_guard_refuses_large_offsets_and_keeps_the_regions() {
     set_satfast(5);
     let on = sets(&p);
     let s1 = satfast_stats();
-    assert!(s1[4] > s0[4], "theta:1e3: facets with |b| above 1e2 are refused by the guard");
+    // at this scale the rows' gradients are about 1e-3, below the 2e-3 of `has_tiny_row` (finding 61): the regions with such a row take the full scan from the start, so
+    // the facets with a large offset are no longer offered and the |b| guard has little or nothing left to refuse (before that fix it refused them: s[4] grew); what must
+    // hold is that every elided facet was offered and passed the guard
+    assert!(s1[1] - s0[1] <= s1[0] - s0[0] - (s1[4] - s0[4]), "theta:1e3: elided facets are among the offered ones that the |b| guard did not refuse");
     assert_eq!(off, on, "theta:1e3: sorted active sets, off against on");
     set_satfast(2);
     let audited = sets(&p);
