@@ -166,6 +166,8 @@ function. Every exact method returns the same set of critical regions as PPOPT o
 
 Box-chain skip in `mplcp` (6 or more parameters): a region build with fewer than 3.667 x nt live rows skips the bounding-box chain and tests every live row exactly (`MPLCP_CHAIN_SKIP_T`, 0 = off). Same regions on the 163 gate programs and 50 walk variants; solve time 0.70x on pop_081, 0.77x pop_073, 0.79x pop_054, 0.84x pop_046, 0.87x rand_t16, 0.89 to 0.96x on rand_t12_x5_m15, t14, t20, t30; rand_t12_x5_m20 neutral; up to 1.03x on pop_030, rand_t10_x5_m15 and rand_t10_x6_m18. A/A median 1.000. pop_081 moves from 1.21 to about 0.85 against the fastest complete solver (goal status 6: above 1 on 5 of 111 instead of 6). `bench/results/mplcp_chain_skip.md`.
 
+Allocation cut in the `mplcp` region builder (`mplcp_build.rs`: scratch buffers for the vertex clip and the row order, borrowed box bounds, pre-sized result vectors). Bit-identical on the 163 gate programs and 50 walk variants; solve time 0.933x pop_014, 0.943x pop_059, 0.943x pop_009 (A/A 1.002), unchanged on pop_021, pop_010 and four controls. Allocation in mplcp-only code was 8.5 to 10.5% of the solve on the three small problems and 2.5% on pop_021 and pop_010. `bench/results/mplcp_alloc_cut.md`.
+
 ### Approximate and supporting methods
 
 | function | method | notes |
