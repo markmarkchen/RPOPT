@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stacked bars per problem, mplcp, parametric_daqp and combinatorial side by side: plot.py <masses_tables.json> <png time> <png instr>.
+"""Stacked bars per problem, mplcp, parametric_daqp and combinatorial side by side: plot.py <masses_tables.json> <pdf time> <pdf instr>.
 Run with a Python that has matplotlib (laptop, python3.10)."""
 import json, sys
 import matplotlib
@@ -62,7 +62,7 @@ def draw(path, field, unit, scale):
     handles = [plt.Rectangle((0, 0), 1, 1, color=c) for _, _, c in SEG]
     fig.legend(handles, [lab for _, lab, _ in SEG], loc="lower center", ncol=2, fontsize=10, frameon=False, title="classes (mplcp) and phases (pd, comb)", title_fontsize=11)
     fig.tight_layout(rect=(0, 0.17, 1, 1))
-    fig.savefig(path, dpi=200)
+    fig.savefig(path)
 
 
 draw(sys.argv[2], "ms", "ms per solve", 1.0)
