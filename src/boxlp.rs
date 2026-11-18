@@ -742,6 +742,7 @@ fn optimise(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64, outer: (&[f64],
     let mut degenerate = 0usize;
     let mut rebuilt = false;
     let mut resolved = false;
+    assert_eq!(sc.r.len(), m * n, "R is column-major m x n");
     for _ in 0..(20 * (n + m) + 100) {
         let bland = degenerate > 8;
         let mut li = usize::MAX;
@@ -797,7 +798,6 @@ fn optimise(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64, outer: (&[f64],
         let mut tol = 1e-12 * (1.0 + bt.min(1e300));
         // pass 1 (no data-dependent branch): the rows with a blocking entry, in row order; pass 2: the same tests as before, on those rows
         let rows = sc.s.len().min(sc.r.len() / n);
-        debug_assert!(rows == m);
         sc.cand.resize(rows.max(sc.cand.len()), 0);
         let mut nc = 0usize;
         for (j, &v) in sc.r[li * m..li * m + rows].iter().enumerate() {
