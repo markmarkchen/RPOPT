@@ -1,0 +1,1 @@
+{"problem":"pop_021","alg":"mplcp","regions":679,"allocs":75490,"reallocs":16463,"frees":67423,"bytes":23147801,"peak_live_bytes":4392921,"result_bytes_held":1809521,"le64":49729,"le512":17276,"le4096":8483,"gt4096":3,"vmhwm_kb_before":9044,"vmhwm_kb_after":9240,"solve_ms_counting":81.973,"regions_check":679}

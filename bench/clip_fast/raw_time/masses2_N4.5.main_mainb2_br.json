@@ -1,0 +1,1 @@
+{"name": "masses2_N4", "alt": 5, "labels": "main,main#2,br", "reps": 115, "order": ["main#2", "main", "br"], "times": {"main#2": 11.401, "main": 11.391, "br": 10.869}, "regions": {"main#2": "307", "main": "307", "br": "307"}, "node": "a040", "load0": 19.64, "load1": 20.79}

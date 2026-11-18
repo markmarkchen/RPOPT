@@ -1187,16 +1187,6 @@ pub(super) fn set_clip_budget(b: u64) {
     CLIP_BUDGET.store(b, AO::Relaxed);
 }
 
-#[inline(always)]
-fn dotn<const N: usize>(a: &[f64], x: &[f64; N]) -> f64 {
-    let a: &[f64; N] = a[..N].try_into().unwrap();
-    let mut s = 0.0;
-    for k in 0..N {
-        s += a[k] * x[k];
-    }
-    s
-}
-
 /// Buffers of `clip_n` that do not depend on the number of parameters.
 #[derive(Default)]
 struct ClipCommon {
@@ -1206,6 +1196,7 @@ struct ClipCommon {
     ins: Vec<usize>,
     outs: Vec<usize>,
     bit: Vec<usize>,
+    onp: Vec<usize>,
     seen: crate::fxhash::FxHashMap<[i64; 7], usize>,
 }
 
@@ -1231,6 +1222,19 @@ thread_local! {
     static CLIP_BUFS: std::cell::RefCell<ClipBufs> = std::cell::RefCell::new(ClipBufs::default());
 }
 
+static CLIP_FAST: AtomicU64 = AtomicU64::new(CS_UNSET);
+/// Bitmask `MPLCP_CLIP_FAST` (read once; default 1; bit 1 = verify mode: run both scans and assert identical output, work, vertices, tight masks; both scans bump the census counters, so those count double in verify mode): bit 0 = the duplicate scan of the vertex clip visits only the vertices on the new plane
+/// (a list kept while the new vertices are built) instead of testing every vertex's tight bit; same vertices in the same order, so the same output.
+fn clip_fast() -> u64 {
+    let v = CLIP_FAST.load(AO::Relaxed);
+    if v != CS_UNSET {
+        return v;
+    }
+    let m = std::env::var("MPLCP_CLIP_FAST").ok().and_then(|s| s.trim().parse::<u64>().ok()).unwrap_or(1);
+    CLIP_FAST.store(m, AO::Relaxed);
+    m
+}
+
 /// Vertex clipping of the box by the rows: per row 1 when it is tight at a vertex of box ∩ region,
 /// 0 when it clears every vertex by 1e-7 (relative), -1 when undecided.
 fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &[f64], want: bool, budget: u64, work: &mut u64, ru: f64, cm: &mut ClipCommon, pp: &mut [Vec<[f64; N]>; 2]) -> Option<(Vec<i8>, Vec<f64>)> {
@@ -1245,9 +1249,27 @@ fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &
         ins: std::mem::take(&mut cm.ins),
         outs: std::mem::take(&mut cm.outs),
         bit: std::mem::take(&mut cm.bit),
+        onp: std::mem::take(&mut cm.onp),
         seen: std::mem::take(&mut cm.seen),
     };
-    let r = clip_body::<N>(e, f, order, lo, hi, want, budget, work, ru, &mut b);
+    let mode = clip_fast();
+    let r = if mode & 2 != 0 {
+        // verify mode (bit 1): run the original scan on fresh buffers beside the fast one and compare output, work counter, vertices and tight masks bitwise
+        let mut w2 = *work;
+        let mut b2 = ClipOwned::<N> { pts: vec![], npts: vec![], tight: vec![], ntight: vec![], val: vec![], ins: vec![], outs: vec![], bit: vec![], onp: vec![], seen: Default::default() };
+        let r2 = clip_body::<N>(e, f, order, lo, hi, want, budget, &mut w2, ru, &mut b2, false);
+        let r = clip_body::<N>(e, f, order, lo, hi, want, budget, work, ru, &mut b, true);
+        let fb = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+        assert_eq!(r.as_ref().map(|(o, v)| (o.clone(), fb(v))), r2.as_ref().map(|(o, v)| (o.clone(), fb(v))), "clip verify: output differs");
+        assert_eq!(w2, *work, "clip verify: work counter differs");
+        if r.is_some() {
+            assert!(b.pts.iter().zip(b2.pts.iter()).all(|(x, y)| x.iter().zip(y).all(|(a, c)| a.to_bits() == c.to_bits())) && b.pts.len() == b2.pts.len(), "clip verify: vertices differ");
+            assert_eq!(b.tight, b2.tight, "clip verify: tight masks differ");
+        }
+        r
+    } else {
+        clip_body::<N>(e, f, order, lo, hi, want, budget, work, ru, &mut b, mode & 1 != 0)
+    };
     *p0 = b.pts;
     *p1 = b.npts;
     cm.tight = b.tight;
@@ -1256,6 +1278,7 @@ fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &
     cm.ins = b.ins;
     cm.outs = b.outs;
     cm.bit = b.bit;
+    cm.onp = b.onp;
     cm.seen = b.seen;
     r
 }
@@ -1269,13 +1292,14 @@ struct ClipOwned<const N: usize> {
     ins: Vec<usize>,
     outs: Vec<usize>,
     bit: Vec<usize>,
+    onp: Vec<usize>,
     seen: crate::fxhash::FxHashMap<[i64; 7], usize>,
 }
 
 #[inline(always)]
-fn clip_body<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &[f64], want: bool, budget: u64, work: &mut u64, ru: f64, b: &mut ClipOwned<N>) -> Option<(Vec<i8>, Vec<f64>)> {
+fn clip_body<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &[f64], want: bool, budget: u64, work: &mut u64, ru: f64, b: &mut ClipOwned<N>, fast: bool) -> Option<(Vec<i8>, Vec<f64>)> {
     let m = e.rows;
-    let ClipOwned { pts, npts, tight, ntight, val, ins, outs, bit, seen } = b;
+    let ClipOwned { pts, npts, tight, ntight, val, ins, outs, bit, onp, seen } = b;
     pts.clear();
     npts.clear();
     tight.clear();
@@ -1337,25 +1361,31 @@ fn clip_body<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi
         val.clear();
         ins.clear();
         outs.clear();
-        match seen.get(&hkey(a, fr)) {
+        let key = hkey(a, fr); // built once for the lookup and the insert
+        match seen.get(&key) {
             Some(&b) => {
                 bit[r] = b;
                 crate::census_bump!(ClipDupRows, 1);
             }
             None => {
-                seen.insert(hkey(a, fr), r);
+                seen.insert(key, r);
             }
         }
         let rbit = 1u128 << bit[r];
-        for v in 0..nv {
-            let s = dotn::<N>(a, &pts[v]) - fr;
+        let an: &[f64; N] = a[..N].try_into().unwrap(); // sliced once per row, not per dot product
+        for (v, (x, tv)) in pts.iter().zip(tight.iter_mut()).enumerate() {
+            let mut d = 0.0;
+            for k in 0..N {
+                d += an[k] * x[k]; // same summation order as dotn
+            }
+            let s = d - fr;
             val.push(s);
             if s > tol {
                 outs.push(v);
             } else if s < -tol {
                 ins.push(v);
             } else {
-                tight[v] |= rbit;
+                *tv |= rbit;
             }
         }
         if outs.is_empty() {
@@ -1363,10 +1393,15 @@ fn clip_body<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi
         }
         npts.clear();
         ntight.clear();
-        for v in 0..nv {
-            if val[v] <= tol {
-                npts.push(pts[v]);
-                ntight.push(tight[v]);
+        onp.clear();
+        for ((x, &tv), &s) in pts.iter().zip(tight.iter()).zip(val.iter()) {
+            if s <= tol {
+                // kept vertices on the new plane (tight bit set after the classification above) are the only kept ones the duplicate scan can match
+                if tv & rbit != 0 {
+                    onp.push(npts.len());
+                }
+                npts.push(*x);
+                ntight.push(tv);
             }
         }
         let kept = npts.len();
@@ -1376,21 +1411,24 @@ fn clip_body<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi
                 crate::census_diag::add(crate::census_diag::s::PF_CLIP_BUDGET_ABORTS, 1);
                 return None;
             }
+            let (pu, tu) = (pts[u], tight[u]);
             for &w in outs.iter() {
-                let common = tight[u] & tight[w];
+                let common = tu & tight[w];
                 if (common.count_ones() as usize) < N - 1 {
                     continue;
                 }
                 *work += npts.len() as u64 + 1;
                 let t = val[u] / (val[u] - val[w]);
+                let pw = &pts[w];
                 let mut px = [0.0; N];
                 for k in 0..N {
-                    px[k] = pts[u][k] + t * (pts[w][k] - pts[u][k]);
+                    px[k] = pu[k] + t * (pw[k] - pu[k]);
                 }
                 let bits = common | rbit;
                 let mut dup = false;
-                for idx in 0..npts.len() {
-                    if idx >= kept || ntight[idx] & rbit != 0 {
+                if fast {
+                    // onp holds, in increasing order, the indices the original scan visits (kept with the plane's bit, then every new vertex)
+                    for &idx in onp.iter() {
                         let q = &npts[idx];
                         let mut d = 0.0f64;
                         for k in 0..N {
@@ -1400,6 +1438,24 @@ fn clip_body<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi
                             ntight[idx] |= bits;
                             dup = true;
                             break;
+                        }
+                    }
+                    if !dup {
+                        onp.push(npts.len());
+                    }
+                } else {
+                    for idx in 0..npts.len() {
+                        if idx >= kept || ntight[idx] & rbit != 0 {
+                            let q = &npts[idx];
+                            let mut d = 0.0f64;
+                            for k in 0..N {
+                                d = d.max((q[k] - px[k]).abs());
+                            }
+                            if d <= 1e-9 * ru {
+                                ntight[idx] |= bits;
+                                dup = true;
+                                break;
+                            }
                         }
                     }
                 }
@@ -1446,9 +1502,14 @@ fn clip_body<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi
             out.push(0);
             continue;
         }
+        let an: &[f64; N] = a[..N].try_into().unwrap();
         let mut smin = f64::INFINITY;
         for x in pts.iter() {
-            smin = smin.min(fp - dotn::<N>(a, x));
+            let mut d = 0.0;
+            for k in 0..N {
+                d += an[k] * x[k]; // same summation order as dotn
+            }
+            smin = smin.min(fp - d);
         }
         if smin < -1e-7 * sc {
             crate::census_bump!(ClipViolate, 1);
@@ -1471,4 +1532,40 @@ fn clip_body<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi
         }
     }
     Some((out, flat))
+}
+
+#[cfg(test)]
+mod clip_fast_tests {
+    use super::*;
+
+    fn empty<const N: usize>() -> ClipOwned<N> {
+        ClipOwned::<N> { pts: vec![], npts: vec![], tight: vec![], ntight: vec![], val: vec![], ins: vec![], outs: vec![], bit: vec![], onp: vec![], seen: Default::default() }
+    }
+
+    /// The on-plane duplicate scan (`fast`) and the original scan give the same output, work counter, vertices (bitwise) and tight masks on the unit cube cut by
+    /// x+y+z <= 1.5, the same row again (duplicate-row bit), x <= 1 (box-face bit) and x+y <= 1 (through existing vertices, so the dedupe hits).
+    #[test]
+    fn clip_fast_scan_equals_original_scan() {
+        let e = Mat::from_rows(&[vec![1.0, 1.0, 1.0], vec![1.0, 1.0, 1.0], vec![1.0, 0.0, 0.0], vec![1.0, 1.0, 0.0]]);
+        let f = [1.5, 1.5, 1.0, 1.0];
+        let order = [0usize, 1, 2, 3];
+        let (lo, hi) = ([0.0; 3], [1.0; 3]);
+        let run = |fast: bool| {
+            let mut b = empty::<3>();
+            let mut work = 0u64;
+            let r = clip_body::<3>(&e, &f, &order, &lo, &hi, true, u64::MAX, &mut work, 1.0, &mut b, fast);
+            (r, work, b.pts, b.tight)
+        };
+        let (r0, w0, p0, t0) = run(false);
+        let (r1, w1, p1, t1) = run(true);
+        let r0 = r0.expect("clip of the old scan");
+        let r1 = r1.expect("clip of the new scan");
+        assert_eq!(r0.0, r1.0);
+        assert_eq!(r0.1.iter().map(|x| x.to_bits()).collect::<Vec<_>>(), r1.1.iter().map(|x| x.to_bits()).collect::<Vec<_>>());
+        assert_eq!(w0, w1);
+        assert_eq!(p0.len(), p1.len());
+        assert!(p0.iter().zip(p1.iter()).all(|(x, y)| x.iter().zip(y).all(|(a, c)| a.to_bits() == c.to_bits())));
+        assert_eq!(t0, t1);
+        assert!(w0 > 8 && p0.len() > 3, "the cuts must run"); // the unit cube has 8 vertices; the cuts replace some of them
+    }
 }

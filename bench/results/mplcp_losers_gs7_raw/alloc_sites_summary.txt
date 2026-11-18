@@ -1,0 +1,15 @@
+== pop_021.mplcp: 2 solves, 718,904,021 Ir/solve; allocator (malloc, calloc, realloc, free, inclusive) 29,205,756 Ir/solve = 4.06% (4.06% before pass-through)
+  mplcp-only: 17,138,440 Ir/solve = 2.38% of the solve
+  shared: 12,067,316 Ir/solve = 1.68% of the solve
+== pop_014.parametric_daqp: 20 solves, 3,105,388 Ir/solve; allocator (malloc, calloc, realloc, free, inclusive) 363,129 Ir/solve = 11.69% (11.69% before pass-through)
+  mplcp-only: 0 Ir/solve = 0.00% of the solve
+  shared: 363,129 Ir/solve = 11.69% of the solve
+== pop_059.parametric_daqp: 20 solves, 8,742,764 Ir/solve; allocator (malloc, calloc, realloc, free, inclusive) 976,372 Ir/solve = 11.17% (11.17% before pass-through)
+  mplcp-only: 0 Ir/solve = 0.00% of the solve
+  shared: 976,372 Ir/solve = 11.17% of the solve
+== pop_009.parametric_daqp: 20 solves, 13,268,050 Ir/solve; allocator (malloc, calloc, realloc, free, inclusive) 1,215,896 Ir/solve = 9.16% (9.16% before pass-through)
+  mplcp-only: 0 Ir/solve = 0.00% of the solve
+  shared: 1,215,896 Ir/solve = 9.16% of the solve
+== pop_010.parametric_daqp: 8 solves, 41,670,558 Ir/solve; allocator (malloc, calloc, realloc, free, inclusive) 2,088,012 Ir/solve = 5.01% (5.01% before pass-through)
+  mplcp-only: 347,698 Ir/solve = 0.83% of the solve
+  shared: 1,740,314 Ir/solve = 4.18% of the solve

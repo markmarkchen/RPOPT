@@ -103,7 +103,7 @@ for j, (key, title) in enumerate([("r1", "against the fastest solver (any)"), ("
         b.legend(fontsize=8, loc="lower left", frameon=False)
 fig.suptitle("mplcp runtime ratio on the 111 benchmark mpQPs (goal status 6; below 1 = mplcp faster; grey band = within noise)", fontsize=12)
 fig.tight_layout(rect=(0, 0, 1, 0.97))
-fig.savefig(OUT + "ratio_trend.png", dpi=130)
+fig.savefig(OUT + "ratio_trend.pdf")
 
 # text summary per family
 for f in fams:

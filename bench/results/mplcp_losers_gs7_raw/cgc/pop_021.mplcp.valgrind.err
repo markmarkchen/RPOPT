@@ -1,0 +1,36 @@
+==2746544== Callgrind, a call-graph generating cache profiler
+==2746544== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==2746544== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==2746544== Command: /home/hsuhsing/rpopt/loser-reprofile/bin/solve_cg_prof mplcp 2 /home/hsuhsing/rpopt/loser-reprofile/probs/pop_021.json
+==2746544== 
+--2746544-- warning: L3 cache found, using its data for the LL simulation.
+==2746544== For interactive control, run 'callgrind_control -h'.
+DEPROWS removed 0 of 20 ms 4.179 undecided 0 uncertified 0 guarded 0 maxbound 0.00e0 rows [] boxR 1.000e4
+DUALCERT dual 0 fallback 0
+DEPSUPP 
+DEPGUARD 
+LABELS original
+LOAD ms 143.242 presolve on
+==2746544== 
+==2746544== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==2746544== Collected : 1437843697 344302292 85607670 6139008 1283560 1132685 5295 3703 80995 238118267 11196188 2235574 62913
+==2746544== 
+==2746544== I   refs:      1,437,843,697
+==2746544== I1  misses:        6,139,008
+==2746544== LLi misses:            5,295
+==2746544== I1  miss rate:          0.43%
+==2746544== LLi miss rate:          0.00%
+==2746544== 
+==2746544== D   refs:        429,909,962  (344,302,292 rd + 85,607,670 wr)
+==2746544== D1  misses:        2,416,245  (  1,283,560 rd +  1,132,685 wr)
+==2746544== LLd misses:           84,698  (      3,703 rd +     80,995 wr)
+==2746544== D1  miss rate:           0.6% (        0.4%   +        1.3%  )
+==2746544== LLd miss rate:           0.0% (        0.0%   +        0.1%  )
+==2746544== 
+==2746544== LL refs:           8,555,253  (  7,422,568 rd +  1,132,685 wr)
+==2746544== LL misses:            89,993  (      8,998 rd +     80,995 wr)
+==2746544== LL miss rate:            0.0% (        0.0%   +        0.1%  )
+==2746544== 
+==2746544== Branches:        240,353,841  (238,118,267 cond +  2,235,574 ind)
+==2746544== Mispredicts:      11,259,101  ( 11,196,188 cond +     62,913 ind)
+==2746544== Mispred rate:            4.7% (        4.7%     +        2.8%   )

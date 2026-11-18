@@ -1,0 +1,13 @@
+pop_014 mplcp 20
+pop_014 parametric_daqp 20
+pop_009 mplcp 20
+pop_009 parametric_daqp 20
+pop_059 mplcp 20
+pop_059 parametric_daqp 20
+pop_059 combinatorial_graph 20
+pop_010 mplcp 8
+pop_010 parametric_daqp 8
+pop_010 combinatorial_graph 8
+pop_021 mplcp 2
+pop_021 parametric_daqp 2
+pop_021 combinatorial_graph 2
