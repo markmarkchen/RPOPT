@@ -807,6 +807,40 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
                 crate::degprof::cnt(12, st.skipped);
                 crate::degprof::cnt(15, 2 * nt as u64 - st.skipped);
             }
+            #[cfg(feature = "degen_profile")]
+            if crate::degprof::log_on() {
+                // chain-pays: rows decided after each objective of the chain (the box of the objectives done so far, their points), for the rule study
+                let tr = crate::degprof::trace_take();
+                if let Some((lo, hi, pts)) = &r {
+                    let (mut plo, mut phi) = (blo.clone(), bhi.clone());
+                    let mut have: Vec<usize> = vec![];
+                    let mut s = String::new();
+                    for (t, (j, c, i)) in tr.iter().enumerate() {
+                        let k = j / 2;
+                        if j % 2 == 1 {
+                            phi[k] = hi[k];
+                        } else {
+                            plo[k] = lo[k];
+                        }
+                        have.push(*j);
+                        let dec = (0..el.rows)
+                            .filter(|&p| {
+                                let (a, fp) = (el.row(p), fl[p]);
+                                if reject_by(a, fp, &plo, &phi) {
+                                    return true;
+                                }
+                                let tol = 1e-9 * ru * (1.0 + fp.abs());
+                                have.iter().any(|&jj| {
+                                    let v = &pts[jj * nt..(jj + 1) * nt];
+                                    !v[0].is_nan() && (crate::linalg::dot(a, v) - fp).abs() <= tol
+                                })
+                            })
+                            .count();
+                        s += &format!("{}:{}:{}:{}:{};", t + 1, j, c, i, dec);
+                    }
+                    crate::degprof::set_trc(s);
+                }
+            }
             #[cfg(feature = "radius_split")]
             {
                 _bp_box_ns = crate::bprof::add(crate::bprof::BOX, _bp_bx);
@@ -841,12 +875,62 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             if let Some((lo, hi, pts)) = &bbox {
                 if reject_by(a, fp, lo, hi) {
                     #[cfg(feature = "degen_profile")]
-                    crate::degprof::cnt(3, 1);
+                    {
+                        crate::degprof::cnt(3, 1);
+                        if crate::degprof::log_on() {
+                            // audit (log solve only): would the per-row LP keep a row the chain rejected, and what does that LP cost
+                            let t0 = crate::degprof::tick();
+                            let binds = crate::solver::lp::lp_row_binds(&el, &fl, lp_, &center);
+                            let d = crate::degprof::since(t0);
+                            crate::degprof::cnt(78, d.0);
+                            crate::degprof::cnt(79, d.1);
+                            if binds {
+                                crate::degprof::cnt(76, 1);
+                                if crate::solver::lp::last_status() == crate::solver::lp::LpStatus::Undecided {
+                                    crate::degprof::cnt(80, 1);
+                                }
+                            }
+                        }
+                    }
                     return false;
                 }
                 if pts.chunks_exact(nt).any(|v| !v[0].is_nan() && (crate::linalg::dot(a, v) - fp).abs() <= tol) {
                     #[cfg(feature = "degen_profile")]
-                    crate::degprof::cnt(4, 1);
+                    {
+                        crate::degprof::cnt(4, 1);
+                        if crate::degprof::log_on() {
+                            // audit (log solve only): would the projection test have decided this row without the chain, and does the per-row LP agree
+                            let sft = fp - crate::linalg::dot(a, &center);
+                            let q: Vec<f64> = center.iter().zip(a).map(|(ci, ai)| ci + sft * ai).collect();
+                            let pj = (0..el.rows).all(|i| i == lp_ || crate::linalg::dot(el.row(i), &q) <= fl[i] + 1e-9 * (ru + fl[i].abs())) && (crate::linalg::dot(a, &q) - fp).abs() <= tol;
+                            if pj {
+                                crate::degprof::cnt(75, 1);
+                            }
+                            let t0 = crate::degprof::tick();
+                            let binds = crate::solver::lp::lp_row_binds(&el, &fl, lp_, &center);
+                            let d = crate::degprof::since(t0);
+                            if !pj {
+                                // the cost of the LP this row would need without the chain
+                                crate::degprof::cnt(78, d.0);
+                                crate::degprof::cnt(79, d.1);
+                            }
+                            if !binds {
+                                crate::degprof::cnt(77, 1);
+                                // a duplicate of another row (same unit normal and offset)?
+                                let na = crate::linalg::dot(a, a).sqrt();
+                                let dup = (0..el.rows).any(|i| {
+                                    if i == lp_ {
+                                        return false;
+                                    }
+                                    let ni = crate::linalg::dot(el.row(i), el.row(i)).sqrt();
+                                    crate::linalg::dot(a, el.row(i)) >= (1.0 - 1e-12) * na * ni && (fl[i] / ni - fp / na).abs() <= 1e-9 * (1.0 + (fp / na).abs())
+                                });
+                                if dup {
+                                    crate::degprof::cnt(81, 1);
+                                }
+                            }
+                        }
+                    }
                     return true;
                 }
             }

@@ -27,6 +27,10 @@ fn main() {
     let f = &args[3];
     let p = Arc::new(tol_env::load(std::path::Path::new(f), tol));
     let counter = rpopt::degprof::open_counter();
+    // CHAIN_OFF=1: the shared builder instead of the LP-path builder (chain-pays: end-to-end comparison, measurement only)
+    if std::env::var("CHAIN_OFF").map_or(false, |v| v == "1") {
+        rpopt::algorithms::mplcp::set_box_chain(false);
+    }
     let n = solve_mpqp_with(&p, alg, &opts).critical_regions.len();
     let mut ts = vec![];
     let mut snaps: Vec<Vec<u64>> = vec![];

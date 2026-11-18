@@ -7074,6 +7074,8 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
         if idx >= wave_limit {
             wave_limit = regions.len();
         }
+        #[cfg(feature = "degen_profile")]
+        crate::degprof::set_parent(idx);
         let cur = &regions[idx];
         {
             let mode = INDEX_FIRST.load(std::sync::atomic::Ordering::Relaxed);
@@ -7306,6 +7308,8 @@ fn pivot_solve(program: &MpProgram, plcp: &Plcp, seed: u64) -> Vec<CriticalRegio
             };
             seen.insert(&cr.active_set, Slot::Built(regions.len()));
             regions.push(cr);
+            #[cfg(feature = "degen_profile")]
+            crate::degprof::note_region(regions.len() - 1);
             if cmode != 6 && cert_active(cmode, plcp.nt) {
                 known.add(regions.len() - 1, regions.last().unwrap());
             }
