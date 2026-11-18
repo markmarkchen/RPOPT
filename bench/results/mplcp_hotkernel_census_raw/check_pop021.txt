@@ -1,0 +1,8 @@
+box_chain_cut self per solve (function level): 166.3 M of 619.6 M (26.8%)
+total on boxlp.rs lines: own 62.8 M, library/inlined-callee code 103.4 M; not charged to a boxlp.rs line 0.0 M
+fill_r, setup, certify             own   12.3 M + library   38.6 M =   50.9 M
+ratio test (cand pass + tests)     own   17.1 M + library   17.3 M =   34.5 M
+slacks, column li, cv              own    1.2 M + library    4.2 M =    5.4 M
+rank-one update of R               own   17.1 M + library   19.1 M =   36.3 M
+W and y                            own   14.4 M + library   16.6 M =   31.0 M
+after the pivot                    own    0.7 M + library    7.5 M =    8.2 M
