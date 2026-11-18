@@ -6,7 +6,7 @@ Result: yes for the three smallest, no for the other two. Allocation in mplcp-on
 
 ## Method
 
-- **Binaries:** main 41533d22 and the branch, both built through `build_job.sbatch` (`bench/alloc_cut/sync.sh`), release profile (fat LTO, target-cpu=native) for timing and counters, `profiling` profile (line tables) for the allocation and callgrind runs. The examples use the glibc allocator (mimalloc is registered only in `src/bin/ppopt_bench.rs`), so allocator instructions below are glibc's `malloc`, `free`, `realloc`, `calloc`, `_int_*`.
+- **Binaries:** main 41533d22 and the branch, both built through `build_job.sbatch` (`bench/alloc_cut/sync.sh`), release profile (fat LTO, target-cpu=native) for timing and counters, `profiling` profile (line tables) for the allocation and callgrind runs. `alg_time`, `hw_profile`, `solve_cg` (the examples used here, and the harness of goal status 6) run with the glibc allocator, and `alloc_profile` counts calls of the system (glibc) allocator: mimalloc is registered as the global allocator in other binaries (24 files with a `global_allocator`, among them `src/bin/ppopt_bench.rs` and `examples/mplcp_bench.rs`), but not in these four. So the allocator instructions below are glibc's `malloc`, `free`, `realloc`, `calloc`, `_int_*`, and **the 0.93 to 0.94 gains are glibc numbers. Under mimalloc the gain is unmeasured and probably smaller** (its small-block `malloc` and `free` are cheaper than glibc's).
 - **Allocation counts:** `examples/alloc_profile.rs` (feature `alloc_count`), one counted solve.
 - **Instructions by site:** `callgrind --toggle-collect=solve_cg::run_solve` on 20 solves, `callgrind_annotate --tree=caller`. `bench/alloc_cut/sites.py` takes every edge into `malloc`, `calloc`, `realloc` and `free` (inclusive: the allocator code below it), and passes the cost of Vec glue (`finish_grow`, `grow_one`, `__rust_alloc`, `drop_in_place<Vec>`, ...) on to the function that asked for the memory, in proportion to its callers' edges. Inlined callees count for the function that contains them. A site is mplcp-only when its function is in `algorithms/mplcp*.rs`, `boxlp.rs` or `seen_set.rs`.
 - **Cluster:** 1-CPU tasks, `--mem=1900M`, limit 10 min, `--exclude=a420`, singleton-free private builds. Arrays: profile 46144858 (main) and 46146478 (branch), gate 46146479 (426 tasks, of which the 213 main tasks were reused from the first round, same binary), hardware counters 46146480, timing 46146481.
@@ -82,7 +82,7 @@ Median over the five losers: A/A 1.002, branch 0.943. Median over the controls: 
 | pop_021 | 12.921 G | 12.902 G | 0.9985 | 1.004 | 1.0000 |
 | pop_010 | 10.395 G | 10.383 G | 0.9988 | 1.004 | 0.9998 |
 
-Instructions fall only 1.1 to 1.8% while cycles fall 6 to 6.5%: glibc `malloc` and `free` with `realloc` copies are cache and branch heavy, so the cycles saved exceed the instructions saved.
+Why instructions fall only 1.1 to 1.8% when the allocator share of the solve falls about 3.5 points (14.1 to 10.6% on pop_014): the change adds about 1.7% of cheap new instructions (the moves of the buffers into and out of the locals, the `clear` and `extend` that refill them, the thread-local accesses), which cancel most of the roughly 3.5% of allocator instructions removed. Cycles fall 6 to 6.5%: glibc `malloc` and `free` with `realloc` copies are cache and branch heavy, so the cycles saved exceed the instructions saved.
 
 Allocations per solve after (alloc_profile): pop_014 1272 allocs and 155 reallocs (from 1519 and 315), pop_059 3259 and 368 (3952 and 803), pop_009 3890 and 495 (4723 and 1066), pop_021 75490 and 16463 (78880 and 17141), pop_010 4197 and 928 (4371 and 963). Bytes requested: pop_014 246 KB (428 KB), pop_059 565 KB (1.08 MB), pop_009 832 KB (1.47 MB).
 
@@ -92,10 +92,21 @@ After the change the allocator is still 10.6, 10.3 and 8.7% of the solve on the 
 
 pop_014 1.22 to about 1.14, pop_059 1.15 to about 1.08, pop_009 1.12 to about 1.06; pop_021 and pop_010 unchanged. None crosses 1.00 yet; the remaining gap is search work and shared code, as the earlier analyses found.
 
-## Not run
+## Tests (cluster, gate profile)
 
-No test binaries (`cargo test`) on the cluster: the change is confined to buffer ownership in one file, the gate is bit-identical on 213 programs. `cargo check` (default, `--tests`, `--features alloc_count --examples`) passes locally with the existing warnings only. Not merged or pushed.
+One private test build (job 46147561, `bench/alloc_cut/tests_build.sbatch`), then one test per 1-CPU task, `--exact --test-threads=1` (arrays 46148010 normal, 46148011 `--ignored`; 80 tasks, all completed, each under 10 minutes). Binaries: parallel path `mplcp_certificate` (4-thread `MplcpParallel`), `mplcp_tableau_law` (`PivotParallel`), `presolve`; build path `box_cut`, `box_118`, `mplcp_guard_frac`, `mplcp_chain_skip`, `mplcp_rows`, `mplcp_facet_pair`, `mplcp_search_cut`, `mplcp_undecided`, `weakly_active`, `duplicate_rows`, `scale_tol` (40 tests).
+
+| run | passed | failed | ignored |
+|---|---|---|---|
+| normal | 38 | 0 | 2 (`box_118::chain_keeps_the_genuine_rows_on_masses15_n2`, `mplcp_guard_frac::guard_fires_at_0_2_and_not_at_infinity_on_masses4_n3`) |
+| `--ignored` | 2 | 0 | 0 |
+
+Per binary: presolve 16, scale_tol 8, duplicate_rows 3, mplcp_rows 2, and one each in the other ten (box_118 and mplcp_guard_frac have one normal and one ignored test). The first attempt failed 12 tests at once on missing problem files (`bench/problems*` are not rsynced); after copying them next to the sources everything passed. Counts per binary: `bench/alloc_cut/tests_sum.py`; logs in `mplcp_alloc_cut_raw/tests/`.
+
+## Feature check
+
+`CARGO_BUILD_JOBS=2 cargo check --features "lp_census radius_split degen_profile mplcp_trace box118_diag"` builds. `cargo check` (default, `--tests`, `--features alloc_count --examples`) passes too, with the existing warnings only. Not merged or pushed.
 
 ## Files
 
-`bench/alloc_cut/`: `sync.sh`, `prof.sbatch`, `sites.py`, `gate.sbatch`, `mkgate.py`, `gate_cmp.py`, `gate_base.txt`, `man_gate.txt`, `man_prof.txt`, `mk_time.py`, `time.sbatch`, `time_task.py`, `time_cmp.py`, `hw.sbatch`. Raw: `bench/results/mplcp_alloc_cut_raw/`.
+`bench/alloc_cut/`: `sync.sh`, `prof.sbatch`, `sites.py`, `gate.sbatch`, `mkgate.py`, `gate_cmp.py`, `gate_base.txt`, `man_gate.txt`, `man_prof.txt`, `tests_build.sbatch`, `tests_task.sbatch`, `tests_sum.py`, `mk_time.py`, `time.sbatch`, `time_task.py`, `time_cmp.py`, `hw.sbatch`. Raw: `bench/results/mplcp_alloc_cut_raw/`.

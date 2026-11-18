@@ -1,0 +1,1 @@
+presolve-012fa101001c50dc removed_row_is_not_a_label_and_the_merged_construction_matches_the_sequential_removal rc=0 :: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.01s

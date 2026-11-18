@@ -1,0 +1,1 @@
+presolve-012fa101001c50dc default_removes_the_implied_row_and_reports_it rc=0 :: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.00s

@@ -1,0 +1,1 @@
+{"name": "rand_t8_x5_m20_s1", "alt": 4, "labels": "main,main#2,br", "reps": 1, "order": ["main#2", "main", "br"], "times": {"main#2": 1196.773, "main": 1199.418, "br": 1205.392}, "regions": {"main#2": "8737", "main": "8737", "br": "8737"}, "node": "a025", "load0": 41.34, "load1": 42.04}
