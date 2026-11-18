@@ -47,6 +47,9 @@ def parse(problem):
                  steps=c[cn["steps"]], eng=c[cn["engine_lps"]], fb=c[cn["fallbacks"]], skipped=c[cn["skipped"]],
                  a1=c[cn["aud_rej_keeps"]], a2=c[cn["aud_tight_drops"]], X=c[cn["aud_lp_cyc"]], Xi=c[cn["aud_lp_ins"]], a1u=c[cn["aud_rej_undec"]], a2d=c[cn["aud_tight_dup"]], par=(pd, pm, pr), tr=tr, bc=int(f[2]), bi=int(f[3]))
         b["D"] = b["rej"] + b["tight"]
+        b["called"] = (c[cn["box_objs"]] + c[cn["skipped"]]) > 0
+        b["allcut"] = b["called"] and c[cn["box_objs"]] == 0
+        b["rt"] = subc[12]
         builds.append(b)
     return j, builds
 
@@ -92,6 +95,15 @@ def main():
         Li = (sum(b["Li"] for b in oks) / max(1, sum(b["lpr"] for b in oks)))
         data[p] = dict(j=j, bs=bs, ch=ch, oks=oks, tc=tc, ti=ti, Lc=Lc, Li=Li, off=off, offreg=offreg, fit=fit(oks))
 
+    # projection test: cost per row of the non-LP row tests, calibrated on the builds whose box cut left out every objective (all rows go through
+    # the projection test there): k cycles per (m rows * m * nt). X = LP cost of the chain-decided rows + D rows * k * m * nt (upper estimate: early exits count as full).
+    ac = [b for p in order for b in data[p]["bs"] if b["allcut"] and b["ok"]]
+    KK = sum(b["rt"] - b["Lc"] for b in ac) / max(1, sum(b["m"] * b["m"] * b["nt"] for b in ac))
+    for p in order:
+        for b in data[p]["oks"]:
+            b["Xlp"] = b["X"]
+            b["Xproj"] = b["D"] * KK * b["m"] * b["nt"]
+            b["X"] = b["Xlp"] + b["Xproj"]
     # L of a problem with fewer than 30 row LPs (no basis for a mean): the pooled mean of the problems with the same nt, else of all
     def pooled(key):
         by = {}
@@ -113,7 +125,7 @@ def main():
                 d["Lpooled"] = True
     print("## 1. Per problem: chain share, D, R, L\n")
     print("Cycles and instructions of the instrumented gate build, one repetition; the solve total is from the counting repetition, the per-build values from the logged solve. C = box chain call (engine fallbacks included), D = rows the chain decided (rejected by the chain box plus tight at a chain point), R = rows left to per-row LPs, L = mean per-row LP cost (row-LP sub-phase / rows sent to an LP).\n")
-    print("| problem | regions | builds (ok/failed, chain ran) | nt | solve Mcyc | C share (cyc) | C share (instr) | failed-build C share | rows m (mean) | D/build | D/m | R/build | C/build (kcyc) | L (kcyc) | D*L/build (kcyc) | measured LP cost of the chain-decided rows/build (kcyc) | tight rows also done by the projection | LP setup per LP (kinstr) | per iteration (kinstr) | R^2 |")
+    print("| problem | regions | builds (ok/failed, chain ran) | nt | solve Mcyc | C share (cyc) | C share (instr) | failed-build C share | rows m (mean) | D/build | D/m | R/build | C/build (kcyc) | L (kcyc) | D*L/build (kcyc) | X = LP cost + projection test of the chain-decided rows/build (kcyc) | tight rows also done by the projection | LP setup per LP (kinstr) | per iteration (kinstr) | R^2 |")
     print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for p in order:
         d = data[p]
@@ -129,10 +141,10 @@ def main():
         tp = sum(b["tp"] for b in oks); tight = sum(b["tight"] for b in oks)
         ft = d["fit"]["i"]
         fts = f"{ft[0]/1e3:.2f} | {ft[1]/1e3:.2f} | {ft[2]:.2f}" if ft else "- | - | -"
-        print(f"| {p} | {d['j']['regions']} | {len(oks)}/{len(ch)-len(oks)}, {len(ch)} | {nt} | {d['tc']/1e6:.1f} | {100*C/d['tc']:.1f}% | {100*Ci/d['ti']:.1f}% | {100*Cf/d['tc']:.1f}% | {M/n:.1f} | {D/n:.1f} | {D/max(1,M):.2f} | {R/n:.1f} | {C/len(ch)/1e3:.1f} | {d['Lc']/1e3:.2f}{'*' if d.get('Lpooled') else ''} | {D*d['Lc']/n/1e3:.1f} | {sum(b['X'] for b in oks)/n/1e3:.1f} | {tp}/{tight} | {fts} |")
+        print(f"| {p} | {d['j']['regions']} | {len(oks)}/{len(ch)-len(oks)}, {len(ch)} | {nt} | {d['tc']/1e6:.1f} | {100*C/d['tc']:.1f}% | {100*Ci/d['ti']:.1f}% | {100*Cf/d['tc']:.1f}% | {M/n:.1f} | {D/n:.1f} | {D/max(1,M):.2f} | {R/n:.1f} | {C/len(ch)/1e3:.1f} | {d['Lc']/1e3:.2f}{'*' if d.get('Lpooled') else ''} | {D*d['Lc']/n/1e3:.1f} | {sum(b['X'] for b in oks)/n/1e3:.1f} ({sum(b['Xlp'] for b in oks)/n/1e3:.1f} LP) | {tp}/{tight} | {fts} |")
 
     print("\n## 2. Oracle: skip the chain exactly where C > D*L (successful builds)\n")
-    print("Saving = sum over those builds of (C - D*L), as a percentage of the solve total. The first oracle uses the problem's mean L (a problem with under 30 row LPs gets the pooled mean of the problems with the same nt, marked *). The measured oracle replaces D*L by X, the cost of the per-row LPs that the chain-decided rows would need without the chain (every rejected row, and every tight row that the projection test would not decide), timed in the logged solve; the saving is still a model, because a skipped build also withdraws its box points from its children.\n")
+    print("Saving = sum over those builds of (C - D*L), as a percentage of the solve total. The first oracle uses the problem's mean L (a problem with under 30 row LPs gets the pooled mean of the problems with the same nt, marked *). The measured oracle replaces D*L by X: the projection test of the D rows (calibrated on the builds whose box cut leaves out every objective, k = %.3g cycles per m^2 nt, an upper estimate) plus the cost of the per-row LPs that" % KK + " the chain-decided rows would need without the chain (every rejected row, and every tight row that the projection test would not decide), timed in the logged solve; the saving is still a model, because a skipped build also withdraws its box points from its children.\n")
     print("| problem | builds skipped by the oracle (D*L) | oracle saving (cyc), C > D*L | oracle saving (instr) | oracle with measured LP costs (cyc), C > X | builds skipped (measured) | oracle with measured costs (instr) | share of C spent in failed builds | chain off, shared builder: total cyc ratio | instr ratio | regions on/off |")
     print("|---|---|---|---|---|---|---|---|---|---|---|")
     orc = {}; orx = {}
@@ -260,6 +272,28 @@ def main():
     for p in allp:
         oks = data[p]["oks"]
         print(f"| {p} | {sum(b['rej'] for b in oks)} | {sum(b['a1'] for b in oks)} ({sum(b['a1u'] for b in oks)}) | {sum(b['tight'] for b in oks)} | {sum(b['a2'] for b in oks)} ({sum(b['a2d'] for b in oks)}) |")
+
+
+
+    # all-cut builds
+    print("\n## 5. Builds whose box cut leaves out every objective (idle chain call)\n")
+    print(f"These builds call `box_chain_cut` but every objective is cut, so the call is idle; the census above (table 1) lists only builds with at least one objective. The projection constant k = {KK:.3g} cycles per m^2 nt comes from them. Cost columns: C = chain call, rows = the row tests of the build including real row LPs; for all-cut builds measured (row-test sub-phase), for full-chain builds estimated as real row-LP cost plus (m - D) projection tests at k (the logged row-test sub-phase there contains the audit LPs); successful builds only. Extending the all-cut cost to every full-chain build: saving = n_full * (mean full - mean all-cut) / solve; the sample is selected (children of full-chain parents), so it is indicative.\n")
+    print("| problem | chain calls | all-cut builds | idle C per call (kcyc) | idle C share of solve | C share incl. idle | full-chain build: C + rows (kcyc) | all-cut build: C + rows (kcyc) | all-cut: row LPs/build (kcyc/LP) | full-chain: real row LPs/build, mean X per real LP (kcyc) | extension saving |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|")
+    for p in order:
+        d = data[p]
+        called = [b for b in d["bs"] if b["called"]]
+        acs = [b for b in called if b["allcut"] and b["ok"]]
+        if not acs:
+            continue
+        full = [b for b in d["oks"]]
+        idle = sum(b["Cc"] for b in acs)
+        Call = sum(b["Cc"] for b in called)
+        fc = sum(b["Cc"] + b["Lc"] + (b["m"] - b["D"]) * KK * b["m"] * b["nt"] for b in full) / max(1, len(full))
+        ac_ = sum(b["Cc"] + b["rt"] for b in acs) / len(acs)
+        acl = sum(b["lpr"] for b in acs) / len(acs)
+        acc = sum(b["Lc"] for b in acs) / max(1, sum(b["lpr"] for b in acs))
+        print(f"| {p} | {len(called)} | {len(acs)} | {idle/len(acs)/1e3:.1f} | {100*idle/d['tc']:.1f}% | {100*Call/d['tc']:.1f}% | {fc/1e3:.0f} | {ac_/1e3:.0f} | {acl:.1f} ({acc/1e3:.1f}) | {sum(b['lpr'] for b in full)/len(full):.1f} real, {sum(b['Xlp'] for b in full)/max(1,sum(b['lpr'] for b in full))/1e3:.1f} mean X/real-LP | {100*len(full)*(fc-ac_)/d['tc']:.1f}% |")
 
 
 main()
