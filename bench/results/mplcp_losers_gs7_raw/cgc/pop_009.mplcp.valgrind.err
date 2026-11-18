@@ -1,0 +1,36 @@
+==2746224== Callgrind, a call-graph generating cache profiler
+==2746224== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==2746224== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==2746224== Command: /home/hsuhsing/rpopt/loser-reprofile/bin/solve_cg_prof mplcp 20 /home/hsuhsing/rpopt/loser-reprofile/probs/pop_009.json
+==2746224== 
+--2746224-- warning: L3 cache found, using its data for the LL simulation.
+==2746224== For interactive control, run 'callgrind_control -h'.
+DEPROWS removed 1 of 18 ms 35.091 undecided 0 uncertified 0 guarded 0 maxbound 4.32e-9 rows [17] boxR 2.125e4
+DUALCERT dual 1 fallback 0
+DEPSUPP 17:16,19,22,23
+DEPGUARD 
+LABELS original
+LOAD ms 150.540 presolve on
+==2746224== 
+==2746224== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==2746224== Collected : 276476288 77143303 22542926 2248319 511850 542235 3604 92 6844 42301635 2569163 440398 29864
+==2746224== 
+==2746224== I   refs:      276,476,288
+==2746224== I1  misses:      2,248,319
+==2746224== LLi misses:          3,604
+==2746224== I1  miss rate:        0.81%
+==2746224== LLi miss rate:        0.00%
+==2746224== 
+==2746224== D   refs:       99,686,229  (77,143,303 rd + 22,542,926 wr)
+==2746224== D1  misses:      1,054,085  (   511,850 rd +    542,235 wr)
+==2746224== LLd misses:          6,936  (        92 rd +      6,844 wr)
+==2746224== D1  miss rate:         1.1% (       0.7%   +        2.4%  )
+==2746224== LLd miss rate:         0.0% (       0.0%   +        0.0%  )
+==2746224== 
+==2746224== LL refs:         3,302,404  ( 2,760,169 rd +    542,235 wr)
+==2746224== LL misses:          10,540  (     3,696 rd +      6,844 wr)
+==2746224== LL miss rate:          0.0% (       0.0%   +        0.0%  )
+==2746224== 
+==2746224== Branches:       42,742,033  (42,301,635 cond +    440,398 ind)
+==2746224== Mispredicts:     2,599,027  ( 2,569,163 cond +     29,864 ind)
+==2746224== Mispred rate:          6.1% (       6.1%     +        6.8%   )

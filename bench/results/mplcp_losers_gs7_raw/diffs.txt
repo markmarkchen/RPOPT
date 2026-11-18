@@ -1,0 +1,155 @@
+pop_014: mplcp 3493k, parametric_daqp 3105k, diff 387k
+ mplcp larger:
+     1421.8k  (m 1421.8k, w 0.0k) rpopt::algorithms::mplcp::build::clip_flags::{{closure}}
+      328.4k  (m 328.4k, w 0.0k) rpopt::algorithms::mplcp::adjacent
+      130.4k  (m 130.4k, w 0.0k) rpopt::algorithms::mplcp::build::build_region
+      109.1k  (m 109.1k, w 0.0k) rpopt::algorithms::mplcp::rank1_inner
+       78.8k  (m 78.8k, w 0.0k) rpopt::utils::unique_hyperplane_flags
+       78.0k  (m 78.0k, w 0.0k) rpopt::algorithms::mplcp::rank1_members_flat
+       43.6k  (m 73.3k, w 29.8k) __memcpy_avx_unaligned_erms
+       41.7k  (m 41.7k, w 0.0k) <rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure
+       30.9k  (m 30.9k, w 0.0k) rpopt::algorithms::mplcp::expand_candidates
+       30.8k  (m 219.2k, w 188.4k) rpopt::solver::lp_core::rev::iterate
+       28.5k  (m 28.5k, w 0.0k) rpopt::algorithms::mplcp::Tab::flush
+       17.8k  (m 17.8k, w 0.0k) rpopt::algorithms::mplcp::null_basis_into
+       16.5k  (m 16.5k, w 0.0k) rpopt::algorithms::mplcp::idx_settled
+       16.2k  (m 16.2k, w 0.0k) rpopt::algorithms::mplcp::Tab::pivoted
+       15.0k  (m 15.0k, w 0.0k) rpopt::algorithms::mplcp::pivot_solve
+       13.2k  (m 13.2k, w 0.0k) rpopt::algorithms::mplcp::build_cand
+ winner larger:
+    -1301.1k  (m 56.3k, w 1357.5k) rpopt::mpqp_utils::clip_flags
+     -288.5k  (m 13.5k, w 302.0k) rpopt::mpqp_utils::propagate_box
+     -187.5k  (m 0.0k, w 187.5k) rpopt::algorithms::pdaqp::pdaqp
+     -154.6k  (m 9.9k, w 164.5k) rpopt::algorithms::pdaqp::daqp::Daqp::run
+     -104.7k  (m 5.8k, w 110.5k) rpopt::mpqp_utils::gen_cr_from_kkt
+      -38.3k  (m 35.7k, w 74.0k) hashbrown::map::HashMap<K,V,S,A>::insert
+      -33.3k  (m 1.0k, w 34.3k) rpopt::solver::lp_small::solve_with
+      -31.6k  (m 1.8k, w 33.4k) rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add
+      -12.1k  (m 13.7k, w 25.8k) realloc
+       -9.3k  (m 0.1k, w 9.5k) hashbrown::raw::RawTable<T,A>::reserve_rehash
+       -8.9k  (m 0.0k, w 8.9k) <core::iter::adapters::flatten::FlatMap<I,U,F> as core::iter::traits::iterator::Iterator>::next
+       -8.8k  (m 10.2k, w 19.0k) _int_realloc
+       -7.5k  (m 0.4k, w 7.9k) rpopt::mpqp_utils::gen_cr_from_kkt::{{closure}}
+       -6.2k  (m 0.9k, w 7.1k) alloc::raw_vec::RawVecInner<A>::grow_amortized
+       -4.9k  (m 0.3k, w 5.2k) rpopt::solver::lp_small::verdict
+       -4.6k  (m 0.3k, w 4.9k) rpopt::stats::Sharded::load
+pop_059: mplcp 9594k, parametric_daqp 8743k, diff 851k
+ mplcp larger:
+     3974.3k  (m 3974.3k, w 0.0k) rpopt::algorithms::mplcp::build::clip_flags::{{closure}}
+      803.1k  (m 803.1k, w 0.0k) rpopt::algorithms::mplcp::adjacent
+      367.6k  (m 367.6k, w 0.0k) rpopt::algorithms::mplcp::build::build_region
+      280.8k  (m 280.8k, w 0.0k) rpopt::algorithms::mplcp::rank1_inner
+      233.4k  (m 233.4k, w 0.0k) rpopt::algorithms::mplcp::rank1_members_flat
+      196.7k  (m 196.7k, w 0.0k) rpopt::utils::unique_hyperplane_flags
+      133.5k  (m 133.5k, w 0.0k) rpopt::algorithms::mplcp::Tab::flush
+      112.3k  (m 649.3k, w 537.1k) rpopt::solver::lp_core::rev::iterate
+      105.3k  (m 105.3k, w 0.0k) <rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure
+       94.7k  (m 181.4k, w 86.6k) __memcpy_avx_unaligned_erms
+       74.8k  (m 74.8k, w 0.0k) rpopt::algorithms::mplcp::expand_candidates
+       66.8k  (m 66.8k, w 0.0k) rpopt::algorithms::mplcp::null_basis_into
+ winner larger:
+    -3853.4k  (m 162.6k, w 4016.0k) rpopt::mpqp_utils::clip_flags
+     -924.1k  (m 20.8k, w 944.9k) rpopt::mpqp_utils::propagate_box
+     -468.5k  (m 0.0k, w 468.5k) rpopt::algorithms::pdaqp::pdaqp
+     -295.2k  (m 5.9k, w 301.2k) rpopt::mpqp_utils::gen_cr_from_kkt
+     -283.1k  (m 101.5k, w 384.6k) rpopt::algorithms::pdaqp::daqp::Daqp::run
+     -113.0k  (m 97.6k, w 210.6k) hashbrown::map::HashMap<K,V,S,A>::insert
+      -98.7k  (m 1.0k, w 99.7k) rpopt::solver::lp_small::solve_with
+      -59.6k  (m 20.3k, w 79.9k) rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add
+      -35.7k  (m 32.0k, w 67.8k) realloc
+      -26.1k  (m 24.0k, w 50.1k) _int_realloc
+      -22.8k  (m 0.0k, w 22.8k) <core::iter::adapters::flatten::FlatMap<I,U,F> as core::iter::traits::iterator::Iterator>::next
+      -21.2k  (m 0.4k, w 21.6k) rpopt::mpqp_utils::gen_cr_from_kkt::{{closure}}
+pop_021: mplcp 718904k, combinatorial_graph 556918k, diff 161986k
+ mplcp larger:
+   227874.9k  (m 227874.9k, w 0.0k) rpopt::boxlp::box_chain_cut
+    44280.4k  (m 44280.4k, w 0.0k) rpopt::algorithms::mplcp::rank1_members_flat
+    34824.8k  (m 34824.8k, w 0.0k) rpopt::algorithms::mplcp::adjacent
+    25154.3k  (m 25154.3k, w 0.0k) rpopt::algorithms::mplcp::build::build_region
+    16980.2k  (m 16980.2k, w 0.0k) rpopt::algorithms::mplcp::rank1_inner
+    16387.1k  (m 16387.1k, w 0.0k) rpopt::algorithms::mplcp::null_basis_into
+    12705.4k  (m 12705.4k, w 0.0k) rpopt::utils::unique_hyperplane_flags
+    11285.7k  (m 11285.7k, w 0.0k) rpopt::algorithms::pdaqp::daqp::Daqp::run
+     9460.2k  (m 9460.2k, w 0.0k) rpopt::boxlp::fill_r
+     6170.5k  (m 6170.5k, w 0.0k) rpopt::linalg::Lu::solve_into
+     4733.0k  (m 4733.0k, w 0.0k) rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add
+     4416.7k  (m 4416.7k, w 0.0k) <rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure
+     4360.3k  (m 4360.3k, w 0.0k) rpopt::linalg::Lu::new_with
+     3899.9k  (m 7145.9k, w 3246.0k) __memcpy_avx_unaligned_erms
+     3848.1k  (m 3848.1k, w 0.0k) rpopt::algorithms::mplcp::Tab::flush
+     3687.9k  (m 3691.2k, w 3.3k) rpopt::utils::chebyshev_ball
+     2978.6k  (m 2978.6k, w 0.0k) rpopt::boxlp::gs_add
+     2854.7k  (m 4826.9k, w 1972.3k) rpopt::program::MpProgram::region_rows
+ winner larger:
+  -228204.0k  (m 167852.1k, w 396056.1k) rpopt::solver::lp_core::rev::iterate
+   -14442.8k  (m 27.2k, w 14470.0k) rpopt::mpqp_utils::lp_flags
+   -12771.9k  (m 16867.2k, w 29639.0k) rpopt::solver::lp_core::rev::run
+   -12613.5k  (m 1110.5k, w 13724.0k) rpopt::boxlp::engine_bound_mode
+    -8841.4k  (m 0.0k, w 8841.4k) rpopt::algorithms::combinatorial_graph_bits::{{closure}}
+    -8704.0k  (m 13.1k, w 8717.1k) rpopt::mpqp_utils::gen_cr_from_kkt
+    -2212.1k  (m 0.0k, w 2212.1k) rpopt::algorithms::combinatorial_graph
+    -1432.0k  (m 0.0k, w 1432.0k) rpopt::mpqp_utils::lambda_rows_feasible_raw
+    -1422.0k  (m 7433.6k, w 8855.6k) _int_free
+    -1241.1k  (m 8710.2k, w 9951.3k) _int_malloc
+    -1003.5k  (m 1176.5k, w 2180.1k) calloc
+     -852.5k  (m 1.2k, w 853.7k) core::slice::sort::stable::quicksort::quicksort
+     -836.0k  (m 1.2k, w 837.2k) core::slice::sort::shared::smallsort::bidirectional_merge
+     -816.1k  (m 611.8k, w 1428.0k) rpopt::solver::lp_core::solve_from
+     -808.7k  (m 0.8k, w 809.6k) rpopt::program::MpProgram::optimal_control_law_dual_rank
+     -581.7k  (m 0.9k, w 582.6k) rpopt::mpqp_utils::gen_cr_from_kkt::{{closure}}
+     -553.6k  (m 1.2k, w 554.8k) rpopt::linalg::Cholesky::solve_mat_inplace
+     -549.7k  (m 0.7k, w 550.4k) rpopt::linalg::is_full_rank_rows
+pop_010: mplcp 49511k, parametric_daqp 41671k, diff 7841k
+ mplcp larger:
+    10424.1k  (m 10424.1k, w 0.0k) rpopt::boxlp::box_chain_cut
+     7298.7k  (m 7298.7k, w 0.0k) rpopt::algorithms::mplcp::adjacent
+     1947.0k  (m 1947.0k, w 0.0k) rpopt::algorithms::mplcp::build::build_region
+     1687.6k  (m 1687.6k, w 0.0k) rpopt::utils::unique_hyperplane_flags
+     1336.6k  (m 1336.6k, w 0.0k) rpopt::algorithms::mplcp::rank1_inner
+     1021.8k  (m 1021.8k, w 0.0k) <rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure
+      768.5k  (m 768.5k, w 0.0k) rpopt::algorithms::mplcp::rank1_members_flat
+      671.0k  (m 873.2k, w 202.2k) __memcpy_avx_unaligned_erms
+      447.2k  (m 447.2k, w 0.0k) rpopt::boxlp::fill_r
+      382.4k  (m 382.4k, w 0.0k) rpopt::linalg::Lu::solve_into
+      268.2k  (m 698.0k, w 429.8k) __memset_avx2_unaligned_erms
+      204.0k  (m 204.0k, w 0.0k) rpopt::linalg::Lu::new_with
+ winner larger:
+   -15738.5k  (m 13080.6k, w 28819.1k) rpopt::solver::lp_core::rev::iterate
+    -1278.6k  (m 34.9k, w 1313.5k) rpopt::mpqp_utils::lp_flags
+    -1034.6k  (m 1316.6k, w 2351.1k) rpopt::solver::lp_core::rev::run
+     -705.1k  (m 102.9k, w 808.0k) rpopt::boxlp::engine_bound_mode
+     -503.7k  (m 14.5k, w 518.2k) rpopt::mpqp_utils::gen_cr_from_kkt
+     -438.1k  (m 0.0k, w 438.1k) rpopt::algorithms::pdaqp::pdaqp
+     -201.3k  (m 202.3k, w 403.6k) rpopt::algorithms::pdaqp::daqp::Daqp::run
+     -143.6k  (m 3.1k, w 146.7k) hashbrown::map::HashMap<K,V,S,A>::insert
+     -100.9k  (m 501.3k, w 602.1k) _int_malloc
+      -83.8k  (m 408.3k, w 492.1k) _int_free
+      -57.5k  (m 1.5k, w 59.0k) core::slice::sort::stable::quicksort::quicksort
+      -56.3k  (m 1.6k, w 57.9k) core::slice::sort::shared::smallsort::bidirectional_merge
+pop_009: mplcp 13826k, parametric_daqp 13268k, diff 558k
+ mplcp larger:
+     5911.6k  (m 5911.6k, w 0.0k) rpopt::algorithms::mplcp::build::clip_flags::{{closure}}
+     1327.8k  (m 1327.8k, w 0.0k) rpopt::algorithms::mplcp::adjacent
+      601.5k  (m 601.5k, w 0.0k) rpopt::algorithms::mplcp::build::build_region
+      402.4k  (m 402.4k, w 0.0k) rpopt::algorithms::mplcp::rank1_inner
+      385.7k  (m 385.7k, w 0.0k) rpopt::utils::unique_hyperplane_flags
+      268.9k  (m 268.9k, w 0.0k) rpopt::algorithms::mplcp::rank1_members_flat
+      188.2k  (m 188.2k, w 0.0k) <rpopt::algorithms::mplcp::Tab as rpopt::algorithms::mplcp::Basis>::pivot_measure
+      159.0k  (m 280.9k, w 121.9k) __memcpy_avx_unaligned_erms
+      144.1k  (m 144.1k, w 0.0k) rpopt::algorithms::mplcp::Tab::flush
+      136.7k  (m 1026.0k, w 889.3k) rpopt::solver::lp_core::rev::iterate
+      100.8k  (m 100.8k, w 0.0k) rpopt::algorithms::mplcp::expand_candidates
+       83.2k  (m 83.2k, w 0.0k) core::slice::sort::shared::smallsort::small_sort_network
+ winner larger:
+    -6051.3k  (m 127.3k, w 6178.6k) rpopt::mpqp_utils::clip_flags
+    -1516.6k  (m 31.0k, w 1547.6k) rpopt::mpqp_utils::propagate_box
+     -568.0k  (m 0.0k, w 568.0k) rpopt::algorithms::pdaqp::pdaqp
+     -547.8k  (m 92.0k, w 639.9k) rpopt::algorithms::pdaqp::daqp::Daqp::run
+     -479.7k  (m 7.8k, w 487.5k) rpopt::mpqp_utils::gen_cr_from_kkt
+     -183.7k  (m 138.7k, w 322.4k) hashbrown::map::HashMap<K,V,S,A>::insert
+     -172.3k  (m 2.7k, w 175.0k) rpopt::solver::lp_small::solve_with
+     -122.5k  (m 18.1k, w 140.7k) rpopt::algorithms::pdaqp::daqp::Daqp::ldl_add
+      -62.6k  (m 1.0k, w 63.6k) core::slice::sort::shared::smallsort::bidirectional_merge
+      -47.0k  (m 43.3k, w 90.3k) realloc
+      -37.1k  (m 0.6k, w 37.7k) rpopt::mpqp_utils::gen_cr_from_kkt::{{closure}}
+      -36.8k  (m 0.1k, w 36.9k) hashbrown::raw::RawTable<T,A>::reserve_rehash

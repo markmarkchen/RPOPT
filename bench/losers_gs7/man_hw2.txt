@@ -1,0 +1,10 @@
+pop_014 4 -
+pop_014 5 -
+pop_021 4 combinatorial_graph
+pop_021 5 combinatorial_graph
+pop_059 4 combinatorial_graph
+pop_059 5 combinatorial_graph
+pop_009 4 -
+pop_009 5 -
+pop_010 4 combinatorial_graph
+pop_010 5 combinatorial_graph
