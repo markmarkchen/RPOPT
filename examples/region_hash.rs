@@ -191,6 +191,11 @@ fn main() {
             let (gn, gmed, g9, g7) = rpopt::boxlp::gap_summary();
             eprintln!("box_chain regions {creg} fallbacks_incl_init {cfb} engine_lps {ceng} init_failures {cinit} rebuild_resolved {creb} switched_off {coff} at_region {coff_at} no_outer_box {cno} gap_objectives {gn} gap_median<={gmed:.0e} gap_above_1e-9 {g9:.4} gap_above_1e-7 {g7:.4}");
         }
+        // MPLCP_ROWLP set: the per-row LP counters of the solve (row LPs, reduced LPs, rows given, rows of the full set, verify comparisons, differing verdicts decided / with an undecided side)
+        if std::env::var("MPLCP_ROWLP").is_ok() {
+            eprintln!("rowlp counts {:?}", rpopt::algorithms::mplcp::rowlp_counts());
+            rpopt::algorithms::mplcp::rowlp_reset();
+        }
         if std::env::var("MPLCP_SATFAST").is_ok() {
             eprintln!("satfast offered/elided/refused_own/refused_mult/refused_b/audit_checks {:?}", rpopt::algorithms::mplcp::satfast_stats());
         }

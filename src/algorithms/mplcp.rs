@@ -6741,6 +6741,47 @@ pub fn set_chain_skip_t(t: f64) {
     build::set_chain_skip_t(t);
 }
 
+/// Setting of the per-row LPs of the LP-path region builder (`MPLCP_ROWLP` sets it from the environment, read once): bit 0 gives each per-row LP the live rows
+/// minus the rows already shown tight nowhere on the region (rejected by the chain's box, or an earlier decided "does not bind" of the same build), bit 1 starts
+/// it at the chain's box point with the largest `a_p v` instead of the Chebyshev centre, bit 2 is verify mode (also runs the full LP from the centre and counts
+/// verdicts that differ, see `rowlp_counts`). Same regions in exact arithmetic (see `RowSet` in `mplcp_build.rs`).
+pub fn set_rowlp(mode: u8) {
+    build::set_rowlp(mode);
+}
+
+/// Counters of the per-row LPs since `rowlp_reset`: row LPs, LPs run on a reduced set, rows given to the LPs, rows the full set would have given, verify
+/// comparisons, verdicts that differ between two decided LPs, verdicts that differ with an undecided LP on one side, (unused).
+pub fn rowlp_counts() -> [u64; 8] {
+    build::rowlp_counts()
+}
+
+pub fn rowlp_reset() {
+    build::rowlp_reset();
+}
+
+/// Shadow-census totals as one JSON object (feature `rowlp_census`): per variant full, reduced, reduced_box: LPs, rows, iterations, instructions, differing
+/// verdicts (both decided / an undecided side), verdicts "binds".
+#[cfg(feature = "rowlp_census")]
+pub fn rowlp_census_json() -> String {
+    use std::sync::atomic::Ordering::Relaxed;
+    let c = &build::census::C;
+    let mut s = String::from("{");
+    for (v, name) in ["full", "reduced", "reduced_box"].iter().enumerate() {
+        let g = |k: usize| c[v * 8 + k].load(Relaxed);
+        s += &format!(
+            "\"{name}\":{{\"lps\":{},\"rows\":{},\"iters\":{},\"instr\":{},\"differ\":{},\"differ_und\":{},\"binds\":{}}},",
+            g(0), g(1), g(2), g(3), g(4), g(5), g(6)
+        );
+    }
+    s += &format!("\"build_instr\":{},\"box_found\":{}}}", build::census::BUILD_INSTR.load(Relaxed), build::census::BOX_FOUND.load(Relaxed));
+    s
+}
+
+#[cfg(feature = "rowlp_census")]
+pub fn rowlp_census_reset() {
+    build::census::reset();
+}
+
 /// Switches the chained bounding-box LPs of the LP-path region builder (6 or more parameters; default on).
 /// Off sends every region to the shared builder, the previous behaviour; for comparisons.
 pub fn set_box_chain(on: bool) {

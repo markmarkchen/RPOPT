@@ -132,6 +132,9 @@ fn main() {
         println!("R1CENSUS reason3 {} reason4 {} reason4_forced {} forced_zcol_over_1e-8 {}", g(48 + 3), g(48 + 4), g(88), g(80));
         println!("R1REASONS {:?}", (1..=10).map(|k| g(48 + k)).collect::<Vec<u64>>());
     }
+    if std::env::var("MPLCP_ROWLP").is_ok() {
+        eprintln!("rowlp counts {:?}", rpopt::algorithms::mplcp::rowlp_counts());
+    }
     eprintln!("satfast offered/elided/refused_own/refused_mult/refused_b/audit_checks {:?}", rpopt::algorithms::mplcp::satfast_stats());
     {
         let fp = rpopt::algorithms::mplcp::facet_pair_stats();

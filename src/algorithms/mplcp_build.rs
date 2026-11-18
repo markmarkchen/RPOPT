@@ -788,6 +788,247 @@ pub(super) fn chain_skip_t() -> f64 {
     t
 }
 
+// ------------------------------------------------------------------ per-row LP: reduced row set and box-point start (MPLCP_ROWLP)
+
+use std::sync::atomic::AtomicU8;
+
+const RL_UNSET: u8 = u8::MAX;
+static ROWLP: AtomicU8 = AtomicU8::new(RL_UNSET);
+/// Bit 0 of `MPLCP_ROWLP`: each per-row LP of `lp_path` gets the live rows minus the rows already shown tight nowhere on the region.
+pub(super) const RL_REDUCED: u8 = 1;
+/// Bit 1: the per-row LP starts at the chain's box point with the largest `a_p v` instead of the Chebyshev centre.
+pub(super) const RL_BOXSTART: u8 = 2;
+/// Bit 2: verify mode. The configured LP decides, and the full LP from the centre is run as well; verdicts that differ are counted.
+pub(super) const RL_VERIFY: u8 = 4;
+/// Default setting of `MPLCP_ROWLP` (bits above).
+pub(super) const RL_DEFAULT: u8 = 0;
+
+/// Overrides `MPLCP_ROWLP` (bits 0 to 2, see `RL_REDUCED`, `RL_BOXSTART`, `RL_VERIFY`).
+pub(super) fn set_rowlp(m: u8) {
+    ROWLP.store(m, AO::Relaxed);
+}
+/// The setting of `MPLCP_ROWLP` (an integer, read once from the environment; `set_rowlp` overrides it).
+pub(super) fn rowlp_mode() -> u8 {
+    let v = ROWLP.load(AO::Relaxed);
+    if v != RL_UNSET {
+        return v;
+    }
+    let m = std::env::var("MPLCP_ROWLP").ok().and_then(|s| s.trim().parse::<u8>().ok()).filter(|m| *m < 8).unwrap_or(RL_DEFAULT);
+    ROWLP.store(m, AO::Relaxed);
+    m
+}
+
+/// Counters of the per-row LPs of `lp_path` (all threads): 0 row LPs, 1 LPs that ran on a reduced set, 2 rows given to LPs (as run), 3 rows the full set
+/// would have given, 4 verify comparisons, 5 verdict disagreements between two decided LPs, 6 disagreements where one of the two LPs was undecided.
+static RL_CNT: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
+pub(super) fn rowlp_counts() -> [u64; 8] {
+    let mut o = [0u64; 8];
+    for (k, c) in RL_CNT.iter().enumerate() {
+        o[k] = c.load(AO::Relaxed);
+    }
+    o
+}
+pub(super) fn rowlp_reset() {
+    for c in RL_CNT.iter() {
+        c.store(0, AO::Relaxed);
+    }
+}
+
+/// The rows of one build's per-row LPs that are known to be tight nowhere on the region.
+///
+/// Exactness. Let P = {x : E x <= f} be the region (rows of the live set). A row r that is tight at no point of P (`E_r x < f_r` for every x in P) can be
+/// dropped: P' = {x : E_{-r} x <= f_{-r}} equals P. If some y in P' violated row r, the segment from an interior point z of P to y would leave P through
+/// a boundary point of P' where row r is tight, and that point is in P' and in P (it satisfies every row), contradicting that r is tight nowhere on P.
+/// The same argument holds for a whole set of such rows at once, one row at a time. `lp_row_binds(p)` asks whether `{x in P : E_p x = f_p}` is non-empty,
+/// a property of P alone, so every verdict is the same on P' as on P in exact arithmetic. Two kinds of rows are known to be tight nowhere on P: those the
+/// chain's box rejects (`reject_by`: the box contains P and the row cannot reach `f_p` inside it), and those whose own LP returned a decided "does not
+/// bind". A row whose LP was undecided (kept as binding by `lp_row_binds`) is never removed, and the Farkas box (`ROW_BOX`) is not changed. In floating
+/// point the LP takes another pivot path, so a verdict inside the tolerance band can move; verify mode (bit 2) counts such cases.
+struct RowSet {
+    removed: Vec<bool>,
+    nrem: usize,
+    /// the reduced matrix holds the rows with `removed` false as of `built` removals (usize::MAX: not built yet)
+    built: usize,
+    /// removals since the last `sync`
+    pending: Vec<usize>,
+    e: Mat,
+    f: Vec<f64>,
+    /// live position -> row of `e` (usize::MAX when removed)
+    rpos: Vec<usize>,
+}
+
+impl RowSet {
+    fn new(m: usize) -> RowSet {
+        RowSet { removed: vec![false; m], nrem: 0, built: usize::MAX, pending: vec![], e: Mat { rows: 0, cols: 0, data: vec![] }, f: vec![], rpos: vec![usize::MAX; m] }
+    }
+    fn remove(&mut self, l: usize) {
+        if !self.removed[l] {
+            self.removed[l] = true;
+            self.nrem += 1;
+            self.pending.push(l);
+        }
+    }
+    /// Brings the reduced rows up to date: a full rebuild for the first call or after many removals, otherwise one row at a time is cut out of the reduced matrix.
+    fn sync(&mut self, el: &Mat, fl: &[f64]) {
+        if self.built == self.nrem {
+            return;
+        }
+        if self.built == usize::MAX || self.pending.len() > 4 {
+            self.e.data.clear();
+            self.f.clear();
+            let mut k = 0;
+            for l in 0..el.rows {
+                if self.removed[l] {
+                    self.rpos[l] = usize::MAX;
+                } else {
+                    self.rpos[l] = k;
+                    k += 1;
+                    self.e.data.extend_from_slice(el.row(l));
+                    self.f.push(fl[l]);
+                }
+            }
+            self.e.rows = k;
+            self.e.cols = el.cols;
+        } else {
+            let n = el.cols;
+            for &l in &self.pending {
+                let i = self.rpos[l];
+                self.e.data.drain(i * n..(i + 1) * n);
+                self.f.remove(i);
+                self.e.rows -= 1;
+                self.rpos[l] = usize::MAX;
+                for r in self.rpos.iter_mut() {
+                    if *r != usize::MAX && *r > i {
+                        *r -= 1;
+                    }
+                }
+            }
+        }
+        self.pending.clear();
+        self.built = self.nrem;
+    }
+}
+
+/// The box vertex `v` of the chain with the largest `a v` (the starting point nearest to the hyperplane of the row); None when the chain left no point.
+fn box_start<'a>(a: &[f64], pts: &'a [f64], nt: usize) -> Option<&'a [f64]> {
+    let mut best: Option<(&[f64], f64)> = None;
+    for v in pts.chunks_exact(nt) {
+        if v[0].is_nan() {
+            continue;
+        }
+        let d = crate::linalg::dot(a, v);
+        if best.is_none_or(|(_, bd)| d > bd) {
+            best = Some((v, d));
+        }
+    }
+    best.map(|(v, _)| v)
+}
+
+/// Verdict of the per-row LP of live row `l` (`lp_row_binds`), under the setting `mode`. `pts` are the chain's box points (flattened, nt each) when the chain ran.
+fn row_lp_verdict(mode: u8, rs: &mut RowSet, el: &Mat, fl: &[f64], l: usize, center: &[f64], pts: Option<&[f64]>) -> bool {
+    use crate::solver::lp::{last_status, lp_row_binds, LpStatus};
+    #[cfg(feature = "rowlp_census")]
+    {
+        let _ = mode;
+        census::run(rs, el, fl, l, center, pts)
+    }
+    #[cfg(not(feature = "rowlp_census"))]
+    {
+        let x0: &[f64] = if mode & RL_BOXSTART != 0 { pts.and_then(|p| box_start(el.row(l), p, el.cols)).unwrap_or(center) } else { center };
+        let reduced = mode & RL_REDUCED != 0 && rs.nrem > 0;
+        let r = if reduced {
+            rs.sync(el, fl);
+            lp_row_binds(&rs.e, &rs.f, rs.rpos[l], x0)
+        } else {
+            lp_row_binds(el, fl, l, x0)
+        };
+        let st = last_status();
+        RL_CNT[0].fetch_add(1, AO::Relaxed);
+        RL_CNT[2].fetch_add(if reduced { rs.e.rows } else { el.rows } as u64, AO::Relaxed);
+        RL_CNT[3].fetch_add(el.rows as u64, AO::Relaxed);
+        if reduced {
+            RL_CNT[1].fetch_add(1, AO::Relaxed);
+        }
+        if mode & RL_VERIFY != 0 {
+            let rf = lp_row_binds(el, fl, l, center);
+            let sf = last_status();
+            RL_CNT[4].fetch_add(1, AO::Relaxed);
+            if rf != r {
+                RL_CNT[if st == LpStatus::Undecided || sf == LpStatus::Undecided { 6 } else { 5 }].fetch_add(1, AO::Relaxed);
+            }
+        }
+        if mode & RL_REDUCED != 0 && !r && st != LpStatus::Undecided {
+            rs.remove(l);
+        }
+        r
+    }
+}
+
+#[cfg(feature = "rowlp_census")]
+pub(super) mod census {
+    //! Shadow census (feature `rowlp_census`, examples/rowlp_census.rs): every per-row LP runs on the full rows from the centre (the verdict used), then
+    //! on the reduced rows from the centre, then on the reduced rows from the box point. Per variant: LPs, rows, simplex iterations, retired
+    //! instructions (rdpmc, `degprof`), verdicts that differ from the full LP's, split by whether either LP was undecided.
+    use super::*;
+    use crate::degprof::{iter_now, since, tick};
+    use crate::solver::lp::{last_status, lp_row_binds, LpStatus};
+
+    pub const NV: usize = 3;
+    // per variant (stride 8): 0 LPs, 1 rows, 2 iterations, 3 instructions, 4 verdict differs (both decided), 5 differs with an undecided side, 6 binds
+    pub static C: [AtomicU64; NV * 8] = [const { AtomicU64::new(0) }; NV * 8];
+    pub static BUILD_INSTR: AtomicU64 = AtomicU64::new(0);
+    pub static BOX_FOUND: AtomicU64 = AtomicU64::new(0);
+
+    pub fn reset() {
+        for c in C.iter() {
+            c.store(0, AO::Relaxed);
+        }
+        BUILD_INSTR.store(0, AO::Relaxed);
+        BOX_FOUND.store(0, AO::Relaxed);
+    }
+
+    pub fn run(rs: &mut RowSet, el: &Mat, fl: &[f64], l: usize, center: &[f64], pts: Option<&[f64]>) -> bool {
+        let one = |e: &Mat, f: &[f64], p: usize, x0: &[f64]| -> (bool, LpStatus, u64, u64) {
+            let (i0, t0) = (iter_now(), tick());
+            let r = lp_row_binds(e, f, p, x0);
+            let d = since(t0);
+            (r, last_status(), iter_now() - i0, d.1)
+        };
+        let add = |v: usize, rows: usize, o: (bool, LpStatus, u64, u64), rf: Option<(bool, LpStatus)>| {
+            C[v * 8].fetch_add(1, AO::Relaxed);
+            C[v * 8 + 1].fetch_add(rows as u64, AO::Relaxed);
+            C[v * 8 + 2].fetch_add(o.2, AO::Relaxed);
+            C[v * 8 + 3].fetch_add(o.3, AO::Relaxed);
+            if o.0 {
+                C[v * 8 + 6].fetch_add(1, AO::Relaxed);
+            }
+            if let Some((b, s)) = rf {
+                if b != o.0 {
+                    C[v * 8 + if s == LpStatus::Undecided || o.1 == LpStatus::Undecided { 5 } else { 4 }].fetch_add(1, AO::Relaxed);
+                }
+            }
+        };
+        let full = one(el, fl, l, center);
+        add(0, el.rows, full, None);
+        let t0 = tick();
+        rs.sync(el, fl);
+        BUILD_INSTR.fetch_add(since(t0).1, AO::Relaxed);
+        let rp = rs.rpos[l];
+        let red = one(&rs.e, &rs.f, rp, center);
+        add(1, rs.e.rows, red, Some((full.0, full.1)));
+        let bs = pts.and_then(|p| box_start(el.row(l), p, el.cols));
+        if bs.is_some() {
+            BOX_FOUND.fetch_add(1, AO::Relaxed);
+        }
+        let rb = one(&rs.e, &rs.f, rp, bs.unwrap_or(center));
+        add(2, rs.e.rows, rb, Some((full.0, full.1)));
+        if !full.0 && full.1 != LpStatus::Undecided {
+            rs.remove(l);
+        }
+        full.0
+    }
+}
+
 /// The redundancy step of `mpqp_utils::gen_cr_from_prepared` for 6 or more parameters, with the 2n
 /// bounding-box LPs of the screening done by `boxlp::box_chain` (started at a vertex of the
 /// parent's box on the shared facet when there is one). Same rows, same flags up to ties at the
@@ -973,7 +1214,19 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             }
             r
         };
-        let test = |p: usize| -> bool {
+        // per-row LPs on the rows not yet shown tight nowhere on the region (`RowSet`, `MPLCP_ROWLP`): the rows the chain's box rejects start out removed
+        let rl_mode = rowlp_mode();
+        let mut rs = RowSet::new(el.rows);
+        if rl_mode & RL_REDUCED != 0 || cfg!(feature = "rowlp_census") {
+            if let Some((lo, hi, _)) = &bbox {
+                for l in 0..el.rows {
+                    if reject_by(el.row(l), fl[l], lo, hi) {
+                        rs.remove(l);
+                    }
+                }
+            }
+        }
+        let mut test = |p: usize| -> bool {
             let lp_ = live_pos[p];
             if lp_ == usize::MAX {
                 return false;
@@ -1059,7 +1312,7 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
             let mut _d_rl = crate::degprof::SubTimer::new(13);
             #[cfg(feature = "degen_profile")]
             let _d_rsp = crate::degprof::LpSpan::new(24);
-            let _d_res = crate::dup_call!(RowLp, |k| { k.both_u(_dup_hel); k.both_u(lp_ as u64); k.strict_f(&center) }, crate::solver::lp::lp_row_binds(&el, &fl, lp_, &center));
+            let _d_res = crate::dup_call!(RowLp, |k| { k.both_u(_dup_hel); k.both_u(lp_ as u64); k.strict_f(&center) }, row_lp_verdict(rl_mode, &mut rs, &el, &fl, lp_, &center, bbox.as_ref().map(|b| b.2.as_slice())));
             #[cfg(feature = "dup_census")]
             crate::dupcensus::row_lp_result(_d_res);
             #[cfg(feature = "degen_profile")]
@@ -1079,7 +1332,7 @@ fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::P
         #[cfg(feature = "dup_census")]
         let _dup_rows = crate::dupcensus::stage(crate::dupcensus::S_ROWS);
         #[cfg(not(feature = "dup_census"))]
-        let fl_out: Vec<bool> = (0..e.rows).map(test).collect();
+        let fl_out: Vec<bool> = (0..e.rows).map(&mut test).collect();
         #[cfg(feature = "dup_census")]
         let fl_out: Vec<bool> = (0..e.rows)
             .map(|p| {
@@ -1649,5 +1902,101 @@ mod clip_fast_tests {
         assert!(p0.iter().zip(p1.iter()).all(|(x, y)| x.iter().zip(y).all(|(a, c)| a.to_bits() == c.to_bits())));
         assert_eq!(t0, t1);
         assert!(w0 > 8 && p0.len() > 3, "the cuts must run"); // the unit cube has 8 vertices; the cuts replace some of them
+    }
+
+    fn cube_with_extras() -> (Mat, Vec<f64>) {
+        // the cube |x_i| <= 1 in 3 dimensions (rows 0..6), a row touching one corner only (6: x+y+z <= 3, binds at a vertex), a duplicate of row 0 (7, binds),
+        // and rows tight nowhere (8: x <= 2, 9: x + y <= 5, 10: -x - y - z <= 4)
+        let rows: [([f64; 3], f64); 11] = [
+            ([1.0, 0.0, 0.0], 1.0),
+            ([-1.0, 0.0, 0.0], 1.0),
+            ([0.0, 1.0, 0.0], 1.0),
+            ([0.0, -1.0, 0.0], 1.0),
+            ([0.0, 0.0, 1.0], 1.0),
+            ([0.0, 0.0, -1.0], 1.0),
+            ([1.0, 1.0, 1.0], 3.0),
+            ([1.0, 0.0, 0.0], 1.0),
+            ([1.0, 0.0, 0.0], 2.0),
+            ([1.0, 1.0, 0.0], 5.0),
+            ([-1.0, -1.0, -1.0], 4.0),
+        ];
+        let mut data = vec![];
+        let mut f = vec![];
+        for (a, b) in rows.iter() {
+            data.extend_from_slice(a);
+            f.push(*b);
+        }
+        (Mat { rows: rows.len(), cols: 3, data }, f)
+    }
+
+    #[test]
+    fn rowset_removes_rows_and_maps_positions() {
+        let (e, f) = cube_with_extras();
+        let mut rs = RowSet::new(e.rows);
+        rs.sync(&e, &f);
+        assert_eq!((rs.e.rows, rs.nrem), (11, 0));
+        assert_eq!(rs.rpos[10], 10);
+        rs.remove(8);
+        rs.remove(9);
+        rs.remove(9); // removing twice counts once
+        assert_eq!(rs.nrem, 2);
+        rs.sync(&e, &f);
+        assert_eq!(rs.e.rows, 9);
+        assert_eq!((rs.rpos[7], rs.rpos[8], rs.rpos[9], rs.rpos[10]), (7, usize::MAX, usize::MAX, 8));
+        assert_eq!(rs.e.row(8), e.row(10));
+        assert_eq!(rs.f[8], f[10]);
+        let before = rs.e.data.clone();
+        rs.sync(&e, &f); // nothing new removed: no rebuild
+        assert_eq!(rs.e.data, before);
+        // a single removal after the build is cut out of the reduced rows; the result equals a rebuild with the same removals
+        rs.remove(2);
+        rs.remove(0);
+        rs.sync(&e, &f);
+        let mut fresh = RowSet::new(e.rows);
+        for l in [8, 9, 2, 0] {
+            fresh.remove(l);
+        }
+        fresh.sync(&e, &f);
+        assert_eq!((rs.e.rows, &rs.e.data, &rs.f, &rs.rpos), (fresh.e.rows, &fresh.e.data, &fresh.f, &fresh.rpos));
+        assert_eq!(rs.e.rows, 7);
+    }
+
+    #[test]
+    fn box_start_takes_the_vertex_nearest_the_row_and_skips_missing_points() {
+        let pts = [f64::NAN, f64::NAN, f64::NAN, 1.0, -1.0, 0.0, 0.5, 0.5, 0.5, -1.0, 1.0, 1.0];
+        let v = box_start(&[1.0, 0.0, 0.0], &pts, 3).unwrap();
+        assert_eq!(v, &[1.0, -1.0, 0.0]);
+        let v = box_start(&[0.0, 0.0, -1.0], &pts, 3).unwrap();
+        assert_eq!(v, &[1.0, -1.0, 0.0]); // largest a v = 0 (ties keep the first)
+        let v = box_start(&[-1.0, 1.0, 1.0], &pts, 3).unwrap();
+        assert_eq!(v, &[-1.0, 1.0, 1.0]);
+        assert!(box_start(&[1.0, 0.0, 0.0], &[f64::NAN; 6], 3).is_none());
+        assert!(box_start(&[1.0, 0.0, 0.0], &[], 3).is_none());
+    }
+
+    /// Dropping the rows whose LP found them tight nowhere (one at a time, as `row_lp_verdict` does) leaves every other verdict unchanged, from either start.
+    #[test]
+    fn dropping_rows_tight_nowhere_keeps_every_verdict() {
+        use crate::solver::lp::lp_row_binds;
+        let (e, f) = cube_with_extras();
+        let centre = [0.0; 3];
+        let full: Vec<bool> = (0..e.rows).map(|p| lp_row_binds(&e, &f, p, &centre)).collect();
+        assert_eq!(full, vec![true, true, true, true, true, true, true, true, false, false, false]);
+        let pts = [1.0, 1.0, 1.0, -1.0, -1.0, -1.0, 1.0, -1.0, 1.0];
+        let mut rs = RowSet::new(e.rows);
+        let mut got = vec![];
+        for p in 0..e.rows {
+            let start = box_start(e.row(p), &pts, 3).unwrap();
+            rs.sync(&e, &f);
+            let r = lp_row_binds(&rs.e, &rs.f, rs.rpos[p], &centre);
+            let r2 = lp_row_binds(&rs.e, &rs.f, rs.rpos[p], start);
+            assert_eq!(r, r2, "row {p}: the start does not change the verdict");
+            if !r {
+                rs.remove(p);
+            }
+            got.push(r);
+        }
+        assert_eq!(got, full);
+        assert_eq!(rs.nrem, 3);
     }
 }

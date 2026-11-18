@@ -37,6 +37,13 @@ dup_census = []
 # Allocation counts of one solve (examples/alloc_profile.rs: a counting wrapper of the system allocator, inside the example only). Off by default.
 alloc_count = []
 
+# Shadow census of the per-row LPs of mplcp's LP-path builder (task rowlp-p1, examples/rowlp_census.rs): every row LP also runs on the reduced row set and from the box point.
+rowlp_census = ["degen_profile"]
+
+[[example]]
+name = "rowlp_census"
+required-features = ["rowlp_census"]
+
 [[example]]
 name = "lp_stall_probe"
 required-features = ["stall_probe"]
