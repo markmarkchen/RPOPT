@@ -251,6 +251,47 @@ fn main() {
     let mode = args[1].as_str();
     if mode == "a" {
         panic!("mode a needs the mix instrumentation of the thin-check branch; not on this tree");
+    } else if mode == "d" {
+        // d: <problem.json> <algorithm A> <algorithm B> <outdir> <sets file> (task masses-thin-split): solve with A and with B; for every listed set that is the
+        // active set of a region of A, the Chebyshev centre and radius of that region (its own rows), the QP at the centre (same active set, or the same x as the
+        // region's law within 1e-6) and the number of regions of B that contain the centre (tolerance 1e-9 and 0). Sets that A does not return have n_regions_a 0.
+        let (f, alg_a, alg_b, out) = (&args[2], &args[3], &args[4], &args[5]);
+        let name = std::path::Path::new(f).file_stem().unwrap().to_string_lossy().to_string();
+        let p = Arc::new(MpProgram::from_json_file(std::path::Path::new(f)).unwrap());
+        let sa = solve_mpqp(&p, MpqpAlgorithm::from_name(alg_a).expect("algorithm A"));
+        let sb = solve_mpqp(&p, MpqpAlgorithm::from_name(alg_b).expect("algorithm B"));
+        eprintln!("solved: {} regions (A), {} (B)", sa.critical_regions.len(), sb.critical_regions.len());
+        let mut w = std::io::BufWriter::new(std::fs::File::create(format!("{out}/{name}.jsonl")).unwrap());
+        for l in std::fs::read_to_string(&args[6]).unwrap().lines().filter(|l| !l.trim().is_empty()) {
+            let set: Vec<usize> = sorted(&l.split(|c: char| !c.is_ascii_digit()).filter(|t| !t.is_empty()).map(|t| t.parse().unwrap()).collect::<Vec<usize>>());
+            let mut v = json!({"problem": name, "set": set});
+            let hits: Vec<&CriticalRegion> = sa.critical_regions.iter().filter(|r| sorted(&r.active_set) == set).collect();
+            v["n_regions_a"] = json!(hits.len());
+            if let Some(cr) = hits.first() {
+                match cr.chebyshev() {
+                    None => v["radius"] = json!(null),
+                    Some((centre, rad)) => {
+                        v["radius"] = json!(rad);
+                        v["centre"] = json!(centre);
+                        let cov = |regs: &[CriticalRegion], tol: f64| regs.iter().filter(|r| r.is_inside(&centre, tol)).count();
+                        v["covered_b_loose"] = json!(cov(&sb.critical_regions, 1e-9));
+                        v["covered_b_strict"] = json!(cov(&sb.critical_regions, 0.0));
+                        match p.solve_theta(&centre) {
+                            None => v["qp"] = json!({"verdict": "none"}),
+                            Some(o) => {
+                                let xr = cr.evaluate(&centre);
+                                let nx = o.sol.len().min(xr.len());
+                                let d = (0..nx).map(|i| (xr[i] - o.sol[i]).abs() / (1.0 + o.sol[i].abs())).fold(0.0f64, f64::max);
+                                let same = sorted(&o.active_set) == set;
+                                v["qp"] = json!({"verdict": if same || d <= 1e-6 { "agree" } else { "other" }, "active_set_equal": same, "xdiff": d, "qp_active_set": sorted(&o.active_set)});
+                            }
+                        }
+                    }
+                }
+            }
+            writeln!(w, "{v}").unwrap();
+        }
+        w.flush().unwrap();
     } else if mode == "c" {
         // c: <problem.json> <algorithm> <outdir> <sets file>: solve with the algorithm (stall gap from RPOPT_LPSTALL), analyse the listed sets
         // (one per line, numbers separated by spaces, original numbering) against that solution (task lp-stall)

@@ -1,0 +1,146 @@
+{
+ "masses3_N2": {
+  "mplcp": 168,
+  "comb": 168,
+  "both": 167,
+  "only_mplcp": 1,
+  "only_comb": 1,
+  "only_mplcp_thin": 0,
+  "only_comb_thin": 0,
+  "only_mplcp_radius": [
+   0.3181,
+   0.3181
+  ],
+  "only_comb_radius": [
+   1.934,
+   1.934
+  ],
+  "radius_ratio_median_common": 1.0
+ },
+ "masses4_N2": {
+  "mplcp": 326,
+  "comb": 324,
+  "both": 323,
+  "only_mplcp": 3,
+  "only_comb": 1,
+  "only_mplcp_thin": 2,
+  "only_comb_thin": 0,
+  "only_mplcp_radius": [
+   5.756e-08,
+   0.2651
+  ],
+  "only_comb_radius": [
+   1.984,
+   1.984
+  ],
+  "radius_ratio_median_common": 1.0
+ },
+ "masses5_N2": {
+  "mplcp": 372,
+  "comb": 368,
+  "both": 367,
+  "only_mplcp": 5,
+  "only_comb": 1,
+  "only_mplcp_thin": 4,
+  "only_comb_thin": 0,
+  "only_mplcp_radius": [
+   5.155e-08,
+   0.2307
+  ],
+  "only_comb_radius": [
+   0.2606,
+   0.2606
+  ],
+  "radius_ratio_median_common": 1.0
+ },
+ "masses6_N2": {
+  "mplcp": 382,
+  "comb": 378,
+  "both": 377,
+  "only_mplcp": 5,
+  "only_comb": 1,
+  "only_mplcp_thin": 4,
+  "only_comb_thin": 0,
+  "only_mplcp_radius": [
+   5.148e-08,
+   0.2069
+  ],
+  "only_comb_radius": [
+   0.2358,
+   0.2358
+  ],
+  "radius_ratio_median_common": 1.0
+ },
+ "masses3_N4": {
+  "mplcp": 3642,
+  "comb": 3641,
+  "both": 3640,
+  "only_mplcp": 2,
+  "only_comb": 1,
+  "only_mplcp_thin": 1,
+  "only_comb_thin": 0,
+  "only_mplcp_radius": [
+   8.916e-08,
+   0.3181
+  ],
+  "only_comb_radius": [
+   0.6364,
+   0.6364
+  ],
+  "radius_ratio_median_common": 1.0
+ },
+ "masses4_N3": {
+  "mplcp": 2953,
+  "comb": 2890,
+  "both": 2889,
+  "only_mplcp": 64,
+  "only_comb": 1,
+  "only_mplcp_thin": 63,
+  "only_comb_thin": 0,
+  "only_mplcp_radius": [
+   1.103e-08,
+   0.2651
+  ],
+  "only_comb_radius": [
+   0.2513,
+   0.2513
+  ],
+  "radius_ratio_median_common": 1.0
+ },
+ "masses5_N3": {
+  "mplcp": 5272,
+  "comb": 5076,
+  "both": 5075,
+  "only_mplcp": 197,
+  "only_comb": 1,
+  "only_mplcp_thin": 196,
+  "only_comb_thin": 0,
+  "only_mplcp_radius": [
+   1.053e-08,
+   0.2307
+  ],
+  "only_comb_radius": [
+   0.9468,
+   0.9468
+  ],
+  "radius_ratio_median_common": 1.0
+ },
+ "masses4_N4": {
+  "mplcp": 16341,
+  "comb": 16077,
+  "both": 16068,
+  "only_mplcp": 273,
+  "only_comb": 9,
+  "only_mplcp_thin": 272,
+  "only_comb_thin": 8,
+  "only_mplcp_radius": [
+   1.003e-08,
+   0.2651
+  ],
+  "only_comb_radius": [
+   1.031e-08,
+   1.761
+  ],
+  "radius_ratio_median_common": 1.0
+ }
+}

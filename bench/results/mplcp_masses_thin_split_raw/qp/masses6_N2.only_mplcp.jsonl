@@ -1,0 +1,4 @@
+{"builder_full_dim":false,"builder_radius_full":null,"k":2,"law":false,"licq_rank":2,"licq_sigma_max":0.3433289841308432,"licq_sigma_min":1.0296477178412069e-7,"neq":0,"problem":"masses6_N2","radius_signed":null,"set":[14,21]}
+{"builder_full_dim":false,"builder_radius_full":null,"k":2,"law":false,"licq_rank":2,"licq_sigma_max":0.3433289841308432,"licq_sigma_min":1.0296477178412069e-7,"neq":0,"problem":"masses6_N2","radius_signed":null,"set":[7,30]}
+{"builder_full_dim":false,"builder_radius_full":null,"k":2,"law":false,"licq_rank":2,"licq_sigma_max":1.000000000301359,"licq_sigma_min":1.0296477201633126e-7,"neq":0,"problem":"masses6_N2","radius_signed":null,"set":[2,21]}
+{"builder_full_dim":false,"builder_radius_full":null,"k":2,"law":false,"licq_rank":2,"licq_sigma_max":1.000000000301359,"licq_sigma_min":1.0296477201633126e-7,"neq":0,"problem":"masses6_N2","radius_signed":null,"set":[0,30]}

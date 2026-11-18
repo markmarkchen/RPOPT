@@ -1,0 +1,2 @@
+{"builder_full_dim":false,"builder_radius_full":null,"k":2,"law":false,"licq_rank":2,"licq_sigma_max":1.0000000003766762,"licq_sigma_min":1.1512405787943831e-7,"neq":0,"problem":"masses4_N2","radius_signed":null,"set":[0,29]}
+{"builder_full_dim":false,"builder_radius_full":null,"k":2,"law":false,"licq_rank":2,"licq_sigma_max":1.0000000003766762,"licq_sigma_min":1.1512405787943831e-7,"neq":0,"problem":"masses4_N2","radius_signed":null,"set":[2,21]}
