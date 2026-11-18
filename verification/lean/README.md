@@ -9,9 +9,9 @@ Lean 4 and Mathlib proofs of the mathematics behind two RPOPT solvers:
 
 The proofs are at the model level, in exact real arithmetic. They justify the steps the Rust code
 takes, not its floating point execution. Every result listed as proved has no `sorry`, and
-`Audit.lean` prints the axioms of all 494 main theorems: each uses at most `propext`,
-`Classical.choice` and `Quot.sound` (16 use none, 35 only `propext` and `Quot.sound`, 32 only
-`propext`). Modelling assumptions are explicit hypotheses, never axioms.
+`Audit.lean` prints the axioms of all 575 main theorems: each uses at most `propext`,
+`Classical.choice` and `Quot.sound` (16 use none, 37 only `propext` and `Quot.sound`, 32 only
+`propext`, 1 only `Quot.sound`). Modelling assumptions are explicit hypotheses, never axioms.
 
 Rust line numbers refer to main at commit `1e32363`, except in findings 29 to 31 and their rows,
 which use `2b2412f`, in findings 32 to 35 and their rows, which use `05e7aee`, in findings 36 to 38
@@ -19,7 +19,8 @@ and their rows, which use `6a44485`, in findings 39 to 41 and their rows, which 
 findings 42 to 44 and their rows, which use `d9d8382`, in findings 45 to 47 and their rows, which use
 `13aff10`, in findings 48 to 51 and their rows, which use `ad2c7248`, in findings 52 to 56 and
 their rows, which use `a8b8a036` (the files cited are unchanged at `0dc28b94`; `mplcp_build.rs` is
-cited at `56bc3c9a`, unchanged since), and in findings 57 to 59 and their rows, which use `507f59cc`.
+cited at `56bc3c9a`, unchanged since), in findings 57 to 59 and their rows, which use `507f59cc`, and in findings 60 to 64 and their rows,
+which use `6cd9b982`.
 
 ## Build
 
@@ -82,6 +83,9 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | `Optimizations/DepRows.lean` | dep-rows: the implied-row certificate bounds the removed row on the box of the final kept polytope, for any LP output; the composition keeps it; exact certificates keep the feasible set, the optimizers, the tight-set partition and the label rule; the original's bases can refine the reduced output |
 | `Optimizations/Presolve.lean` | presolve phase 1: the two-stage pass removes the rows of the old pass when the polytope has a point, the empty polytope where it does not, why two stages; the label map, `to_labels` and `from_labels`, `relabel_regions` and its array size; the box-chain guard at `frac = +∞` |
 | `Optimizations/ChainThin.lean` | chain-thin: `certify`'s gap in the code's indexing for any point, the outer gap for both signs, the decision with bit 2; `engine_bound`; the returned box, `reject_by`, dropping strictly slack rows, the kept rows describe the region and are the rows that touch it; bit 1's start check |
+| `Optimizations/SatFast.lean` | sat-fast: the full scan overwrites what the prelude wrote, and the elided path reads what the scan writes when no other slack row vanishes; the tableau test against the builder's flag (proportional rows, the identically-zero branch, dropped rows); the two residual windows |
+| `Optimizations/RowLp.lean` | P1: rows tight nowhere can be dropped, so the reduced row LPs give main's verdicts in any order; a certificate on a subset certifies the full rows (the padded ray); with any LP answers only rows tight nowhere are removed; twins; the box-chain rejections; the gate |
+| `Optimizations/BoxEnd.lean` | finding 59: the rounded end of a capped side in the standard model, the screen's margin absorbs it under a scale condition, the exact form |
 | `MplpLex/Certificate.lean` | LP weak duality and the basis certificate |
 | `MplpLex/Pivot.lean` | ratio tests, rank-1 basis update, dual and primal simplex steps |
 | `MplpLex/LexUnique.lean` | uniqueness of the lexico-optimal basis |
@@ -235,6 +239,16 @@ lake env lean Audit.lean    # one line per main theorem: the axioms it depends o
 | Chain thin | `widened_contains`, `le_boxMax`, `reject_strict`, `drop_slack_rows`, `live_eq_region`, `screen_sound`, `chain_thin_screen` | **(3)** the returned box contains the region; `reject_by` rejects only strictly slack rows; such rows can all be dropped at once; the polytope the chain bounds is the region; the kept rows describe the region | proved (the per-row LP an oracle) |
 | Chain thin | `reject_not_touch`, `screenKeep_iff_touch` | the screen keeps exactly the rows that touch the region, for any valid boxes, so bit 2 changes no kept row in exact arithmetic | proved (the per-row LP an oracle) |
 | Chain thin | `start_check_feasible` | **(4)** bit 1's completed start passes only when every row holds within `1e-8 (1 + abs(b_j))` | proved |
+| Sat fast | `scan_congr`, `prelude_then_scan`, `refused_then_scan`, `elided_reads`, `downstream_eq`, `pv_eq` | the deferred and the fallback scan leave main's state; with no other vanishing slack row the elided path reads what the full scan writes | proved (the row test one function of the row) |
+| Sat fast | `prop_of_dev`, `own_le`, `flag_catches`, `main_caught`, `main_margin_code` | a row passing the main branch is within `2e-7` of the facet row on a unit row when `abs(b) ≤ 100`, so the builder's flag finds it (room for a builder disagreement of `7e-7`) | proved |
+| Sat fast | `zero_branch_bounds`, `zero_caught`, `tiny_iff_norm_lt`, `dropped_row_no_vanish`, `kept_row_no_vanish`, `sat_fast_exact` | the identically-zero branch needs `own < 1`, `dev ≤ 1e-9` and a data scale `≥ own / 1e-9`; the guards exclude every vanishing slack row outside two windows | proved |
+| Sat fast | `kept_zero_gap`, `dropped_gap` | a kept row with `‖r‖ = 1e-5` and data scale `1e5`, and a dropped row with `abs(c) = 1.25e-6`, pass every guard and vanish in the full scan only | **counterexample** (findings 61, 62) |
+| Row LP | `drop_tight_nowhere`, `binds_reduced_iff`, `run_exact`, `p1_exact`, `empty_breaks` | **(a)** rows tight nowhere on a nonempty `P` can be dropped; P1's verdicts are main's in exact arithmetic for every order; `P ≠ ∅` is needed | proved (LP oracle) |
+| Row LP | `cert_mono`, `cert_slack`, `acceptBound_pad`, `reduced_ray_full`, `fp_removed_slack`, `fp_poly_eq` | **(b)** a reduced "does not bind" certifies the full rows; with any LP answers every removed row is tight nowhere and every reduced polytope is `P` | proved (finding 39's acceptance, the outer box) |
+| Row LP | `cert_excludes_point`, `wedge_disagree` | a reduced "does not bind" never meets a full LP point; a reduced "binds" against main's "does not bind" can happen and only keeps a redundant row | proved, **example** |
+| Row LP | `tight_twin`, `binds_twin`, `twins_together`, `chain_reject_slack`, `init_slack`, `gate_off`, `gate_eq` | **(c)** twins bind together; **(d)** the box-chain rejections are tight nowhere; the gate is the original path | proved |
+| Box end | `capped_hi_err`, `capped_lo_err`, `capped_hi_clamp`, `shortfall_example` | the rounded capped end is within `(2u + u²)(abs(x) + abs(hi))` of the outer bound, and the shortfall is real | proved (standard model of rounding) |
+| Box end | `boxMax_shortfall`, `reject_sound_rounded`, `l1_le_sqrt_card`, `capped_screen_sound`, `exact_form_eq`, `exact_form_le`, `exact_form_valid`, `exact_form_rounded` | the screen rejects no touching row when `Σ abs(a_k) s_k + η ≤ 1e-7 ru (1 + abs(f))`; the exact form `min(x + g, hi)` | proved (finding 59 closed under the condition) |
 | B1 | `lp_certificate`, `basis_certificate`, `lp_weak_duality` | primal and dual feasibility (with complementarity) imply optimality | proved |
 | B2 | `rank1_inverse`, `rank1_tableau` | `Lex::pivot` keeps `β = A_B⁻¹` and `T = Aβ` | proved |
 | B2 | `dual_pivot` | phase 1: the ratio test keeps the multipliers dual feasible and drives the leaving one to 0 | proved |
@@ -401,6 +415,10 @@ rather than returns.
 | `engineL_le`, `engineGap_sound`, `engine_outer_sound` | at `507f59cc`: boxlp.rs `engine_bound_mode` (297-333: finite outer box 306, `outer_g` 307, mode 2 308-310, clamp `y⁺` 315, `r` and `y⁺ · f` 312-323, `L` 324-327 with `D'_q` at 326, `g` 331), called for every fallback objective of `box_chain_cut` (1004) | a fallback's bound is valid for any engine point and multipliers (finding 58) |
 | `widened_contains`, `live_eq_region`, `chain_thin_screen`, `reject_not_touch`, `screenKeep_iff_touch` | at `507f59cc`: boxlp.rs `box_chain_cut` (916-1039; returned box 1031-1035); mplcp_build.rs `lp_path` (from 741: outer box 753-759, `reject_by` 765, outer screen 768-775, chain 797, `test` 833-877 with the box rejection 842, box points 847, projected centre 853-856, per-row LP 869); mpqp_utils.rs `box_max` (551-561) | the kept rows describe the region and are the rows that touch it, for any valid boxes (finding 58) |
 | `start_check_feasible` | at `507f59cc`: boxlp.rs `init_state` (549-608: completion 561-564, vertex of the completed basis 583-591, check 592), `complete_basis` (526-547) | bit 1's start is feasible within the margin; no bound depends on it (finding 57) |
+| `scan`, `prelude`, `prelude_then_scan`, `refused_then_scan`, `elided_reads`, `downstream_eq`, `pv_eq` | at `6cd9b982`: mplcp.rs `adj_scan` (3751-3784, rows in `adj_rows` 3723-3749), `adjacent` (3834: prelude 3873-3943, guard 3883, own row 3896-3899, multiplier rows 3906-3918, accept 3924-3925, fallback 3944-3946, deferred scan 4246-4250), `sat_region` (6343) and `elide` (6444) in `expand_candidates`; reads before the walk: `pv` 3997, `all_neighbours_known` 4000-4026, the Case-1 block from 4029, `rank1_inner` 2308-2311 and `law_gam` 2638, 2707, 2769 | the elided path reads what the full scan writes (finding 60) |
+| `tabVanish`, `prop_of_dev`, `main_caught`, `zero_caught`, `kept_row_no_vanish`, `dropped_row_no_vanish`, `sat_fast_exact` | at `6cd9b982`: mplcp.rs `vanish_row_gk` (3582-3615: early return 3589, main branch 3600-3602, identically-zero branch 3603-3611), `SATFAST_BMAX` (2118); utils.rs `has_tiny_row` (143-145), `unique_hyperplane_flags` (151-176, tests 166 and 169); mplcp_build.rs `dropped_zero` (265), flags (636, 1503); tolerances.rs `ZeroRows` (194) | no other slack row vanishes, except in the windows of findings 61 and 62 |
+| `run_exact`, `p1_exact`, `fp_removed_slack`, `fp_poly_eq`, `reduced_ray_full`, `chain_reject_slack`, `gate_eq` | at `6cd9b982`: mplcp_build.rs `RowSet` (870-980, doc 862-869), `row_lp_verdict` (1012-1063: reduced rows 1023-1027, removal 1058-1060), `lp_path` (1140: `row_box` 1159, `reject_by` 1164, `test` 1320-1426 with the box rejection 1329, the gate 1406-1410, the start set 1411-1420, the call 1424); lp.rs `lp_row_binds` (112-126) | P1's reduced verdicts are main's in exact arithmetic, and its removals are sound with any LP answers (finding 63) |
+| `capped_hi_clamp`, `capped_screen_sound`, `exact_form_eq` | at `6cd9b982`: boxlp.rs `certify` (bit 2 699-703), `box_chain_cut` ends (1053-1054), `engine_bound_mode` (`outer_g` 311, `g` 335); mplcp_build.rs `reject_by` (1164) | the capped side's rounding is inside the screen's margin under a scale condition (finding 64) |
 | `cert_sound`, `clean_cert`, `composePass_spec`, `removal_sound`, `labelRule_tight` | program.rs (at `ad2c7248`) `implied_rows_cert` (764-866): clean-up 813-822, check 823-827 with `certificate_check` (142-146), composition pass 842-864, bound 861; label rule of `bench/dep_rows/compare_sets.py` | the reported bound of each removed row holds against the final kept rows inside the box; the rule maps tight sets (findings 48 to 51) |
 
 ## Modelling assumptions
@@ -465,6 +483,17 @@ All of these appear as explicit hypotheses of the theorems that need them.
   (`engineGap_sound`, finding 58).
 - **The outer box** (findings 19, 57 and 58). `theta_bbox` intersected with the propagation of the region's
   rows contains the region: the hypothesis `hB` of `chain_thin_screen` and `live_eq_region`.
+- **sat-fast's two computations of a law** (findings 60 to 62). Each kept slack row's unit row in the
+  builder lies within `δe` per coordinate and `δf` in its offset of the tableau's (`7e-7`, `8e-7 (1 + abs(b))`
+  in `sat_fast_exact`); the facet `(g, b)` is the builder's row; the tests' formulas are evaluated exactly.
+  The scan's verdict is one function of the row (Part A), which the code's identical operation order gives
+  bit for bit.
+- **P1's LP answers** (finding 63). Every decided "does not bind" carries a ray that finding 39's acceptance
+  accepts; the region has a point; the outer box contains it (`hB`, which is finding 39's box assumption
+  for the row LPs except on an infinite side). For `cert_excludes_point`, the LP's primal tolerance is at
+  most the band.
+- **The standard model of rounding** (finding 64). `fl(v) = v (1 + δ)`, `abs(δ) ≤ u`, no underflow or
+  overflow; the error of `box_max`'s sum is an input `η`.
 - **Presolve verdicts** (findings 52 to 54). The two-stage theorem leaves every LP verdict an arbitrary
   function of its LP's input and assumes three one-sided properties only: a stage-1 feasible verdict has a
   point (`hnec`), a feasible equality system gets a feasible verdict (`heq`), a sequential removal is a true
@@ -475,7 +504,8 @@ All of these appear as explicit hypotheses of the theorems that need them.
 
 ## Not covered
 
-- Floating point, rounding, and every tolerance listed above.
+- Floating point, rounding, and every tolerance listed above, except the rounding bounds of finding 64 in the
+  standard model.
 - The sub-facet polytopes and the Chebyshev radius `> 1e-9` (pieces without interior are dropped);
   the recursion itself beyond its pointwise walk.
 - The region builder (`build_region`, `build` 18-146, and `gen_cr_from_prepared` in `mpqp_utils.rs`; its Chebyshev LP now
@@ -2727,6 +2757,188 @@ found.
       unrounded.
     - *The pass branch is not capped.* Within the cap (710) the code returns `g`, not `min(g, outer_g)`.
       Both are valid (`certify_sound`), and they differ by at most the cap.
+
+### Round 36: sat-fast, P1 and finding 59 (lines at 6cd9b982)
+
+Two merged milestones and one open finding, 81 new theorems in `Optimizations/SatFast.lean` (42),
+`Optimizations/RowLp.lean` (27) and `Optimizations/BoxEnd.lean` (12); 575 main theorems in `Audit.lean`,
+no `sorry`. sat-fast's elided path reads exactly what the full scan writes whenever no other slack row
+vanishes on the facet (finding 60), and the code's guards make that true except in two narrow windows
+that they do not exclude (findings 61 and 62, low and latent: the audit saw 0 of them over 9.8 M elided
+facets). P1 is exact in exact arithmetic for every order of the tests, and with any LP answers it
+removes only rows tight nowhere on the region, so every reduced polytope is the region (finding 63). The
+only decided disagreement with main it allows is a reduced "binds" where main proves "does not bind",
+which keeps a redundant row. Finding 59 is closed under an explicit scale condition (finding 64).
+
+60. **sat-fast: the elided path reads what the full scan writes (merged at 7e720e6e;
+    `Optimizations/SatFast.lean`).**
+    - *The change.* For a facet of an inactive constraint of a saturated region (`sat_region`, mplcp.rs
+      6343) with `facet_single[k]` (6444), `adjacent` (3834) runs a prelude (3873-3943) instead of the full
+      scan `adj_scan` (3751-3784): the guard `|b| ≤ SATFAST_BMAX = 1e2` (3883), the facet's own row `ci`
+      tested with the scan's expression (3896-3899), then every multiplier row (3906-3918), which refuses
+      on a vanishing or gap-band row. On acceptance `zrows = [ci]` (3924); the full scan runs before the
+      walk (4246-4250), or at once after a refusal (3944-3946).
+    - *Part A, the scan (any arithmetic).* `Res` is one row's result of the test (`gam`, `gn`, `sc`,
+      `vanishes`, `gap`), of any value type; `scan` is `adj_scan`, `prelude` the accepting prelude, both
+      writing a state (`gam` by row, `gn` and `rowsc` by variable, `zrows`).
+      - `scan_congr`, `prelude_then_scan`, `refused_then_scan`: the full scan writes `gam` at every row and
+        `gn`, `rowsc` at every basic variable, and the prelude writes nothing else, so the deferred scan and
+        the scan after a refusal leave main's state, whatever the prelude wrote before it stopped.
+      - `filter_single`, `elided_reads`: if the prelude accepts and no slack row other than `ci` vanishes,
+        both have `zrows = [ci]`, and they agree on `gam` at `ci` and at every multiplier row and on `gn`,
+        `rowsc` at the variable of `ci`. `downstream_eq`, `pv_eq`: so does every computation that reads only
+        these, and `pv` (3997).
+      - Checked against the code: before the deferred scan `adjacent` reads `zrows` and `pv` (3997-4026:
+        `all_neighbours_known` reads the tableau and `Seen` only), `gam[v]` with `v = pv[0] = ci` and the
+        tableau (from 4029: `decide::dependency`, `pivot_part`, `pivot_measure`, `refined_dependency`), the
+        other vanishing rows in `blocked` (none: `zrows = [ci]`), `toggle_known`, the certificate closure
+        (it cannot see the buffers), and `rank1_case2`, which reads `zrows` and `pv` (2308-2311) and `gam`
+        only through `law_gam` on `P⁻` (2638, 2707, 2769), a set of multiplier rows of `zrows_all`. `gn` and
+        `rowsc` are read only through `pv` and by the walk.
+      - The floating-point assumption is determinism, not exactness: the prelude evaluates the scan's own
+        function of the row. The code supports it: `dotk::<0>` and `dotk::<K>` sum the same products in
+        index order (2144-2148), `vanish_row_g` is `vanish_row_gk::<0>`, the prelude's `row_gnorm` equals the
+        cached `gcache[i]` under finding 46's `OneInput` (the debug check at 3772), and Rust neither
+        reassociates nor contracts floating-point operations. The audit mode checks exactly these values.
+    - *Part B, why no other slack row vanishes (exact real arithmetic for the tests' formulas).*
+      `tabVanish` is `vanish_row_gk` (3582-3615) with `own = max(|c|, |b gi|, ‖r‖)` and
+      `dev = max(|c - b gi|, ‖r - gi g‖)` for the law row `c + r · θ` and the facet `g · θ + b = 0`: the main
+      branch `dev ≤ ε own` and the identically-zero branch `own ≤ ε rds`, both under `dev ≤ ε max(1, own)`
+      (`ε = ZTOL = 1e-9`). `early_exit_not_vanish`: the early return (3589) agrees with it.
+      - `prop_of_dev`: with `dev ≤ D` and `ρ = ‖r‖ > 0`, the unit row `r / ρ` is within `2 D / ρ` of `s g` and
+        the unit offset `c / ρ` within `D (1 + |b|) / ρ` of `s b`, `s = ±1`. `own_le`: in the main branch
+        `(1 - ε) own ≤ max(1, |b|) ρ`. This is the review's statement with `B = own / ρ ≤ max(1, |b|) /
+        (1 - ε)`: the review's `B ≤ max(1, |b|)` lacks the factor `1 / (1 - ε)`, which changes nothing.
+      - `flag_catches`, `main_caught`, `main_margin_code`: the builder's flag (`unique_hyperplane_flags`,
+        utils.rs 151-176: coordinates within `1e-6`, offset within `1e-6 (1 + |f|)`, both orientations)
+        finds such a row a duplicate of the facet row whenever `|b| ≤ 100`. At the code's constants the unit
+        row is within `2.0000001e-7` of `±g` and the offset within `1.0000001e-7 (1 + |b|)` of `±b`, so the
+        builder's unit row may differ from the tableau's by up to `7e-7` per coordinate and `8e-7 (1 + |b|)`
+        in its offset and the flag still fires (a 5x margin at an exact builder row, as the review said).
+      - `zero_branch_bounds`: the identically-zero branch accepts only with `own < 1`, `dev ≤ ε` (absolute)
+        and `max(|c|, ‖r‖) ≤ ε rds`. `zero_caught`: the flag catches it when `‖r‖ ≥ ρ0` with
+        `2 ε / ρ0 + δe ≤ 1e-6` (`ρ0 = 2e-3` for an exact builder row, `7e-3` at `δe = 7e-7`).
+        `tiny_iff_norm_lt`: `has_tiny_row` (utils.rs 143-145) clears every flag of a region with a kept row
+        of norm below `1e-6`. So for a kept row only the window `1e-6 ≤ ‖r‖ < ρ0` with
+        `max(|c|, ‖r‖) ≤ ε rds` (a data scale `rds ≥ 1e3`) is not covered (finding 61).
+      - `dropped_norm_small`, `dropped_vanish_offset`, `dropped_row_no_vanish`: a row the builder drops as
+        numerically zero (every entry at most `1e-8`, tolerances.rs 194) has `‖r‖² < 1e-12` below `10^4`
+        parameters, and vanishes on a facet with `|b| ≤ β` only if
+        `|c| ≤ β ‖r‖ + ε max(1, max(1, β) ‖r‖ / (1 - ε))`. The code flags dropped rows only up to
+        `|c| ≤ 1e-6` (finding 62).
+      - `kept_row_no_vanish`, `sat_fast_exact`: the case analysis, and Parts A and B together.
+    - *Assumed.* The tests' formulas evaluated in exact arithmetic (their rounding, about `1e-16` relative,
+      is far inside the margins but not proved); each kept slack row's unit row in the builder within `δe`,
+      `δf` of the tableau's (the same law computed twice; the code's comment at 3953 reports `6e-9` to `1e-7`
+      between the two); the facet `(g, b)` equal to the builder's row `k` (`g = e_k / ‖e_k‖` with
+      `‖e_k‖ = 1` up to rounding); `facet_single` indexed like `cur.e`; the default tolerances (unit 1,
+      `ru = 1`); the vanishing fix on (`FIX_VANISH`); fewer than `10^4` parameters.
+    - *The review's two points.* Proportional rows: proved, as above. The identically-zero branch: closed
+      by `has_tiny_row` only below `‖r‖ = 1e-6` for kept rows, and only up to `|f| = 1e-6` for dropped rows;
+      findings 61 and 62 give the rest.
+61. **Low, latent: the identically-zero branch of a kept row between `‖r‖ = 1e-6` and `2e-3` (mplcp.rs
+    3603-3611, utils.rs 144).**
+    - `kept_zero_gap`: with `g = (1, 0)`, `b = 0`, the row `r = (-1e-5, 5e-10)`, `c = 0`, data scale
+      `rds = 1e5` is kept (an entry above `1e-8`), not tiny (`‖r‖² ≥ 1e-12`), its unit row is about `5e-5`
+      from the facet's in angle (no orientation within `1e-6`, so the flag can be true), and it passes the
+      tableau test through the identically-zero branch (`dev = 5e-10 ≤ 1e-9`, `own ≤ 2e-5 ≤ 1e-9 · 1e5`). The
+      full scan finds two vanishing rows, the prelude one, and the two paths can return different neighbours.
+    - Reachable only for a row nearly parallel to the facet (within `1e-9` absolute) whose law is at most
+      `1e-9` of its data scale. Exact arithmetic would not call it vanishing (in the example it is a distinct
+      hyperplane that crosses the facet's at an angle of `5e-5`), so the prelude is the more exact of the two; but the change
+      note claims equality with the full scan, and that fails here.
+    - Suggested (either): raise `has_tiny_row`'s threshold for kept rows from `1e-12` to `4e-6` on the squared
+      norm (`2e-3`; with a builder disagreement `δe` the bound is `2e-9 / (1e-6 - δe)`), which also stands
+      index-first down on more regions; or, on the tableau side, refuse the elision for a region whose
+      cached `gcache[i]` of some slack row is below `2e-3` with `max(|c_i|, gcache[i]) ≤ ZTOL rds_i`
+      (`rds_i` only for those rows, once per region).
+62. **Low, latent: dropped rows with an offset just above `1e-6` (utils.rs 144), and two small points.**
+    - `dropped_gap`: with `g = (3/5, 4/5)`, `b = -100` (the guard allows `|b| ≤ 100`), the row
+      `r = -1.25e-8 g = (-7.5e-9, -1e-8)`, `c = 1.25e-6` is dropped as numerically zero, escapes
+      `has_tiny_row` (`|f| > 1e-6`) and `dropped_zero` (`|f| > 1e-8`), and vanishes in the main branch: it is
+      the facet's own row scaled by `1.25e-8` (`dev = 0`). The builder never compares a dropped row with the
+      facet, so the flag can be true. The window is `1e-6 < |c| ≤ 100 ‖r‖ + 1e-9`, with `‖r‖` up to
+      `1e-8 √nt`: a dropped row whose zero hyperplane lies within distance 100 of the origin. "A dropped zero
+      row with a large offset has a law far from zero and cannot vanish" (the doc of `has_tiny_row`) holds
+      only for facets nearer the origin than `|f| / ‖e‖`.
+    - Suggested: flag a dropped row when `|f_r| ≤ SATFAST_BMAX ‖e_r‖ + 2e-9` (at unit 1; at most
+      `1e-6 √nt + 2e-9`, since `‖e_r‖ ≤ 1e-8 √nt`); `dropped_row_no_vanish` is the proof that this cut
+      closes the window.
+    - The guard `b.abs() > SATFAST_BMAX` (3883) lets a NaN `b` through (the comparison is false), and
+      `vanish_row_gk` then drops the NaN offset residual in `f64::max`. A NaN facet row would have stopped
+      the builder earlier, so this is latent; `!(b.abs() <= SATFAST_BMAX)` refuses it.
+    - Counter only: a slack row in the gap band on an elided facet that returns before the walk does not
+      bump `WALK_VANISH_GAP` (3782), which the full scan would.
+63. **P1: smaller per-row LPs are exact in exact arithmetic, and with any LP answers remove only rows
+    tight nowhere (merged at 6cd9b982; `Optimizations/RowLp.lean`).**
+    - *The model.* The live rows `el x ≤ fl` of `lp_path` (polytope `P`, with the Chebyshev centre as a
+      point). `Binds S q` is `lp_row_binds`'s question (lp.rs 112-126, `lp_feasible_from` with row `q` at
+      equality) on the rows `S`. `run V qs R` is the row tests in any order: the verdict `V (univ \ R) q`, and
+      a removal after "does not bind" (`row_lp_verdict`, mplcp_build.rs 1012-1063, removal 1058-1060).
+    - *(a)* `drop_tight_nowhere` (from round 35's `drop_slack_rows`), `binds_reduced_iff`: rows tight
+      nowhere on a nonempty `P` can be dropped, and each row LP's question is then the same question about
+      `P`. `run_exact`: any verdict function that depends only on the polytope of its rows and says "does
+      not bind" only of rows tight nowhere gives main's verdicts, for every order of the tests, from any
+      start set of such rows. `p1_exact`: the exact LP oracle is such a function. `empty_breaks`: on the
+      empty polytope (`x ≤ 0`, `-x ≤ -1`) every row is tight nowhere and dropping one changes a verdict,
+      so `P ≠ ∅` is needed; `lp_path` runs only after the Chebyshev LP found a centre.
+    - *(b)* `cert_mono`, `cert_slack`: an accepted ray on a subset `S` (finding 39: no box point satisfies
+      the rows of `S` within the band and row `q` within the band of equality) is a certificate on every
+      superset, and with `P` in the box it shows that `q` is tight nowhere on `P`, by more than its band.
+      `acceptBound_pad`, `reduced_ray_full`: concretely, the reduced LP's ray padded with zeros has the same
+      bound on the full system, so `farkas_accept_sound` gives the full system's certificate. No premise of
+      (a) is used. `fp_removed_slack`, `fp_poly_eq`: with arbitrary LP answers, in which every decided "does
+      not bind" carries such a ray, every row P1 removes is tight nowhere on `P` and every reduced polytope
+      is `P` at every stage. So P1 asks main's question at every test; only the LP's arithmetic differs
+      (another input, another pivot path), which can move a verdict inside the tolerance band.
+      - `cert_excludes_point`: with the LP's primal tolerance at most the band (lp-cert2's design), a reduced
+        "does not bind" never meets a point main's full LP found in the box. `wedge_disagree`: the other
+        direction can happen. On the wedge `0 ≤ y ≤ x / 1000`, `x ≤ 1` with the removed row `-x ≤ 1` and the
+        tested row `-x ≤ 2` (both tight nowhere), the reduced LP finds the band point `(-2, -1e-3)` and keeps
+        row 4, while main's LP proves that no band point exists and drops it. Keeping a redundant row costs
+        one empty facet search and changes no region. This matches the gate: 0 verdicts differ between two
+        decided LPs; every difference has an undecided side.
+    - *(c)* `tight_twin`, `binds_twin`, `twins_together`: rows with `a_q' = c a_q`, `b_q' = c b_q`, `c ≠ 0`
+      (a duplicate is `c = 1`) are tight at the same points, so they bind together and are removed together
+      or kept together. With (a) the order of the tests does not matter. In the code each live row is tested
+      once (`test` runs over `0..e.rows`), so the tested row is never in the removed set and `rs.rpos[l]` is
+      a row of the reduced matrix.
+    - *(d)* `chain_reject_slack`, `init_slack`: the rows removed at the build's first row LP (1411-1420) are
+      `reject_by` (1164) over the box `box_chain_cut` returned (boxlp.rs 1052-1055), the predicate main's `test` uses (1329). They
+      are tight nowhere on `P` when the outer box contains `P` (`hB`) and every solved bound is valid
+      (`certify_hi`, `certify_lo`, `engineGap_sound`; finding 64 for rounding). Finding 39's box assumption
+      is not used here. It enters (b), where the row LP's declared box (`row_box(&blo, &bhi)`, 1159) is the
+      outer box: there it is `hB` again, except on a side the outer box leaves infinite, where the Farkas
+      acceptance assumes `FARKAS_R_DEFAULT` (finding 42), as on main. The own-row box (finding 42) of fewer
+      rows can only be larger, and `P` lies in it.
+    - *The gate.* `gate_off`, `gate_eq`: a build with fewer than `MPLCP_ROWLP_MIN` live rows (1406-1410)
+      calls `lp_row_binds` on all live rows directly (1424), which is main's call, and both procedures give
+      main's verdicts in the exact model. `run_nil_removed`: until something is removed the LP runs on all
+      live rows (1023).
+    - *Not modelled.* The LP engine (findings 39, 42 and 47 cover its certificates), the reduced matrix's
+      row order (`RowSet::sync`, which changes the pivot path, not the feasible set), and bits 1 to 4.
+64. **Finding 59 closed: the capped side is absorbed by the screen's margin under a scale condition
+    (`Optimizations/BoxEnd.lean`; boxlp.rs 699-703 and 1053-1054, `engine_bound` 311 and 335, unchanged
+    since round 35).**
+    - *The model of rounding.* The standard one: an operation returns its exact result times `1 + δ`,
+      `|δ| ≤ u` (`Rounds`; `u = 2^-53`), with no underflow and no overflow.
+    - *Proved.* `capped_hi_err`, `capped_lo_err`: the rebuilt end `fl(x + fl(hi - x))` is within
+      `(2u + u²)(|x| + |hi|)` of `hi` (and the lower end of `lo`); `capped_hi_clamp`: with the clamp at 0 of
+      `outer_g` the shortfall below `hi` has the same bound wherever `x` lies. `shortfall_example`: at
+      `x = -3`, `hi = 2^-60` the end is 0 (round to nearest gives it: `2^-60` is below half an ulp of 3).
+      `boxMax_shortfall`, `reject_sound_rounded`: ends that fall short of a valid box by `s_k` and a computed
+      `box_max` within `η` of the exact one reject only rows strictly slack on the valid box whenever
+      `Σ_k |a_k| s_k + η ≤ tol`. `capped_screen_sound`: so `reject_by` with `tol = 1e-7 ru (1 + |f|)` rejects
+      no row that touches the region. `l1_le_sqrt_card`: for a unit row `Σ |a_k| ≤ √n`, so a sufficient
+      condition is `√n (2u + u²) max_k (|x_k| + |hi_k|) + η ≤ 1e-7 ru (1 + |f|)`: a box within about
+      `4.5e8 / √n` of the origin when `η` is small. `exact_form_eq`, `exact_form_le`, `exact_form_valid`,
+      `exact_form_rounded`: the exact form `min(x_k + g, hi_k)` is `x_k + min(g, outer_g)` when `x_k ≤ hi_k`,
+      never looser, valid, and its only rounding is the uncapped side's `u |x_k + g|`.
+    - *What remains.* The theorems take `η` (the error of `box_max`'s sum) and the computed certified gap's
+      own error (finding 19) as inputs; they are not derived from IEEE here. Underflow (a subnormal result
+      adds an absolute error of at most `2^-1075` per operation) and overflow are outside the model. No
+      change to the code is needed for soundness under the condition above; the exact form would remove the
+      capped side's term from it.
 
 ## Extending the proofs
 

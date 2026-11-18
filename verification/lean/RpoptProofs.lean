@@ -41,6 +41,9 @@ import RpoptProofs.Optimizations.LpStall
 import RpoptProofs.Optimizations.DepRows
 import RpoptProofs.Optimizations.Presolve
 import RpoptProofs.Optimizations.ChainThin
+import RpoptProofs.Optimizations.SatFast
+import RpoptProofs.Optimizations.RowLp
+import RpoptProofs.Optimizations.BoxEnd
 import RpoptProofs.MplpLex.Certificate
 import RpoptProofs.MplpLex.Pivot
 import RpoptProofs.MplpLex.LexUnique
