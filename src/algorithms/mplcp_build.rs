@@ -1223,7 +1223,7 @@ thread_local! {
 }
 
 static CLIP_FAST: AtomicU64 = AtomicU64::new(CS_UNSET);
-/// Bitmask `MPLCP_CLIP_FAST` (read once; default 1): bit 0 = the duplicate scan of the vertex clip visits only the vertices on the new plane
+/// Bitmask `MPLCP_CLIP_FAST` (read once; default 1; bit 1 = verify mode: run both scans and assert identical output, work, vertices, tight masks): bit 0 = the duplicate scan of the vertex clip visits only the vertices on the new plane
 /// (a list kept while the new vertices are built) instead of testing every vertex's tight bit; same vertices in the same order, so the same output.
 fn clip_fast() -> u64 {
     let v = CLIP_FAST.load(AO::Relaxed);
@@ -1252,7 +1252,24 @@ fn clip_n<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &
         onp: std::mem::take(&mut cm.onp),
         seen: std::mem::take(&mut cm.seen),
     };
-    let r = clip_body::<N>(e, f, order, lo, hi, want, budget, work, ru, &mut b);
+    let mode = clip_fast();
+    let r = if mode & 2 != 0 {
+        // verify mode (bit 1): run the original scan on fresh buffers beside the fast one and compare output, work counter, vertices and tight masks bitwise
+        let mut w2 = *work;
+        let mut b2 = ClipOwned::<N> { pts: vec![], npts: vec![], tight: vec![], ntight: vec![], val: vec![], ins: vec![], outs: vec![], bit: vec![], onp: vec![], seen: Default::default() };
+        let r2 = clip_body::<N>(e, f, order, lo, hi, want, budget, &mut w2, ru, &mut b2, false);
+        let r = clip_body::<N>(e, f, order, lo, hi, want, budget, work, ru, &mut b, true);
+        let fb = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+        assert_eq!(r.as_ref().map(|(o, v)| (o.clone(), fb(v))), r2.as_ref().map(|(o, v)| (o.clone(), fb(v))), "clip verify: output differs");
+        assert_eq!(w2, *work, "clip verify: work counter differs");
+        if r.is_some() {
+            assert!(b.pts.iter().zip(b2.pts.iter()).all(|(x, y)| x.iter().zip(y).all(|(a, c)| a.to_bits() == c.to_bits())) && b.pts.len() == b2.pts.len(), "clip verify: vertices differ");
+            assert_eq!(b.tight, b2.tight, "clip verify: tight masks differ");
+        }
+        r
+    } else {
+        clip_body::<N>(e, f, order, lo, hi, want, budget, work, ru, &mut b, mode & 1 != 0)
+    };
     *p0 = b.pts;
     *p1 = b.npts;
     cm.tight = b.tight;
@@ -1280,10 +1297,9 @@ struct ClipOwned<const N: usize> {
 }
 
 #[inline(always)]
-fn clip_body<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &[f64], want: bool, budget: u64, work: &mut u64, ru: f64, b: &mut ClipOwned<N>) -> Option<(Vec<i8>, Vec<f64>)> {
+fn clip_body<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi: &[f64], want: bool, budget: u64, work: &mut u64, ru: f64, b: &mut ClipOwned<N>, fast: bool) -> Option<(Vec<i8>, Vec<f64>)> {
     let m = e.rows;
     let ClipOwned { pts, npts, tight, ntight, val, ins, outs, bit, onp, seen } = b;
-    let fast = clip_fast() & 1 != 0;
     pts.clear();
     npts.clear();
     tight.clear();
