@@ -219,7 +219,11 @@ pub struct Stats {
 struct Scr {
     t: Vec<usize>,
     w: Vec<f64>,
+    /// R = A W, column-major (m x n): entry (j, q) at q * m + j, so a column is contiguous
     r: Vec<f64>,
+    /// column li of R before a pivot, and the multipliers R[j][li] / ali (R update)
+    rl: Vec<f64>,
+    cv: Vec<f64>,
     s: Vec<f64>,
     y: Vec<f64>,
     alpha: Vec<f64>,
@@ -449,20 +453,19 @@ fn diag_call(e: &Mat, f: &[f64], center: &[f64], pts: &[Vec<f64>], gaps: &[f64],
     }
 }
 
-/// R = A W (row-major m x n).
+/// R = A W (column-major m x n: entry (j, q) at q * m + j). Per element the same terms in the same order as the row-major form.
 fn fill_r(e: &Mat, w: &[f64], r: &mut Vec<f64>) {
     let (m, n) = (e.rows, e.cols);
     r.clear();
     r.resize(m * n, 0.0);
     for j in 0..m {
         let a = e.row(j);
-        let rj = &mut r[j * n..(j + 1) * n];
         for (&aq, wq) in a.iter().zip(w.chunks_exact(n)) {
             if aq == 0.0 {
                 continue;
             }
-            for (x, &wi) in rj.iter_mut().zip(wq) {
-                *x += aq * wi;
+            for (q, &wi) in wq.iter().enumerate() {
+                r[q * m + j] += aq * wi;
             }
         }
     }
@@ -794,15 +797,16 @@ fn optimise(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64, outer: (&[f64],
         let mut tol = 1e-12 * (1.0 + bt.min(1e300));
         // pass 1 (no data-dependent branch): the rows with a blocking entry, in row order; pass 2: the same tests as before, on those rows
         let rows = sc.s.len().min(sc.r.len() / n);
+        debug_assert!(rows == m);
         sc.cand.resize(rows.max(sc.cand.len()), 0);
         let mut nc = 0usize;
-        for (j, rj) in sc.r.chunks_exact(n).take(rows).enumerate() {
+        for (j, &v) in sc.r[li * m..li * m + rows].iter().enumerate() {
             sc.cand[nc] = j as u32;
-            nc += (rj[li] < -1e-11) as usize;
+            nc += (v < -1e-11) as usize;
         }
         for &jj in &sc.cand[..nc] {
             let j = jj as usize;
-            let rjl = sc.r[j * n + li];
+            let rjl = sc.r[li * m + j];
             let tt = sc.s[j].max(0.0) / -rjl;
             if tt < bt - tol {
                 bt = tt;
@@ -824,30 +828,42 @@ fn optimise(e: &Mat, f: &[f64], sc: &mut Scr, k: usize, sg: f64, outer: (&[f64],
         } else {
             degenerate = 0;
         }
-        let ali = sc.r[best * n + li];
+        let ali = sc.r[li * m + best];
         if ali.abs() < 1e-11 {
             #[cfg(feature = "degen_profile")]
             crate::degprof::note_exit(5);
             return (None, false);
         }
-        sc.alpha.copy_from_slice(&sc.r[best * n..(best + 1) * n]);
+        for q in 0..n {
+            sc.alpha[q] = sc.r[q * m + best];
+        }
         let alpha = &sc.alpha[..n];
         // slacks and R
-        // pass 1: slacks, and the rows whose entry in column li is not zero (branch-free); pass 2: the rank-one update of those rows
-        let mut nz = 0usize;
-        for (j, (rj, sj)) in sc.r.chunks_exact(n).zip(sc.s.iter_mut()).enumerate() {
-            let rjl = rj[li];
+        // pass 1: slacks, the column li and its multipliers (contiguous); pass 2: the rank-one update, column by column, of the rows whose
+        // entry in column li is not zero (the others keep their value, selected, so a -0.0 stays -0.0)
+        sc.rl.clear();
+        sc.rl.extend_from_slice(&sc.r[li * m..li * m + rows]);
+        sc.cv.clear();
+        sc.cv.resize(rows, 0.0);
+        for ((sj, &rjl), c) in sc.s.iter_mut().zip(sc.rl.iter()).zip(sc.cv.iter_mut()) {
             *sj += bt * rjl;
-            sc.cand[nz] = j as u32;
-            nz += (rjl != 0.0) as usize;
+            *c = rjl / ali;
         }
-        for &jj in &sc.cand[..nz] {
-            let rj = &mut sc.r[jj as usize * n..(jj as usize + 1) * n];
-            let c = rj[li] / ali;
-            for (x, a) in rj.iter_mut().zip(alpha) {
-                *x -= c * a;
+        {
+            let (rl, cv) = (&sc.rl[..rows], &sc.cv[..rows]);
+            for (q, colq) in sc.r.chunks_exact_mut(m).enumerate() {
+                if q == li {
+                    continue;
+                }
+                let a = alpha[q];
+                for ((x, &rjl), &c) in colq.iter_mut().zip(rl).zip(cv) {
+                    let v = *x - c * a;
+                    *x = if rjl != 0.0 { v } else { *x };
+                }
             }
-            rj[li] = c;
+            for ((x, &rjl), &c) in sc.r[li * m..(li + 1) * m].iter_mut().zip(rl).zip(cv) {
+                *x = if rjl != 0.0 { c } else { *x };
+            }
         }
         sc.s[best] = 0.0;
         // W and y
