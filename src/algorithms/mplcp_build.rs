@@ -1223,7 +1223,7 @@ thread_local! {
 }
 
 static CLIP_FAST: AtomicU64 = AtomicU64::new(CS_UNSET);
-/// Bitmask `MPLCP_CLIP_FAST` (read once; default 1; bit 1 = verify mode: run both scans and assert identical output, work, vertices, tight masks): bit 0 = the duplicate scan of the vertex clip visits only the vertices on the new plane
+/// Bitmask `MPLCP_CLIP_FAST` (read once; default 1; bit 1 = verify mode: run both scans and assert identical output, work, vertices, tight masks; both scans bump the census counters, so those count double in verify mode): bit 0 = the duplicate scan of the vertex clip visits only the vertices on the new plane
 /// (a list kept while the new vertices are built) instead of testing every vertex's tight bit; same vertices in the same order, so the same output.
 fn clip_fast() -> u64 {
     let v = CLIP_FAST.load(AO::Relaxed);
@@ -1532,4 +1532,40 @@ fn clip_body<const N: usize>(e: &Mat, f: &[f64], order: &[usize], lo: &[f64], hi
         }
     }
     Some((out, flat))
+}
+
+#[cfg(test)]
+mod clip_fast_tests {
+    use super::*;
+
+    fn empty<const N: usize>() -> ClipOwned<N> {
+        ClipOwned::<N> { pts: vec![], npts: vec![], tight: vec![], ntight: vec![], val: vec![], ins: vec![], outs: vec![], bit: vec![], onp: vec![], seen: Default::default() }
+    }
+
+    /// The on-plane duplicate scan (`fast`) and the original scan give the same output, work counter, vertices (bitwise) and tight masks on the unit cube cut by
+    /// x+y+z <= 1.5, the same row again (duplicate-row bit), x <= 1 (box-face bit) and x+y <= 1 (through existing vertices, so the dedupe hits).
+    #[test]
+    fn clip_fast_scan_equals_original_scan() {
+        let e = Mat::from_rows(&[vec![1.0, 1.0, 1.0], vec![1.0, 1.0, 1.0], vec![1.0, 0.0, 0.0], vec![1.0, 1.0, 0.0]]);
+        let f = [1.5, 1.5, 1.0, 1.0];
+        let order = [0usize, 1, 2, 3];
+        let (lo, hi) = ([0.0; 3], [1.0; 3]);
+        let run = |fast: bool| {
+            let mut b = empty::<3>();
+            let mut work = 0u64;
+            let r = clip_body::<3>(&e, &f, &order, &lo, &hi, true, u64::MAX, &mut work, 1.0, &mut b, fast);
+            (r, work, b.pts, b.tight)
+        };
+        let (r0, w0, p0, t0) = run(false);
+        let (r1, w1, p1, t1) = run(true);
+        let r0 = r0.expect("clip of the old scan");
+        let r1 = r1.expect("clip of the new scan");
+        assert_eq!(r0.0, r1.0);
+        assert_eq!(r0.1.iter().map(|x| x.to_bits()).collect::<Vec<_>>(), r1.1.iter().map(|x| x.to_bits()).collect::<Vec<_>>());
+        assert_eq!(w0, w1);
+        assert_eq!(p0.len(), p1.len());
+        assert!(p0.iter().zip(p1.iter()).all(|(x, y)| x.iter().zip(y).all(|(a, c)| a.to_bits() == c.to_bits())));
+        assert_eq!(t0, t1);
+        assert!(p0.len() > 8, "the cuts must create vertices");
+    }
 }

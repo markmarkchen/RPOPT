@@ -13,6 +13,8 @@ No arithmetic or its order changed. The dominant cost left is the distance work 
 
 ## Verify mode (`MPLCP_CLIP_FAST` bit 1, value 3)
 
+Both scans bump the census counters, so those count double in verify mode. A unit test (`clip_fast_scan_equals_original_scan`) runs both scans through `clip_body` on the unit cube in CI.
+
 Runs the original scan on fresh buffers beside the fast one in every `clip_n` call and asserts bitwise: output flags and vertex list, the `*work` counter, the final vertex array and tight masks. It ran over all 163 programs plus the 50 walk variants (release build): no assertion fired.
 
 ## Gate (release, 1-CPU tasks, main vs branch vs verify)
@@ -28,7 +30,7 @@ Runs the original scan on fresh buffers beside the fast one in every `clip_n` ca
 | pop_059 | 9.592 M | 8.905 M | 0.928 |
 | pop_009 | 13.793 M | 12.642 M | 0.917 |
 
-(`instructions` of counter group A divided by 20 reps.) The cut is 7% to 8%, well above the 2% stop line. Branches drop about 16% (47.0 M to 39.4 M on pop_009).
+(`instructions` of counter group A divided by 20 reps.) The cut is 7% to 8%, well above the 2% stop line. Branches drop about 16% (2.35 M to 1.97 M per solve on pop_009).
 
 ## Timing (release, paired 1-CPU tasks, 11 alternations, shuffled order, median ratio, min..max)
 
@@ -46,7 +48,7 @@ Runs the original scan on fresh buffers beside the fast one in every `clip_n` ca
 | pop_017 (control) | 1.001 (0.992..1.014) | 0.997 (0.988..1.011) |
 | rand_t8_x5_m20_s1 (control) | 0.999 (0.989..1.007) | 0.999 (0.986..1.018) |
 
-Median over the nine clip problems 0.924 (A/A 1.000); controls 0.998. Applied to the standing ratios of goal status 7, pop_014 1.145 goes to about 1.05, pop_059 1.095 to about 1.03, pop_009 1.069 to about 1.01: pop_009 and pop_059 are close to 1 and pop_014 stays above (targets were 6.7%, 8.8%, 12.8%; gained 5.8%, 6.1%, 8.7%). Nodes: a001 to a042 (18 nodes), load not controlled; A/A max excursions on pop_083, pop_012 and pop_043 are node noise, judge by medians.
+Median over the nine clip problems 0.924 (A/A 1.000); controls 0.998. Estimate only (standing ratio times the measured ratio, not re-timed against the other solvers): pop_014 1.145 goes to about 1.05, pop_059 1.095 to about 1.03, pop_009 1.069 to about 1.01: pop_009 and pop_059 are close to 1 and pop_014 stays above (targets for pop_009, pop_059, pop_014 were 6.7%, 8.8%, 12.8%; gained 5.8%, 6.1%, 8.7%). Nodes: a001 to a042 (18 nodes), load not controlled; A/A max excursions on pop_083, pop_012 and pop_043 are node noise, judge by medians.
 
 ## Tests (private 8-CPU gate-profile build, 1 task per test)
 

@@ -168,6 +168,8 @@ Box-chain skip in `mplcp` (6 or more parameters): a region build with fewer than
 
 Allocation cut in the `mplcp` region builder (`mplcp_build.rs`: scratch buffers for the vertex clip and the row order, borrowed box bounds, pre-sized result vectors). Bit-identical on the 163 gate programs and 50 walk variants; solve time 0.933x pop_014, 0.943x pop_059, 0.943x pop_009 (A/A 1.002), unchanged on pop_021, pop_010 and four controls (glibc allocator, as in `alg_time` and `hw_profile`; under mimalloc the gain is unmeasured and probably smaller). Allocation in mplcp-only code was 8.5 to 10.5% of the solve on the three small problems and 2.5% on pop_021 and pop_010. `bench/results/mplcp_alloc_cut.md`.
 
+Clip fast in the mplcp vertex clip (`mplcp_build.rs`, `clip_n` / `clip_body`): the duplicate scan visits only the vertices on the new plane (`MPLCP_CLIP_FAST` bit 0, default on; value 3 runs both scans and asserts bitwise equality), hash key built once, row sliced once. Bit-identical on the 163 gate programs and 50 walk variants; instructions 0.917x to 0.928x on pop_014, pop_059 and pop_009; solve time median 0.924x on the nine clip problems (A/A 1.000), controls 0.997x and 0.999x. Note: `bench/results/mplcp_clip_fast.md`.
+
 ### Approximate and supporting methods
 
 | function | method | notes |
