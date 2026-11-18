@@ -1,0 +1,17 @@
+==2743269== Callgrind, a call-graph generating cache profiler
+==2743269== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==2743269== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==2743269== Command: /home/hsuhsing/rpopt/loser-reprofile/bin/solve_cg_prof combinatorial_graph 20 /home/hsuhsing/rpopt/loser-reprofile/probs/pop_059.json
+==2743269== 
+==2743269== For interactive control, run 'callgrind_control -h'.
+DEPROWS removed 2 of 16 ms 30.299 undecided 0 uncertified 0 guarded 0 maxbound 1.10e-10 rows [14, 15] boxR 1.000e4
+DUALCERT dual 2 fallback 0
+DEPSUPP 14:2,9 15:4,9
+DEPGUARD 
+LABELS original
+LOAD ms 161.611 presolve on
+==2743269== 
+==2743269== Events    : Ir
+==2743269== Collected : 177145431
+==2743269== 
+==2743269== I   refs:      177,145,431

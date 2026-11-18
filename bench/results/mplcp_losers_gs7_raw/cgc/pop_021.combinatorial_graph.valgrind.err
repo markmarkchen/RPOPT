@@ -1,0 +1,36 @@
+==1256566== Callgrind, a call-graph generating cache profiler
+==1256566== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1256566== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==1256566== Command: /home/hsuhsing/rpopt/loser-reprofile/bin/solve_cg_prof combinatorial_graph 2 /home/hsuhsing/rpopt/loser-reprofile/probs/pop_021.json
+==1256566== 
+--1256566-- warning: L3 cache found, using its data for the LL simulation.
+==1256566== For interactive control, run 'callgrind_control -h'.
+DEPROWS removed 0 of 20 ms 4.108 undecided 0 uncertified 0 guarded 0 maxbound 0.00e0 rows [] boxR 1.000e4
+DUALCERT dual 0 fallback 0
+DEPSUPP 
+DEPGUARD 
+LABELS original
+LOAD ms 143.024 presolve on
+==1256566== 
+==1256566== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+==1256566== Collected : 1113857890 264771249 53356994 3179283 657565 555987 3026 3518 45625 153347688 10393629 1656909 90387
+==1256566== 
+==1256566== I   refs:      1,113,857,890
+==1256566== I1  misses:        3,179,283
+==1256566== LLi misses:            3,026
+==1256566== I1  miss rate:          0.29%
+==1256566== LLi miss rate:          0.00%
+==1256566== 
+==1256566== D   refs:        318,128,243  (264,771,249 rd + 53,356,994 wr)
+==1256566== D1  misses:        1,213,552  (    657,565 rd +    555,987 wr)
+==1256566== LLd misses:           49,143  (      3,518 rd +     45,625 wr)
+==1256566== D1  miss rate:           0.4% (        0.2%   +        1.0%  )
+==1256566== LLd miss rate:           0.0% (        0.0%   +        0.1%  )
+==1256566== 
+==1256566== LL refs:           4,392,835  (  3,836,848 rd +    555,987 wr)
+==1256566== LL misses:            52,169  (      6,544 rd +     45,625 wr)
+==1256566== LL miss rate:            0.0% (        0.0%   +        0.1%  )
+==1256566== 
+==1256566== Branches:        155,004,597  (153,347,688 cond +  1,656,909 ind)
+==1256566== Mispredicts:      10,484,016  ( 10,393,629 cond +     90,387 ind)
+==1256566== Mispred rate:            6.8% (        6.8%     +        5.5%   )
