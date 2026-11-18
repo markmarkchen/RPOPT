@@ -1110,7 +1110,8 @@ mod tests {
         let p = Plcp::new(&prog).unwrap();
         for z in all_sets(&p) {
             let tab = tableau_for(&p, &z).unwrap();
-            for c in 0..p.n {
+            for c in (0..p.n).filter(|&c| tab.row_var[c] < p.n) {
+                // (the callers pass a slack row: `pivot_part` reads the diagonal of its constraint)
                 for kk in 0..tab.nc {
                     set_nbr_fast(0);
                     let off = pivot_measure(&p, &tab, c, kk);
