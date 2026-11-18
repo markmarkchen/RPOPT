@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # time_task.py <problem path> <reps> <alt> <labels>
-# labels: comma list of "<main|bits>[#k]": main = alg_time of main (3e5d2cd4), bits = alg_time of the branch with MPLCP_CHAIN_THIN=bits;
+# labels: comma list of "<main|bits>[#k]": main = alg_time of main (507f59cc), bits = alg_time of the branch with MPLCP_CHAIN_SKIP_T=bits;
 # "#k" marks a second copy (the A/A partner). One task = one problem, one alternation, one set of labels (a pair, or a triple for short problems);
 # each label runs alg_time once (reps solves) in shuffled order (reversed on odd alternations for a pair), so the binaries share a node and a moment.
 import json, os, random, socket, subprocess, sys, zlib
@@ -17,12 +17,12 @@ times, regions = {}, {}
 for lab in order:
     b = lab.split("#")[0]
     env = dict(os.environ, RAYON_NUM_THREADS="1")
-    env.pop("MPLCP_CHAIN_THIN", None)
+    env.pop("MPLCP_CHAIN_SKIP_T", None)
     if b == "main":
         exe = f"{H}/bin/alg_time_main"
     else:
         exe = f"{H}/bin/alg_time_br"
-        env["MPLCP_CHAIN_THIN"] = b
+        env["MPLCP_CHAIN_SKIP_T"] = b
     out = subprocess.run([exe, "mplcp", reps, f], stdout=subprocess.PIPE, universal_newlines=True, env=env).stdout.split()
     times[lab] = float(out[3]); regions[lab] = out[2]
 od = f"{H}/out/time"

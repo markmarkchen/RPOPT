@@ -21,4 +21,4 @@ for kind in ("hash", "ws"):
                     hdiff.append(n)
             else:
                 bad.append(n)
-        print(f"{kind} bits {lab}: {len(base)} main tasks, sets identical {same}, differ {bad}, missing {len(miss)} {miss[:8]}, identical sets but region_hash differs {hdiff}")
+        print(f"{kind} T {lab}: {len(base)} main tasks, sets identical {same}, differ {bad}, missing {len(miss)} {miss[:8]}, identical sets but region_hash differs {hdiff}")

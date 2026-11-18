@@ -1,0 +1,1 @@
+{"name": "pop_047", "alt": 1, "labels": "main,main#2", "reps": 2, "order": ["main", "main#2"], "times": {"main": 10060.72, "main#2": 10051.464}, "regions": {"main": "48144", "main#2": "48144"}, "node": "a004", "load0": 82.09, "load1": 85.97}

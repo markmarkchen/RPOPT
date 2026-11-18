@@ -735,8 +735,8 @@ pub(super) fn chain_stats() -> (u64, u64, u64, bool) {
 
 const CS_UNSET: u64 = u64::MAX;
 static CHAIN_SKIP_T: AtomicU64 = AtomicU64::new(CS_UNSET);
-/// Threshold T of the box-chain skip (`MPLCP_CHAIN_SKIP_T`, a float, read once; 0 = off): a build with fewer than T * nt live rows (rows
-/// the outer box did not reject) does not start the box chain. `set_chain_skip_t` overrides the environment.
+/// Threshold T of the box-chain skip (`MPLCP_CHAIN_SKIP_T`, a float, read once; default 3.667, `bench/results/mplcp_chain_skip.md`; 0 = off): a build
+/// with fewer than T * nt live rows (rows the outer box did not reject) does not start the box chain. `set_chain_skip_t` overrides the environment.
 pub(super) fn set_chain_skip_t(t: f64) {
     CHAIN_SKIP_T.store(t.to_bits(), AO::Relaxed);
 }
@@ -745,7 +745,7 @@ pub(super) fn chain_skip_t() -> f64 {
     if v != CS_UNSET {
         return f64::from_bits(v);
     }
-    let t = std::env::var("MPLCP_CHAIN_SKIP_T").ok().and_then(|s| s.trim().parse::<f64>().ok()).filter(|t| t.is_finite() && *t > 0.0).unwrap_or(0.0);
+    let t = std::env::var("MPLCP_CHAIN_SKIP_T").ok().and_then(|s| s.trim().parse::<f64>().ok()).filter(|t| t.is_finite() && *t >= 0.0).unwrap_or(3.667);
     CHAIN_SKIP_T.store(t.to_bits(), AO::Relaxed);
     t
 }
@@ -755,6 +755,11 @@ pub(super) fn chain_skip_t() -> f64 {
 /// parent's box on the shared facet when there is one). Same rows, same flags up to ties at the
 /// box's optimal vertices; the box only screens rows and every later stage is exact. Returns the
 /// region, its centre and the box's 2n points (flattened) for the region's own children.
+///
+/// Box-chain skip (`chain_skip_t`): a build with fewer than T * nt live rows (default T = 3.667) does not run `shared_start` and `box_chain_cut`, and returns no box
+/// points. Sound because the box only screens rows: the code below then takes the branch where `bbox` is `None`, which the box cut already takes on some builds
+/// (and every build without a finite outer box), and every live row goes to the projection test and then `lp_row_binds`, both exact. The regions are the same; the
+/// chain's 2n LPs no longer pay for themselves when few rows are left to screen. A child of a skipped build has no parent box and starts its own chain cold.
 fn lp_path(program: &MpProgram, active_set: &[usize], prep: crate::mpqp_utils::Prepared, parent_box: Option<&[f64]>, entry: Option<&(Vec<f64>, f64)>, guard: &ChainGuard) -> Option<Built> {
     let ru = program.radius_u();
     use crate::utils::remove_duplicate_rows;

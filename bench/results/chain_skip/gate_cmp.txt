@@ -1,0 +1,6 @@
+hash T 3.667: 163 main tasks, sets identical 163, differ [], missing 0 [], identical sets but region_hash differs []
+hash T 4.5: 163 main tasks, sets identical 163, differ [], missing 0 [], identical sets but region_hash differs []
+hash T 6: 163 main tasks, sets identical 163, differ [], missing 0 [], identical sets but region_hash differs []
+ws T 3.667: 50 main tasks, sets identical 50, differ [], missing 0 [], identical sets but region_hash differs []
+ws T 4.5: 50 main tasks, sets identical 50, differ [], missing 0 [], identical sets but region_hash differs []
+ws T 6: 50 main tasks, sets identical 50, differ [], missing 0 [], identical sets but region_hash differs []

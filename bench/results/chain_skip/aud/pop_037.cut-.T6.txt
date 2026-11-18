@@ -1,0 +1,2 @@
+exact LP-per-row audit [rows checked, flagged out although binding by over 1e-7, flagged out within 1e-9..1e-7 of binding, kept although not binding]: chain builder [688717, 0, 0, 3] (chain run only [688717, 0, 0, 3]), shared builder [688791, 0, 0, 3]
+farkas refused by the rigorous bound (old would accept): 40, rows kept undecided: 6
