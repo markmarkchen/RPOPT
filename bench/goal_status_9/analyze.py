@@ -6,13 +6,18 @@ goal-status-8 standing (carried). Writes tables.md and fig_gs9.pdf (vector)."""
 import csv, glob, json, math, sys, collections, statistics as st
 from math import comb
 t9, base, out = sys.argv[1:4]
+import os
+HERE = os.path.dirname(os.path.abspath(__file__))
+# only the records named by the manifests (name.alt.labels.json), never every file in the directory
+WANT = {ln.split()[0] + "." + ln.split()[3] + "." + ln.split()[4] + ".json" for m in ("man_short.txt", "man_long.txt") for ln in open(os.path.join(HERE, m)) if ln.strip()}
 med = st.median
 gm = lambda xs: math.exp(sum(math.log(x) for x in xs) / len(xs))
 B = {r["problem"]: r for r in csv.DictReader(open(base))}
 old = {p: float(B[p]["ratio"]) for p in B}
 G = {p: B[p]["group"] for p in B}
 R = collections.defaultdict(list)
-for f in glob.glob(t9 + "/*.json"):
+for f in sorted(glob.glob(t9 + "/*.json")):
+    if os.path.basename(f) not in WANT: continue
     r = json.load(open(f)); R[r["name"]].append(r)
 SPEC = ("mplcp", "mplcp#2", "mplcp@old")
 N = {}
@@ -55,6 +60,7 @@ def strict(p):
 srt = {p: (strict(p) if strict(p) is not None else new[p]) for p in N}
 none_ok = [p for p in N if strict(p) is None]
 newS = {p: (srt[p] if p in N else old[p]) for p in B}
+# goal status 8 strict count (59): mplcp_goal_status_8.md, "Strict standing" line (reference must return mplcp's region count); not recomputed here
 c8, c9, cS = counts(old), counts(new), counts(newS)
 P("## Headline"); P()
 tab(["", "goal status 8", "goal status 9"], [
@@ -73,6 +79,8 @@ nus = {p: N[p]["nu"] for p in N}
 lower = sum(x < 1 for x in nus.values()); n = len(nus)
 q = sorted(nus.values())
 P(f"mplcp new / mplcp 099a51eb, median over each problem's tasks, over the {n} re-timed problems: median {med(q):.3f}, p10 to p90 {q[n // 10]:.3f} to {q[-1 - n // 10]:.3f}, range {q[0]:.3f} to {q[-1]:.3f}; lower on {lower}, higher on {n - lower}; two-sided sign test p = {pbin(lower, n):.2g}. Geometric mean {gm(q):.3f}.")
+aat = sorted(r["times"]["mplcp"] / r["times"]["mplcp#2"] for p in N for r in N[p]["rs"] if "mplcp#2" in r["times"])
+P(f"A/A over single tasks ({len(aat)}): range {aat[0]:.3f} to {aat[-1]:.3f}, p5 to p95 {aat[len(aat) // 20]:.3f} to {aat[-1 - len(aat) // 20]:.3f} (the range below is over per-problem medians).")
 aas = [N[p]["aa"] for p in N]
 P(f"A/A (mplcp against its own copy) over the {n} problems: median {med(aas):.3f}, range {min(aas):.3f} ({min(N, key=lambda p: N[p]['aa'])}) to {max(aas):.3f} ({max(N, key=lambda p: N[p]['aa'])}).")
 for nm, f in (("ratio change gs9 / gs8 (cross-run)", lambda p: new[p] / old[p]),):
@@ -154,7 +162,7 @@ col = {"A": "#1b9e77", "B": "#d95f02", "C": "#7570b3", "D": "#e7298a"}
 for p in sorted(B):
     g = G[p]
     ax.scatter(old[p], new[p], s=16, facecolors=col.get(g, "#666666") if p in N else "none", edgecolors=col.get(g, "#666666"), marker="o" if g in col else "s", linewidths=0.8, zorder=3)
-lim = [0.3, 1.1]
+lim = [0.3, 1.1]  # carried points below 0.3 (six) fall outside and are not drawn
 ax.plot(lim, lim, color="0.5", lw=0.8, zorder=1)
 ax.axhline(0.7, color="k", lw=0.8, ls="--"); ax.axvline(0.7, color="k", lw=0.8, ls="--")
 OFF = {"pop_014": (-8, 22), "pop_021": (-44, 14), "pop_010": (-44, 6), "pop_059": (12, -8), "pop_009": (-16, -20)}
@@ -163,5 +171,5 @@ for p in OFF:
 ax.set_xlim(lim); ax.set_ylim(lim)
 ax.set_xlabel("ratio at goal status 8"); ax.set_ylabel("ratio at goal status 9 (median of tasks)")
 ax.legend(handles=[Line2D([], [], marker="o", ls="", color=col[g], label=f"group {g}") for g in "ABCD"] + [Line2D([], [], marker="s", ls="", color="#666666", label="guard band, controls"),
-          Line2D([], [], marker="o", ls="", mfc="none", color="#666666", label="carried (open)")], fontsize=7, loc="upper left", frameon=False)
+          Line2D([], [], marker="s", ls="", mfc="none", color="#666666", label="carried (open square)")], fontsize=7, loc="upper left", frameon=False)
 fig.tight_layout(); fig.savefig(out + "/fig_gs9.pdf")

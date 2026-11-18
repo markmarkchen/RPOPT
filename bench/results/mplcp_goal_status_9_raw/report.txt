@@ -17,9 +17,10 @@ Still above 0.7 now: pop_021 1.048, pop_014 1.019, pop_059 1.005, pop_010 0.973,
 
 ## New against old, within the task
 mplcp new / mplcp 099a51eb, median over each problem's tasks, over the 80 re-timed problems: median 0.990, p10 to p90 0.932 to 1.007, range 0.844 to 1.011; lower on 56, higher on 24; two-sided sign test p = 0.00045. Geometric mean 0.976.
+A/A over single tasks (510): range 0.495 to 2.213, p5 to p95 0.941 to 1.041 (the range below is over per-problem medians).
 A/A (mplcp against its own copy) over the 80 problems: median 1.000, range 0.956 (rand_t14_x5_m15_s0) to 1.023 (masses7_N2).
 ratio change gs9 / gs8 (cross-run): median 0.997, lower on 43 of 80.
-Problems where every task had new/old below 1: 25; above 1: 5 (pop_075, pop_018, rand_t8_x5_m20_s1, pop_084, pop_076).
+Problems where every task had new/old below 1: 25; above 1: 5 (pop_018, pop_075, pop_076, pop_084, rand_t8_x5_m20_s1).
 Region count differs between new and old mplcp on: none
 above 0.7 at gs8 (54): new/old median 0.987, lower 39.
 at or below 0.7 at gs8 (26): new/old median 0.994, lower 17.
